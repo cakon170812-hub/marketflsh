@@ -27,6 +27,17 @@
   if(chatList)new MutationObserver(attachHistory).observe(chatList,{childList:true});
   const voiceStyle=document.createElement('style');
   voiceStyle.textContent=`
+    #dominoTablePanel #dominoStage .domino-live-actions{max-width:max(31%,136px)!important}
+    #dominoTablePanel #dominoStage .domino-live-actions > :is(#dominoChatBtn,#dominoVoiceBtn,#dominoEmojiBtn){
+      box-sizing:border-box;display:inline-flex!important;position:static!important;
+      align-items:center!important;justify-content:center!important;flex-direction:column!important;
+      width:40px!important;height:40px!important;min-width:40px!important;min-height:40px!important;
+      max-width:40px!important;max-height:40px!important;padding:2px!important;margin:0!important;
+      border-radius:12px!important;font-size:19px!important;line-height:1!important
+    }
+    #dominoTablePanel #dominoStage .domino-live-actions > #dominoVoiceBtn[aria-pressed="true"]{
+      font-size:11px!important;font-variant-numeric:tabular-nums
+    }
     .dfc-voice-history{display:grid;gap:7px;padding:4px;min-width:0}
     .dfc-voice-history[hidden]{display:none!important}
     .dfc-voice-note{min-width:0;display:block}
@@ -242,9 +253,11 @@
   let room = 0;
   let roomAccount = '';
   let roomVersion = 0;
+  let roomOpenedAt = 0;
   let lastPoll = 0;
   let readingRoom = 0;
   let textTimer = 0;
+  let reactionTimer = 0;
   let recorder = null;
   let stream = null;
   let recordingTimer = 0;
@@ -253,7 +266,9 @@
   let soundUrl = '';
   let loadingVoice = false;
   const seen = new Set();
+  const notifiedVoice = new Set();
   const textQueue = [];
+  const reactionQueue = [];
   const voiceQueue = [];
 
   function currentRoom() {
@@ -300,11 +315,17 @@
     room = nextRoom;
     roomAccount = account;
     roomVersion++;
+    roomOpenedAt = mfDominoNow();
     lastPoll = 0;
     seen.clear();
-    textQueue.length = voiceQueue.length = 0;
+    notifiedVoice.clear();
+    textQueue.length = reactionQueue.length = voiceQueue.length = 0;
     clearTimeout(textTimer);
+    clearTimeout(reactionTimer);
     textTimer = 0;
+    reactionTimer = 0;
+    dominoClearSeatBubbles();
+    document.getElementById('dominoBigEmoji')?.classList.remove('show');
     document.getElementById('dfcZ28ChatFloat')?.remove();
     const recording = recorder;
     recorder = null;
@@ -326,6 +347,16 @@
       textTimer = 0;
       showText();
     }, 10000);
+  }
+
+  function showReaction() {
+    if (reactionTimer || !reactionQueue.length || !room || document.hidden) return;
+    const row = reactionQueue.shift();
+    dominoShowSeatMessage(row);
+    reactionTimer = setTimeout(() => {
+      reactionTimer = 0;
+      showReaction();
+    }, 5000);
   }
 
   function finishVoice() {
@@ -396,7 +427,7 @@
       voiceCard.hidden=false;
       void playVoice(clip);
     }catch(error){
-      if(version===roomVersion){seen.delete('voice:'+row.id);console.debug('Nota de voz de la mesa',error);}
+      if(version===roomVersion){notifiedVoice.delete(String(row.id));console.debug('Nota de voz de la mesa',error);}
     }finally{
       loadingVoice=false;
       if(!audio&&voiceQueue.length&&!document.hidden&&!requesting&&!recorder)void showVoice();
@@ -535,6 +566,7 @@
   window.addEventListener('pagehide',()=>finishRecording(false));
   window.addEventListener('online',()=>{
     syncRoom();
+    void window.syncDominoTableMessages(true).catch(()=>{});
     if (room && pendingNote && !voiceButton.disabled && !recorder && !requesting) {
       void sendVoice(pendingNote.blob,pendingNote.noteId,roomVersion);
     }
@@ -554,15 +586,18 @@
       ]);
       if (version !== roomVersion || currentRoom() !== tableId) return;
       const notes = voiceResult.status === 'fulfilled' ? voiceResult.value.data : null;
-      for (const note of Array.isArray(notes) ? notes : []) {
+      const orderedNotes = Array.isArray(notes) ? [...notes].sort((a,b)=>Date.parse(a?.created_at)-Date.parse(b?.created_at)) : [];
+      const now = mfDominoNow();
+      for (const note of orderedNotes) {
         if(!note?.id)continue;
-        const key='voice:'+note.id;
-        const previouslyKnown=clips.has(String(note.id));
+        const id=String(note.id);
         rememberClip(note);
-        if(note.mine||seen.has(key)||previouslyKnown)continue;
-        seen.add(key);
-        const age=mfDominoNow()-Date.parse(note.created_at);
-        if(Number.isFinite(age)&&age>=-3000&&age<120000)voiceQueue.push(note);
+        if(note.mine||notifiedVoice.has(id))continue;
+        const sentAt=Date.parse(note.created_at);
+        if(sentAt>=roomOpenedAt-120000&&sentAt<=now+3000){
+          notifiedVoice.add(id);
+          voiceQueue.push(note);
+        }
       }
       void showVoice();
 
@@ -573,7 +608,8 @@
       const rows = dfcZ28ActiveMessages(dfcVisibleMessages(conversation.data || []));
       renderDominoMiniChat(rows);
       attachHistory();
-      for (const row of rows) {
+      const orderedRows=[...rows].sort((a,b)=>Date.parse(a.created_at)-Date.parse(b.created_at));
+      for (const row of orderedRows) {
         const type = String(row.kind || 'text');
         if (type === 'text' && row.message?.trim()) dominoUserMessageCache.set(String(row.user_id),row);
         const key = 'chat:' + row.message_id;
@@ -582,10 +618,11 @@
         const age = mfDominoNow() - Date.parse(row.created_at);
         if (!Number.isFinite(age) || age < -3000 || age > 10500) continue;
         if (type === 'text') textQueue.push(row);
-        if (type === 'reaction') dominoShowSeatMessage(row);
+        if (type === 'reaction' && String(row.user_id) !== roomAccount) reactionQueue.push(row);
       }
       dominoUpdateUserMessageButtons();
       showText();
+      showReaction();
       if (seen.size>400) for (const key of [...seen].slice(0,200)) seen.delete(key);
     } finally {
       if (version === readingRoom) readingRoom = 0;

@@ -54,7 +54,14 @@
  #dominoTablePanel[data-dfc-points-viewer] :is(#mf110SpectatorSit,#dominoSpectatorPrev,#dominoSpectatorNext){display:none!important}
  #dfcPointsSpectatorJoin:not([hidden]){position:absolute;right:max(3%,env(safe-area-inset-right));bottom:6%;z-index:190;max-width:44%;color:#fff}
  #dfcPointsWaitingStatus:not([hidden]){position:absolute;inset:auto 0 16%;z-index:190;margin:auto;width:max-content;max-width:80%;padding:6px 12px;border-radius:9px;background:#102841;color:#fff;font:700 13px system-ui;text-align:center;pointer-events:none}
- #dfcPointsSpectatorJoin button{background:#15345a;color:#fff;border:1px solid #d2bc79;border-radius:9px;padding:8px 12px}
+ #dominoSeats .domino-seat.empty[data-dfc-reserved-seat]{opacity:1!important}
+ #dominoSeats .domino-seat[data-dfc-reserved-seat] > :not(.dfc-reserved-profile){visibility:hidden}
+ #dominoSeats .dfc-reserved-profile{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:2px;z-index:1;max-width:100%;overflow:hidden;color:#fff;background:#102841;border:1px solid #d2bc79;border-radius:10px;font:700 clamp(10px,2.8vmin,15px)/1.12 system-ui;text-align:center}
+ #dominoSeats .dfc-reserved-profile img{width:clamp(18px,6vmin,40px);aspect-ratio:1;object-fit:cover;border-radius:50%}
+ #dominoSeats .dfc-reserved-profile b{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ #dominoSeats .dfc-reserved-profile small{color:#ffdf75}
+ #dfcPointsSpectatorJoin{font-size:clamp(13px,3.4vmin,18px)}
+ #dfcPointsSpectatorJoin button{font-size:inherit;background:#15345a;color:#fff;border:1px solid #d2bc79;border-radius:9px;padding:8px 12px}
  .dfc-z37-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:9px;margin-top:12px}
  .dfc-z37-tile{padding:16px;border:1px solid #e7b97769;border-radius:12px;background:#1c132bd1;color:white;text-align:left;min-height:80px}
  .dfc-z37-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;padding:12px;border:1px solid #607b9d;border-radius:15px}
@@ -239,8 +246,9 @@
        <p>Saldo personal disponible · ${fc(wallet)}</p>
      </div></div>
      <p>${units(terms.pass_fee_fc)>0?fc(units(terms.pass_fee_fc))+' por pase':'Pase normal'} · Comisión ${esc(terms.admin_pct)} % FC / ${esc(terms.diamond_admin_pct)} % diamantes</p>
+     ${config.admission?'<p>El aporte se descuenta al incorporarte. Puedes cancelar la solicitud mientras esperas.</p>':''}
      <p role="status"></p>
-     <div class="dfc-entry-actions"><button type="button" data-confirm>Confirmar y sentarme</button>
+     <div class="dfc-entry-actions"><button type="button" data-confirm>${config.admission?'Confirmar solicitud':'Confirmar y sentarme'}</button>
        <button type="button" data-close-entry>Cerrar</button></div>`;
    const minus=$('[data-minus]',dialog),plus=$('[data-plus]',dialog);
    const submit=$('[data-confirm]',dialog),close=$('[data-close-entry]',dialog);
@@ -308,20 +316,26 @@
      if(state.screen!==screen)return;
      status.textContent='';
      const data=await promptPointsFunding(config,quote,async passBalance=>{
-       const {data:seat,error}=await client.rpc('dfc_z37_points_join_with_balance',{
-         p_config:config.id,p_request:seatRequest(requestKey),p_terms:terms,
-         p_table:viewedTable||null,p_pass_balance:passBalance
-       });
+       const args={p_request:seatRequest(requestKey),p_terms:terms,
+         p_table:viewedTable||null,p_pass_balance:passBalance};
+       const {data:seat,error}=config.admission
+         ?await client.rpc('dfc_points_request_spectator_seat',args)
+         :await client.rpc('dfc_z37_points_join_with_balance',{...args,p_config:config.id});
        if(error){
          if(['DF001','DF002','DF005'].includes(error.code))forgetSeatRequest(requestKey);
          throw error;
        }
-       if(!['waiting','playing','settled'].includes(seat?.state)||!seat.table_id){
+       if(!['waiting','playing','settled','pending','seated'].includes(seat?.state)||!seat.table_id){
          throw new Error('La mesa todavía no está disponible.');
        }
        return seat;
      });
      if(!data)return;
+     if(data.state==='pending'){
+       forgetSeatRequest(requestKey);
+       status.textContent=seatMessage(data.timing);
+       return;
+     }
      if(state.screen!==screen)return;
      await window.openDominoLobby();
      if(state.screen!==screen)return;
@@ -357,12 +371,7 @@
      }
      if(['DF001','DF002','DF005'].includes(error?.code))forgetSeatRequest(requestKey);
      if(error?.code==='DF002'&&viewedTable){
-       await window.dominoExitSpectator?.();
-       await open('points');
-       const notice=document.createElement('p');
-       notice.setAttribute('role','status');
-       notice.textContent='Esta mesa ya no admite asientos. Elige la mesa vigente en Por puntos.';
-       $('#dfc-z37-content')?.prepend(notice);
+       status.textContent='La disponibilidad cambió. Puedes seguir viendo la mesa y volver a intentar cuando se habilite un puesto.';
      }
      if(error?.code==='DF001'&&screen&&state.screen===screen){
        await refresh('points',screen);
@@ -459,37 +468,111 @@
    if(status.textContent!==message)status.textContent=message;
    status.hidden=false;
  }
- let pointsViewerId=0;
+ let pointsViewerId=0, resumingSeat=false, resumeAfter=0;
+ const seatMessage=timing=>timing==='next_hand'
+   ?'Tu asiento está reservado. Entras en la próxima mano.'
+   :'Solicitud confirmada. Podrás sentarte al terminar esta partida.';
+ function syncReservedProfiles(panel,profiles){
+   const seats=panel.querySelectorAll('#dominoSeats .domino-seat');
+   for(const seat of seats){
+     const profile=seat.classList.contains('empty')&&profiles.find(entry=>
+       typeof dominoVisualSeatForReal==='function'&&dominoVisualSeatForReal(Number(entry.seat))===Number(seat.dataset.visualSeat));
+     let badge=seat.querySelector('.dfc-reserved-profile');
+     if(!profile){
+       badge?.remove();
+       seat.removeAttribute('data-dfc-reserved-seat');
+       continue;
+     }
+     if(badge?.dataset.name===profile.name&&badge.dataset.avatar===String(profile.avatar_url||''))continue;
+     badge?.remove();
+     badge=document.createElement('div');badge.className='dfc-reserved-profile';
+     badge.dataset.name=profile.name;badge.dataset.avatar=profile.avatar_url||'';
+     let avatar=null;
+     try{avatar=new URL(profile.avatar_url);}catch{}
+     if(avatar?.protocol==='https:'){
+       const image=document.createElement('img');
+       image.src=avatar.href;image.alt='';image.referrerPolicy='no-referrer';badge.append(image);
+     }
+     const name=document.createElement('b');name.textContent=profile.name;
+     const note=document.createElement('small');note.textContent='Próxima mano';
+     badge.append(name,note);
+     seat.setAttribute('data-dfc-reserved-seat','');seat.append(badge);
+   }
+ }
+ async function resumeReservedSeat(status,tableId){
+   if(resumingSeat||Date.now()<resumeAfter)return;
+   resumingSeat=true;
+   try{
+     await window.openDominoLobby();
+     if(pointsViewerId!==tableId||!window.dominoSpectatorMode)return;
+     const resume=$('#dominoResumeTableBtn');
+     if(typeof resume?.onclick!=='function')throw Error('No se pudo abrir tu asiento.');
+     await resume.onclick();
+   }catch{
+     status.textContent='Tu asiento está confirmado. Puedes abrirlo desde el listado de mesas.';
+     resumeAfter=Date.now()+5000;
+   }finally{resumingSeat=false;}
+ }
  function syncSpectator(data,tableId){
    const panel=$('#dominoTablePanel');
    if(!panel)return;
    syncWaitingStatus(panel,data);
+   syncReservedProfiles(panel,data?.reserved_profiles||[]);
    let host=$('#dfcPointsSpectatorJoin',panel);
    if(data&&window.dominoSpectatorMode)pointsViewerId=tableId;
    if(!window.dominoSpectatorMode||pointsViewerId!==tableId)pointsViewerId=0;
    const watching=Boolean(pointsViewerId);
    panel.toggleAttribute('data-dfc-points-viewer',watching);
-   if(!watching||!(data?.can_join||data?.waiting_for_next)){
+   if(!watching||!data?.config_id){
      if(host)host.hidden=true;
      return;
    }
    if(!host){
      host=document.createElement('div');
      host.id='dfcPointsSpectatorJoin';
-     host.innerHTML='<button type="button">Sentarse</button><p role="status"></p>';
+     host.innerHTML='<button type="button">Sentarme</button><p role="status"></p>';
      panel.append(host);
    }
    host.hidden=false;
    const button=host.querySelector('button');
    const status=button.nextElementSibling;
-   if(!joiningTrial){
-     button.disabled=!data.can_join;
-     if(data.waiting_for_next)status.textContent='Podrás sentarte al terminar esta partida.';
-     else if(status.textContent==='Podrás sentarte al terminar esta partida.')status.textContent='';
-     button.onclick=data.can_join ? ()=>joinPoints(button,{
-     id:data.config_id,name:data.table_name,terms:data.entry_terms
-     },tableId) : null;
+   if(joiningTrial)return;
+   const request=data.spectator_request;
+   const admission=data.spectator_admission;
+   if(request?.status==='seated'){
+     button.disabled=resumingSeat;
+     button.textContent='Abrir mi asiento';
+     button.onclick=()=>void resumeReservedSeat(status,tableId);
+     if(!resumingSeat&&Date.now()>=resumeAfter)void resumeReservedSeat(status,tableId);
+     return;
    }
+   if(request?.status==='pending'){
+     button.disabled=false;
+     button.textContent='Cancelar solicitud';
+     status.textContent=seatMessage(request.timing);
+     button.onclick=async()=>{
+       joiningTrial=true;button.disabled=true;
+       try{
+         const {data:cancelled,error}=await rpc('dfc_points_cancel_spectator_seat',{p_table:tableId});
+         if(error)throw error;
+         status.textContent=cancelled?'Solicitud cancelada.':'Comprobando tu asiento…';
+       }catch(error){status.textContent=error.message||'No se pudo cancelar. Reintenta.';}
+       finally{joiningTrial=false;button.disabled=false;}
+     };
+     return;
+   }
+   button.textContent=admission==='next_match'?'Solicitar asiento':'Sentarme';
+   button.disabled=!(data.can_join||admission);
+   const full=Number(data.capacity)>0&&data.players?.length>=Number(data.capacity);
+   const message=request?.status==='failed'?'No se pudo conservar el asiento. Revisa tu saldo y vuelve a intentar.':
+     admission==='next_match'?'Hay un puesto de bot disponible al terminar esta partida.':
+     data.can_join||admission?'':full?'Mesa llena. Espera a que se libere un puesto.':
+     data.state==='playing'||data.state==='settled'?'Podrás volver a intentar cuando se habilite un puesto.':'';
+   if(message||status.dataset.availability===status.textContent)status.textContent=message;
+   status.dataset.availability=message;
+   button.onclick=button.disabled?null:()=>joinPoints(button,{
+     id:data.config_id,name:data.table_name,terms:admission?data.spectator_terms:data.entry_terms,admission
+   },tableId);
  }
  function showTournament(){
   shell('Torneos FlashCoin','tournament');state.slide=0;state.lastInteraction=Date.now();drawSlide();
