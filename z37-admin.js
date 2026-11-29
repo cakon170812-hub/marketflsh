@@ -267,8 +267,8 @@
      close();btn.click();
    };
   }else if(tab==='updates'){
-   host.innerHTML='<h3>Actualización Web y Android</h3><p>Se conserva el sistema de publicación Z36, el botón de actualización OTA y las comprobaciones del manifiesto. El paquete Z37 todavía no debe enviarse a Android.</p><p>El icono instalado de la APK requiere reconstruir el proyecto nativo y firmarlo con el certificado original; las OTA web no modifican iconos nativos.</p><button type="button" id="z37-back-to-admin">Regresar al panel actual</button>';
-   host.querySelector('#z37-back-to-admin').onclick=close;
+   host.innerHTML='<h3>Actualización Web y Android</h3><p>Consulta la versión disponible para Android y revisa la nueva versión web antes de publicarla. El panel indica si ya está disponible o si falta verificar la conexión con GitHub.</p><p>El icono instalado de la APK requiere reconstruir el proyecto nativo y firmarlo con el certificado original; las OTA web no modifican iconos nativos.</p><button type="button" id="z37-back-to-admin">Abrir publicación Android</button>';
+   host.querySelector('#z37-back-to-admin').onclick=()=>{close();document.getElementById('dfcOTAAdminLaunch')?.click();};
   }else if(tab==='funds'){
    host.innerHTML='<h3>Premios, tarjetas y fondos</h3><p>La distribución acordada de recompras es 50% administración y 50% premios, sin segunda comisión.</p><p>Los fondos y premios reales se habilitarán después de verificar el libro de diamantes y las tarjetas FlashCoin de Z36. Esta pantalla no genera premios ficticios.</p>';
   }else{
