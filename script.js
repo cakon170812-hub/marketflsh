@@ -451,21 +451,27 @@
     #dominoStage .dfc-closing-winner-copy strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
     #dominoStage .dfc-closing-tiles{display:flex;gap:3px;align-items:center;flex-wrap:wrap;justify-content:center}
     #dominoStage .dfc-closing-tiles .hand-piece{position:relative!important;transform:none!important;width:clamp(15px,4vmin,32px)!important;height:clamp(27px,7vmin,56px)!important;pointer-events:none!important;flex:none}
-    #dominoStage .dfc-closing-winner[data-tranque]{border-radius:14px;max-width:72%}
-    #dominoStage .dfc-closing-winner[data-tranque] .dfc-closing-tiles{flex:1}
-    #dominoStage .dfc-closing-winner[data-winner] .dfc-closing-tiles{filter:drop-shadow(0 0 6px #ffdf75)}
+    #dominoStage .dfc-closing-seat-tiles{position:absolute;z-index:24502;pointer-events:none;transform:translate(-50%,-50%);width:max-content;max-width:44%;animation:dfc-closing-flip 280ms ease-out both}
+    #dominoStage .dfc-closing-seat-tiles .hand-piece{width:clamp(11px,3.3vmin,26px)!important;height:clamp(20px,6vmin,46px)!important}
+    :is(#dominoBuyinPanel,#dominoMenuPanel,#dominoExitConfirmPanel,#dominoProfilePanel,#dominoChatPanel,#dominoUserMessagesPanel) .panel h2{font-size:clamp(19px,5.5vmin,34px)}
+    :is(#dominoBuyinPanel,#dominoMenuPanel,#dominoExitConfirmPanel,#dominoProfilePanel,#dominoChatPanel,#dominoUserMessagesPanel) .panel :is(p,.tiny,button,input,select,textarea){font-size:clamp(13px,3.2vmin,18px)}
+    @keyframes dfc-closing-flip{from{opacity:0;transform:translate(-50%,-50%) rotateY(90deg)}to{opacity:1;transform:translate(-50%,-50%) rotateY(0)}}
+    @media(prefers-reduced-motion:reduce){#dominoStage .dfc-closing-seat-tiles{animation:none}}
     @media(prefers-reduced-motion:reduce){.dfc-domino-diamond-burst{display:none!important}}
     #dfcClosingBoard .dfc-closing-glow{filter:brightness(1.35) drop-shadow(0 0 9px #ffcf52)!important;outline:2px solid #ffdf75;outline-offset:2px;z-index:2!important}
     #dfcClosingBoard[data-capicua] :is(.domino-end-left,.domino-end-right){box-shadow:0 0 12px 3px #5cecff}
-    #dominoStage[data-dfc-closing-preview] #dominoBoard{visibility:hidden!important}
+    #dominoStage[data-dfc-closing-preview]:has(#dfcClosingBoard) #dominoBoard{visibility:hidden!important}
+    #dominoStage[data-dfc-closing-preview] #dominoHand{visibility:hidden!important}
     #dominoStage[data-dfc-closing-preview] :is(#dfc012c-scene,#dfcPointsResult,#dominoVictory,#mf110WinnerOverlay){visibility:hidden!important}
     #dominoStage[data-dfc-result-managed] :is(#dominoVictory,#mf110WinnerOverlay,#dfc012c-scene .win-title,#dfc012c-scene .dfc012j-winner-name){display:none!important}
     #dominoStage[data-dfc-result-managed][data-dfc-closing-preview] :is(#mf196TranqueOverlay,#dfc011v-layer,#dfc012m-tranque-near){visibility:hidden!important}
     #dominoStage[data-dfc-result-managed]:not([data-dfc-closing-preview]) :is(#mf196TranqueOverlay,#dfc011v-layer,#dfc012m-tranque-near){display:none!important}
   `;
   document.head.append(style);
+  const closingDuration=10000;
   const seen=new Map();
   const requestedScenes=new Map();
+  const requestedTiles=new Map();
   const celebrated=new Set();
   // Un anuncio por mano, independiente de que el tablero o la ficha estén visibles.
   const announcedClosures=new Set();
@@ -522,17 +528,17 @@
   }
   async function loadFrame(state,handId,kind){
     const source=stateFrame(state,handId);
-    if(kind!=='trancazo'&&String(state?.hand?.id)===String(handId))return source;
+    if(source||kind==='trancazo')return source;
     const tableId=table();
     const key=tableId+':'+handId;
     if(!requestedScenes.has(key)){
       const client=window.sb||window.dfcSupabase;
       if(!client)return null;
-      const request=(kind==='trancazo'?client.rpc('dfc_domino_closed_blocked_scene',{p_table_id:Number(tableId),p_hand_id:Number(handId)}):client.rpc('rf_domino_last_win_scene_v012f',{p_table_id:Number(tableId)}))
+      const request=client.rpc('rf_domino_last_win_scene_v012f',{p_table_id:Number(tableId)})
         .then(({data,error})=>{
-          if(error||String(data?.hand_id)!==String(handId)||!data.board?.length)return kind==='trancazo'?source:null;
-          return {tiles:data.board,side:data.move?.side,rows:data.rows,nextSeat:data.next_turn_seat,winnerUserId:data.winner_user_id};
-        }).catch(()=>kind==='trancazo'?source:null);
+          if(error||String(data?.hand_id)!==String(handId)||!data.board?.length)return null;
+          return {tiles:data.board,side:data.move?.side};
+        }).catch(()=>null);
       requestedScenes.set(key,request);
       if(requestedScenes.size>30)requestedScenes.delete(requestedScenes.keys().next().value);
     }
@@ -541,7 +547,8 @@
   function clear(){
     if(!active)return;
     clearTimeout(active.timer);
-    (active.steps||[]).forEach(clearTimeout);
+    active.reveals?.remove();
+    active.resize?.disconnect();
     active.snapshot.remove();
     active.badge?.remove();
     clearBurst();
@@ -594,27 +601,64 @@
     }
     if(row.childElementCount)host.append(row);
   }
-  function orderBlockedRows(rows,nextSeat){
-    if(nextSeat==null||!Array.isArray(rows)||rows.length<2||rows.length>4)return null;
-    if(rows.some(row=>row.seat==null&&row.seat_no==null))return null;
-    const normalized=rows.map(row=>({...row,seat:Number(row.seat??row.seat_no)}));
-    if(normalized.some(row=>!Number.isInteger(row.seat)||!Array.isArray(row.tiles)||row.points==null||!Number.isFinite(Number(row.points)))||new Set(normalized.map(row=>row.seat)).size!==normalized.length)return null;
-    normalized.sort((a,b)=>a.seat-b.seat);
-    const start=normalized.findIndex(row=>row.seat===Number(nextSeat));
-    return start<0?null:normalized.slice(start).concat(normalized.slice(0,start));
+  function closedTiles(tableId,handId){
+    const key=tableId+':'+handId;
+    if(!requestedTiles.has(key)){
+      const client=window.sb||window.dfcSupabase;
+      if(!client?.rpc)return Promise.resolve(null);
+      requestedTiles.set(key,client.rpc('dfc_domino_closed_hand_tiles',{
+        p_table_id:Number(tableId),p_hand_id:Number(handId)
+      }).then(({data,error})=>!error&&Array.isArray(data)?data:null).catch(()=>null));
+      if(requestedTiles.size>30)requestedTiles.delete(requestedTiles.keys().next().value);
+    }
+    return requestedTiles.get(key);
   }
-  function winnerBadge(winner,snapshot,{labelText='GANÓ',tiles=[],points=null,tranque=false,won=true}={}){
+  function revealSeats(entry,rows){
+    entry.reveals?.remove();
+    if(active!==entry||!Array.isArray(rows))return;
+    const layer=document.createElement('div');
+    entry.reveals=layer;
+    stage.append(layer);
+    const bounds=stage.getBoundingClientRect();
+    const seats=[...stage.querySelectorAll('#dominoSeats .domino-seat[data-seat-user]')];
+    for(const row of rows){
+      if(!Array.isArray(row.tiles)||!row.tiles.length)continue;
+      const seat=seats.find(node=>row.user_id!=null
+        ?node.dataset.seatUser===String(row.user_id)
+        :node.dataset.realSeat===String(row.seat??row.seat_no));
+      if(!seat)continue;
+      const profile=seat.getBoundingClientRect();
+      if(!profile.width||!profile.height)continue;
+      const reveal=document.createElement('div');
+      reveal.className='dfc-closing-seat-tiles';
+      reveal.setAttribute('role','group');
+      reveal.setAttribute('aria-label','Fichas de '+(row.full_name||row.name||seat.querySelector('.domino-seat-name')?.textContent||'Jugador'));
+      displayTiles(row.tiles,reveal);
+      layer.append(reveal);
+      const size=reveal.getBoundingClientRect();
+      let x=profile.left-bounds.left+profile.width/2;
+      let y=profile.top-bounds.top+profile.height/2;
+      if(Math.abs(x/bounds.width-.5)>Math.abs(y/bounds.height-.5)){
+        x=x<bounds.width/2?profile.right-bounds.left+size.width/2+5:profile.left-bounds.left-size.width/2-5;
+      }else{
+        y=profile.top+profile.height/2<bounds.top+bounds.height/2
+          ?profile.bottom-bounds.top+size.height/2+5
+          :profile.top-bounds.top-size.height/2-5;
+      }
+      reveal.style.left=Math.max(size.width/2,Math.min(bounds.width-size.width/2,x))+'px';
+      reveal.style.top=Math.max(size.height/2,Math.min(bounds.height-size.height/2,y))+'px';
+    }
+  }
+  function winnerBadge(winner,snapshot,tiles){
     const badge=document.createElement('div');badge.className='dfc-closing-winner';badge.setAttribute('role','status');
     const name=String(winner?.name||winner?.full_name||'Jugador ganador');
     const avatar=document.createElement('span');avatar.className='dfc-closing-winner-avatar';avatar.setAttribute('aria-hidden','true');
     if(typeof dominoAvatarHTML==='function')avatar.innerHTML=dominoAvatarHTML({avatar_url:winner?.avatar||winner?.avatar_url},name,!!winner?.mine);
     else avatar.textContent=name.slice(0,1).toUpperCase();
     const copy=document.createElement('span');copy.className='dfc-closing-winner-copy';
-    if(tranque)badge.setAttribute('data-tranque','');if(won)badge.setAttribute('data-winner','');
-    const label=document.createElement('b');label.textContent=labelText;
+    const label=document.createElement('b');label.textContent='GANÓ';
     const title=document.createElement('strong');title.textContent=name;title.title=name;
     copy.append(label,title);
-    if(points!=null){const score=document.createElement('strong');score.textContent=String(points)+' puntos · '+tiles.length+' fichas';copy.append(score);}
     badge.append(avatar,copy);displayTiles(tiles,badge);stage.append(badge);
     const bounds=stage.getBoundingClientRect(),r=badge.getBoundingClientRect(),w=r.width,h=r.height,pad=6;
     const obstacles=[...stage.querySelectorAll('#dominoSeats .domino-seat,#dominoHand,button'),...snapshot.querySelectorAll('.board-piece,.hand-piece,.domino-piece,.domino-tile,.domino-end-left,.domino-end-right')].filter(el=>!badge.contains(el)&&getComputedStyle(el).visibility!=='hidden'&&getComputedStyle(el).display!=='none').map(el=>el.getBoundingClientRect()).filter(rect=>rect.width&&rect.height);
@@ -631,47 +675,43 @@
     badge.style.left=(best?.x??Math.max(pad,(bounds.width-w)/2))+'px';badge.style.top=(best?.y??pad)+'px';
     return badge;
   }
-  function show(handId,tile,kind,source=stateFrame(typeof dominoState==='undefined'?null:dominoState,handId),winner=null,blocked=null){
+  function show(handId,tile,kind,source=stateFrame(typeof dominoState==='undefined'?null:dominoState,handId),winner,rows){
     reset();
     const tableId=table(), key=tableId+':'+handId;
     if(!tableId||!handId||document.hidden)return 0;
     if(seen.has(key))return delay(handId);
-    if(!kind||!source?.tiles?.length)return 0;
+    if(!['domino','capicua','trancazo'].includes(kind))return 0;
     clear();
-    const rows=kind==='trancazo'?orderBlockedRows(blocked?.rows,blocked?.nextSeat):null;
-    const duration=rows?1000+rows.length*2000+5000:kind==='trancazo'?6000:5000;
-    const snapshot=snapshotOf(source,tile,kind);
+    const snapshot=source?.tiles?.length?snapshotOf(source,tile,kind):document.createElement('div');
     stage.append(snapshot);
     stage.setAttribute('data-dfc-closing-preview','');
     const win=kind==='domino'||kind==='capicua';
-    const badge=win?winnerBadge(winner,snapshot,{tiles:tile?[tile]:[]}):null;
-    if(win)burst(handId,snapshot.querySelector('.dfc-closing-glow'),true);
-    const entry={snapshot,badge,steps:[],ends:performance.now()+duration};
+    const identity=winner??(typeof dominoState==='undefined'?null:dominoState?.seats?.find(seat=>String(seat.user_id)===String(dominoState?.last_result?.winner_user_id)));
+    const badge=win?winnerBadge(identity,snapshot,tile?[tile]:[]):null;
+    if(win)burst(handId,snapshot.querySelector('.dfc-closing-glow')||badge,true);
+    const entry={snapshot,badge,ends:performance.now()+closingDuration};
     active=entry;
-    if(rows){
-      const next=(wait,fn)=>entry.steps.push(setTimeout(()=>{if(active===entry&&table()===tableId&&!document.hidden)fn();},wait));
-      const reveal=(person,won)=>{
-        entry.badge?.remove();
-        entry.badge=winnerBadge(person,snapshot,{labelText:won?'GANÓ':'TRANCAZO',tiles:person.tiles||[],points:person.points,tranque:true,won});
-        if(won)burst(handId,entry.badge,true);
-      };
-      rows.forEach((person,i)=>next(1000+i*2000,()=>reveal(person,false)));
-      next(1000+rows.length*2000,()=>{
-        const seat=winner?.seat??winner?.seat_no;
-        const winnerRow=rows.find(row=>(seat!=null&&Number(row.seat)===Number(seat))||(winner?.user_id!=null&&String(row.user_id)===String(winner.user_id)));
-        if(winnerRow)reveal({...winnerRow,...winner,tiles:winnerRow.tiles,points:winnerRow.points},true);
-        else entry.badge?.remove();
-      });
+    let tiles=rows;
+    const render=()=>revealSeats(entry,tiles);
+    render();
+    if(typeof ResizeObserver==='function'){
+      entry.resize=new ResizeObserver(render);
+      entry.resize.observe(stage);
     }
+    if(!tiles)void closedTiles(tableId,handId).then(data=>{
+      if(active!==entry||table()!==tableId)return;
+      tiles=data;
+      render();
+    });
     seen.set(key,entry);
     if(seen.size>100)seen.delete(seen.keys().next().value);
     entry.timer=setTimeout(()=>{
       if(active!==entry)return;
       clear();
       if(table()===tableId)document.dispatchEvent(new Event('dfc:closing-preview-end'));
-    },duration);
+    },closingDuration);
     announceClosure(handId,kind);
-    return duration;
+    return closingDuration;
   }
   const previous=window.renderDominoState;
   if(typeof previous==='function')window.renderDominoState=function(state){
@@ -685,26 +725,17 @@
       window.dfcZ32UniversalGiftAnnouncement?.beginHand(table(),closure);
       const kind=/CAPIC[UÚ]A/i.test(reason)?'capicua':/TRANQUE/i.test(reason)?'trancazo':reason==='ULTIMA_FICHA'?'domino':'';
       const points=panel.hasAttribute('data-dfc-points-mode')||window.dfc012rIsPointTable?.(Number(table()))===true;
-      if(kind&&hand?.status!=='playing'&&!points){
+      if(kind&&hand?.status!=='playing'&&(!points||window.dominoSpectatorMode)){
         const tableId=table();
         stage.setAttribute('data-dfc-result-managed','');
         announceClosure(closure.id,kind);
         void loadFrame(state,closure.id,kind).then(async source=>{
           if(table()!==tableId||String(closure.id)!==closedHand||dominoState?.hand?.status==='playing')return;
-          const move=source?.side==='left'?source.tiles[0]:source?.tiles.at(-1);
+          const move=source?.side==='left'?source.tiles[0]:source?.tiles?.at(-1);
           const winner=state.seats?.find(seat=>String(seat.user_id)===String(closure.winner_user_id));
           const identity={...winner,name:winner?.full_name||winner?.name||closure.winner_name,mine:String(state.me)===String(closure.winner_user_id)};
-          let rows=source?.rows??null;
-          if(kind==='trancazo'&&source&&!rows){
-            const client=window.sb||window.dfcSupabase;
-            if(client)try{const response=await client.rpc('dfc_domino_closed_hand_tiles',{p_table_id:Number(tableId),p_hand_id:Number(closure.id)});if(!response.error&&Array.isArray(response.data))rows=response.data;}catch{}
-            if(table()!==tableId||String(closure.id)!==closedHand||dominoState?.hand?.status==='playing')return;
-            if(rows)rows=rows.map(row=>{const seat=state.seats?.find(entry=>String(entry.user_id)===String(row.user_id));return {...seat,...row,seat:row.seat??row.seat_no??seat?.seat_no,name:row.name||row.full_name||seat?.full_name||seat?.name};});
-          }
-          const nextSeat=source?.nextSeat??closure.next_turn_seat??closure.turn_seat;
-          const wait=source?show(closure.id,move,kind,source,identity,{rows,nextSeat}):0;
-          announceClosure(closure.id,kind);
-          window.dfcShowStandardHandResult?.(state,kind,wait,move,rows);
+          const wait=show(closure.id,move,kind,source,identity);
+          window.dfcShowStandardHandResult?.(state,kind,wait,move,closedTiles(tableId,closure.id));
         });
       }
     }
@@ -724,7 +755,7 @@
     if(!handId)return;
     const key=table()+':'+handId;
     const entry=seen.get(key);
-    if(entry?.snapshot===active?.snapshot)clear();
+    if(entry&&entry===active)clear();
     seen.set(key,{ends:0});
     if(seen.size>100)seen.delete(seen.keys().next().value);
   }
@@ -1693,7 +1724,7 @@
  function boot(){
    if(document.querySelector('script[data-dfc-z37-ui]'))return;
    const s=document.createElement('script');
-   s.src='./z37-ui.js?v=37.17';s.defer=true;s.dataset.dfcZ37Ui='true';
+   s.src='./z37-ui.js?v=39.1';s.defer=true;s.dataset.dfcZ37Ui='true';
    s.onerror=()=>console.warn('[DFC Z37] modulo visual no disponible');
    document.head.append(s);
    if(!document.querySelector('script[data-dfc-z37-admin]')){
@@ -2541,15 +2572,15 @@
  #dominoTablePanel #dfc012z8-end-dialog button{min-height:28px;font-size:clamp(9px,2vmin,13px);padding:4px 7px}
  #dominoSeats .dfc-seat-points{display:inline-grid;place-items:center;vertical-align:middle;margin-inline-start:.35em;min-width:2.9em;aspect-ratio:1;border-radius:50%;box-sizing:border-box;padding:.2em;color:#fff;border:1px solid #bc9ee7;background:linear-gradient(180deg,#7358a2,#50377f 45%,#2d224e 51%,#392d62);box-shadow:inset 0 1px 4px #fff5,0 2px 6px #160d2b99;font:800 clamp(9px,1.7vmin,14px)/1 system-ui;font-variant-numeric:tabular-nums}
  #dominoSeats .domino-seat.empty .dfc-seat-points{display:none}
- #dfcPointsReplay,#dfcPointsTopup{position:absolute;inset:50% auto auto 50%;transform:translate(-50%,-50%);z-index:182;width:min(94%,780px);max-height:95%;overflow:auto;box-sizing:border-box;display:grid;gap:clamp(3px,1.5vmin,12px);padding:clamp(6px,2vmin,18px);text-align:center;background:radial-gradient(ellipse at 50% 0,#103d72,#06152d 65%);color:#edf8ff;border:2px solid #1bd5ff;border-radius:clamp(10px,3vmin,22px);box-shadow:0 0 22px #0bb7ee66,0 10px 30px #000a;font:700 clamp(10px,2.6vmin,17px)/1.2 system-ui}
+ #dfcPointsReplay,#dfcPointsTopup{position:absolute;inset:50% auto auto 50%;transform:translate(-50%,-50%);z-index:182;width:min(94%,780px);max-height:95%;overflow:auto;box-sizing:border-box;display:grid;gap:clamp(3px,1.5vmin,12px);padding:clamp(6px,2vmin,18px);text-align:center;background:radial-gradient(ellipse at 50% 0,#103d72,#06152d 65%);color:#edf8ff;border:2px solid #1bd5ff;border-radius:clamp(10px,3vmin,22px);box-shadow:0 0 22px #0bb7ee66,0 10px 30px #000a;font:700 clamp(11px,2.81vmin,19px)/1.2 system-ui}
  #dfcPointsTopup{width:min(68%,650px);gap:clamp(4px,1.6vmin,12px);box-shadow:0 0 0 100vmax #020a1980,0 0 20px #17d3ff80,inset 0 0 24px #16518e45}
- #dfcPointsReplay h2,#dfcPointsTopup h2{margin:0;color:#ffdc7a;font-size:clamp(18px,6vmin,39px);line-height:1.05}
- #dfcPointsTopup h2{padding-block:3px;font-size:clamp(17px,5.6vmin,35px);text-shadow:0 2px 8px #96611c86}
+ #dfcPointsReplay h2,#dfcPointsTopup h2{margin:0;color:#ffdc7a;font-size:clamp(19px,6.48vmin,41px);line-height:1.05}
+ #dfcPointsTopup h2{padding-block:3px;font-size:clamp(18px,6.05vmin,37px);text-shadow:0 2px 8px #96611c86}
  #dfcPointsTopup .dfc-topup-balances{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin:0;padding-block:5px;border-block:1px solid #1ca3cf8c}
  #dfcPointsTopup .dfc-topup-balances div+div{border-inline-start:1px solid #1ca3cf}
- #dfcPointsTopup .dfc-topup-balances dd,#dfcPointsTopup .dfc-topup-projection dd{margin:2px 0 0;color:#ffdd78;font-size:clamp(15px,4.4vmin,29px);font-variant-numeric:tabular-nums}
+ #dfcPointsTopup .dfc-topup-balances dd,#dfcPointsTopup .dfc-topup-projection dd{margin:2px 0 0;color:#ffdd78;font-size:clamp(16px,4.75vmin,31px);font-variant-numeric:tabular-nums}
  #dfcPointsTopup .dfc-funding-strip{width:min(90%,440px);margin-inline:auto;border-color:#55e4ff;box-shadow:0 0 10px #17d3ff62}
- #dfcPointsTopup .dfc-funding-strip button,#dfcPointsTopup .dfc-funding-strip output{font-size:clamp(14px,4.6vmin,28px)}
+ #dfcPointsTopup .dfc-funding-strip button,#dfcPointsTopup .dfc-funding-strip output{font-size:clamp(15px,4.97vmin,30px)}
  #dfcPointsTopup .dfc-topup-projection{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:3px 12px;margin:0;padding-block:3px;border-block:1px solid #1ca3cf8c}
  #dfcPointsTopup .dfc-topup-projection dd{margin:0}
  #dfcPointsTopup [role=status]:empty{display:none}
@@ -2583,22 +2614,22 @@
  :is(#dfcPointsResult,#dfcStandardResult) {position:absolute;inset:12% auto auto 50%;transform:translateX(-50%);width:min(84%,570px);max-height:76%;box-sizing:border-box;overflow:auto;z-index:180;padding:10px;text-align:center;box-shadow:0 8px 25px #0009}
  :is(#dfcPointsResult,#dfcStandardResult) .dfc-points-prize{display:block;position:relative;container-type:inline-size;width:min(100%,260px);aspect-ratio:3/2;margin:10px auto 4px;padding:0;border:0;border-radius:14px;background:var(--dfc-official-fc-card) center/contain no-repeat;filter:drop-shadow(0 5px 16px #1187f9a8);cursor:pointer}
  :is(#dfcPointsResult,#dfcStandardResult) .dfc-points-prize:disabled{opacity:1;cursor:default}
- :is(#dfcPointsResult,#dfcStandardResult) .dfc-points-prize-amount{position:absolute;box-sizing:border-box;left:25%;right:13%;top:48%;height:31%;display:grid;place-items:center;border:2px solid #00e6ff;border-radius:13px;background:radial-gradient(ellipse at 50% 20%,#006acb 0%,#001956 70%);box-shadow:0 0 20px #00d2fa;color:#ffd65d;white-space:nowrap;font-weight:1000;font-size:clamp(12px,10cqi,26px);text-shadow:1px 3px 2px #714300,0 0 10px #f6b843}
+ :is(#dfcPointsResult,#dfcStandardResult) .dfc-points-prize-amount{position:absolute;box-sizing:border-box;left:25%;right:13%;top:48%;height:31%;display:grid;place-items:center;border:2px solid #00e6ff;border-radius:13px;background:radial-gradient(ellipse at 50% 20%,#006acb 0%,#001956 70%);box-shadow:0 0 20px #00d2fa;color:#ffd65d;white-space:nowrap;font-weight:1000;font-size:clamp(13px,10.8cqi,28px);text-shadow:1px 3px 2px #714300,0 0 10px #f6b843}
  :is(#dfcPointsResult,#dfcStandardResult) .dfc-points-prize-status{display:block;color:#c3f0ff;text-align:center}
  :is(#dfcPointsResult,#dfcStandardResult) p{margin:4px 0}
  :is(#dfcPointsResult,#dfcStandardResult) h2{font-size:1.4em;margin:4px 0 7px}
  :is(#dfcPointsResult,#dfcStandardResult) .dfc-points-tiles {display:flex;flex-wrap:wrap;justify-content:center;gap:4px}
  #dominoTablePanel.active[data-dfc-points-mode] #dominoStage :is(#mf196TranqueOverlay,#dfc012m-tranque-near,#dfc011v-layer,#dfc012j-tranque-coins,#dfc011-last,#mf110WinnerOverlay,#dominoVictory){display:none!important;visibility:hidden!important}
- :is(#dfcPointsResult,#dfcStandardResult)[data-hand-result]{inset:50% auto auto 50%;transform:translate(-50%,-50%);width:min(74%,980px);max-height:87%;padding:clamp(9px,2.3vmin,23px) clamp(12px,3.1vmin,30px);border:2px solid #16bfff;border-radius:clamp(13px,2.6vmin,22px);background:linear-gradient(155deg,#092c46,#031624 72%);box-shadow:0 0 19px #079fe867,inset 0 0 20px #0476b734,0 12px 42px #01121dbb;font-size:clamp(10px,2.35vmin,19px);z-index:181}
- :is(#dfcPointsResult,#dfcStandardResult)[data-hand-result] h2{font-size:clamp(18px,5.7vmin,46px);line-height:1.05;text-align:left;margin:0 0 clamp(6px,1.6vmin,13px);padding-inline-start:.45em;border-inline-start:.2em solid #00c9f2}
+ :is(#dfcPointsResult,#dfcStandardResult)[data-hand-result]{inset:50% auto auto 50%;transform:translate(-50%,-50%);width:min(74%,980px);max-height:87%;padding:clamp(9px,2.3vmin,23px) clamp(12px,3.1vmin,30px);border:2px solid #16bfff;border-radius:clamp(13px,2.6vmin,22px);background:linear-gradient(155deg,#092c46,#031624 72%);box-shadow:0 0 19px #079fe867,inset 0 0 20px #0476b734,0 12px 42px #01121dbb;font-size:clamp(11px,2.54vmin,21px);z-index:181}
+ :is(#dfcPointsResult,#dfcStandardResult)[data-hand-result] h2{font-size:clamp(19px,6.16vmin,48px);line-height:1.05;text-align:left;margin:0 0 clamp(6px,1.6vmin,13px);padding-inline-start:.45em;border-inline-start:.2em solid #00c9f2}
  :is(#dfcPointsResult,#dfcStandardResult) .dfc-hand-result-summary{display:grid;grid-template-columns:1.24fr 1.05fr .75fr;align-items:center;padding:clamp(4px,1.6vmin,14px) 0;min-width:0;border-top:1px solid #4b9ac746}
  :is(#dfcPointsResult,#dfcStandardResult) .dfc-hand-result-summary>div{min-width:0;padding:0 clamp(4px,1.5vmin,14px)}
  :is(#dfcPointsResult,#dfcStandardResult) .dfc-hand-result-summary>div:first-child{text-align:left;padding-inline-start:0}
  :is(#dfcPointsResult,#dfcStandardResult) .dfc-hand-result-summary>div+div{border-inline-start:1px solid #4b9ac77a}
- :is(#dfcPointsResult,#dfcStandardResult) .dfc-hand-result-summary small{display:block;color:#b8d3e6;font-size:clamp(9px,2.4vmin,20px)}
- :is(#dfcPointsResult,#dfcStandardResult) .dfc-hand-result-summary strong{display:block;margin-top:2px;font-size:clamp(13px,4.3vmin,40px);line-height:1.15;overflow-wrap:anywhere}
- :is(#dfcPointsResult,#dfcStandardResult) .dfc-hand-result-summary .dfc-hand-result-gain strong{color:#ffd36c;white-space:nowrap;font-size:clamp(13px,5.1vmin,47px);text-shadow:0 2px 8px #8b451252}
- :is(#dfcPointsResult,#dfcStandardResult) .dfc-hand-result-summary .dfc-hand-result-score strong{font-size:clamp(13px,3.6vmin,33px);font-variant-numeric:tabular-nums}
+ :is(#dfcPointsResult,#dfcStandardResult) .dfc-hand-result-summary small{display:block;color:#b8d3e6;font-size:clamp(10px,2.59vmin,22px)}
+ :is(#dfcPointsResult,#dfcStandardResult) .dfc-hand-result-summary strong{display:block;margin-top:2px;font-size:clamp(14px,4.64vmin,42px);line-height:1.15;overflow-wrap:anywhere}
+ :is(#dfcPointsResult,#dfcStandardResult) .dfc-hand-result-summary .dfc-hand-result-gain strong{color:#ffd36c;white-space:nowrap;font-size:clamp(14px,5.51vmin,49px);text-shadow:0 2px 8px #8b451252}
+ :is(#dfcPointsResult,#dfcStandardResult) .dfc-hand-result-summary .dfc-hand-result-score strong{font-size:clamp(14px,3.89vmin,35px);font-variant-numeric:tabular-nums}
  :is(#dfcPointsResult,#dfcStandardResult) .dfc-hand-result-badge{display:inline-block;color:#ffe086;border:1px solid #eab854;border-radius:12px;padding:.1em .45em;font-size:.78em;vertical-align:middle;white-space:nowrap}
  :is(#dfcPointsResult,#dfcStandardResult) .dfc-hand-result-tally{font-variant-numeric:tabular-nums;color:#bad3e6}
  :is(#dfcPointsResult,#dfcStandardResult) .dfc-hand-result-details .dfc-hand-result-player-score{color:#fff;font-variant-numeric:tabular-nums}
@@ -2616,11 +2647,11 @@
  #dominoTablePanel :is(#dfcPointsResult,#dfcStandardResult) .dfc-hand-result-tile.hand-piece{width:clamp(20px,5.8vmin,46px)!important;height:clamp(35px,10.3vmin,82px)!important;border-radius:6px!important;background:#f8f5ec!important;border:1px solid #aec3d9!important;box-shadow:0 4px 8px #0009!important;opacity:1!important;filter:none!important;pointer-events:none}
  :is(#dfcPointsResult,#dfcStandardResult) .dfc-hand-result-tile.hand-piece .domino-pip{width:clamp(2px,.78vmin,6px)!important;height:clamp(2px,.78vmin,6px)!important}
  :is(#dfcPointsResult,#dfcStandardResult)[data-match-victory]{inset:50% auto auto 50%;transform:translate(-50%,-50%);width:min(92%,980px);max-height:90%;padding:clamp(10px,3vmin,28px);border:2px solid #16bfff;border-radius:20px;background:radial-gradient(ellipse at 90% 12%,#11417d,#06152d 68%);}
- :is(#dfcPointsResult,#dfcStandardResult)[data-match-victory] h2{color:#ffda78;font-size:clamp(21px,6vmin,52px);margin:0;line-height:1.05}
- :is(#dfcPointsResult,#dfcStandardResult) .dfc-victory-winner{font-size:clamp(16px,4.2vmin,34px);color:#eef7ff;overflow-wrap:anywhere}
- :is(#dfcPointsResult,#dfcStandardResult) .dfc-victory-trophy{display:block;margin:0 auto 4px;font-size:clamp(26px,8vmin,62px);line-height:1.1;animation:dfc-victory-bounce .7s ease-out both}
+ :is(#dfcPointsResult,#dfcStandardResult)[data-match-victory] h2{color:#ffda78;font-size:clamp(22px,6.48vmin,54px);margin:0;line-height:1.05}
+ :is(#dfcPointsResult,#dfcStandardResult) .dfc-victory-winner{font-size:clamp(17px,4.54vmin,36px);color:#eef7ff;overflow-wrap:anywhere}
+ :is(#dfcPointsResult,#dfcStandardResult) .dfc-victory-trophy{display:block;margin:0 auto 4px;font-size:clamp(27px,8.64vmin,64px);line-height:1.1;animation:dfc-victory-bounce .7s ease-out both}
  :is(#dfcPointsResult,#dfcStandardResult) .dfc-victory-grid,:is(#dfcPointsResult,#dfcStandardResult) .dfc-victory-standings,:is(#dfcPointsResult,#dfcStandardResult) .dfc-victory-continue{position:relative;z-index:1}
- :is(#dfcPointsResult,#dfcStandardResult) .dfc-victory-standings{margin:8px 0;font-size:clamp(12px,3vmin,20px)}
+ :is(#dfcPointsResult,#dfcStandardResult) .dfc-victory-standings{margin:8px 0;font-size:clamp(13px,3.24vmin,22px)}
  :is(#dfcPointsResult,#dfcStandardResult) .dfc-victory-standings h3{margin:2px 0 6px}
  :is(#dfcPointsResult,#dfcStandardResult) .dfc-victory-standings ol{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,215px),1fr));gap:6px;list-style:none;margin:0;padding:0;text-align:left}
  :is(#dfcPointsResult,#dfcStandardResult) .dfc-victory-standings li{display:flex;align-items:center;gap:7px;padding:5px 8px;border:1px solid #2876a0;border-radius:10px;background:#0b2544;color:#fff}
@@ -2632,7 +2663,7 @@
  :is(#dfcPointsResult,#dfcStandardResult) .dfc-victory-place{white-space:nowrap;color:#ffdf81;font-weight:800}
  :is(#dfcPointsResult,#dfcStandardResult) .dfc-victory-player{flex:1;min-width:0;overflow-wrap:anywhere}
  :is(#dfcPointsResult,#dfcStandardResult) .dfc-victory-player small{display:block;color:#cae9fd}
- :is(#dfcPointsResult,#dfcStandardResult) .dfc-victory-continue{display:block;margin:8px auto 0;min-height:36px;padding:5px 26px;font-size:clamp(13px,3.4vmin,21px)}
+ :is(#dfcPointsResult,#dfcStandardResult) .dfc-victory-continue{display:block;margin:8px auto 0;min-height:36px;padding:5px 26px;font-size:clamp(14px,3.67vmin,23px)}
  .dfc-victory-confetti,.dfc-victory-confetti span,.dfc-victory-flying-coin{pointer-events:none}
  .dfc-victory-confetti{position:absolute;inset:0;overflow:hidden}
  .dfc-victory-confetti span{position:absolute;top:6%;width:6px;height:9px;border-radius:1px}
@@ -3017,7 +3048,7 @@
  controls.append(infoButton);
  const infoPanel=document.createElement('section');
  infoPanel.hidden=true;infoPanel.setAttribute('role','dialog');infoPanel.setAttribute('aria-label','Información de partidas');
- infoPanel.style.cssText='position:absolute;inset:8% 12%;z-index:2147483000;background:rgba(13,25,44,.96);color:white;border:1px solid #dabf70;border-radius:12px;padding:12px;overflow:auto;font:14px system-ui;box-shadow:0 6px 30px #0008';
+ infoPanel.style.cssText='position:absolute;inset:8% 12%;z-index:2147483000;background:rgba(13,25,44,.96);color:white;border:1px solid #dabf70;border-radius:12px;padding:12px;overflow:auto;font:15px system-ui;box-shadow:0 6px 30px #0008';
  stage.append(infoPanel);
  function stopBonusSpeech(){
    clearTimeout(speechTimer);speechTimer=0;
@@ -3432,7 +3463,7 @@
      else text('small','Sin fichas',seat);
    }
  }
- async function showStandardHandResult(state,kind,wait,closingTile,preloadedRows=null){
+ async function showStandardHandResult(state,kind,wait,closingTile,remainingTiles){
    const hand=state.last_result;
    const tableId=current();
    const resultKey=tableId+':'+hand.id;
@@ -3445,7 +3476,7 @@
    const share=Number(hand.player_count)===4?Math.round(amount*500)/1000:amount;
    recordInfo(tableId,null,hand,state.seats||[],title,{...winner,name},kind!=='trancazo'&&Number.isFinite(share)?{fc:share}:{});
    const client=window.sb||window.dfcSupabase;
-   let remaining=preloadedRows||[],verifiedAmount=null,ready=false,closed=false;
+   let remaining=[],verifiedAmount=null,ready=false,closed=false;
    const stillCurrent=()=>current()===tableId&&standardResult.dataset.handKey===resultKey&&
      !panel.hasAttribute('data-dfc-points-mode');
    const updateDetails=()=>{
@@ -3456,10 +3487,9 @@
      }
    };
    if(client){
-     if(!preloadedRows)void client.rpc('dfc_domino_closed_hand_tiles',{p_table_id:tableId,p_hand_id:Number(hand.id)})
-       .then(({data,error})=>{
-         if(!error&&Array.isArray(data)){remaining=data;updateDetails();}
-       }).catch(()=>{});
+     void Promise.resolve(remainingTiles).then(rows=>{
+       if(Array.isArray(rows)){remaining=rows;updateDetails();}
+     });
      if(kind==='trancazo'&&!window.dominoSpectatorMode){
        void client.rpc('rf_domino_tranque_user_award_v16',{p_hand_id:Number(hand.id)})
          .then(({data,error})=>{
@@ -3870,10 +3900,9 @@
          const kind=handKind(hand);
          const source=await preview?.loadFrame(state,hand.id,kind);
          if(token!==epoch||current()!==id)return;
-         const winner=kind==='trancazo'&&source?.rows?.length?source.rows.find(row=>String(row.user_id)===String(source.winnerUserId)):data.players.find(player=>player.seat===hand.seat);
-         const rows=source?.rows??(hand.remaining||[]).map(row=>({...data.players.find(player=>player.seat===row.seat),...row}));
-         const nextSeat=source?.nextSeat??hand.next_turn_seat??hand.turn_seat;
-         if(source&&winner)preview.show(hand.id,hand.deciding_tile,kind,source,winner,{rows,nextSeat});
+         const winner=data.players.find(player=>player.seat===hand.seat);
+         const rows=hand.remaining?.map(row=>({...data.players.find(player=>player.seat===row.seat),...row}));
+         preview?.show(hand.id,hand.deciding_tile,kind,source,winner,rows);
        }
        if(preview?.delay(hand?.id)>0){drawReplay();drawTopup();return;}
        window.dfcClosingPreview?.finish(hand?.id);
@@ -3913,10 +3942,9 @@
            const kind=handKind(hand);
            const source=await preview.loadFrame(state,hand.id,kind);
            if(token!==epoch||current()!==id)return;
-           const winner=kind==='trancazo'&&source?.rows?.length?source.rows.find(row=>String(row.user_id)===String(source.winnerUserId)):data.players.find(player=>player.seat===hand.seat);
-           const rows=source?.rows??(hand.remaining||[]).map(row=>({...data.players.find(player=>player.seat===row.seat),...row}));
-           const nextSeat=source?.nextSeat??hand.next_turn_seat??hand.turn_seat;
-           if(source)preview.show(hand.id,hand.deciding_tile,kind,source,winner,{rows,nextSeat});
+           const winner=data.players.find(player=>player.seat===hand.seat);
+           const rows=hand.remaining?.map(row=>({...data.players.find(player=>player.seat===row.seat),...row}));
+           preview.show(hand.id,hand.deciding_tile,kind,source,winner,rows);
          }
        }
      }

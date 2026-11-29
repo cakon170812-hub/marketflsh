@@ -54,7 +54,8 @@
  #dominoTablePanel[data-dfc-points-viewer] :is(#mf110SpectatorSit,#dominoSpectatorPrev,#dominoSpectatorNext){display:none!important}
  #dfcPointsSpectatorJoin:not([hidden]){position:absolute;right:max(3%,env(safe-area-inset-right));bottom:6%;z-index:190;max-width:44%;color:#fff}
  #dfcPointsWaitingStatus:not([hidden]){position:absolute;inset:auto 0 16%;z-index:190;margin:auto;width:max-content;max-width:80%;padding:6px 12px;border-radius:9px;background:#102841;color:#fff;font:700 13px system-ui;text-align:center;pointer-events:none}
- #dfcPointsSpectatorJoin button{background:#15345a;color:#fff;border:1px solid #d2bc79;border-radius:9px;padding:8px 12px}
+ #dfcPointsSpectatorJoin{font-size:clamp(13px,3.4vmin,18px)}
+ #dfcPointsSpectatorJoin button{font-size:inherit;background:#15345a;color:#fff;border:1px solid #d2bc79;border-radius:9px;padding:8px 12px}
  .dfc-z37-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:9px;margin-top:12px}
  .dfc-z37-tile{padding:16px;border:1px solid #e7b97769;border-radius:12px;background:#1c132bd1;color:white;text-align:left;min-height:80px}
  .dfc-z37-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;padding:12px;border:1px solid #607b9d;border-radius:15px}
@@ -357,12 +358,7 @@
      }
      if(['DF001','DF002','DF005'].includes(error?.code))forgetSeatRequest(requestKey);
      if(error?.code==='DF002'&&viewedTable){
-       await window.dominoExitSpectator?.();
-       await open('points');
-       const notice=document.createElement('p');
-       notice.setAttribute('role','status');
-       notice.textContent='Esta mesa ya no admite asientos. Elige la mesa vigente en Por puntos.';
-       $('#dfc-z37-content')?.prepend(notice);
+       status.textContent='La disponibilidad cambió. Puedes seguir viendo la mesa y volver a intentar cuando se habilite un puesto.';
      }
      if(error?.code==='DF001'&&screen&&state.screen===screen){
        await refresh('points',screen);
@@ -469,7 +465,7 @@
    if(!window.dominoSpectatorMode||pointsViewerId!==tableId)pointsViewerId=0;
    const watching=Boolean(pointsViewerId);
    panel.toggleAttribute('data-dfc-points-viewer',watching);
-   if(!watching||!(data?.can_join||data?.waiting_for_next)){
+   if(!watching||!data?.config_id){
      if(host)host.hidden=true;
      return;
    }
@@ -484,8 +480,11 @@
    const status=button.nextElementSibling;
    if(!joiningTrial){
      button.disabled=!data.can_join;
-     if(data.waiting_for_next)status.textContent='Podrás sentarte al terminar esta partida.';
-     else if(status.textContent==='Podrás sentarte al terminar esta partida.')status.textContent='';
+     const full=Number(data.capacity)>0&&data.players?.length>=Number(data.capacity);
+     const message=data.can_join?'':full?'Mesa llena. Espera a que se libere un puesto.':
+       data.state==='playing'||data.state==='settled'?'Podrás volver a intentar cuando se habilite un puesto.':'';
+     if(message||status.dataset.availability===status.textContent)status.textContent=message;
+     status.dataset.availability=message;
      button.onclick=data.can_join ? ()=>joinPoints(button,{
      id:data.config_id,name:data.table_name,terms:data.entry_terms
      },tableId) : null;
