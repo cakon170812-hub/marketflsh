@@ -293,6 +293,10 @@
      catch(reason){dialog.remove();reject(reason);}
    });
  }
+ function isWatchingTable(tableId){
+   return window.dominoSpectatorMode&&typeof dominoCurrentTableId!=='undefined'&&
+     Number(dominoCurrentTableId)===Number(tableId);
+ }
  async function joinPoints(button,config,viewedTable){
    if(joiningTrial)return;
    const screen=state.screen;
@@ -303,7 +307,11 @@
    button.disabled=true;
    status.textContent='Consultando el saldo mínimo…';
    let requestKey;
+   const checkWatchedTable=()=>{
+     if(viewedTable&&!isWatchingTable(viewedTable))throw new Error('Cambiaste de mesa. Toca Sentarme en la mesa que quieres jugar.');
+   };
    try{
+     checkWatchedTable();
      const client=db();
      if(!client)throw new Error('Espera a que cargue tu sesión y vuelve a intentar.');
      const {data:{session},error:sessionError}=await client.auth.getSession();
@@ -314,8 +322,10 @@
      if(quoteError)throw quoteError;
      if(!quote)throw new Error('La mesa ya no está disponible.');
      if(state.screen!==screen)return;
+     checkWatchedTable();
      status.textContent='';
      const data=await promptPointsFunding(config,quote,async passBalance=>{
+       checkWatchedTable();
        const args={p_request:seatRequest(requestKey),p_terms:terms,
          p_table:viewedTable||null,p_pass_balance:passBalance};
        const {data:seat,error}=config.admission
@@ -331,6 +341,7 @@
        return seat;
      });
      if(!data)return;
+     if(viewedTable&&!isWatchingTable(viewedTable))return;
      if(data.state==='pending'){
        forgetSeatRequest(requestKey);
        status.textContent=seatMessage(data.timing);
@@ -338,7 +349,7 @@
      }
      if(state.screen!==screen)return;
      await window.openDominoLobby();
-     if(state.screen!==screen)return;
+     if(state.screen!==screen||(viewedTable&&!isWatchingTable(viewedTable)))return;
      const resume=$('#dominoResumeTableBtn');
      if(typeof resume?.onclick!=='function')throw new Error('Vuelve a tocar Abrir partida para recuperar tu asiento.');
      await resume.onclick();
@@ -504,7 +515,7 @@
    resumingSeat=true;
    try{
      await window.openDominoLobby();
-     if(pointsViewerId!==tableId||!window.dominoSpectatorMode)return;
+     if(pointsViewerId!==tableId||!isWatchingTable(tableId))return;
      const resume=$('#dominoResumeTableBtn');
      if(typeof resume?.onclick!=='function')throw Error('No se pudo abrir tu asiento.');
      await resume.onclick();
@@ -519,8 +530,7 @@
    syncWaitingStatus(panel,data);
    syncReservedProfiles(panel,data?.reserved_profiles||[]);
    let host=$('#dfcPointsSpectatorJoin',panel);
-   if(data&&window.dominoSpectatorMode)pointsViewerId=tableId;
-   if(!window.dominoSpectatorMode||pointsViewerId!==tableId)pointsViewerId=0;
+   pointsViewerId=data&&isWatchingTable(tableId)?tableId:0;
    const watching=Boolean(pointsViewerId);
    panel.toggleAttribute('data-dfc-points-viewer',watching);
    if(!watching||!data?.config_id){
