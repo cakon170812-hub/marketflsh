@@ -488,6 +488,10 @@
       await sendVoice(pendingNote.blob, pendingNote.noteId, version);
       return;
     }
+    if (!window.isSecureContext) {
+      dominoShowToast('Abre Dominó Flash Coin mediante su enlace seguro para usar el micrófono.');
+      return;
+    }
     if (!window.MediaRecorder || !navigator.mediaDevices?.getUserMedia) {
       dominoShowToast('Este navegador no permite grabar notas de voz.');
       return;
@@ -544,8 +548,17 @@
       releaseMic();
       recorder = null;
       setRecording(false);
-      if (version === roomVersion) dominoShowToast(error.name === 'NotAllowedError'
-        ? 'Permite el acceso al micrófono para grabar.' : 'No se pudo abrir el micrófono.');
+      if (version === roomVersion) {
+        if (error.name === 'NotAllowedError' || error.name === 'PermissionDeniedError') {
+          showMicrophonePermissionHelp();
+        } else if (error.name === 'NotFoundError') {
+          dominoShowToast('El teléfono no detectó un micrófono disponible.');
+        } else if (error.name === 'NotReadableError') {
+          dominoShowToast('El micrófono no está disponible. Cierra otras apps que lo estén usando e inténtalo de nuevo.');
+        } else {
+          dominoShowToast('No se pudo abrir el micrófono.');
+        }
+      }
     } finally {
       requesting = false;
       voiceButton.removeAttribute('aria-busy');
@@ -555,6 +568,17 @@
         void showVoice();
       }
     }
+  }
+  function showMicrophonePermissionHelp() {
+    const nativeAndroid = window.Capacitor?.getPlatform?.() === 'android';
+    const appleMobile = /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const instructions = nativeAndroid
+      ? 'Abre Ajustes → Aplicaciones → Dominó Flash Coin → Permisos → Micrófono y selecciona Permitir.'
+      : appleMobile
+        ? 'Abre los ajustes de este sitio en el navegador y selecciona Permitir en Micrófono. Si el teléfono bloqueó el acceso, revisa Ajustes → Privacidad y seguridad → Micrófono.'
+        : 'Abre los permisos de este sitio en el menú de la barra de direcciones y permite el micrófono. Si el teléfono lo bloqueó, revisa los permisos del navegador en Ajustes.';
+    window.alert('El micrófono está bloqueado. ' + instructions + '\n\nVuelve a la mesa y toca el micrófono para grabar.');
   }
   function finishRecording(send) {
     if(recorder?.state==='recording'){recorder.sendOnStop=send;recorder.stop();}
