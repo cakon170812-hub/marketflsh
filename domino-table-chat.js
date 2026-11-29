@@ -28,6 +28,14 @@
   const voiceStyle=document.createElement('style');
   voiceStyle.textContent=`
     #dominoTablePanel #dominoStage .domino-live-actions{max-width:max(31%,136px)!important}
+    #dominoTablePanel #dominoStage #dominoEmojiTray:not(.hidden){
+      display:grid!important;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;
+      width:min(244px,calc(100% - 20px));max-height:52vh;overflow:auto;
+      box-sizing:border-box;z-index:46!important
+    }
+    #dominoTablePanel #dominoStage #dominoEmojiTray button{
+      width:100%;min-width:0;height:36px;padding:0;font-size:20px;line-height:1
+    }
     #dominoTablePanel #dominoStage .domino-live-actions > :is(#dominoChatBtn,#dominoVoiceBtn,#dominoEmojiBtn){
       box-sizing:border-box;display:inline-flex!important;position:static!important;
       align-items:center!important;justify-content:center!important;flex-direction:column!important;
@@ -63,6 +71,43 @@
     @media(prefers-reduced-motion:reduce){.dfc-voice-fill{transition:none!important}}
   `;
   document.head.append(voiceStyle);
+  const emojiTray=document.getElementById('dominoEmojiTray');
+  if(emojiTray){
+    const reactions=[
+      ['👍','Bien'],['👏','Aplausos'],['😎','Genial'],['😂','Risa'],['🔥','Fuego'],['💪','Fuerza'],
+      ['🙌','Celebración'],['🎉','Fiesta'],['🤝','Buen juego'],['❤️','Corazón'],['😮','Sorpresa'],['😅','Alivio'],
+      ['🤔','Pensando'],['😬','Nervios'],['😢','Tristeza'],['😴','Sueño'],['👀','Atento'],['🤫','Silencio'],
+      ['🏆','Trofeo'],['💎','Diamante'],['⚡','Rayo'],['💯','Cien'],['🫡','Saludo'],['👋','Hola']
+    ];
+    const buttons=reactions.map(([emoji,label])=>{
+      const button=document.createElement('button');
+      button.type='button';
+      button.dataset.dominoReaction=emoji;
+      button.setAttribute('aria-label',label);
+      button.textContent=emoji;
+      return button;
+    });
+    emojiTray.replaceChildren(...buttons);
+    emojiTray.addEventListener('click',async event=>{
+      const emoji=event.target.closest('[data-domino-reaction]')?.dataset.dominoReaction;
+      if(!emoji)return;
+      const tableId=currentRoom();
+      if(!tableId)return;
+      emojiTray.classList.add('hidden');
+      try{
+        if(await sendDominoChat(emoji,'reaction')){
+          if(tableId===currentRoom()){
+            dominoShowBigEmoji(emoji);
+            await window.syncDominoTableMessages(true);
+          }
+        }else if(tableId===currentRoom()){
+          dominoShowToast(document.getElementById('dominoChatMsg')?.textContent||'No se pudo enviar el emoji.');
+        }
+      }catch{
+        if(tableId===currentRoom())dominoShowToast('No se pudo confirmar el envío del emoji.');
+      }
+    });
+  }
   const clips = new Map();
   let manualGeneration=0;
   // Do not transcode the recorded bytes. AAC-LC in MP4 is preferred at capture;
