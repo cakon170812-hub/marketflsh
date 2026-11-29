@@ -554,6 +554,10 @@
     const entry=seen.get(table()+':'+handId);
     return entry?Math.max(0,entry.ends-performance.now()):0;
   }
+  function completedWithin(handId,windowMs){
+    const entry=seen.get(table()+':'+handId);
+    return Boolean(entry?.completed&&performance.now()-entry.ends<windowMs);
+  }
   function reset(){
     if(trackedTable===table())return;
     clear();clearBurst();frame=null;closedHand='';trackedTable=table();
@@ -710,6 +714,7 @@
     if(seen.size>100)seen.delete(seen.keys().next().value);
     entry.timer=setTimeout(()=>{
       if(active!==entry)return;
+      entry.completed=true;
       clear();
       if(table()===tableId)document.dispatchEvent(new Event('dfc:closing-preview-end'));
     },closingDuration);
@@ -774,7 +779,7 @@
     announceClosure(handId,kind);
   }
   document.addEventListener('visibilitychange',()=>{if(document.hidden)clearBurst();});
-  window.dfcClosingPreview=Object.freeze({show,delay,loadFrame,finish,settledBurst,announceClosure});
+  window.dfcClosingPreview=Object.freeze({show,delay,completedWithin,loadFrame,finish,settledBurst,announceClosure});
 })();
 
 /* DOMINÓ FLASH COIN Z32 — Tarjetas de capicúa reclamables.
@@ -2971,6 +2976,7 @@
  let shown='',observedClosure='',closureRefreshQueued=false;
  const shownRoundPasses=new Set();
  const panelDuration=15000;
+ const resultAfterPreviewWindow=5000;
  let handResultTimer=0, victoryExitTimer=0, closeHandResult=null;
  let dismissedVictory='',replaySoundMatch='',victorySoundMatch='',victoryClosing='';
  const panelNotes={
@@ -3934,18 +3940,23 @@
      if(!observedClosure||(hand?.id&&BigInt(hand.id)>=BigInt(observedClosure))){
        stage.removeAttribute('data-dfc-points-closing');
      }
-     const now=Date.now()+replayOffset;
+     const preview=window.dfcClosingPreview;
+     const handId=hand?.id==null?'':String(hand.id);
      const settledAt=Date.parse(hand?.settled_at);
-     const freshClosure=now-settledAt<panelDuration-9000;
-     if(hand?.id&&freshClosure&&data.victory_closed!==true){
+     const outdatedHand=()=>{
+       if(observedClosure&&BigInt(handId)<BigInt(observedClosure))return true;
+       const live=typeof dominoState==='undefined'?null:dominoState?.hand;
+       return live?.id&&['shuffling','playing'].includes(live.status)&&BigInt(live.id)>BigInt(handId);
+     };
+     if(handId&&!outdatedHand()&&data.victory_closed!==true&&
+        Date.now()+replayOffset-settledAt<panelDuration-9000){
        window.dfcZ32UniversalGiftAnnouncement?.beginHand(id,{id:hand.id,settled_at:hand.settled_at});
-       if(!hand.closed){
-         const preview=window.dfcClosingPreview;
-         if(preview&&shown!==String(hand.id)){
-           const state=typeof dominoState==='undefined'?null:dominoState;
-           const kind=handKind(hand);
-           const source=await preview.loadFrame(state,hand.id,kind);
-           if(token!==epoch||current()!==id)return;
+       if(!hand.closed&&preview&&shown!==handId){
+         const state=typeof dominoState==='undefined'?null:dominoState;
+         const kind=handKind(hand);
+         const source=await preview.loadFrame(state,hand.id,kind);
+         if(token!==epoch||current()!==id)return;
+         if(!outdatedHand()){
            const winner=data.players.find(player=>player.seat===hand.seat);
            const rows=hand.remaining?.map(row=>({...data.players.find(player=>player.seat===row.seat),...row}));
            preview.show(hand.id,hand.deciding_tile,kind,source,winner,rows);
@@ -3954,25 +3965,22 @@
      }
      drawReplay();
      drawTopup();
-     if(!hand||window.dominoSpectatorMode){result.hidden=true;return;}
-     const handId=String(hand.id);
-     // Una lectura en curso puede contener todavía el resultado de la mano anterior.
-     if(observedClosure&&BigInt(handId)<BigInt(observedClosure))return;
-     if(hand.closed){
-       if(shown===handId&&closeHandResult){clearTimeout(handResultTimer);closeHandResult=null;}
+     if(!handId||window.dominoSpectatorMode){result.hidden=true;return;}
+     // A scoreboard response for the previous hand must not hide a newer result.
+     if(observedClosure&&BigInt(handId)<BigInt(observedClosure)){preview?.finish(handId);return;}
+     if(hand.closed||outdatedHand()){
+       preview?.finish(handId);
+       if(shown===handId&&hand.closed&&closeHandResult){clearTimeout(handResultTimer);closeHandResult=null;}
        shown=handId;result.hidden=true;return;
      }
-     const live=typeof dominoState==='undefined'?null:dominoState?.hand;
-     if(data.state!=='settled'&&live?.id&&['shuffling','playing'].includes(live.status)&&BigInt(live.id)>BigInt(handId)){
-       shown=handId;
-       result.hidden=true;
-       return;
-     }
-     if(handId===shown||window.dfcClosingPreview?.delay(handId)>0||closeHandResult)return;
+     if(handId===shown||preview?.delay(handId)>0||closeHandResult)return;
      const winner=data.players.find(player=>player.seat===hand.seat);
      if(!winner)return;
      shown=handId;
-     if(data.state!=='settled'&&Date.now()+replayOffset>=Date.parse(hand.settled_at)+panelDuration)return;
+     // A preview started within the opening window can run past the server
+     // timestamp cutoff. Give its result a short window after the reveal.
+     if(Date.now()+replayOffset>=settledAt+panelDuration&&
+        !preview?.completedWithin(handId,resultAfterPreviewWindow))return;
      showHand(data,hand,winner);
      void animateHandPoints(hand,token);
    }finally{
@@ -4004,7 +4012,7 @@
    }
    void update();
  };
- document.addEventListener('dfc:closing-preview-end',()=>void update());
+ document.addEventListener('dfc:closing-preview-end',refreshAfterClose);
  new MutationObserver(()=>void update()).observe(panel,{attributes:true,attributeFilter:['class']});
  setInterval(()=>void update(),1800);
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)void update();});

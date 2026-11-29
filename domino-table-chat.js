@@ -27,6 +27,17 @@
   if(chatList)new MutationObserver(attachHistory).observe(chatList,{childList:true});
   const voiceStyle=document.createElement('style');
   voiceStyle.textContent=`
+    #dominoTablePanel #dominoStage .domino-live-actions{max-width:max(31%,136px)!important}
+    #dominoTablePanel #dominoStage .domino-live-actions > :is(#dominoChatBtn,#dominoVoiceBtn,#dominoEmojiBtn){
+      box-sizing:border-box;display:inline-flex!important;position:static!important;
+      align-items:center!important;justify-content:center!important;flex-direction:column!important;
+      width:40px!important;height:40px!important;min-width:40px!important;min-height:40px!important;
+      max-width:40px!important;max-height:40px!important;padding:2px!important;margin:0!important;
+      border-radius:12px!important;font-size:19px!important;line-height:1!important
+    }
+    #dominoTablePanel #dominoStage .domino-live-actions > #dominoVoiceBtn[aria-pressed="true"]{
+      font-size:11px!important;font-variant-numeric:tabular-nums
+    }
     .dfc-voice-history{display:grid;gap:7px;padding:4px;min-width:0}
     .dfc-voice-history[hidden]{display:none!important}
     .dfc-voice-note{min-width:0;display:block}
