@@ -1,4 +1,6 @@
-DOMINÓ FLASH COIN — aprobación y publicación OTA Android 0.12Z.36
-Aprobación solicitada por el administrador el 2026-11-15.
-Incluir editor de mesas Z36, puente Android corregido y modalidades por puntos/torneo en preparación.
-Interfaz HTML base: 0.12Z.32. Activación mediante botón Actualizar de Android.
+DOMINÓ FLASH COIN — publicación OTA Android 0.12Z.38
+Corrección del formulario, errores de GitHub y estado de publicación autorizada por el administrador.
+Código revisado: 5d5bbba90132eea373a8cf337b35e1753a9ead34.
+Verificado: 26 controles de publicación y permisos; 95 scripts internos; candidato íntegro con 103 entradas.
+El workflow publica su propia revisión exacta de main y verifica el manifiesto y ZIP públicos.
+La credencial del panel administrativo se verifica por separado; no se modifican reglas ni SQL del juego.
