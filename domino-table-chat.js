@@ -36,6 +36,7 @@
       border-radius:12px!important;font-size:19px!important;line-height:1!important
     }
     #dominoTablePanel #dominoStage .domino-live-actions > #dominoVoiceBtn[aria-pressed="true"]{
+      background:#137a3c!important;border-color:#9cf6ad!important;color:#fff!important;
       font-size:11px!important;font-variant-numeric:tabular-nums
     }
     .dfc-voice-history{display:grid;gap:7px;padding:4px;min-width:0}
@@ -249,7 +250,7 @@
   const maxRecordingMs = 300000;
   const maxVoiceBytes = 5 * 1024 * 1024;
   const voiceBitrate = 96000;
-  let held = false, requesting = false, clockTimer = 0, startedAt = 0;
+  let requesting = false, clockTimer = 0, startedAt = 0;
   let room = 0;
   let roomAccount = '';
   let roomVersion = 0;
@@ -331,7 +332,7 @@
     recorder = null;
     if (recording?.state === 'recording') recording.stop();
     releaseMic();
-    pendingNote = null;held = false;
+    pendingNote = null;
     voiceButton.disabled = false;
     setRecording(false);
     removeAudio();clearClips();
@@ -482,7 +483,6 @@
   async function beginRecording() {
     syncRoom();
     if (!room || !roomAccount || document.hidden || voiceButton.disabled || requesting || recorder) return;
-    held = true;
     const version = roomVersion;
     if (pendingNote) {
       await sendVoice(pendingNote.blob, pendingNote.noteId, version);
@@ -494,13 +494,16 @@
     }
 
     requesting = true;
+    voiceButton.setAttribute('aria-busy','true');
+    setRecording(false,'Abriendo el micrófono…');
+    voiceButton.textContent = '…';
     manualGeneration++;
     setVoiceCapture(true);
     removeAudio();pauseHistory();
     let microphone;
     try {
       microphone = await navigator.mediaDevices.getUserMedia({audio:{channelCount:{ideal:1},sampleRate:{ideal:48000},echoCancellation:{ideal:true},noiseSuppression:{ideal:true},autoGainControl:{ideal:true}}});
-      if (!held || version !== roomVersion || room !== currentRoom()) {
+      if (document.hidden || version !== roomVersion || room !== currentRoom()) {
         microphone.getTracks().forEach(track => track.stop());
         return;
       }
@@ -530,12 +533,12 @@
         else setRecording(false);
       };
       recording.start();
-      setRecording(true,'Grabando, suelta para enviar (máximo 5 minutos)');
+      setRecording(true,'Grabando. Toca de nuevo para enviar (máximo 5 minutos)');
       startedAt=Date.now();
       const tick=()=>{const seconds=Math.min(maxRecordingMs/1000,Math.floor((Date.now()-startedAt)/1000));voiceButton.textContent=String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0');};
       tick();clockTimer=setInterval(tick,200);
       recordingTimer = setTimeout(() => {
-        if (recorder === recording && recording.state === 'recording') {held=false;recording.sendOnStop=true;recording.stop();}
+        if (recorder === recording) finishRecording(true);
       }, maxRecordingMs);
     } catch (error) {
       releaseMic();
@@ -545,23 +548,23 @@
         ? 'Permite el acceso al micrófono para grabar.' : 'No se pudo abrir el micrófono.');
     } finally {
       requesting = false;
-      if (!recorder) {setVoiceCapture(false);void showVoice();}
+      voiceButton.removeAttribute('aria-busy');
+      if (!recorder) {
+        if (version === roomVersion) setRecording(false);
+        setVoiceCapture(false);
+        void showVoice();
+      }
     }
   }
   function finishRecording(send) {
-    held=false;
     if(recorder?.state==='recording'){recorder.sendOnStop=send;recorder.stop();}
   }
-  voiceButton.addEventListener('pointerdown',e=>{
-    if(e.button!==0||!e.isPrimary)return;
-    e.preventDefault();try{voiceButton.setPointerCapture(e.pointerId);}catch(_){}void beginRecording();
+  voiceButton.addEventListener('click',()=>{
+    if(recorder)finishRecording(true);
+    else void beginRecording();
   });
-  voiceButton.addEventListener('pointerup',()=>finishRecording(true));
-  voiceButton.addEventListener('pointercancel',()=>finishRecording(false));
-  voiceButton.addEventListener('lostpointercapture',()=>finishRecording(false));
   voiceButton.addEventListener('contextmenu',e=>e.preventDefault());
-  voiceButton.addEventListener('keydown',e=>{if((e.key===' '||e.key==='Enter')&&!e.repeat){e.preventDefault();void beginRecording();}});
-  voiceButton.addEventListener('keyup',e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();finishRecording(true);}});
+  voiceButton.addEventListener('keydown',e=>{if(e.repeat&&(e.key===' '||e.key==='Enter'))e.preventDefault();});
   document.addEventListener('visibilitychange',()=>{if(document.hidden){finishRecording(false);removeAudio();pauseHistory();}else{syncRoom();void window.syncDominoTableMessages(true).catch(()=>{});}});
   window.addEventListener('pagehide',()=>finishRecording(false));
   window.addEventListener('online',()=>{
