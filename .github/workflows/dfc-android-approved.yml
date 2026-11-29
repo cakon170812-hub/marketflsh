@@ -30,7 +30,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 18
     env:
-      DFC_VERSION: ${{ inputs.version || '0.12Z.36' }}
+      DFC_VERSION: ${{ inputs.version || '0.12Z.38' }}
       DFC_APPROVED_SHA: ${{ inputs.sha || github.sha }}
       DFC_PUBLIC_BASE: https://cakon170812-hub.github.io/marketflsh/android-approved
     steps:
@@ -38,6 +38,11 @@ jobs:
         with:
           ref: main
           fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verificar controles y permisos de publicación Android
+        run: node tools/check-android-publication.cjs
       - name: Compilar puente Android con las dependencias Capacitor
         shell: bash
         run: |
