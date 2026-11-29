@@ -441,14 +441,22 @@
     @keyframes dfc-domino-diamond-scatter{0%{opacity:0;transform:translate(-50%,-50%) scale(.25)}8%{opacity:1}28%{opacity:1}100%{opacity:0;transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy))) rotate(var(--rot)) scale(.75)}}
     #dominoStage :is(#dfcPointsResult,#dfcStandardResult) .dfc-domino-winning-tile{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;filter:drop-shadow(0 0 5px #8eefff)}
     #dominoStage :is(#dfcPointsResult,#dfcStandardResult) .dfc-domino-winning-tile .dfc-points-tiles{margin:0}
-    #dominoStage :is(#dfcPointsResult,#dfcStandardResult) .dfc-domino-winning-tile .hand-piece{width:clamp(15px,4.4vmin,32px)!important;height:clamp(27px,7.8vmin,56px)!important}
     #dominoStage :is(#dfcPointsResult,#dfcStandardResult) .dfc-winner-identity:has(.dfc-domino-winning-tile){flex-wrap:wrap}
     #dominoStage .dfc-closing-tiles{display:flex;gap:3px;align-items:center;flex-wrap:wrap;justify-content:center}
-    #dominoStage .dfc-closing-tiles .hand-piece{position:relative!important;transform:none!important;width:clamp(15px,4vmin,32px)!important;height:clamp(27px,7vmin,56px)!important;pointer-events:none!important;flex:none}
+    #dominoStage .dfc-closing-tiles .hand-piece{position:relative!important;transform:none!important;pointer-events:none!important;flex:none}
+    #dominoStage .dfc-closing-tiles .hand-piece,
+    #dominoStage :is(#dfcPointsResult,#dfcStandardResult) .dfc-hand-result-tile.hand-piece{
+      --dfc-closing-tile-width:clamp(22px,6.4vmin,49px);
+      width:var(--dfc-closing-tile-width)!important;
+      height:calc(var(--dfc-closing-tile-width) * 1.8)!important
+    }
+    #dominoStage .dfc-closing-tiles .domino-piece .domino-pip,
+    #dominoStage :is(#dfcPointsResult,#dfcStandardResult) .dfc-hand-result-tile.hand-piece .domino-pip{
+      width:clamp(4px,1.2vmin,6px)!important;height:clamp(4px,1.2vmin,6px)!important
+    }
     #dominoStage .dfc-closing-seat-tiles{position:absolute;z-index:24502;pointer-events:none;transform:translate(-50%,-50%);width:max-content;max-width:44%;animation:dfc-closing-flip 280ms ease-out both}
-    #dominoStage .dfc-closing-seat-tiles .hand-piece{width:clamp(11px,3.3vmin,26px)!important;height:clamp(20px,6vmin,46px)!important}
     #dominoStage .dfc-closing-seat-tiles[data-closing-winner]{animation:none;z-index:24503}
-    #dominoStage .dfc-closing-seat-tiles [data-deciding-tile]{width:clamp(14px,4.2vmin,32px)!important;height:clamp(25px,7.5vmin,54px)!important;outline:2px solid #ffdf75;box-shadow:0 0 12px #ffcf52!important}
+    #dominoStage .dfc-closing-seat-tiles [data-deciding-tile]{outline:2px solid #ffdf75;box-shadow:0 0 12px #ffcf52!important}
     :is(#dominoBuyinPanel,#dominoMenuPanel,#dominoExitConfirmPanel,#dominoProfilePanel,#dominoChatPanel,#dominoUserMessagesPanel) .panel h2{font-size:clamp(19px,5.5vmin,34px)}
     :is(#dominoBuyinPanel,#dominoMenuPanel,#dominoExitConfirmPanel,#dominoProfilePanel,#dominoChatPanel,#dominoUserMessagesPanel) .panel :is(p,.tiny,button,input,select,textarea){font-size:clamp(13px,3.2vmin,18px)}
     @keyframes dfc-closing-flip{from{opacity:0;transform:translate(-50%,-50%) rotateY(90deg)}to{opacity:1;transform:translate(-50%,-50%) rotateY(0)}}
@@ -650,18 +658,20 @@
       }
       visible.add(key);
       if(decisive)winnerTile=reveal.querySelector('[data-deciding-tile]');
-      const size=reveal.getBoundingClientRect();
+      // Use the full layout width while the flip is still turning into view.
+      const halfWidth=reveal.offsetWidth/2;
+      const halfHeight=reveal.offsetHeight/2;
       let x=profile.left-bounds.left+profile.width/2;
       let y=profile.top-bounds.top+profile.height/2;
       if(Math.abs(x/bounds.width-.5)>Math.abs(y/bounds.height-.5)){
-        x=x<bounds.width/2?profile.right-bounds.left+size.width/2+5:profile.left-bounds.left-size.width/2-5;
+        x=x<bounds.width/2?profile.right-bounds.left+halfWidth+5:profile.left-bounds.left-halfWidth-5;
       }else{
         y=profile.top+profile.height/2<bounds.top+bounds.height/2
-          ?profile.bottom-bounds.top+size.height/2+5
-          :profile.top-bounds.top-size.height/2-5;
+          ?profile.bottom-bounds.top+halfHeight+5
+          :profile.top-bounds.top-halfHeight-5;
       }
-      reveal.style.left=Math.max(size.width/2,Math.min(bounds.width-size.width/2,x))+'px';
-      reveal.style.top=Math.max(size.height/2,Math.min(bounds.height-size.height/2,y))+'px';
+      reveal.style.left=Math.max(halfWidth,Math.min(bounds.width-halfWidth,x))+'px';
+      reveal.style.top=Math.max(halfHeight,Math.min(bounds.height-halfHeight,y))+'px';
     }
     for(const [key,group] of entry.groups){
       if(!visible.has(key)){group.remove();entry.groups.delete(key);}
@@ -2653,8 +2663,7 @@
  :is(#dfcPointsResult,#dfcStandardResult) .dfc-hand-result-details p{margin:0 0 2px;overflow-wrap:anywhere;color:#bad3e6}
  :is(#dfcPointsResult,#dfcStandardResult) .dfc-hand-result-details strong{color:#fff}
  :is(#dfcPointsResult,#dfcStandardResult) .dfc-hand-result-details .dfc-points-tiles{margin-top:clamp(5px,1.3vmin,12px)}
- #dominoTablePanel :is(#dfcPointsResult,#dfcStandardResult) .dfc-hand-result-tile.hand-piece{width:clamp(20px,5.8vmin,46px)!important;height:clamp(35px,10.3vmin,82px)!important;border-radius:6px!important;background:#f8f5ec!important;border:1px solid #aec3d9!important;box-shadow:0 4px 8px #0009!important;opacity:1!important;filter:none!important;pointer-events:none}
- :is(#dfcPointsResult,#dfcStandardResult) .dfc-hand-result-tile.hand-piece .domino-pip{width:clamp(2px,.78vmin,6px)!important;height:clamp(2px,.78vmin,6px)!important}
+ #dominoTablePanel :is(#dfcPointsResult,#dfcStandardResult) .dfc-hand-result-tile.hand-piece{border-radius:6px!important;background:#f8f5ec!important;border:1px solid #aec3d9!important;box-shadow:0 4px 8px #0009!important;opacity:1!important;filter:none!important;pointer-events:none}
  :is(#dfcPointsResult,#dfcStandardResult)[data-match-victory]{inset:50% auto auto 50%;transform:translate(-50%,-50%);width:min(92%,980px);max-height:90%;padding:clamp(10px,3vmin,28px);border:2px solid #16bfff;border-radius:20px;background:radial-gradient(ellipse at 90% 12%,#11417d,#06152d 68%);}
  :is(#dfcPointsResult,#dfcStandardResult)[data-match-victory] h2{color:#ffda78;font-size:clamp(22px,6.48vmin,54px);margin:0;line-height:1.05}
  :is(#dfcPointsResult,#dfcStandardResult) .dfc-victory-winner{font-size:clamp(17px,4.54vmin,36px);color:#eef7ff;overflow-wrap:anywhere}
