@@ -443,16 +443,12 @@
     #dominoStage :is(#dfcPointsResult,#dfcStandardResult) .dfc-domino-winning-tile .dfc-points-tiles{margin:0}
     #dominoStage :is(#dfcPointsResult,#dfcStandardResult) .dfc-domino-winning-tile .hand-piece{width:clamp(15px,4.4vmin,32px)!important;height:clamp(27px,7.8vmin,56px)!important}
     #dominoStage :is(#dfcPointsResult,#dfcStandardResult) .dfc-winner-identity:has(.dfc-domino-winning-tile){flex-wrap:wrap}
-    #dominoStage .dfc-closing-winner{position:absolute;z-index:24501;pointer-events:none;box-sizing:border-box;display:flex;align-items:center;gap:6px;max-width:48%;padding:4px 10px 4px 5px;border:1px solid #e6c56d;border-radius:999px;background:linear-gradient(130deg,#102333f5,#07121bf5);box-shadow:0 2px 12px #0007;color:#fff;font:600 clamp(10px,2.7vmin,18px)/1.12 system-ui,sans-serif}
-    #dominoStage .dfc-closing-winner-avatar{display:grid;place-items:center;flex:none;width:clamp(24px,8vmin,46px);height:clamp(24px,8vmin,46px);overflow:hidden;border:1px solid #e6c56d;border-radius:50%;background:#16334c}
-    #dominoStage .dfc-closing-winner-avatar img{width:100%;height:100%;object-fit:cover;border-radius:50%}
-    #dominoStage .dfc-closing-winner-copy{display:grid;gap:2px;min-width:0}
-    #dominoStage .dfc-closing-winner-copy b{color:#ffdf75;letter-spacing:.08em;font-size:.82em}
-    #dominoStage .dfc-closing-winner-copy strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
     #dominoStage .dfc-closing-tiles{display:flex;gap:3px;align-items:center;flex-wrap:wrap;justify-content:center}
     #dominoStage .dfc-closing-tiles .hand-piece{position:relative!important;transform:none!important;width:clamp(15px,4vmin,32px)!important;height:clamp(27px,7vmin,56px)!important;pointer-events:none!important;flex:none}
     #dominoStage .dfc-closing-seat-tiles{position:absolute;z-index:24502;pointer-events:none;transform:translate(-50%,-50%);width:max-content;max-width:44%;animation:dfc-closing-flip 280ms ease-out both}
     #dominoStage .dfc-closing-seat-tiles .hand-piece{width:clamp(11px,3.3vmin,26px)!important;height:clamp(20px,6vmin,46px)!important}
+    #dominoStage .dfc-closing-seat-tiles[data-closing-winner]{animation:none;z-index:24503}
+    #dominoStage .dfc-closing-seat-tiles [data-deciding-tile]{width:clamp(14px,4.2vmin,32px)!important;height:clamp(25px,7.5vmin,54px)!important;outline:2px solid #ffdf75;box-shadow:0 0 12px #ffcf52!important}
     :is(#dominoBuyinPanel,#dominoMenuPanel,#dominoExitConfirmPanel,#dominoProfilePanel,#dominoChatPanel,#dominoUserMessagesPanel) .panel h2{font-size:clamp(19px,5.5vmin,34px)}
     :is(#dominoBuyinPanel,#dominoMenuPanel,#dominoExitConfirmPanel,#dominoProfilePanel,#dominoChatPanel,#dominoUserMessagesPanel) .panel :is(p,.tiny,button,input,select,textarea){font-size:clamp(13px,3.2vmin,18px)}
     @keyframes dfc-closing-flip{from{opacity:0;transform:translate(-50%,-50%) rotateY(90deg)}to{opacity:1;transform:translate(-50%,-50%) rotateY(0)}}
@@ -462,7 +458,7 @@
     #dfcClosingBoard[data-capicua] :is(.domino-end-left,.domino-end-right){box-shadow:0 0 12px 3px #5cecff}
     #dominoStage[data-dfc-closing-preview]:has(#dfcClosingBoard) #dominoBoard{visibility:hidden!important}
     #dominoStage[data-dfc-closing-preview] #dominoHand{visibility:hidden!important}
-    #dominoStage[data-dfc-closing-preview] :is(#dfc012c-scene,#dfcPointsResult,#dominoVictory,#mf110WinnerOverlay){visibility:hidden!important}
+    #dominoStage[data-dfc-closing-preview] :is(#dfc012c-scene,#dfcPointsResult,#dfcStandardResult,#dominoVictory,#mf110WinnerOverlay){visibility:hidden!important}
     #dominoStage[data-dfc-result-managed] :is(#dominoVictory,#mf110WinnerOverlay,#dfc012c-scene .win-title,#dfc012c-scene .dfc012j-winner-name){display:none!important}
     #dominoStage[data-dfc-result-managed][data-dfc-closing-preview] :is(#mf196TranqueOverlay,#dfc011v-layer,#dfc012m-tranque-near){visibility:hidden!important}
     #dominoStage[data-dfc-result-managed]:not([data-dfc-closing-preview]) :is(#mf196TranqueOverlay,#dfc011v-layer,#dfc012m-tranque-near){display:none!important}
@@ -550,7 +546,6 @@
     active.reveals?.remove();
     active.resize?.disconnect();
     active.snapshot.remove();
-    active.badge?.remove();
     clearBurst();
     stage.removeAttribute('data-dfc-closing-preview');
     active=null;
@@ -613,28 +608,44 @@
     }
     return requestedTiles.get(key);
   }
-  function revealSeats(entry,rows){
-    entry.reveals?.remove();
-    if(active!==entry||!Array.isArray(rows))return;
-    const layer=document.createElement('div');
-    entry.reveals=layer;
-    stage.append(layer);
-    const bounds=stage.getBoundingClientRect();
+  function revealSeats(entry){
+    if(active!==entry)return null;
     const seats=[...stage.querySelectorAll('#dominoSeats .domino-seat[data-seat-user]')];
-    for(const row of rows){
-      if(!Array.isArray(row.tiles)||!row.tiles.length)continue;
-      const seat=seats.find(node=>row.user_id!=null
-        ?node.dataset.seatUser===String(row.user_id)
-        :node.dataset.realSeat===String(row.seat??row.seat_no));
-      if(!seat)continue;
+    const bounds=stage.getBoundingClientRect();
+    if(!bounds.width||!bounds.height)return null;
+    let winnerTile=null;
+    const visible=new Set();
+    for(const seat of seats){
+      const matches=player=>player&&(player.user_id!=null
+        ?seat.dataset.seatUser===String(player.user_id)
+        :seat.dataset.realSeat===String(player.seat??player.seat_no));
+      const row=entry.rows?.find(matches);
+      const decisive=matches(entry.winner)?entry.tile:null;
+      if(!decisive&&!row?.tiles?.length)continue;
       const profile=seat.getBoundingClientRect();
       if(!profile.width||!profile.height)continue;
-      const reveal=document.createElement('div');
-      reveal.className='dfc-closing-seat-tiles';
-      reveal.setAttribute('role','group');
-      reveal.setAttribute('aria-label','Fichas de '+(row.full_name||row.name||seat.querySelector('.domino-seat-name')?.textContent||'Jugador'));
-      displayTiles(row.tiles,reveal);
-      layer.append(reveal);
+      const name=seat.querySelector('.domino-seat-name')?.textContent||'Jugador';
+      const values=decisive?[decisive,...(row?.tiles||[])]:row.tiles;
+      const key=seat.dataset.seatUser;
+      const tilesKey=JSON.stringify([Boolean(decisive),name,values]);
+      let reveal=entry.groups.get(key);
+      if(reveal?.dataset.tiles!==tilesKey){
+        reveal?.remove();
+        reveal=document.createElement('div');
+        reveal.className='dfc-closing-seat-tiles';
+        reveal.dataset.tiles=tilesKey;
+        reveal.setAttribute('role','group');
+        reveal.setAttribute('aria-label',(decisive?'Ficha de cierre de ':'Fichas de ')+name);
+        displayTiles(values,reveal);
+        if(decisive){
+          reveal.setAttribute('data-closing-winner','');
+          reveal.querySelector('.hand-piece')?.setAttribute('data-deciding-tile','');
+        }
+        entry.reveals.append(reveal);
+        entry.groups.set(key,reveal);
+      }
+      visible.add(key);
+      if(decisive)winnerTile=reveal.querySelector('[data-deciding-tile]');
       const size=reveal.getBoundingClientRect();
       let x=profile.left-bounds.left+profile.width/2;
       let y=profile.top-bounds.top+profile.height/2;
@@ -648,60 +659,52 @@
       reveal.style.left=Math.max(size.width/2,Math.min(bounds.width-size.width/2,x))+'px';
       reveal.style.top=Math.max(size.height/2,Math.min(bounds.height-size.height/2,y))+'px';
     }
-  }
-  function winnerBadge(winner,snapshot,tiles){
-    const badge=document.createElement('div');badge.className='dfc-closing-winner';badge.setAttribute('role','status');
-    const name=String(winner?.name||winner?.full_name||'Jugador ganador');
-    const avatar=document.createElement('span');avatar.className='dfc-closing-winner-avatar';avatar.setAttribute('aria-hidden','true');
-    if(typeof dominoAvatarHTML==='function')avatar.innerHTML=dominoAvatarHTML({avatar_url:winner?.avatar||winner?.avatar_url},name,!!winner?.mine);
-    else avatar.textContent=name.slice(0,1).toUpperCase();
-    const copy=document.createElement('span');copy.className='dfc-closing-winner-copy';
-    const label=document.createElement('b');label.textContent='GANÓ';
-    const title=document.createElement('strong');title.textContent=name;title.title=name;
-    copy.append(label,title);
-    badge.append(avatar,copy);displayTiles(tiles,badge);stage.append(badge);
-    const bounds=stage.getBoundingClientRect(),r=badge.getBoundingClientRect(),w=r.width,h=r.height,pad=6;
-    const obstacles=[...stage.querySelectorAll('#dominoSeats .domino-seat,#dominoHand,button'),...snapshot.querySelectorAll('.board-piece,.hand-piece,.domino-piece,.domino-tile,.domino-end-left,.domino-end-right')].filter(el=>!badge.contains(el)&&getComputedStyle(el).visibility!=='hidden'&&getComputedStyle(el).display!=='none').map(el=>el.getBoundingClientRect()).filter(rect=>rect.width&&rect.height);
-    const candidates=[];
-    for(let y=pad;y+h<=bounds.height-pad&&y<=bounds.height*.55;y+=Math.max(8,h/2)){
-      for(const x of [(bounds.width-w)/2,pad,bounds.width-w-pad,bounds.width*.25-w/2,bounds.width*.75-w/2]){
-        if(x<pad||x+w>bounds.width-pad)continue;
-        const rect={left:bounds.left+x,top:bounds.top+y,right:bounds.left+x+w,bottom:bounds.top+y+h};
-        const overlap=obstacles.reduce((sum,o)=>sum+Math.max(0,Math.min(rect.right,o.right)-Math.max(rect.left,o.left))*Math.max(0,Math.min(rect.bottom,o.bottom)-Math.max(rect.top,o.top)),0);
-        candidates.push({x,y,overlap});
-      }
+    for(const [key,group] of entry.groups){
+      if(!visible.has(key)){group.remove();entry.groups.delete(key);}
     }
-    const best=candidates.sort((a,b)=>a.overlap-b.overlap||a.y-b.y||Math.abs(a.x-(bounds.width-w)/2)-Math.abs(b.x-(bounds.width-w)/2))[0];
-    badge.style.left=(best?.x??Math.max(pad,(bounds.width-w)/2))+'px';badge.style.top=(best?.y??pad)+'px';
-    return badge;
+    return winnerTile;
   }
   function show(handId,tile,kind,source=stateFrame(typeof dominoState==='undefined'?null:dominoState,handId),winner,rows){
     reset();
     const tableId=table(), key=tableId+':'+handId;
     if(!tableId||!handId||document.hidden)return 0;
-    if(seen.has(key))return delay(handId);
+    const win=kind==='domino'||kind==='capicua';
+    const seenEntry=seen.get(key);
+    if(seenEntry){
+      if(active&&seenEntry===active){
+        if(win){
+          active.winner=winner??active.winner;
+          active.tile??=tile;
+        }
+        if(rows)active.rows=rows;
+        active.render();
+      }
+      return delay(handId);
+    }
     if(!['domino','capicua','trancazo'].includes(kind))return 0;
     clear();
     const snapshot=source?.tiles?.length?snapshotOf(source,tile,kind):document.createElement('div');
-    stage.append(snapshot);
+    const reveals=document.createElement('div');
+    stage.append(snapshot,reveals);
     stage.setAttribute('data-dfc-closing-preview','');
-    const win=kind==='domino'||kind==='capicua';
-    const identity=winner??(typeof dominoState==='undefined'?null:dominoState?.seats?.find(seat=>String(seat.user_id)===String(dominoState?.last_result?.winner_user_id)));
-    const badge=win?winnerBadge(identity,snapshot,tile?[tile]:[]):null;
-    if(win)burst(handId,snapshot.querySelector('.dfc-closing-glow')||badge,true);
-    const entry={snapshot,badge,ends:performance.now()+closingDuration};
+    const result=typeof dominoState==='undefined'?null:dominoState?.last_result;
+    const identity=winner??(String(result?.id)===String(handId)?{user_id:result.winner_user_id}:null);
+    const entry={snapshot,reveals,groups:new Map(),rows,winner:win?identity:null,tile:win?tile:null,
+      ends:performance.now()+closingDuration};
     active=entry;
-    let tiles=rows;
-    const render=()=>revealSeats(entry,tiles);
-    render();
+    entry.render=()=>{
+      const winnerTile=revealSeats(entry);
+      if(win)burst(handId,snapshot.querySelector('.dfc-closing-glow')||winnerTile,true);
+    };
+    entry.render();
     if(typeof ResizeObserver==='function'){
-      entry.resize=new ResizeObserver(render);
+      entry.resize=new ResizeObserver(entry.render);
       entry.resize.observe(stage);
     }
-    if(!tiles)void closedTiles(tableId,handId).then(data=>{
-      if(active!==entry||table()!==tableId)return;
-      tiles=data;
-      render();
+    if(!rows)void closedTiles(tableId,handId).then(data=>{
+      if(active!==entry||table()!==tableId||entry.rows)return;
+      entry.rows=data;
+      entry.render();
     });
     seen.set(key,entry);
     if(seen.size>100)seen.delete(seen.keys().next().value);
@@ -733,13 +736,14 @@
           if(table()!==tableId||String(closure.id)!==closedHand||dominoState?.hand?.status==='playing')return;
           const move=source?.side==='left'?source.tiles[0]:source?.tiles?.at(-1);
           const winner=state.seats?.find(seat=>String(seat.user_id)===String(closure.winner_user_id));
-          const identity={...winner,name:winner?.full_name||winner?.name||closure.winner_name,mine:String(state.me)===String(closure.winner_user_id)};
+          const identity={...winner,user_id:closure.winner_user_id||winner?.user_id};
           const wait=show(closure.id,move,kind,source,identity);
           window.dfcShowStandardHandResult?.(state,kind,wait,move,closedTiles(tableId,closure.id));
         });
       }
     }
     const result=previous.apply(this,arguments);
+    active?.render();
     if(hand?.status==='shuffling'){
       if(!active&&document.getElementById('dfcStandardResult')?.hidden)stage.removeAttribute('data-dfc-result-managed');
       window.dfcZ32UniversalGiftAnnouncement?.onShuffle(table(),hand.id);
