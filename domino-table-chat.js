@@ -50,7 +50,7 @@
     .dfc-voice-history{display:grid;gap:7px;padding:4px;min-width:0}
     .dfc-voice-history[hidden]{display:none!important}
     .dfc-voice-note{min-width:0;display:block}
-    #dominoChatPanel .dfc-voice-note > .dfc-voice-ui,#dominoTablePanel #dominoVoiceCard.dfc-voice-ui{
+    #dominoChatPanel .dfc-voice-note > .dfc-voice-ui{
       box-sizing:border-box;display:flex;align-items:center;gap:9px;padding:9px 11px;
       border:1px solid #8c7657!important;border-radius:18px;
       background:linear-gradient(115deg,#403227,#181829 78%)!important;
@@ -58,24 +58,47 @@
       min-width:0;box-shadow:0 2px 10px #0003
     }
     .dfc-voice-note .dfc-voice-ui{width:100%;max-width:100%;margin:0}
-    #dominoTablePanel #dominoVoiceCard.dfc-voice-ui{
-      position:absolute!important;z-index:130;left:50%!important;bottom:max(62px,22%)!important;
-      transform:translateX(-50%)!important;width:clamp(190px,60%,330px);
-      max-width:calc(100% - 20px);min-height:44px;margin:0;
-      gap:8px;padding:7px 9px;pointer-events:auto
+    #dominoTablePanel #dominoVoiceCard{
+      box-sizing:border-box;display:flex;align-items:center;isolation:isolate;
+      position:absolute;z-index:45;inset:auto max(5px,env(safe-area-inset-right)) calc(max(7px,env(safe-area-inset-bottom)) + 43px) auto;
+      width:142px;max-width:calc(100% - 16px);height:44px;padding:0;margin:0;transform:none;
+      color:#f3fff6;
+      font:700 12px/1 system-ui,sans-serif;font-variant-numeric:tabular-nums
     }
-    #dominoTablePanel #dominoVoiceCard.dfc-voice-ui[hidden]{display:none!important}
+    #dominoVoiceCard::before{
+      content:'';position:absolute;inset:5px 0;z-index:-1;pointer-events:none;
+      border:1px solid #87dfb395;border-radius:999px;
+      background:linear-gradient(145deg,#185b44f5,#092d25f2);
+      box-shadow:inset 0 1px 0 #ddffe123,0 4px 14px #061d22a6
+    }
+    #dominoTablePanel #dominoVoiceCard[hidden]{display:none!important}
+    #dominoVoiceCard > button{
+      box-sizing:border-box;appearance:none;position:static;background:transparent;border:0;color:inherit;
+      font:inherit;margin:0;cursor:pointer;height:44px;min-height:44px;padding:0
+    }
+    #dominoVoiceCard > .dfc-voice-strip-play{
+      display:flex;align-items:center;justify-content:space-between;
+      flex:1;gap:5px;min-width:0;padding-inline:10px 0;border-radius:999px
+    }
+    .dfc-voice-strip-icon{font-size:15px;flex:0 0 14px;text-align:center}
+    .dfc-voice-strip-wave{display:flex;align-items:center;gap:2px;color:#87e3b5}
+    .dfc-voice-strip-wave i{width:3px;height:var(--bar-height);border-radius:3px;background:currentColor;opacity:.85}
+    .dfc-voice-strip-play[aria-pressed="true"] .dfc-voice-strip-wave{color:#fff}
+    .dfc-voice-strip-duration{min-width:4ch;text-align:center;white-space:nowrap}
+    #dominoVoiceCard > .dfc-voice-close{
+      display:grid;place-items:center;flex:0 0 44px;
+      border-radius:999px;font-size:22px;line-height:1
+    }
     .dfc-voice-ui .dfc-voice-icon{display:grid;place-items:center;width:32px;height:32px;flex:0 0 32px;
       background:#e3f8e9;color:#137b39!important;border-radius:50%;font-size:19px!important;animation:none!important}
     .dfc-voice-ui .dfc-voice-body{display:grid;flex:1;min-width:0;gap:5px;white-space:normal!important}
-    #dominoVoiceCard .dfc-voice-icon{width:30px;height:30px;flex-basis:30px}
-    #dominoVoiceCard .dfc-voice-body{gap:4px}
     .dfc-voice-ui .dfc-voice-meta{display:flex;justify-content:space-between;align-items:center;gap:6px;min-width:0}
     .dfc-voice-ui .dfc-voice-sender{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;font-size:12px!important}
     .dfc-voice-ui .dfc-voice-time,.dfc-voice-ui .dfc-voice-duration{font:500 10px/1.25 system-ui,sans-serif;color:#d7d2c4!important;white-space:nowrap}
     .dfc-voice-ui .dfc-voice-track{display:block;height:7px;background:#394338;border-radius:10px;overflow:hidden;width:100%}
     .dfc-voice-ui .dfc-voice-fill{display:block;height:100%;width:100%;background:#22c55e;border-radius:10px;transition:width 120ms linear}
-    .dfc-voice-ui:focus-visible{outline:2px solid #169347;outline-offset:2px}
+    .dfc-voice-ui:focus-visible{outline:2px solid #169347;outline-offset:-2px}
+    #dominoVoiceCard > button:focus-visible{outline:2px solid #a4eab4;outline-offset:-5px}
     @media(prefers-reduced-motion:reduce){.dfc-voice-fill{transition:none!important}}
   `;
   document.head.append(voiceStyle);
@@ -230,11 +253,21 @@
   }
   function updateVoiceProgress(entry){
     drawVoiceProgress(entry.view,entry.player);
-    if(tableClip===entry)drawVoiceProgress(floatingView,entry.player);
+    if(tableClip!==entry)return;
+    const playing=entry.view.button.getAttribute('aria-pressed')==='true';
+    stripIcon.textContent=playing?'Ⅱ':'▶';
+    playVoiceButton.setAttribute('aria-pressed',String(playing));
+    playVoiceButton.setAttribute('aria-label',(playing?'Pausar':'Reproducir')+' nota de voz de '+entry.view.name.textContent);
+    playVoiceButton.title='';
+    stripDuration.textContent=formatDuration(entry.player.duration);
   }
   function setVoiceMessage(entry,message){
     entry.view.duration.textContent=message;
-    if(tableClip===entry)floatingView.duration.textContent=message;
+    if(tableClip===entry){
+      playVoiceButton.setAttribute('aria-label',message);
+      playVoiceButton.title=message;
+      stripDuration.textContent=playVoiceButton.disabled?'…':formatDuration(entry.player.duration);
+    }
   }
   function needsVoiceDecoder(entry){
     return !entry.decoder&&isOpusContainer(entry.mime)&&(entry.forceDecoder||!nativeAccepts(entry.mime));
@@ -262,7 +295,6 @@
       row.append(button,player);voiceHistory.append(row);voiceHistory.hidden=false;attachHistory();
     }else entry.meta={...entry.meta,...meta,created_at:meta.created_at||entry.meta.created_at};
     setVoiceMeta(entry.view,entry.meta);
-    if(tableClip===entry)setVoiceMeta(floatingView,entry.meta);
     if(blob)installBlob(entry,blob);
     return entry;
   }
@@ -283,20 +315,21 @@
     }
     await entry.loading;
   }
-  async function replayClip(entry){
+  async function replayClip(entry,fromTable=false){
     if(recorder||requesting||document.hidden||!room)return;
     if(!entry.player.paused){entry.player.pause();return;}
     const version=roomVersion,token=++manualGeneration;
+    const isCurrent=()=>version===roomVersion&&token===manualGeneration&&(!fromTable||tableClip===entry);
     try{
       if(!entry.url){
         setVoiceMessage(entry,'Cargando…');
         await fetchVoiceClip(entry);
       }
-      if(version!==roomVersion||token!==manualGeneration||recorder||requesting||document.hidden)return;
+      if(!isCurrent()||recorder||requesting||document.hidden)return;
       if(needsVoiceDecoder(entry)){
         setVoiceMessage(entry,'Preparando audio compatible…');
         await prepareEntryPlayer(entry,entry.forceDecoder);
-        if(version!==roomVersion||token!==manualGeneration)return;
+        if(!isCurrent())return;
         setVoiceMessage(entry,'Toca para escuchar');
         return; // iOS requires a fresh direct user gesture after asynchronous setup.
       }
@@ -304,7 +337,7 @@
       if(entry.player.ended)entry.player.currentTime=0;
       await entry.player.play();
     }catch(error){
-      if(version===roomVersion&&token===manualGeneration){setVoiceMessage(entry,'Toca para reintentar');dominoShowToast(error.message||'No se pudo reproducir la nota');}
+      if(isCurrent()){setVoiceMessage(entry,'Toca para reintentar');dominoShowToast(error.message||'No se pudo reproducir la nota');}
     }
   }
   function clearClips(){
@@ -313,9 +346,35 @@
     clips.clear();voiceHistory.replaceChildren();voiceHistory.hidden=true;
   }
 
-  const voiceCard=document.createElement('button');
-  voiceCard.type='button';voiceCard.id='dominoVoiceCard';voiceCard.hidden=true;
-  const floatingView=makeVoiceView(voiceCard);
+  const voiceCard=document.createElement('div');
+  voiceCard.id='dominoVoiceCard';
+  voiceCard.hidden=true;
+  voiceCard.setAttribute('role','group');
+  voiceCard.setAttribute('aria-label','Nota de voz en la mesa');
+  const playVoiceButton=document.createElement('button');
+  playVoiceButton.type='button';
+  playVoiceButton.className='dfc-voice-strip-play';
+  const stripIcon=document.createElement('span');
+  stripIcon.className='dfc-voice-strip-icon';
+  stripIcon.setAttribute('aria-hidden','true');
+  const stripWave=document.createElement('span');
+  stripWave.className='dfc-voice-strip-wave';
+  stripWave.setAttribute('aria-hidden','true');
+  for(const height of [5,10,17,21,13,8,4]){
+    const bar=document.createElement('i');
+    bar.style.setProperty('--bar-height',height+'px');
+    stripWave.append(bar);
+  }
+  const stripDuration=document.createElement('span');
+  stripDuration.className='dfc-voice-strip-duration';
+  playVoiceButton.append(stripIcon,stripWave,stripDuration);
+  const closeVoiceButton=document.createElement('button');
+  closeVoiceButton.type='button';
+  closeVoiceButton.className='dfc-voice-close';
+  closeVoiceButton.setAttribute('aria-label','Cerrar nota de voz');
+  closeVoiceButton.title='Cerrar nota de voz';
+  closeVoiceButton.textContent='×';
+  voiceCard.append(playVoiceButton,closeVoiceButton);
   stage.append(voiceCard);
 
   const maxRecordingMs = 300000;
@@ -425,10 +484,9 @@
     voiceQueue.length=0;
     const version=roomVersion;
     tableClip=entry;
-    setVoiceMeta(floatingView,entry.meta);
     updateVoiceProgress(entry);
     voiceCard.hidden=false;
-    voiceCard.disabled=true;
+    playVoiceButton.disabled=true;
     loadingVoice=entry;
     try{
       setVoiceMessage(entry,'Cargando…');
@@ -444,14 +502,24 @@
     }finally{
       if(loadingVoice===entry)loadingVoice=null;
       if(version===roomVersion&&tableClip===entry){
-        voiceCard.disabled=false;
+        playVoiceButton.disabled=false;
         if(voiceQueue.length)void showVoice();
       }
     }
   }
 
-  voiceCard.onclick=()=>{
-    if(tableClip)void replayClip(tableClip);
+  playVoiceButton.onclick=()=>{
+    if(tableClip)void replayClip(tableClip,true);
+  };
+  closeVoiceButton.onclick=()=>{
+    const entry=tableClip;
+    const restoreFocus=voiceCard.contains(document.activeElement);
+    tableClip=null;
+    loadingVoice=null;
+    voiceQueue.length=0;
+    voiceCard.hidden=true;
+    entry?.player.pause();
+    if(restoreFocus)chat.focus({preventScroll:true});
   };
 
   async function sendVoice(blob, noteId, version) {
