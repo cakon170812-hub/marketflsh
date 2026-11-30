@@ -60,12 +60,16 @@
     .dfc-voice-note .dfc-voice-ui{width:100%;max-width:100%;margin:0}
     #dominoTablePanel #dominoVoiceCard.dfc-voice-ui{
       position:absolute!important;z-index:130;left:50%!important;bottom:max(62px,22%)!important;
-      transform:translateX(-50%)!important;width:min(360px,65%);margin:0;pointer-events:auto
+      transform:translateX(-50%)!important;width:clamp(190px,60%,330px);
+      max-width:calc(100% - 20px);min-height:44px;margin:0;
+      gap:8px;padding:7px 9px;pointer-events:auto
     }
     #dominoTablePanel #dominoVoiceCard.dfc-voice-ui[hidden]{display:none!important}
     .dfc-voice-ui .dfc-voice-icon{display:grid;place-items:center;width:32px;height:32px;flex:0 0 32px;
       background:#e3f8e9;color:#137b39!important;border-radius:50%;font-size:19px!important;animation:none!important}
     .dfc-voice-ui .dfc-voice-body{display:grid;flex:1;min-width:0;gap:5px;white-space:normal!important}
+    #dominoVoiceCard .dfc-voice-icon{width:30px;height:30px;flex-basis:30px}
+    #dominoVoiceCard .dfc-voice-body{gap:4px}
     .dfc-voice-ui .dfc-voice-meta{display:flex;justify-content:space-between;align-items:center;gap:6px;min-width:0}
     .dfc-voice-ui .dfc-voice-sender{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;font-size:12px!important}
     .dfc-voice-ui .dfc-voice-time,.dfc-voice-ui .dfc-voice-duration{font:500 10px/1.25 system-ui,sans-serif;color:#d7d2c4!important;white-space:nowrap}
