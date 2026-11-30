@@ -519,6 +519,6 @@
   if (document.getElementById('dominoVoiceBtn') || document.querySelector('script[data-dfc-table-chat]')) return;
   const chat = document.createElement('script');
   chat.dataset.dfcTableChat = '';
-  chat.src = './domino-table-chat.js?v=z39-tira-compacta';
+  chat.src = './domino-table-chat.js?v=z39-voz-sobre-mesa';
   document.head.append(chat);
 })();

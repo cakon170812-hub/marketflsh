@@ -59,38 +59,34 @@
     }
     .dfc-voice-note .dfc-voice-ui{width:100%;max-width:100%;margin:0}
     #dominoTablePanel #dominoVoiceCard{
-      box-sizing:border-box;display:flex;align-items:center;isolation:isolate;
-      position:absolute;z-index:45;inset:auto max(5px,env(safe-area-inset-right)) calc(max(7px,env(safe-area-inset-bottom)) + 43px) auto;
-      width:142px;max-width:calc(100% - 16px);height:44px;padding:0;margin:0;transform:none;
+      box-sizing:border-box;display:flex;align-items:center;
+      position:absolute;z-index:45;left:45.4%;top:50%;transform:translate(-50%,-50%);
+      width:122px;height:44px;margin:0;padding:0;pointer-events:none;
       color:#f3fff6;
-      font:700 12px/1 system-ui,sans-serif;font-variant-numeric:tabular-nums
-    }
-    #dominoVoiceCard::before{
-      content:'';position:absolute;inset:5px 0;z-index:-1;pointer-events:none;
-      border:1px solid #39dca9;border-radius:999px;
-      background:linear-gradient(145deg,#114736f5,#06261df2);
-      box-shadow:inset 0 1px 0 #ddffe123,0 4px 14px #061d22a6
+      font:700 12px/1 system-ui,sans-serif;font-variant-numeric:tabular-nums;
+      text-shadow:0 1px 3px #000
     }
     #dominoTablePanel #dominoVoiceCard[hidden]{display:none!important}
     #dominoVoiceCard > button{
-      box-sizing:border-box;appearance:none;position:static;background:transparent;border:0;color:inherit;
-      font:inherit;margin:0;cursor:pointer;height:44px;min-height:44px;padding:0
+      box-sizing:border-box;appearance:none;position:static;
+      background:transparent;border:0;box-shadow:none;color:inherit;text-shadow:inherit;
+      font:inherit;margin:0;cursor:pointer;height:44px;min-height:44px;padding:0;
+      pointer-events:auto
     }
     #dominoVoiceCard > .dfc-voice-strip-play{
-      display:flex;align-items:center;justify-content:space-between;
-      flex:1;gap:5px;min-width:0;padding-inline:10px 0;border-radius:999px
+      display:flex;align-items:center;justify-content:center;
+      flex:1;gap:4px;min-width:0;border-radius:8px
     }
-    .dfc-voice-strip-icon{
-      display:grid;place-items:center;flex:0 0 16px;height:16px;border-radius:50%;
-      background:#f1fff9;color:#0a4333;font-size:9px;line-height:1
+    .dfc-voice-strip-icon{display:grid;place-items:center;flex:0 0 12px;font-size:11px;line-height:1}
+    .dfc-voice-strip-wave{
+      display:flex;align-items:center;gap:2px;color:#87e3b5;filter:drop-shadow(0 1px 1px #000b)
     }
-    .dfc-voice-strip-wave{display:flex;align-items:center;gap:2px;color:#87e3b5}
-    .dfc-voice-strip-wave i{width:3px;height:var(--bar-height);border-radius:3px;background:currentColor;opacity:.85}
+    .dfc-voice-strip-wave i{width:2px;height:var(--bar-height);border-radius:3px;background:currentColor}
     .dfc-voice-strip-play[aria-pressed="true"] .dfc-voice-strip-wave{color:#fff}
     .dfc-voice-strip-duration{min-width:4ch;text-align:center;white-space:nowrap}
     #dominoVoiceCard > .dfc-voice-close{
       display:grid;place-items:center;flex:0 0 44px;
-      border-radius:999px;font-size:22px;line-height:1
+      border-radius:8px;font-size:20px;line-height:1
     }
     .dfc-voice-ui .dfc-voice-icon{display:grid;place-items:center;width:32px;height:32px;flex:0 0 32px;
       background:#e3f8e9;color:#137b39!important;border-radius:50%;font-size:19px!important;animation:none!important}
