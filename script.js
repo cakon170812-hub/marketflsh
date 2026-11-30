@@ -466,10 +466,9 @@
     #dfcClosingBoard[data-capicua] :is(.domino-end-left,.domino-end-right){box-shadow:0 0 12px 3px #5cecff}
     #dominoStage[data-dfc-closing-preview]:has(#dfcClosingBoard) #dominoBoard{visibility:hidden!important}
     #dominoStage[data-dfc-closing-preview] #dominoHand{visibility:hidden!important}
-    #dominoStage[data-dfc-closing-preview] :is(#dfc012c-scene,#dfcPointsResult,#dfcStandardResult,#dominoVictory,#mf110WinnerOverlay){visibility:hidden!important}
+    #dominoStage[data-dfc-closing-preview] :is(#dfc012c-scene,#dfcPointsResult,#dfcStandardResult,#dominoVictory,#mf110WinnerOverlay){display:none!important}
     #dominoStage[data-dfc-result-managed] :is(#dominoVictory,#mf110WinnerOverlay,#dfc012c-scene .win-title,#dfc012c-scene .dfc012j-winner-name){display:none!important}
-    #dominoStage[data-dfc-result-managed][data-dfc-closing-preview] :is(#mf196TranqueOverlay,#dfc011v-layer,#dfc012m-tranque-near){visibility:hidden!important}
-    #dominoStage[data-dfc-result-managed]:not([data-dfc-closing-preview]) :is(#mf196TranqueOverlay,#dfc011v-layer,#dfc012m-tranque-near){display:none!important}
+    #dominoStage[data-dfc-result-managed] :is(#mf196TranqueOverlay,#dfc011v-layer,#dfc012m-tranque-near){display:none!important}
   `;
   document.head.append(style);
   const closingDuration=10000;
@@ -530,23 +529,23 @@
     if(String(previous?.id)===String(handId))return previous;
     return null;
   }
-  async function loadFrame(state,handId,kind){
+  async function loadFrame(state,handId,kind,{preferFinal=false}={}){
     const source=stateFrame(state,handId);
-    if(source||kind==='trancazo')return source;
+    if((source&&!preferFinal)||kind==='trancazo')return source;
     const tableId=table();
     const key=tableId+':'+handId;
     if(!requestedScenes.has(key)){
       const client=window.sb||window.dfcSupabase;
-      if(!client)return null;
+      if(!client?.rpc)return source;
       const request=client.rpc('rf_domino_last_win_scene_v012f',{p_table_id:Number(tableId)})
         .then(({data,error})=>{
           if(error||String(data?.hand_id)!==String(handId)||!data.board?.length)return null;
-          return {tiles:data.board,side:data.move?.side};
+          return {tiles:data.board,side:data.move?.side,tile:data.move?.tile};
         }).catch(()=>null);
       requestedScenes.set(key,request);
       if(requestedScenes.size>30)requestedScenes.delete(requestedScenes.keys().next().value);
     }
-    return requestedScenes.get(key);
+    return await requestedScenes.get(key)||source;
   }
   function clear(){
     if(!active)return;
@@ -622,23 +621,29 @@
   }
   function revealSeats(entry){
     if(active!==entry)return null;
-    const seats=[...stage.querySelectorAll('#dominoSeats .domino-seat[data-seat-user]')];
+    const seats=[...stage.querySelectorAll('#dominoSeats .domino-seat')];
     const bounds=stage.getBoundingClientRect();
     if(!bounds.width||!bounds.height)return null;
     let winnerTile=null;
     const visible=new Set();
     for(const seat of seats){
-      const matches=player=>player&&(player.user_id!=null
-        ?seat.dataset.seatUser===String(player.user_id)
-        :seat.dataset.realSeat===String(player.seat??player.seat_no));
+      const matches=player=>{
+        if(!player)return false;
+        const uid=player.user_id==null?'':String(player.user_id);
+        if(uid&&seats.some(node=>node.dataset.seatUser===uid))return seat.dataset.seatUser===uid;
+        const realSeat=Number(player.seat??player.seat_no);
+        if(seat.dataset.seatUser)return !uid&&Number(seat.dataset.realSeat)===realSeat;
+        return typeof dominoVisualSeatForReal==='function'&&dominoVisualSeatForReal(realSeat)===Number(seat.dataset.visualSeat);
+      };
       const row=entry.rows?.find(matches);
       const decisive=matches(entry.winner)?entry.tile:null;
       if(!decisive&&!row?.tiles?.length)continue;
       const profile=seat.getBoundingClientRect();
       if(!profile.width||!profile.height)continue;
-      const name=seat.querySelector('.domino-seat-name')?.textContent||'Jugador';
+      const player=decisive?entry.winner:row;
+      const name=player?.full_name||player?.name||seat.querySelector('.domino-seat-name')?.textContent||'Jugador';
       const values=decisive?[decisive,...(row?.tiles||[])]:row.tiles;
-      const key=seat.dataset.seatUser;
+      const key=seat.dataset.visualSeat||seat.dataset.seatUser;
       const tilesKey=JSON.stringify([Boolean(decisive),name,values]);
       let reveal=entry.groups.get(key);
       if(reveal?.dataset.tiles!==tilesKey){
@@ -703,7 +708,7 @@
     stage.setAttribute('data-dfc-closing-preview','');
     const result=typeof dominoState==='undefined'?null:dominoState?.last_result;
     const identity=winner??(String(result?.id)===String(handId)?{user_id:result.winner_user_id}:null);
-    const entry={snapshot,reveals,groups:new Map(),rows,winner:win?identity:null,tile:win?tile:null,
+    const entry={handId,snapshot,reveals,groups:new Map(),rows,winner:win?identity:null,tile:win?tile:null,
       ends:performance.now()+closingDuration};
     active=entry;
     entry.render=()=>{
@@ -731,6 +736,29 @@
     announceClosure(handId,kind);
     return closingDuration;
   }
+  async function showStandardClosure(state,closure,kind,tableId){
+    const client=window.sb||window.dfcSupabase;
+    let scene;
+    try{
+      const {data,error}=await client?.rpc('dfc_domino_closed_hand_scene',{
+        p_table_id:Number(tableId),p_hand_id:closure.id
+      })??{};
+      if(!error&&String(data?.hand_id)===String(closure.id)&&Array.isArray(data.board))scene=data;
+    }catch{}
+    if(table()!==tableId||String(closure.id)!==closedHand||dominoState?.hand?.status==='playing')return;
+    const source=scene?{tiles:scene.board,side:scene.move?.side}:await loadFrame(state,closure.id,kind,{preferFinal:true});
+    if(table()!==tableId||String(closure.id)!==closedHand||dominoState?.hand?.status==='playing')return;
+    const win=kind!=='trancazo';
+    const move=state.last_move;
+    const recordedTile=!state.hand&&String(move?.user_id)===String(closure.winner_user_id)&&
+      ['PLAY','AUTO_PLAY'].includes(move?.action)?move.tile:null;
+    const tile=win?(scene?.move?.tile??source?.tile??recordedTile):null;
+    const rows=Array.isArray(scene?.rows)?scene.rows:null;
+    const winner=(rows||state.seats)?.find(seat=>String(seat.user_id)===String(closure.winner_user_id));
+    const identity={...winner,user_id:closure.winner_user_id||winner?.user_id};
+    const wait=show(closure.id,tile,kind,source,identity,rows);
+    if(wait)window.dfcShowStandardHandResult?.(state,kind,wait,tile,rows??closedTiles(tableId,closure.id));
+  }
   const previous=window.renderDominoState;
   if(typeof previous==='function')window.renderDominoState=function(state){
     reset();
@@ -747,17 +775,11 @@
         const tableId=table();
         stage.setAttribute('data-dfc-result-managed','');
         announceClosure(closure.id,kind);
-        void loadFrame(state,closure.id,kind).then(async source=>{
-          if(table()!==tableId||String(closure.id)!==closedHand||dominoState?.hand?.status==='playing')return;
-          const move=source?.side==='left'?source.tiles[0]:source?.tiles?.at(-1);
-          const winner=state.seats?.find(seat=>String(seat.user_id)===String(closure.winner_user_id));
-          const identity={...winner,user_id:closure.winner_user_id||winner?.user_id};
-          const wait=show(closure.id,move,kind,source,identity);
-          window.dfcShowStandardHandResult?.(state,kind,wait,move,closedTiles(tableId,closure.id));
-        });
+        void showStandardClosure(state,closure,kind,tableId).catch(error=>console.warn('Visual de cierre de Dominó:',error));
       }
     }
     const result=previous.apply(this,arguments);
+    if(hand?.status==='playing'&&active&&String(hand.id)!==String(active.handId))finish(active.handId);
     active?.render();
     if(hand?.status==='shuffling'){
       if(!active&&document.getElementById('dfcStandardResult')?.hidden)stage.removeAttribute('data-dfc-result-managed');
