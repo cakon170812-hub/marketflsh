@@ -516,7 +516,9 @@
     };
   }
 
+  if (document.getElementById('dominoVoiceBtn') || document.querySelector('script[data-dfc-table-chat]')) return;
   const chat = document.createElement('script');
-  chat.src = './domino-table-chat.js?v=20261124-1';
+  chat.dataset.dfcTableChat = '';
+  chat.src = './domino-table-chat.js?v=z39-tira-compacta';
   document.head.append(chat);
 })();
