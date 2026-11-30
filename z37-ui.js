@@ -293,29 +293,75 @@
      catch(reason){dialog.remove();reject(reason);}
    });
  }
- async function joinPoints(button,config,viewedTable){
+ function isWatchingTable(tableId){
+   return window.dominoSpectatorMode&&typeof dominoCurrentTableId!=='undefined'&&
+     Number(dominoCurrentTableId)===Number(tableId);
+ }
+ async function joinPoints(button,config,viewedTable,{fromCatalog=false}={}){
    if(joiningTrial)return;
    const screen=state.screen;
    const status=button.nextElementSibling;
-   const terms=config.terms;
-   if(!terms){status.textContent='Vuelve a abrir la mesa para consultar las condiciones.';return;}
    joiningTrial=true;
    button.disabled=true;
    status.textContent='Consultando el saldo mínimo…';
    let requestKey;
+   const checkWatchedTable=()=>{
+     if(viewedTable&&!fromCatalog&&!isWatchingTable(viewedTable))throw new Error('Cambiaste de mesa. Toca Sentarme en la mesa que quieres jugar.');
+   };
+   const openReservedTable=async data=>{
+     if(state.screen!==screen)return;
+     if(!await window.enterDominoSpectatorTable?.(viewedTable)){
+       status.textContent+=' Puedes recuperar tu reserva desde «Ver mesa».';
+       return;
+     }
+     if(state.screen!==screen)return;
+     syncSpectator(data,viewedTable);
+     cleanup();
+   };
    try{
+     checkWatchedTable();
      const client=db();
      if(!client)throw new Error('Espera a que cargue tu sesión y vuelve a intentar.');
      const {data:{session},error:sessionError}=await client.auth.getSession();
      if(sessionError)throw sessionError;
      if(!session)throw new Error('Inicia sesión para sentarte.');
+     let live;
+     if(fromCatalog){
+       const {data,error}=await client.rpc('dfc_points_scoreboard_victory',{p_table_id:viewedTable});
+       if(error)throw error;
+       if(state.screen!==screen)return;
+       if(!data||data.config_id!==config.id)throw new Error('Esta mesa cambió. Actualiza el listado y vuelve a elegirla.');
+       live=data;
+       if(Number(live.capacity)!==4||!live.allow_short_start){
+         viewedTable=null;
+       }else if(['pending','seated'].includes(live.spectator_request?.status)){
+         status.textContent=live.spectator_request.status==='pending'
+           ?seatMessage(live.spectator_request.timing):'Tu asiento está confirmado.';
+         await openReservedTable(live);
+         return;
+       }else if(live.state==='playing'){
+         if(live.spectator_admission!=='next_match'||!live.spectator_terms){
+           throw new Error('Esta mesa no tiene un puesto libre para reservar.');
+         }
+         config={...config,name:live.table_name,terms:live.spectator_terms,admission:'next_match'};
+       }else if(live.state==='waiting'&&live.can_join){
+         config={...config,name:live.table_name,terms:live.entry_terms};
+       }else{
+         throw new Error('La mesa está cerrando la partida. Vuelve a intentar en esa mesa.');
+       }
+     }
+     const terms=config.terms;
+     if(!terms)throw new Error('Vuelve a abrir la mesa para consultar las condiciones.');
      requestKey='dfc-points-seat:'+session.user.id+':'+config.id+':'+(viewedTable||'next');
      const {data:quote,error:quoteError}=await client.rpc('dfc_z37_points_funding_quote',{p_config:config.id});
      if(quoteError)throw quoteError;
      if(!quote)throw new Error('La mesa ya no está disponible.');
      if(state.screen!==screen)return;
+     checkWatchedTable();
      status.textContent='';
      const data=await promptPointsFunding(config,quote,async passBalance=>{
+       if(state.screen!==screen)throw new Error('Vuelve a abrir la mesa para confirmar el asiento.');
+       checkWatchedTable();
        const args={p_request:seatRequest(requestKey),p_terms:terms,
          p_table:viewedTable||null,p_pass_balance:passBalance};
        const {data:seat,error}=config.admission
@@ -331,14 +377,16 @@
        return seat;
      });
      if(!data)return;
+     if(state.screen!==screen||(viewedTable&&!fromCatalog&&!isWatchingTable(viewedTable)))return;
      if(data.state==='pending'){
        forgetSeatRequest(requestKey);
        status.textContent=seatMessage(data.timing);
+       if(fromCatalog)await openReservedTable({...live,spectator_request:{status:'pending',timing:data.timing}});
        return;
      }
      if(state.screen!==screen)return;
      await window.openDominoLobby();
-     if(state.screen!==screen)return;
+     if(state.screen!==screen||(viewedTable&&!fromCatalog&&!isWatchingTable(viewedTable)))return;
      const resume=$('#dominoResumeTableBtn');
      if(typeof resume?.onclick!=='function')throw new Error('Vuelve a tocar Abrir partida para recuperar tu asiento.');
      await resume.onclick();
@@ -371,7 +419,8 @@
      }
      if(['DF001','DF002','DF005'].includes(error?.code))forgetSeatRequest(requestKey);
      if(error?.code==='DF002'&&viewedTable){
-       status.textContent='La disponibilidad cambió. Puedes seguir viendo la mesa y volver a intentar cuando se habilite un puesto.';
+       status.textContent=fromCatalog?'La mesa cambió de estado. Vuelve a abrir el listado y comprueba el puesto.':
+         'La disponibilidad cambió. Puedes seguir viendo la mesa y volver a intentar cuando se habilite un puesto.';
      }
      if(error?.code==='DF001'&&screen&&state.screen===screen){
        await refresh('points',screen);
@@ -387,10 +436,11 @@
      button.disabled=false;
    }
  }
- function pointIdControls(boards,primaryBoard){
+ function pointIdControls(boards,primaryBoard,config){
    return boards.map(row=>'<p>ID de mesa <code style="user-select:all;-webkit-user-select:all">'+esc(row.table_id)+'</code> '+
      '<button type="button" class="dfc-z37-btn" data-copy-table-id="'+esc(row.table_id)+'">Copiar ID</button>'+
      (row.state==='playing'&&row!==primaryBoard?' <button type="button" class="dfc-z37-btn" data-z37-watch="'+esc(row.table_id)+'">Ver mesa #'+esc(row.table_id)+'</button>':'')+
+     (row.state==='playing'&&row!==primaryBoard&&Number(config.players)===4?' <button type="button" class="dfc-z37-btn" data-z37-point-config="'+esc(config.id)+'" data-seat-table="'+esc(row.table_id)+'">Sentarse #'+esc(row.table_id)+'</button><span role="status"></span>':'')+
      '</p>').join('');
  }
  function drawPoints(){
@@ -400,9 +450,9 @@
     const watch=boards.find(row=>row.state==='playing')||boards[0];
     return '<article class="dfc-z37-tile"><h3>'+esc(t.name)+'</h3><p>Meta '+esc(t.target_points)+' puntos</p><p>Entrada '+esc(t.entry_fc)+' FC + '+esc(t.entry_diamonds)+' diamantes</p>'+
      (Number(t.pass_fee_fc)>0?'<p>Cada pase: '+esc(t.pass_fee_fc)+' FlashCoin</p>':'')+
-     '<p>'+esc(t.players)+' jugadores</p>'+pointIdControls(boards,watch)+
+     '<p>'+esc(t.players)+' jugadores</p>'+pointIdControls(boards,watch,t)+
      '<div class="dfc-z37-actions"><button type="button" class="dfc-z37-btn" data-z37-watch="'+esc(watch?.table_id||'')+'" '+(watch?'':'disabled')+'>Ver mesa</button>'+
-     '<button type="button" class="dfc-z37-btn" data-z37-point-config="'+esc(t.id)+'">Sentarse</button><p role="status"></p></div></article>';
+     '<button type="button" class="dfc-z37-btn" data-z37-point-config="'+esc(t.id)+'" data-seat-table="'+esc(Number(t.players)===4&&watch?.state==='playing'?watch.table_id:'')+'">Sentarse</button><p role="status"></p></div></article>';
   }).join('');
   e.innerHTML=catalogNotice()+(tiles?'<div class="dfc-z37-points-carousel" aria-label="Mesas por puntos" tabindex="0">'+tiles+'</div>'+
     (state.pointTables.length>1?'<nav class="dfc-z37-points-nav" aria-label="Cambiar de mesa"><button type="button" class="dfc-z37-btn" data-step="-1">‹ Anterior</button><button type="button" class="dfc-z37-btn" data-step="1">Siguiente ›</button></nav>':''):
@@ -440,7 +490,8 @@
   });
   for(const button of e.querySelectorAll('[data-z37-point-config]')){
     const config=state.pointTables.find(table=>table.id===button.dataset.z37PointConfig);
-    button.onclick=()=>void joinPoints(button,config);
+    const tableId=Number(button.dataset.seatTable);
+    button.onclick=()=>void joinPoints(button,config,tableId,{fromCatalog:Boolean(tableId)});
   }
  }
  function allowPanelGesture(event){event.stopPropagation();}
@@ -471,7 +522,7 @@
  let pointsViewerId=0, resumingSeat=false, resumeAfter=0;
  const seatMessage=timing=>timing==='next_hand'
    ?'Tu asiento está reservado. Entras en la próxima mano.'
-   :'Solicitud confirmada. Podrás sentarte al terminar esta partida.';
+   :'Tu asiento está reservado. Recibirás fichas al terminar esta partida.';
  function syncReservedProfiles(panel,profiles){
    const seats=panel.querySelectorAll('#dominoSeats .domino-seat');
    for(const seat of seats){
@@ -483,10 +534,11 @@
        seat.removeAttribute('data-dfc-reserved-seat');
        continue;
      }
-     if(badge?.dataset.name===profile.name&&badge.dataset.avatar===String(profile.avatar_url||''))continue;
+     if(badge?.dataset.name===profile.name&&badge.dataset.avatar===String(profile.avatar_url||'')&&
+        badge.dataset.timing===String(profile.timing||''))continue;
      badge?.remove();
      badge=document.createElement('div');badge.className='dfc-reserved-profile';
-     badge.dataset.name=profile.name;badge.dataset.avatar=profile.avatar_url||'';
+     badge.dataset.name=profile.name;badge.dataset.avatar=profile.avatar_url||'';badge.dataset.timing=profile.timing||'';
      let avatar=null;
      try{avatar=new URL(profile.avatar_url);}catch{}
      if(avatar?.protocol==='https:'){
@@ -494,7 +546,7 @@
        image.src=avatar.href;image.alt='';image.referrerPolicy='no-referrer';badge.append(image);
      }
      const name=document.createElement('b');name.textContent=profile.name;
-     const note=document.createElement('small');note.textContent='Próxima mano';
+     const note=document.createElement('small');note.textContent=profile.timing==='next_match'?'Próxima partida':'Próxima mano';
      badge.append(name,note);
      seat.setAttribute('data-dfc-reserved-seat','');seat.append(badge);
    }
@@ -504,7 +556,7 @@
    resumingSeat=true;
    try{
      await window.openDominoLobby();
-     if(pointsViewerId!==tableId||!window.dominoSpectatorMode)return;
+     if(pointsViewerId!==tableId||!isWatchingTable(tableId))return;
      const resume=$('#dominoResumeTableBtn');
      if(typeof resume?.onclick!=='function')throw Error('No se pudo abrir tu asiento.');
      await resume.onclick();
@@ -519,8 +571,7 @@
    syncWaitingStatus(panel,data);
    syncReservedProfiles(panel,data?.reserved_profiles||[]);
    let host=$('#dfcPointsSpectatorJoin',panel);
-   if(data&&window.dominoSpectatorMode)pointsViewerId=tableId;
-   if(!window.dominoSpectatorMode||pointsViewerId!==tableId)pointsViewerId=0;
+   pointsViewerId=data&&isWatchingTable(tableId)?tableId:0;
    const watching=Boolean(pointsViewerId);
    panel.toggleAttribute('data-dfc-points-viewer',watching);
    if(!watching||!data?.config_id){
@@ -561,10 +612,12 @@
      };
      return;
    }
-   button.textContent=admission==='next_match'?'Solicitar asiento':'Sentarme';
+   const fourPlayerReservation=Number(data.capacity)===4&&admission==='next_match';
+   button.textContent=admission==='next_match'&&!fourPlayerReservation?'Solicitar asiento':'Sentarme';
    button.disabled=!(data.can_join||admission);
    const full=Number(data.capacity)>0&&data.players?.length>=Number(data.capacity);
    const message=request?.status==='failed'?'No se pudo conservar el asiento. Revisa tu saldo y vuelve a intentar.':
+     fourPlayerReservation?'Puedes reservar el puesto y entrar al terminar esta partida.':
      admission==='next_match'?'Hay un puesto de bot disponible al terminar esta partida.':
      data.can_join||admission?'':full?'Mesa llena. Espera a que se libere un puesto.':
      data.state==='playing'||data.state==='settled'?'Podrás volver a intentar cuando se habilite un puesto.':'';

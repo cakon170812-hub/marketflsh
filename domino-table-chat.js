@@ -28,6 +28,14 @@
   const voiceStyle=document.createElement('style');
   voiceStyle.textContent=`
     #dominoTablePanel #dominoStage .domino-live-actions{max-width:max(31%,136px)!important}
+    #dominoTablePanel #dominoStage #dominoEmojiTray:not(.hidden){
+      display:grid!important;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;
+      width:min(244px,calc(100% - 20px));max-height:52vh;overflow:auto;
+      box-sizing:border-box;z-index:46!important
+    }
+    #dominoTablePanel #dominoStage #dominoEmojiTray button{
+      width:100%;min-width:0;height:36px;padding:0;font-size:20px;line-height:1
+    }
     #dominoTablePanel #dominoStage .domino-live-actions > :is(#dominoChatBtn,#dominoVoiceBtn,#dominoEmojiBtn){
       box-sizing:border-box;display:inline-flex!important;position:static!important;
       align-items:center!important;justify-content:center!important;flex-direction:column!important;
@@ -36,6 +44,7 @@
       border-radius:12px!important;font-size:19px!important;line-height:1!important
     }
     #dominoTablePanel #dominoStage .domino-live-actions > #dominoVoiceBtn[aria-pressed="true"]{
+      background:#137a3c!important;border-color:#9cf6ad!important;color:#fff!important;
       font-size:11px!important;font-variant-numeric:tabular-nums
     }
     .dfc-voice-history{display:grid;gap:7px;padding:4px;min-width:0}
@@ -62,6 +71,43 @@
     @media(prefers-reduced-motion:reduce){.dfc-voice-fill{transition:none!important}}
   `;
   document.head.append(voiceStyle);
+  const emojiTray=document.getElementById('dominoEmojiTray');
+  if(emojiTray){
+    const reactions=[
+      ['👍','Bien'],['👏','Aplausos'],['😎','Genial'],['😂','Risa'],['🔥','Fuego'],['💪','Fuerza'],
+      ['🙌','Celebración'],['🎉','Fiesta'],['🤝','Buen juego'],['❤️','Corazón'],['😮','Sorpresa'],['😅','Alivio'],
+      ['🤔','Pensando'],['😬','Nervios'],['😢','Tristeza'],['😴','Sueño'],['👀','Atento'],['🤫','Silencio'],
+      ['🏆','Trofeo'],['💎','Diamante'],['⚡','Rayo'],['💯','Cien'],['🫡','Saludo'],['👋','Hola']
+    ];
+    const buttons=reactions.map(([emoji,label])=>{
+      const button=document.createElement('button');
+      button.type='button';
+      button.dataset.dominoReaction=emoji;
+      button.setAttribute('aria-label',label);
+      button.textContent=emoji;
+      return button;
+    });
+    emojiTray.replaceChildren(...buttons);
+    emojiTray.addEventListener('click',async event=>{
+      const emoji=event.target.closest('[data-domino-reaction]')?.dataset.dominoReaction;
+      if(!emoji)return;
+      const tableId=currentRoom();
+      if(!tableId)return;
+      emojiTray.classList.add('hidden');
+      try{
+        if(await sendDominoChat(emoji,'reaction')){
+          if(tableId===currentRoom()){
+            dominoShowBigEmoji(emoji);
+            await window.syncDominoTableMessages(true);
+          }
+        }else if(tableId===currentRoom()){
+          dominoShowToast(document.getElementById('dominoChatMsg')?.textContent||'No se pudo enviar el emoji.');
+        }
+      }catch{
+        if(tableId===currentRoom())dominoShowToast('No se pudo confirmar el envío del emoji.');
+      }
+    });
+  }
   const clips = new Map();
   let manualGeneration=0;
   // Do not transcode the recorded bytes. AAC-LC in MP4 is preferred at capture;
@@ -249,7 +295,7 @@
   const maxRecordingMs = 300000;
   const maxVoiceBytes = 5 * 1024 * 1024;
   const voiceBitrate = 96000;
-  let held = false, requesting = false, clockTimer = 0, startedAt = 0;
+  let requesting = false, clockTimer = 0, startedAt = 0;
   let room = 0;
   let roomAccount = '';
   let roomVersion = 0;
@@ -331,7 +377,7 @@
     recorder = null;
     if (recording?.state === 'recording') recording.stop();
     releaseMic();
-    pendingNote = null;held = false;
+    pendingNote = null;
     voiceButton.disabled = false;
     setRecording(false);
     removeAudio();clearClips();
@@ -482,10 +528,13 @@
   async function beginRecording() {
     syncRoom();
     if (!room || !roomAccount || document.hidden || voiceButton.disabled || requesting || recorder) return;
-    held = true;
     const version = roomVersion;
     if (pendingNote) {
       await sendVoice(pendingNote.blob, pendingNote.noteId, version);
+      return;
+    }
+    if (!window.isSecureContext) {
+      dominoShowToast('Abre Dominó Flash Coin mediante su enlace seguro para usar el micrófono.');
       return;
     }
     if (!window.MediaRecorder || !navigator.mediaDevices?.getUserMedia) {
@@ -494,13 +543,16 @@
     }
 
     requesting = true;
+    voiceButton.setAttribute('aria-busy','true');
+    setRecording(false,'Abriendo el micrófono…');
+    voiceButton.textContent = '…';
     manualGeneration++;
     setVoiceCapture(true);
     removeAudio();pauseHistory();
     let microphone;
     try {
       microphone = await navigator.mediaDevices.getUserMedia({audio:{channelCount:{ideal:1},sampleRate:{ideal:48000},echoCancellation:{ideal:true},noiseSuppression:{ideal:true},autoGainControl:{ideal:true}}});
-      if (!held || version !== roomVersion || room !== currentRoom()) {
+      if (document.hidden || version !== roomVersion || room !== currentRoom()) {
         microphone.getTracks().forEach(track => track.stop());
         return;
       }
@@ -530,38 +582,58 @@
         else setRecording(false);
       };
       recording.start();
-      setRecording(true,'Grabando, suelta para enviar (máximo 5 minutos)');
+      setRecording(true,'Grabando. Toca de nuevo para enviar (máximo 5 minutos)');
       startedAt=Date.now();
       const tick=()=>{const seconds=Math.min(maxRecordingMs/1000,Math.floor((Date.now()-startedAt)/1000));voiceButton.textContent=String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0');};
       tick();clockTimer=setInterval(tick,200);
       recordingTimer = setTimeout(() => {
-        if (recorder === recording && recording.state === 'recording') {held=false;recording.sendOnStop=true;recording.stop();}
+        if (recorder === recording) finishRecording(true);
       }, maxRecordingMs);
     } catch (error) {
       releaseMic();
       recorder = null;
       setRecording(false);
-      if (version === roomVersion) dominoShowToast(error.name === 'NotAllowedError'
-        ? 'Permite el acceso al micrófono para grabar.' : 'No se pudo abrir el micrófono.');
+      if (version === roomVersion) {
+        if (error.name === 'NotAllowedError' || error.name === 'PermissionDeniedError') {
+          showMicrophonePermissionHelp();
+        } else if (error.name === 'NotFoundError') {
+          dominoShowToast('El teléfono no detectó un micrófono disponible.');
+        } else if (error.name === 'NotReadableError') {
+          dominoShowToast('El micrófono no está disponible. Cierra otras apps que lo estén usando e inténtalo de nuevo.');
+        } else {
+          dominoShowToast('No se pudo abrir el micrófono.');
+        }
+      }
     } finally {
       requesting = false;
-      if (!recorder) {setVoiceCapture(false);void showVoice();}
+      voiceButton.removeAttribute('aria-busy');
+      if (!recorder) {
+        if (version === roomVersion) setRecording(false);
+        setVoiceCapture(false);
+        void showVoice();
+      }
     }
   }
+  function showMicrophonePermissionHelp() {
+    const nativeAndroid = window.Capacitor?.getPlatform?.() === 'android';
+    const appleMobile = /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const instructions = nativeAndroid
+      ? 'Abre Ajustes → Aplicaciones → Dominó Flash Coin → Permisos → Micrófono y selecciona Permitir.'
+      : appleMobile
+        ? 'Abre los ajustes de este sitio en el navegador y selecciona Permitir en Micrófono. Si el teléfono bloqueó el acceso, revisa Ajustes → Privacidad y seguridad → Micrófono.'
+        : 'Abre los permisos de este sitio en el menú de la barra de direcciones y permite el micrófono. Si el teléfono lo bloqueó, revisa los permisos del navegador en Ajustes.';
+    window.alert('El micrófono está bloqueado. ' + instructions + '\n\nVuelve a la mesa y toca el micrófono para grabar.');
+  }
   function finishRecording(send) {
-    held=false;
     if(recorder?.state==='recording'){recorder.sendOnStop=send;recorder.stop();}
   }
-  voiceButton.addEventListener('pointerdown',e=>{
-    if(e.button!==0||!e.isPrimary)return;
-    e.preventDefault();try{voiceButton.setPointerCapture(e.pointerId);}catch(_){}void beginRecording();
+  voiceButton.addEventListener('click',()=>{
+    if(recorder)finishRecording(true);
+    else void beginRecording();
   });
-  voiceButton.addEventListener('pointerup',()=>finishRecording(true));
-  voiceButton.addEventListener('pointercancel',()=>finishRecording(false));
-  voiceButton.addEventListener('lostpointercapture',()=>finishRecording(false));
   voiceButton.addEventListener('contextmenu',e=>e.preventDefault());
-  voiceButton.addEventListener('keydown',e=>{if((e.key===' '||e.key==='Enter')&&!e.repeat){e.preventDefault();void beginRecording();}});
-  voiceButton.addEventListener('keyup',e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();finishRecording(true);}});
+  voiceButton.addEventListener('keydown',e=>{if(e.repeat&&(e.key===' '||e.key==='Enter'))e.preventDefault();});
   document.addEventListener('visibilitychange',()=>{if(document.hidden){finishRecording(false);removeAudio();pauseHistory();}else{syncRoom();void window.syncDominoTableMessages(true).catch(()=>{});}});
   window.addEventListener('pagehide',()=>finishRecording(false));
   window.addEventListener('online',()=>{
