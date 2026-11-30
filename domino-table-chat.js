@@ -67,8 +67,8 @@
     }
     #dominoVoiceCard::before{
       content:'';position:absolute;inset:5px 0;z-index:-1;pointer-events:none;
-      border:1px solid #87dfb395;border-radius:999px;
-      background:linear-gradient(145deg,#185b44f5,#092d25f2);
+      border:1px solid #39dca9;border-radius:999px;
+      background:linear-gradient(145deg,#114736f5,#06261df2);
       box-shadow:inset 0 1px 0 #ddffe123,0 4px 14px #061d22a6
     }
     #dominoTablePanel #dominoVoiceCard[hidden]{display:none!important}
@@ -80,7 +80,10 @@
       display:flex;align-items:center;justify-content:space-between;
       flex:1;gap:5px;min-width:0;padding-inline:10px 0;border-radius:999px
     }
-    .dfc-voice-strip-icon{font-size:15px;flex:0 0 14px;text-align:center}
+    .dfc-voice-strip-icon{
+      display:grid;place-items:center;flex:0 0 16px;height:16px;border-radius:50%;
+      background:#f1fff9;color:#0a4333;font-size:9px;line-height:1
+    }
     .dfc-voice-strip-wave{display:flex;align-items:center;gap:2px;color:#87e3b5}
     .dfc-voice-strip-wave i{width:3px;height:var(--bar-height);border-radius:3px;background:currentColor;opacity:.85}
     .dfc-voice-strip-play[aria-pressed="true"] .dfc-voice-strip-wave{color:#fff}
