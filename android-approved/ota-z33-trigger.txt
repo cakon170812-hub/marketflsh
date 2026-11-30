@@ -1,6 +1,4 @@
-DOMINÓ FLASH COIN — publicación OTA Android 0.12Z.38
-Corrección del formulario, errores de GitHub y estado de publicación autorizada por el administrador.
-Código revisado: 5d5bbba90132eea373a8cf337b35e1753a9ead34.
-Verificado: 26 controles de publicación y permisos; 95 scripts internos; candidato íntegro con 103 entradas.
-El workflow publica su propia revisión exacta de main y verifica el manifiesto y ZIP públicos.
-La credencial del panel administrativo se verifica por separado; no se modifican reglas ni SQL del juego.
+DOMINÓ FLASH COIN — publicación OTA Android 0.12Z.39
+Publicación autorizada para el botón Actualizar de Android.
+Código revisado: 091c8786a0035457c365bb75d6c88ac75eb3847e.
+El flujo vuelve a validar el paquete y confirma el manifiesto y el ZIP en GitHub Pages.
