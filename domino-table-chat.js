@@ -58,15 +58,17 @@
       min-width:0;box-shadow:0 2px 10px #0003
     }
     .dfc-voice-note .dfc-voice-ui{width:100%;max-width:100%;margin:0}
-    #dominoTablePanel #dominoVoiceCard{
-      box-sizing:border-box;display:flex;align-items:center;
-      position:absolute;z-index:45;left:45.4%;top:50%;transform:translate(-50%,-50%);
-      width:122px;height:44px;margin:0;padding:0;pointer-events:none;
-      color:#f3fff6;
+    #dominoTablePanel #dominoStage > #dominoVoiceCard{
+      box-sizing:border-box;display:flex!important;align-items:center;flex-wrap:nowrap;
+      position:absolute!important;z-index:45!important;
+      left:45.4%!important;top:50%!important;transform:translate(-50%,-50%)!important;
+      width:122px!important;height:44px!important;margin:0!important;padding:0!important;
+      background:transparent!important;border:0!important;box-shadow:none!important;
+      pointer-events:none;color:#f3fff6;
       font:700 12px/1 system-ui,sans-serif;font-variant-numeric:tabular-nums;
       text-shadow:0 1px 3px #000
     }
-    #dominoTablePanel #dominoVoiceCard[hidden]{display:none!important}
+    #dominoTablePanel #dominoStage > #dominoVoiceCard[hidden]{display:none!important}
     #dominoVoiceCard > button{
       box-sizing:border-box;appearance:none;position:static;
       background:transparent;border:0;box-shadow:none;color:inherit;text-shadow:inherit;
@@ -200,7 +202,11 @@
       if(recorder||requesting||document.hidden){player.pause();return;}
       pauseHistory(player);
     });
-    player.addEventListener('ended',()=>{if(entry.player===player)void showVoice();});
+    player.addEventListener('ended',()=>{
+      if(entry.player!==player)return;
+      if(tableClip===entry)hideTableVoice();
+      void showVoice();
+    });
     player.addEventListener('error',()=>{
       if(entry.player!==player||!entry.url)return;
       if(!entry.decoder&&isOpusContainer(entry.mime)){
@@ -500,8 +506,8 @@
       }
     }finally{
       if(loadingVoice===entry)loadingVoice=null;
-      if(version===roomVersion&&tableClip===entry){
-        playVoiceButton.disabled=false;
+      if(version===roomVersion){
+        if(tableClip===entry)playVoiceButton.disabled=false;
         if(voiceQueue.length)void showVoice();
       }
     }
@@ -510,15 +516,19 @@
   playVoiceButton.onclick=()=>{
     if(tableClip)void replayClip(tableClip,true);
   };
-  closeVoiceButton.onclick=()=>{
-    const entry=tableClip;
+  function hideTableVoice(){
     const restoreFocus=voiceCard.contains(document.activeElement);
     tableClip=null;
+    voiceCard.hidden=true;
+    if(restoreFocus)chat.focus({preventScroll:true});
+  }
+
+  closeVoiceButton.onclick=()=>{
+    const entry=tableClip;
     loadingVoice=null;
     voiceQueue.length=0;
-    voiceCard.hidden=true;
+    hideTableVoice();
     entry?.player.pause();
-    if(restoreFocus)chat.focus({preventScroll:true});
   };
 
   async function sendVoice(blob, noteId, version) {
