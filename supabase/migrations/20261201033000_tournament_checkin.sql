@@ -7,7 +7,7 @@ alter table public.dfc_z37_tournaments
   add constraint dfc_tournament_one_entry_currency check (entry_fc = 0 or entry_diamonds = 0);
 
 alter table public.dfc_z37_tournament_players
-  add column paid_fc numeric(18,3) check (paid_fc >= 0),
+  add column paid_fc numeric(20,2) check (paid_fc >= 0),
   add column paid_diamonds bigint check (paid_diamonds >= 0),
   add column checked_in_at timestamptz,
   add column refunded_at timestamptz;
@@ -18,6 +18,8 @@ as $$
 declare
   tournament_id uuid;
   fee numeric := (p_input->>'entry_fc')::numeric;
+  fee_diamonds bigint := coalesce((p_input->>'entry_diamonds')::bigint, 0);
+  minutes_to_enter integer := coalesce((p_input->>'checkin_minutes')::integer, 3);
 begin
   if auth.uid() is null or not public.dfc_z37_is_admin() then
     raise exception 'Acceso no autorizado';
@@ -25,10 +27,21 @@ begin
   if fee is null or fee <> round(fee, 2) then
     raise exception 'Importe FlashCoin inválido';
   end if;
+  if fee_diamonds not between 0 and 1000000 or (fee > 0 and fee_diamonds > 0) then
+    raise exception 'Importe de inscripción en diamantes inválido';
+  end if;
+  if minutes_to_enter < 1 then
+    raise exception 'El plazo de entrada debe ser de al menos un minuto';
+  end if;
+  -- Clear the previous diamond fee before the existing save routine sets a FlashCoin fee.
+  if fee > 0 and nullif(p_input->>'id', '') is not null then
+    update public.dfc_z37_tournaments set entry_diamonds = 0
+    where id = (p_input->>'id')::uuid and state = 'draft' and entry_diamonds > 0;
+  end if;
   tournament_id := public.dfc_z37_admin_save_tournament(p_input);
   update public.dfc_z37_tournaments
-  set entry_diamonds = coalesce((p_input->>'entry_diamonds')::bigint, 0),
-      checkin_minutes = coalesce((p_input->>'checkin_minutes')::integer, 3)
+  set entry_diamonds = fee_diamonds,
+      checkin_minutes = minutes_to_enter
   where id = tournament_id;
   return tournament_id;
 end;
@@ -207,6 +220,10 @@ as $$
     'checkin_minutes', t.checkin_minutes,
     'checkin_ends_at', t.starts_at + make_interval(mins => t.checkin_minutes),
     'checkin_closed_at', t.checkin_closed_at,
+    'registered_count', (
+      select count(*) from public.dfc_z37_tournament_players active
+      where active.tournament_id = t.id and active.refunded_at is null
+    ),
     'registered', p.user_id is not null,
     'checked_in', p.checked_in_at is not null,
     'refunded', p.refunded_at is not null,
@@ -263,8 +280,9 @@ revoke all on function public.dfc_z39_admin_save_tournament(jsonb),
 from public, anon, authenticated;
 grant execute on function public.dfc_z39_admin_save_tournament(jsonb),
   public.dfc_z39_admin_open_tournament(uuid), public.dfc_z39_tournament_register(uuid),
-  public.dfc_z39_tournament_checkin(uuid), public.dfc_z39_tournament_catalog()
+  public.dfc_z39_tournament_checkin(uuid)
 to authenticated;
+grant execute on function public.dfc_z39_tournament_catalog() to anon, authenticated;
 
 select cron.schedule('dfc-z39-tournament-checkin', '10 seconds', 'select dfc_private.tournament_tick()');
 

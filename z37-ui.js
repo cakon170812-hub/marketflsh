@@ -191,7 +191,8 @@
   const now=Date.parse(t.server_now);
   if(t.registered){
    const canEnter=now>=Date.parse(t.starts_at)&&now<Date.parse(t.checkin_ends_at)&&!t.checkin_closed_at;
-   return {label:canEnter?'Confirmar asistencia':'Inscrito',rpc:canEnter?'dfc_z39_tournament_checkin':null};
+   if(canEnter)return {label:'Confirmar asistencia',rpc:'dfc_z39_tournament_checkin'};
+   return {label:now>=Date.parse(t.checkin_ends_at)?'Plazo de entrada vencido':'Inscrito'};
   }
   const canRegister=t.state==='open'&&now<Date.parse(t.registration_closes_at);
   return {label:'Registrarse',rpc:canRegister?'dfc_z39_tournament_register':null};
@@ -240,7 +241,7 @@
   if(state.infoOpen)return;
   state.lastInteraction=Date.now();
   state.infoOpen=true;const v=document.createElement('div');v.className='dfc-z37-summary';
-  v.innerHTML='<h3>'+esc(t.name)+'</h3><p>'+esc(t.description)+'</p>'+(t.preview?'<p>La fecha, el aporte y los premios aparecerán cuando se publique un torneo.</p>':'<p>Inicio: '+esc(t.starts_at)+'</p><p>Inscripción: '+esc(tournamentFee(t))+' · Diamantes iniciales: '+esc(t.diamond_initial)+'</p><p>Por pase: '+esc(t.diamond_pass_cost)+' · Mínimo: '+esc(t.diamond_minimum)+'</p><p>Recompra: '+esc(t.rebuy_fc)+' FC / '+esc(t.rebuy_diamonds)+' diamantes · Máximo 2</p><p>Puestos premiados: '+esc(t.paid_places)+'</p>')+(t.checkin_minutes?'<p>Plazo para confirmar asistencia: '+esc(t.checkin_minutes)+' min.</p>':'')+'<button class="dfc-z37-btn">Cerrar información</button>';
+  v.innerHTML='<h3>'+esc(t.name)+'</h3><p>'+esc(t.description)+'</p>'+(t.preview?'<p>La fecha, el aporte y los premios aparecerán cuando se publique un torneo.</p>':'<p>Inicio: '+esc(t.starts_at)+'</p><p>Inscripción: '+esc(tournamentFee(t))+' · Diamantes iniciales: '+esc(t.diamond_initial)+'</p><p>Por pase: '+esc(t.diamond_pass_cost)+' · Mínimo: '+esc(t.diamond_minimum)+'</p><p>Recompra: '+esc(t.rebuy_fc)+' FC / '+esc(t.rebuy_diamonds)+' diamantes · Máximo 2</p><p>Puestos premiados: '+esc(t.paid_places)+'</p>')+(t.checkin_minutes?'<p>Minutos para entrar: '+esc(t.checkin_minutes)+' min.</p>':'')+'<button class="dfc-z37-btn">Cerrar información</button>';
   $('#dfc-z37-content').append(v);v.querySelector('button').onclick=()=>{v.remove();state.infoOpen=false;state.lastInteraction=Date.now();if(state.pendingSlide){state.pendingSlide=false;drawSlide()}};
  }
 

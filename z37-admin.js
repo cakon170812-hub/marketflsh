@@ -201,7 +201,7 @@
     field('min_players','Mínimo de jugadores','number','8','min="2" required')+
     field('entry_fc','Inscripción FlashCoin','number','10','min="0" step=".01" required')+
     field('entry_diamonds','Inscripción en diamantes','number','0','min="0" max="1000000" required')+
-    field('checkin_minutes','Minutos para confirmar asistencia','number','3','min="1" required')+
+    field('checkin_minutes','Minutos para entrar','number','3','min="1" step="1" max="2147483647" required')+
     field('guaranteed_fc','Fondo garantizado gratis','number','0','min="0" step=".01" required')+
     field('signup_admin_pct','Administración inscripción %','number','10','min="0" max="100" step=".01" required')+
     field('diamond_initial','Diamantes iniciales','number','100','min="1" required')+
@@ -228,12 +228,14 @@
    formHost.replaceChildren(f);
    saveHandler(f,'dfc_z39_admin_save_tournament',x=>{
      if(Number(x.entry_fc)>0&&Number(x.entry_diamonds)>0)throw Error('Elige FlashCoin o diamantes. Para un torneo gratis, deja ambos importes en cero.');
+     const checkinMinutes=Number(x.checkin_minutes);
+     if(!Number.isInteger(checkinMinutes)||checkinMinutes<1||checkinMinutes>2147483647)throw Error('Introduce una cantidad válida de minutos para entrar.');
      const p=x.prize_pct.split(',').map(v=>Number(v.trim()));
      if(p.length!==Number(x.paid_places)||p.some(v=>!Number.isFinite(v)||v<=0))throw Error('Introduzca un porcentaje válido por puesto premiado');
      const start=new Date(x.starts_at),end=new Date(x.registration_closes_at);
      if(!Number.isFinite(start.getTime())||!Number.isFinite(end.getTime()))throw Error('Fechas inválidas');
      return {...x,visible:x.visible==='1',...(table?{id:table.id}:{}),starts_at:start.toISOString(),registration_closes_at:end.toISOString(),prize_pct:p,
-       entry_fc:Number(x.entry_fc),guaranteed_fc:Number(x.guaranteed_fc),signup_admin_pct:Number(x.signup_admin_pct),
+       entry_fc:Number(x.entry_fc),entry_diamonds:Number(x.entry_diamonds),checkin_minutes:checkinMinutes,guaranteed_fc:Number(x.guaranteed_fc),signup_admin_pct:Number(x.signup_admin_pct),
        min_players:Number(x.min_players),diamond_initial:Number(x.diamond_initial),diamond_pass_cost:Number(x.diamond_pass_cost),
        diamond_minimum:Number(x.diamond_minimum),rebuy_fc:Number(x.rebuy_fc),rebuy_diamonds:Number(x.rebuy_diamonds),
        paid_places:Number(x.paid_places),card_expiry_days:Number(x.card_expiry_days)};
