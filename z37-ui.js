@@ -187,6 +187,9 @@
  function tournamentAction(t){
   if(t.refunded)return {label:t.paid_fc>0||t.paid_diamonds>0?'Inscripción devuelta':'Inscripción cerrada'};
   if(t.state==='cancelled')return {label:'Torneo cancelado'};
+  if(t.participant_status==='champion')return {label:'Campeón'};
+  if(t.participant_status==='eliminated')return {label:'Eliminado'};
+  if(t.assigned_table_no)return {label:'Mesa '+t.assigned_table_no+' asignada'};
   if(t.checked_in)return {label:t.checkin_closed_at?'Esperando mesa':'Asistencia confirmada'};
   const now=Date.parse(t.server_now);
   if(t.registered){
@@ -220,11 +223,12 @@
   state.slide=(state.slide+slides.length)%slides.length;
   const t=slides[state.slide],accent=Object.hasOwn(accents,t.artwork_key)?accents[t.artwork_key]:accents.gold_blue;
   const action=tournamentAction(t);
+  const tableStatus=t.assigned_table_no?'<p class="dfc-z37-note">Tu mesa tiene '+esc(t.assigned_table_players)+' jugadores.</p>':'';
   host.innerHTML=catalogNotice()+'<article class="dfc-z37-card" style="--accent:'+accent+'">'+
    '<div class="dfc-z37-bar"><b>'+esc(t.state)+'</b></div>'+
    '<div><div class="dfc-z37-title">'+esc(t.name)+'</div><p>'+esc(t.description)+'</p></div>'+
    '<div><div class="dfc-z37-summary">'+(t.preview?'Inscripciones aún cerradas':(t.state==='scheduled'?'Programado · ':'')+'Inscripción: '+esc(tournamentFee(t))+' · Inscritos: '+esc(t.registered_count||0)+' · Inicio: '+esc(t.starts_at?new Date(t.starts_at).toLocaleString('es-DO',{timeZone:'America/Santo_Domingo',dateStyle:'short',timeStyle:'short'}):'Pendiente'))+'</div>'+
-   '<div class="dfc-z37-actions"><button class="dfc-z37-btn dfc-z37-primary" data-z37-action="join"'+(action.rpc?'':' disabled')+'>'+esc(action.label)+'</button><button class="dfc-z37-btn" data-z37-action="info">Ver información</button></div>'+(t.state==='scheduled'?'<p class="dfc-z37-note">Entrada aún no disponible.</p>':'')+'</div></article>'+
+   '<div class="dfc-z37-actions"><button class="dfc-z37-btn dfc-z37-primary" data-z37-action="join"'+(action.rpc?'':' disabled')+'>'+esc(action.label)+'</button><button class="dfc-z37-btn" data-z37-action="info">Ver información</button></div>'+tableStatus+(t.state==='scheduled'?'<p class="dfc-z37-note">Entrada aún no disponible.</p>':'')+'</div></article>'+
    '<div class="dfc-z37-controls"><button class="dfc-z37-btn" data-z37-nav="-1">❮ Anterior</button><div class="dfc-z37-dots">'+slides.map((_,i)=>'<button aria-label="Torneo '+(i+1)+'" aria-current="'+(i===state.slide)+'" data-z37-nav="'+(i-state.slide)+'"></button>').join('')+'</div><button class="dfc-z37-btn" data-z37-nav="1">Siguiente ❯</button></div>';
   host.querySelectorAll('[data-z37-nav]').forEach(b=>b.onclick=()=>{state.lastInteraction=Date.now();if(!state.infoOpen){state.slide+=Number(b.dataset.z37Nav);drawSlide()}});
   let start=null;
@@ -707,3 +711,4 @@
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot,{once:true});else boot();
  window.dfcZ37UI=Object.freeze({open,syncSpectator,refresh:()=>refresh(state.screen?.dataset.mode,state.screen)});
 })();
+
