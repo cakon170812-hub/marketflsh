@@ -9,7 +9,15 @@ returns jsonb
 language sql stable security definer set search_path = ''
 as $$
   select jsonb_build_object(
-    'registration_status', player.status,
+    'registration_status', case when t.state = 'cancelled' and player.user_id is not null
+      then 'cancelled' else player.status end,
+    'refunded_fc', coalesce((
+      select sum(l.delta)
+      from public.rf_wallet_ledger l
+      where t.state = 'cancelled' and l.user_id = profile.id
+        and l.movement_type = 'DOMINO_TORNEO_DEVOLUCION'
+        and l.reference = 'TORNEO:' || t.id::text
+    ), 0),
     'registration_open', t.visible and t.state in ('draft', 'open')
       and statement_timestamp() < t.registration_closes_at,
     'entry_fc', t.entry_fc,
@@ -52,7 +60,8 @@ begin
   from public.dfc_z37_tournament_players p
   where p.tournament_id = p_tournament and p.user_id = player_id;
   if found then
-    return jsonb_build_object('registration_status', registered_status);
+    return jsonb_build_object('registration_status',
+      case when tournament.state = 'cancelled' then 'cancelled' else registered_status end);
   end if;
 
   if tournament.id is null or not tournament.visible
@@ -136,5 +145,112 @@ grant execute on function
   public.dfc_z39_tournament_registration_quote(uuid),
   public.dfc_z39_register_for_tournament(uuid, timestamptz)
 to authenticated;
+
+CREATE OR REPLACE FUNCTION public.dfc_z37_public_tournaments()
+ RETURNS TABLE(id uuid, name text, description text, artwork_key text, starts_at timestamp with time zone, entry_fc numeric, diamond_initial bigint, diamond_pass_cost bigint, diamond_minimum bigint, rebuy_fc numeric, rebuy_diamonds bigint, paid_places smallint, state text, registered_count bigint)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+ select t.id,t.name,t.description,t.artwork_key,t.starts_at,t.entry_fc,
+        t.diamond_initial,t.diamond_pass_cost,t.diamond_minimum,
+        t.rebuy_fc,t.rebuy_diamonds,t.paid_places,case when t.state='draft' then 'scheduled' else t.state end,
+        (select count(*) from public.dfc_z37_tournament_players p where p.tournament_id=t.id)
+ from public.dfc_z37_tournaments t
+ where (t.state='draft' and t.visible) or t.state in ('open','locked','running','settled')
+    or (t.state='cancelled' and exists (
+      select 1 from public.dfc_z37_tournament_players p
+      where p.tournament_id=t.id and p.user_id=(select auth.uid())
+    ))
+ order by (t.state='cancelled'),
+          case when t.state<>'cancelled' then t.starts_at end,
+          case when t.state='cancelled' then t.starts_at end desc,
+          t.name
+ limit 100
+$function$;
+
+-- The same row lock serializes registration and cancellation.
+create or replace function dfc_tournament_private.cancel_underfilled_tournaments()
+returns void
+language plpgsql security invoker set search_path = ''
+as $$
+declare
+  tournament public.dfc_z37_tournaments%rowtype;
+  payment record;
+  new_balance numeric;
+  refunded_total numeric;
+begin
+  for tournament in
+    select t.*
+    from public.dfc_z37_tournaments t
+    where t.starts_at <= statement_timestamp()
+      and (t.state in ('open', 'locked') or (t.state = 'draft' and t.visible))
+      and (select count(*) from public.dfc_z37_tournament_players p
+        where p.tournament_id = t.id and p.status = 'registered') < t.min_players
+    order by t.starts_at, t.id
+    for update of t skip locked
+  loop
+    begin
+      -- Recount under lock in case a final registration just committed.
+      if exists (select 1 from public.dfc_z37_tournament_players p
+          where p.tournament_id = tournament.id and p.status <> 'registered')
+        or (select count(*) from public.dfc_z37_tournament_players p
+          where p.tournament_id = tournament.id) >= tournament.min_players then
+        continue;
+      end if;
+
+      refunded_total := 0;
+      for payment in
+        select l.user_id, sum(-l.delta) as amount
+        from public.rf_wallet_ledger l
+        join public.dfc_z37_tournament_players p
+          on p.tournament_id = tournament.id and p.user_id = l.user_id
+        where l.movement_type = 'DOMINO_TORNEO_INSCRIPCION'
+          and l.reference = 'TORNEO:' || tournament.id::text and l.delta < 0
+        group by l.user_id
+        order by l.user_id
+      loop
+        update public.rf_profiles
+        set balance = balance + payment.amount, updated_at = now()
+        where id = payment.user_id
+        returning balance into strict new_balance;
+
+        insert into public.rf_wallet_ledger
+          (user_id, delta, balance_after, movement_type, reference)
+        values
+          (payment.user_id, payment.amount, new_balance,
+           'DOMINO_TORNEO_DEVOLUCION', 'TORNEO:' || tournament.id::text);
+        refunded_total := refunded_total + payment.amount;
+      end loop;
+
+      update public.dfc_z37_tournament_funds
+      set fc_signup_gross = 0, diamond_issued_total = 0, updated_at = now()
+      where tournament_id = tournament.id and fc_signup_gross = refunded_total;
+      if not found then
+        raise exception 'El fondo del torneo no coincide con las inscripciones';
+      end if;
+
+      update public.dfc_z37_tournament_players
+      set diamonds_remaining = 0
+      where tournament_id = tournament.id and status = 'registered';
+
+      update public.dfc_z37_tournaments
+      set state = 'cancelled', updated_at = now()
+      where id = tournament.id;
+    exception when others then
+      raise warning 'No se pudo cancelar el torneo %: %', tournament.id, sqlerrm;
+    end;
+  end loop;
+end;
+$$;
+
+revoke all on function dfc_tournament_private.cancel_underfilled_tournaments()
+from public, anon, authenticated;
+
+select cron.schedule(
+  'dfc-tournament-refund-underfilled',
+  '* * * * *',
+  $job$select dfc_tournament_private.cancel_underfilled_tournaments()$job$
+);
 
 commit;
