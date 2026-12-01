@@ -199,7 +199,9 @@
     field('starts_at','Inicio (fecha y hora)','datetime-local','','required')+
     field('registration_closes_at','Cierre de inscripción','datetime-local','','required')+
     field('min_players','Mínimo de jugadores','number','8','min="2" required')+
-    field('entry_fc','Inscripción FC (0=gratis)','number','10','min="0" step=".01" required')+
+    field('entry_fc','Inscripción FlashCoin','number','10','min="0" step=".01" required')+
+    field('entry_diamonds','Inscripción en diamantes','number','0','min="0" max="1000000" required')+
+    field('checkin_minutes','Minutos para confirmar asistencia','number','3','min="1" required')+
     field('guaranteed_fc','Fondo garantizado gratis','number','0','min="0" step=".01" required')+
     field('signup_admin_pct','Administración inscripción %','number','10','min="0" max="100" step=".01" required')+
     field('diamond_initial','Diamantes iniciales','number','100','min="1" required')+
@@ -224,7 +226,8 @@
      }
    }
    formHost.replaceChildren(f);
-   saveHandler(f,'dfc_z37_admin_save_tournament',x=>{
+   saveHandler(f,'dfc_z39_admin_save_tournament',x=>{
+     if(Number(x.entry_fc)>0&&Number(x.entry_diamonds)>0)throw Error('Elige FlashCoin o diamantes. Para un torneo gratis, deja ambos importes en cero.');
      const p=x.prize_pct.split(',').map(v=>Number(v.trim()));
      if(p.length!==Number(x.paid_places)||p.some(v=>!Number.isFinite(v)||v<=0))throw Error('Introduzca un porcentaje válido por puesto premiado');
      const start=new Date(x.starts_at),end=new Date(x.registration_closes_at);
@@ -238,6 +241,22 @@
      notice.textContent=payload.visible?'Torneo visible en el listado.':'Torneo guardado y oculto.';
      await refresh(id);
    });
+   if(table){
+     const openButton=e('button',{type:'button'},'Abrir inscripciones');
+     openButton.onclick=async()=>{
+       if(!window.confirm('Se abrirán las inscripciones con la configuración guardada. ¿Continuar?'))return;
+       openButton.disabled=true;
+       try{
+         await rpc('dfc_z39_admin_open_tournament',{p_id:table.id});
+         notice.textContent='Inscripciones abiertas.';
+         await refresh(table.id);
+       }catch(error){
+         notice.textContent=error.message||'No se pudieron abrir las inscripciones.';
+         openButton.disabled=false;
+       }
+     };
+     formHost.append(openButton);
+   }
    }
    add.onclick=()=>{picker.value='';show(null)};
    picker.onchange=()=>show(tournaments.find(table=>table.id===picker.value)||null);
