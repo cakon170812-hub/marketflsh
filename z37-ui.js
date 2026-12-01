@@ -174,7 +174,7 @@
   state.slide=(state.slide+slides.length)%slides.length;
   const t=slides[state.slide],accent=Object.hasOwn(accents,t.artwork_key)?accents[t.artwork_key]:accents.gold_blue;
   host.innerHTML=catalogNotice()+'<article class="dfc-z37-card" style="--accent:'+accent+'">'+
-   '<div class="dfc-z37-bar"><b>'+esc(t.state)+'</b></div>'+
+   '<div class="dfc-z37-bar"><b>'+esc(t.state==='cancelled'?'Cancelado':t.state)+'</b></div>'+
    '<div><div class="dfc-z37-title">'+esc(t.name)+'</div><p>'+esc(t.description)+'</p></div>'+
    '<div><div class="dfc-z37-summary">'+(t.preview?'Inscripciones aún cerradas':(t.state==='scheduled'?'Programado · ':'')+'Inscripción: '+(Number(t.entry_fc)>0?esc(t.entry_fc)+' FC':'Gratis')+' · Inscritos: '+esc(t.registered_count||0)+' · Inicio: '+esc(t.starts_at?new Date(t.starts_at).toLocaleString('es-DO',{timeZone:'America/Santo_Domingo',dateStyle:'short',timeStyle:'short'}):'Pendiente'))+'</div>'+
    '<div class="dfc-z37-actions"><button class="dfc-z37-btn dfc-z37-primary" data-z37-action="join" disabled>Registrarse</button><button class="dfc-z37-btn" data-z37-action="info">Ver información</button></div><p class="dfc-z37-note" role="status" data-registration-status></p></div></article>'+
@@ -202,7 +202,10 @@
   try{
     const quote=await tournamentRegistrationQuote(t.id);
     if(!button.isConnected)return;
-    if(quote?.registration_status){
+    if(quote?.registration_status==='cancelled'){
+      button.textContent='Cancelado';
+      status.textContent=tournamentRefundMessage(quote.refunded_fc);
+    }else if(quote?.registration_status){
       button.textContent='Inscrito';
       status.textContent=t.state==='scheduled'||t.state==='open'?'Inscrito · Esperando inicio':'Inscripción confirmada';
     }else if(quote?.registration_open){
@@ -214,6 +217,13 @@
   }catch{
     if(button.isConnected)status.textContent='No se pudo consultar la inscripción. Vuelve a abrir Torneos para reintentar.';
   }
+ }
+
+ function tournamentRefundMessage(refundedFc){
+  const cancellation='Torneo cancelado por falta de jugadores.';
+  if(!(Number(refundedFc)>0))return cancellation;
+  const amount=new Intl.NumberFormat('es-DO',{minimumFractionDigits:2,maximumFractionDigits:2}).format(Number(refundedFc));
+  return cancellation+' Se devolvieron '+amount+' FC a tu saldo.';
  }
 
  function openTournamentRegistration(t,quote){
@@ -259,7 +269,12 @@
       });
       if(error)throw Error(error.message);
       if(!data?.registration_status)throw Error('No se pudo confirmar la inscripción.');
-      status.textContent='Inscrito · Esperando inicio';
+      if(data.registration_status==='cancelled'){
+        const updated=await tournamentRegistrationQuote(t.id).catch(()=>null);
+        status.textContent=tournamentRefundMessage(updated?.refunded_fc);
+      }else{
+        status.textContent='Inscrito · Esperando inicio';
+      }
       confirm.hidden=true;
     }catch(error){
       status.textContent=error.message||'No se pudo confirmar la inscripción. Intenta de nuevo.';
