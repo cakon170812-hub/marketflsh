@@ -2641,6 +2641,10 @@
  .dfc-funding-note{color:#c1deef;font-size:.85em}
  .dfc-funding-warning{color:#ffe080;font-size:.95em}
  .dfc-funding-actions{display:grid;grid-template-columns:2fr 1fr;gap:6px}
+ #dfcPointsReplay .dfc-replay-abandon{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:44px;padding:8px 16px;color:#fff1eb;border:1px solid #f49a88;border-radius:12px;background:linear-gradient(150deg,#8a2b35,#451621 68%);box-shadow:inset 0 1px #ffc2a64f,0 4px 16px #3d111a7d;transition:transform .16s,box-shadow .16s;cursor:pointer}
+ #dfcPointsReplay .dfc-replay-abandon:active:not(:disabled){transform:scale(.96);box-shadow:0 0 18px #ff8a7880}
+ #dfcPointsReplay .dfc-replay-abandon[data-exiting]{box-shadow:0 0 14px #ff887964}
+ @media(prefers-reduced-motion:reduce){#dfcPointsReplay .dfc-replay-abandon{transition:none}#dfcPointsReplay .dfc-replay-abandon:active{transform:none}}
  #dfcPointsReplay progress{appearance:none;width:100%;height:7px;border:0;border-radius:10px;overflow:hidden;background:#244364;color:#10d8f3}
  #dfcPointsReplay progress::-webkit-progress-bar{background:#244364}
  #dfcPointsReplay progress::-webkit-progress-value{background:#10d8f3}
@@ -2783,10 +2787,11 @@
  const replayButton=document.createElement('button');
  replayButton.type='button';replayButton.className='dfc-funding-confirm';replayButton.textContent='Confirmar y seguir';
  const exitButton=document.createElement('button');
- exitButton.type='button';exitButton.textContent='Cerrar';exitButton.className='dfc-panel-close';
- exitButton.setAttribute('aria-label','Cerrar y salir de la revancha');
+ exitButton.type='button';exitButton.className='dfc-replay-abandon';
+ const abandonIcon=text('span','🚪',exitButton);abandonIcon.setAttribute('aria-hidden','true');
+ const abandonLabel=text('span','Abandonar',exitButton);
  actions.append(replayButton,exitButton);
- const replayExitNote=text('small','Al cerrar, sales de la revancha',replay);replayExitNote.className='dfc-funding-note';
+ const replayExitNote=text('small','Al abandonar, se libera tu asiento y vuelves al inicio.',replay);replayExitNote.className='dfc-funding-note';
  stage.append(replay);
  const addBalance=text('button','Agregar saldo de mesa',controls);
  addBalance.id='dfcPointsAddBalance';addBalance.type='button';addBalance.hidden=true;
@@ -2805,7 +2810,7 @@
  const topupActions=text('div','',topup);topupActions.className='dfc-funding-actions';
  const topupConfirm=text('button','Agregar FlashCoin',topupActions);topupConfirm.type='button';topupConfirm.className='dfc-funding-confirm';
  const topupClose=text('button','Cerrar',topupActions);topupClose.type='button';topupClose.className='dfc-panel-close';
- let replayState=null,replayOffset=0,confirming=false,confirmedMatch='',replayError='',retryReplayAt=0;
+ let replayState=null,replayOffset=0,confirming=false,abandoning=false,confirmedMatch='',replayError='',retryReplayAt=0;
  let replayExtra=0,topupExtra=0,topupRequest=null,topupBusy=false,topupUncertain=false;
  const step=100;
  function units(amount){return Math.round((Number(amount)||0)*1000);}
@@ -2833,6 +2838,19 @@
  function drawReplay(){
    panel.toggleAttribute('data-dfc-points-replay',Boolean(replayState));
    if(victoryClosing||!replayState||!result.hidden||window.dfcClosingPreview?.delay(replayState.last_hand?.id)>0){replay.hidden=true;return;}
+   abandonLabel.textContent=abandoning?'Liberando asiento…':'Abandonar';
+   exitButton.toggleAttribute('data-exiting',abandoning);
+   if(replayState.waitingReplay){
+     replay.hidden=false;
+     replayTitle.textContent='Revancha';
+     replay.setAttribute('aria-label','Revancha');
+     replayTable.textContent='';
+     replayGrid.hidden=replayTerms.hidden=replayProgress.hidden=replayButton.hidden=true;
+     exitButton.hidden=replayExitNote.hidden=actions.hidden=false;
+     exitButton.disabled=confirming;
+     replayText.textContent=replayError|| (abandoning?'Liberando asiento…':'Aporte confirmado · Esperando a los demás');
+     return;
+   }
    const now=Date.now()+replayOffset;
    const deadline=Date.parse(replayState.replay_deadline);
    const opens=Date.parse(replayState.replay_opens);
@@ -2879,7 +2897,7 @@
    replayProgress.hidden=needsFunding;
    replayProgress.value=Math.max(0,Math.min(10,(deadline-now)/1000));
    replayButton.hidden=!canConfirm||confirmed||!choosing||seatReleased;
-   exitButton.hidden=confirmed||!choosing||seatReleased;
+   exitButton.hidden=seatReleased;
    replayExitNote.hidden=exitButton.hidden;
    actions.hidden=replayButton.hidden&&exitButton.hidden;
    replayButton.disabled=locked||shortfall>0||replayExtra>maximum;
@@ -2897,7 +2915,7 @@
  async function chooseReplay(choice){
    if(confirming||!replayState)return;
    const match=replayState.match_id,token=epoch,terms=replayState.replay_terms||null;
-   confirming=true;replayError='';drawReplay();
+   confirming=true;abandoning=choice==='exit';replayError='';drawReplay();
    try{
      const client=window.sb||window.dfcSupabase;
      const {data,error}=await client.rpc('dfc_points_replay_choice_with_balance',{
@@ -2906,9 +2924,10 @@
      if(error)throw error;
      if(token!==epoch)return;
      if(data?.state==='confirmed'){confirmedMatch=match;refreshAfterClose();}
+     if(data?.state==='started'){replayError='La revancha ya comenzó.';refreshAfterClose();}
      if(data?.state==='pending'){
        retryReplayAt=Date.now()+1800;
-       if(choice==='exit')replayError='El asiento sigue ocupado. Toca Cerrar para volver a intentar.';
+       if(choice==='exit')replayError='El asiento sigue ocupado. Toca Abandonar para volver a intentar.';
      }
      if(data?.state==='insufficient')replayError=data.message||'Saldo insuficiente para la revancha.';
      if(data?.state==='topup_required'){
@@ -2928,13 +2947,13 @@
    }catch(error){
      if(token===epoch){replayError=error.message||'No se pudo completar la revancha.';retryReplayAt=Date.now()+2500;refreshAfterClose();}
    }finally{
-     if(token===epoch){confirming=false;drawReplay();}
+     if(token===epoch){confirming=false;abandoning=false;drawReplay();}
    }
  }
  async function leaveFinishedPoints(){
    const client=window.sb||window.dfcSupabase;
    const {data:seat,error}=await client.rpc('rf_domino_012r_my_seat');
-   if(error||seat?.ok!==true||seat.state!=='free'||Number(seat.table_id||0)||Number(seat.waiting_table_id||0))throw Error(error?.message||'El servidor aún no confirma el asiento libre. Reintenta Cerrar.');
+   if(error||seat?.ok!==true||seat.state!=='free'||Number(seat.table_id||0)||Number(seat.waiting_table_id||0))throw Error(error?.message||'El servidor aún no confirma el asiento libre. Vuelve a tocar Abandonar.');
    hide('dominoMenuPanel');hide('dominoExitConfirmPanel');hide('dominoChatPanel');hide('dominoTablePanel');hide('dominoLobbyPanel');hide('gamesPanel');
    dominoCurrentTableId=null;
    dominoStopPolling();await dominoStopRealtime();await dominoReleaseWakeLock();
@@ -3297,7 +3316,7 @@
    stage.querySelectorAll('.dfc-seat-points').forEach(label=>label.remove());
    score.hidden=true;result.hidden=true;result.replaceChildren();
    pots.hidden=true;basePot?.removeAttribute('data-dfc-points-pot');
-   replayState=null;confirmedMatch='';confirming=false;replayError='';replay.hidden=true;
+   replayState=null;confirmedMatch='';confirming=false;abandoning=false;replayError='';replay.hidden=true;
    resetFunding();
    document.querySelectorAll('.dfc-point-coin').forEach(coin=>coin.remove());
    stage.querySelector('#dfcRoundPassNotice')?.remove();
@@ -3922,7 +3941,13 @@
      }
      panel.toggleAttribute('data-dfc-points-mode',!window.dominoSpectatorMode);
      window.dfcZ37UI?.syncSpectator(data,id);
-     replayState=!window.dominoSpectatorMode&&!data.victory_auto&&data.state==='settled'&&data.replay_deadline?data:null;
+     replayState=null;
+     if(!window.dominoSpectatorMode){
+       if(!data.victory_auto&&data.state==='settled'&&data.replay_deadline)replayState=data;
+       else if(data.state==='waiting'&&data.replay_abandon_origin){
+         replayState={match_id:data.replay_abandon_origin,waitingReplay:true};
+       }
+     }
      const serverTime=Date.parse(data.server_time);
      if(Number.isFinite(serverTime)&&(last?.match_id!==data.match_id||last.state!=='settled')){
        replayOffset=serverTime-(requestStarted+Date.now())/2;
