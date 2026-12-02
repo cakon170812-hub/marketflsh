@@ -70,6 +70,7 @@
  .dfc-z37-note{font-size:12px;color:#b6c8d9}
  #dominoTablePanel[data-z39-tournament] :is(.domino-inside-pot,#dfcZ16DiamondChip,#dfcLuxBalancePlus,#dfcLuxMesasBtn,#dfcZ16TableInfo){display:none!important}
  #dfcTournamentTableRanking{min-height:36px;padding:4px 8px;flex-shrink:0;border:1px solid #e3bd72;border-radius:9px;background:#112845;color:#fff0c6;font:700 clamp(10px,2.7vmin,14px) system-ui;cursor:pointer}
+ #dfcTournamentPassRate{padding:5px 8px;flex-shrink:0;border-radius:9px;background:#112845;color:#fff0c6;font:700 clamp(10px,2.7vmin,14px) system-ui;white-space:nowrap}
  #dfcTournamentRanking{box-sizing:border-box;width:min(94vw,540px);max-height:86vh;max-height:86dvh;margin:auto;padding:0;border:1px solid #8ebfe4;border-radius:20px;background:#0a1a32;color:#eff8ff;font:14px/1.4 system-ui;box-shadow:0 24px 80px #020916bb}
  #dfcTournamentRanking::backdrop{background:#050e20bd}
  #dfcTournamentRanking .dfc-ranking-layout{max-height:84vh;max-height:84dvh;display:flex;flex-direction:column;min-height:0}
@@ -261,18 +262,24 @@
    dominoResetTableEffects();
    for(const overlay of ['dominoBuyinPanel','dominoLobbyPanel','dominoMenuPanel'])hide(overlay);
    $('#dfcTournamentTableRanking',controls)?.remove();
+   $('#dfcTournamentPassRate',controls)?.remove();
+   const passRate=document.createElement('span');
+   passRate.id='dfcTournamentPassRate';
+   passRate.textContent='💎 '+new Intl.NumberFormat('es-DO').format(tournament.diamond_pass_cost)+' por pase';
+   passRate.setAttribute('aria-label',tournament.diamond_pass_cost+' diamantes del torneo por pase');
    const ranking=document.createElement('button');
    ranking.id='dfcTournamentTableRanking';
    ranking.type='button';
    ranking.textContent='Clasificación en vivo';
    ranking.onclick=()=>openTournamentRanking(tournament.id);
-   controls.prepend(ranking);
+   controls.prepend(passRate,ranking);
    panel.setAttribute('data-z39-tournament','');
    show('dominoTablePanel');
    const observer=new MutationObserver(()=>{
      if(panel.classList.contains('active')&&dominoCurrentTableId===id)return;
      observer.disconnect();
      panel.removeAttribute('data-z39-tournament');
+     passRate.remove();
      ranking.remove();
      $('#dfcTournamentRanking')?.close();
    });
