@@ -122,7 +122,14 @@
     portrait.className = 'dfc39-profile-photo';
     portrait.setAttribute('aria-hidden', 'true');
     const name = document.createElement('strong');
-    identity.append(portrait, name);
+    const playerId = button('Copiar ID', () => clickExisting('copyMyIdBtn'));
+    playerId.classList.add('dfc39-player-id');
+    mirrorText('#myPublicId', source => {
+      const value = source.textContent.trim();
+      playerId.textContent = /\d/.test(value) ? 'Copiar ID · ' + value : 'Copiar ID';
+      playerId.disabled = !/\d/.test(value);
+    });
+    identity.append(portrait, name, playerId);
     const history = button('▤ Historial de partidas', () => {
       if (!$('dfc39-history-button')) return;
       profile.closest('.overlay').classList.remove('active');
@@ -169,6 +176,7 @@
         <span class="dfc39-art dfc39-brand" role="img" aria-label="Dominó Flash Coin"></span>
         <div class="dfc39-header-actions"></div>
       </header>
+      <div class="dfc39-seat" hidden></div>
       <section id="dfc39-home" aria-labelledby="dfc39-home-title">
         <h1 id="dfc39-home-title">Inicio</h1>
         <div class="dfc39-home-cards" aria-label="Tarjetas"></div>
@@ -179,6 +187,7 @@
       <section id="dfc39-lobby" aria-labelledby="dfc39-lobby-title" hidden>
         <h1 id="dfc39-lobby-title">Mesas</h1>
         <div class="dfc39-filters" aria-label="Modalidades de mesa"></div>
+        <div class="dfc39-lobby-tools"></div>
         <p class="dfc39-lobby-status" role="status" hidden>No hay mesas disponibles en esta modalidad.</p>
       </section>
       <nav class="dfc39-nav" aria-label="Navegación de Dominó Flash Coin"></nav>`;
@@ -227,6 +236,21 @@
     let active = 0;
     let lobbyMode = 'gane';
     let loading = false;
+    const refreshTables = button('↻ Actualizar mesas', () => browse(lobbyMode));
+    rooms.querySelector('.dfc39-lobby-tools').append(refreshTables);
+    const activeSeat = view.querySelector('.dfc39-seat');
+    const seatStatus = document.createElement('span');
+    seatStatus.setAttribute('role', 'status');
+    const resume = button('Volver a mi mesa', () => clickExisting('dominoResumeTableBtn'), 'dfc39-primary');
+    activeSeat.append(seatStatus, resume);
+    function syncSeat() {
+      const resumeControl = $('dominoResumeTableBtn');
+      const legacySeat = lobby.querySelector('.dfc28-resume');
+      const pending = Boolean(legacySeat && !resumeControl);
+      activeSeat.hidden = !resumeControl && !pending;
+      resume.hidden = !resumeControl;
+      seatStatus.textContent = pending ? 'Salida de mesa pendiente de finalización.' : 'Tu asiento sigue activo.';
+    }
     const slides = [], selectors = [];
     function select(index) {
       active = index;
@@ -299,6 +323,7 @@
           if (watch) watch.textContent = 'Ver mesa';
         }
       }
+      syncSeat();
       lobbyStatus.hidden = loading || shown > 0 || Boolean($('dominoRetryLobbyBtn'));
       roomControls.hidden = shown < 2;
       filters.querySelectorAll('button').forEach(control => {
@@ -316,10 +341,11 @@
       renderTables();
       if (loading) return;
       loading = true;
+      refreshTables.disabled = true;
       lobbyStatus.hidden = true;
       try { await window.openDominoLobby?.(); }
       catch (error) { console.warn('Consulta del listado de mesas:', error); }
-      finally { loading = false; renderTables(); }
+      finally { loading = false; refreshTables.disabled = false; renderTables(); }
     }
     function catalog(mode) {
       if (window.dfcZ37UI) return window.dfcZ37UI.open(mode);
@@ -348,16 +374,19 @@
       control.dataset.page = page;
       nav.append(control);
     }
-    const more = document.createElement('details');
-    more.className = 'dfc39-more';
-    const summary = document.createElement('summary');
-    summary.textContent = 'Más acciones';
-    more.append(summary);
+    const shortcuts = document.createElement('div');
+    shortcuts.className = 'dfc39-shortcuts';
+    shortcuts.setAttribute('role', 'group');
+    shortcuts.setAttribute('aria-label', 'Accesos de Inicio');
     for (const [id, label] of [
-      ['inviteBtn', 'Invitar'], ['promotersInfoBtn', 'Promotores'], ['dfcGiftOpen004', 'Enviar FlashCoin'],
-      ['groupBtn', 'Grupo WhatsApp'],
+      ['inviteBtn', 'Invitar'], ['promotersInfoBtn', 'Promotores'], ['dfcGiftOpen004', 'Enviar Flash Coin'],
+      ['groupBtn', 'Grupo WhatsApp'], ['copyMyIdBtn', 'Copiar ID'], ['dfc-z9-open', 'Tarro de diamantes'],
     ]) {
-      if ($(id)) more.append(button(label, () => clickExisting(id)));
+      const access = button(label, () => clickExisting(id));
+      if (id === 'copyMyIdBtn') mirrorText('#myPublicId', source => {
+        access.disabled = !/\d/.test(source.textContent);
+      });
+      shortcuts.append(access);
     }
     for (const [id, label] of [['leaderBtn', 'Administrador'], ['promoterBtn', 'Panel Promotor']]) {
       const native = $(id);
@@ -367,17 +396,18 @@
       new MutationObserver(sync).observe(native, { attributes: true, attributeFilter: ['class', 'hidden'] });
       sync();
       if (id === 'leaderBtn') homeAccess.append(access);
-      else more.append(access);
+      else shortcuts.append(access);
     }
-    play.after(more);
+    play.after(shortcuts);
     setPage('home');
+    syncSeat();
     prepareAccount();
     root.classList.add('dfc39-electric');
   }
 
   const styles = document.createElement('link');
   styles.rel = 'stylesheet';
-  styles.href = new URL('z39-visual.css?v=electric-5', entry?.src || location.href).href;
+  styles.href = new URL('z39-visual.css?v=electric-6', entry?.src || location.href).href;
   styles.addEventListener('load', () => {
     if(document.readyState === 'loading')document.addEventListener('DOMContentLoaded', mount, {once:true});
     else mount();
