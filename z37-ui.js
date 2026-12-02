@@ -68,6 +68,27 @@
  .dfc-z37-form label{display:flex;flex-direction:column;gap:5px;font-weight:650}
  .dfc-z37-form input,.dfc-z37-form select{width:100%;min-width:0;border:1px solid #8aa0ba;background:#102841;color:white;border-radius:8px;padding:9px}
  .dfc-z37-note{font-size:12px;color:#b6c8d9}
+ #dfcTournamentRanking{box-sizing:border-box;width:min(94vw,540px);max-height:86vh;max-height:86dvh;margin:auto;padding:0;border:1px solid #8ebfe4;border-radius:20px;background:#0a1a32;color:#eff8ff;font:14px/1.4 system-ui;box-shadow:0 24px 80px #020916bb}
+ #dfcTournamentRanking::backdrop{background:#050e20bd}
+ #dfcTournamentRanking .dfc-ranking-layout{max-height:84vh;max-height:84dvh;display:flex;flex-direction:column;min-height:0}
+ #dfcTournamentRanking header,#dfcTournamentRanking footer{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 16px;background:#112845}
+ #dfcTournamentRanking footer[hidden],#dfcTournamentRanking [role="status"]:empty{display:none}
+ #dfcTournamentRanking h2{margin:0;font-size:clamp(18px,5vw,26px);color:#ffdf9b}
+ #dfcTournamentRanking button{min-height:44px;flex-shrink:0;padding:5px 10px;border:1px solid #7399b8;border-radius:10px;background:#1a3a5c;color:#f4faff;font:inherit;cursor:pointer}
+ #dfcTournamentRanking button:focus-visible,#dfcTournamentRanking li:focus-visible{outline:2px solid #ffdf9b;outline-offset:-2px}
+ #dfcTournamentRanking [role="status"]{margin:0;padding:8px 16px}
+ #dfcTournamentRanking ul{margin:0;padding:0 8px;list-style:none;overflow:auto;overscroll-behavior:contain;touch-action:pan-y}
+ #dfcTournamentRanking li{display:grid;grid-template-columns:minmax(40px,auto) 36px minmax(0,1fr) auto;gap:8px;align-items:center;padding:8px;margin:4px 0;border:1px solid transparent;border-radius:10px;background:#132842}
+ #dfcTournamentRanking li[data-leader]{color:#ffe09b}
+ #dfcTournamentRanking li[data-me]{border-color:#82d9ef;background:#163a58}
+ #dfcTournamentRanking .dfc-ranking-avatar{width:36px;height:36px;display:grid;place-items:center;border-radius:50%;overflow:hidden;background:#275678;font-weight:800}
+ #dfcTournamentRanking .dfc-ranking-avatar>*{grid-area:1/1}
+ #dfcTournamentRanking .dfc-ranking-avatar img{width:100%;height:100%;object-fit:cover}
+ #dfcTournamentRanking .dfc-ranking-name{overflow-wrap:anywhere}
+ #dfcTournamentRanking small{display:block;color:#bcd3e8}
+ #dfcTournamentRanking .dfc-ranking-balance{font-variant-numeric:tabular-nums;white-space:nowrap}
+ #dfcTournamentRanking .dfc-ranking-unit{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
+ #dfcTournamentRanking footer strong{display:block}
  #dfcPointsEntry{box-sizing:border-box;width:min(92vw,980px);max-height:90dvh;overflow:auto;margin:auto;padding:clamp(12px,2.4vmin,24px);border:2px solid #22c7ed;border-radius:18px;background:radial-gradient(ellipse at top,#143a67,#08152d 75%);color:#edf7ff;font:650 clamp(13px,2.6vmin,17px)/1.35 system-ui;box-shadow:0 0 28px #13b5f45c;text-align:center}
  #dfcPointsEntry::backdrop{background:#0312249c}
  #dfcPointsEntry h2{margin:0;color:#ffe292;font-size:clamp(21px,5vmin,36px)}
@@ -131,7 +152,7 @@
      state.items=items;
      const currentIndex=items.findIndex(item=>item.id===currentId);
      if(currentIndex>=0)state.slide=currentIndex;
-     if(state.infoOpen)state.pendingSlide=true;
+     if(state.infoOpen||$('#dfcTournamentRanking')?.open)state.pendingSlide=true;
      else drawSlide();
    }
  }
@@ -162,7 +183,7 @@
    host.style.display=home()?'flex':'none';
  }
  let activeEscape;
- function cleanup(){if(activeEscape)window.removeEventListener('keydown',activeEscape);activeEscape=null;if(state.timer)clearInterval(state.timer);state.timer=null;state.screen?.remove();state.screen=null;state.infoOpen=false;buttons()}
+ function cleanup(){if(activeEscape)window.removeEventListener('keydown',activeEscape);activeEscape=null;$('#dfcTournamentRanking')?.close();if(state.timer)clearInterval(state.timer);state.timer=null;state.screen?.remove();state.screen=null;state.infoOpen=false;state.pendingSlide=false;buttons()}
  function shell(title,mode){
   cleanup();const e=document.createElement('section');e.id='dfc-z37-screen';e.dataset.mode=mode;e.style.setProperty('--z37-art','url("'+artwork.tournament+'")');e.setAttribute('role','dialog');e.setAttribute('aria-modal','true');e.setAttribute('aria-label',title);
   e.innerHTML='<header class="dfc-z37-header"><button type="button" class="dfc-z37-btn" id="dfc-z37-back">← Volver</button><h1>'+esc(title)+'</h1></header><div id="dfc-z37-content"></div>';
@@ -170,7 +191,7 @@
   e.addEventListener('touchmove',event=>event.stopPropagation(),{passive:true});
   e.addEventListener('scroll',()=>{state.lastInteraction=Date.now()},{passive:true});
   document.body.append(e);state.screen=e;$('#dfc-z37-back',e).addEventListener('click',cleanup);
-  activeEscape=event=>{if(event.key==='Escape')cleanup()};window.addEventListener('keydown',activeEscape);
+  activeEscape=event=>{if(event.key==='Escape'&&!$('#dfcTournamentRanking')?.open)cleanup()};window.addEventListener('keydown',activeEscape);
   buttons();return $('#dfc-z37-content',e);
  }
  async function loadTournamentCatalog(){
@@ -224,11 +245,13 @@
   const t=slides[state.slide],accent=Object.hasOwn(accents,t.artwork_key)?accents[t.artwork_key]:accents.gold_blue;
   const action=tournamentAction(t);
   const tableStatus=t.assigned_table_no?'<p class="dfc-z37-note">Tu mesa tiene '+esc(t.assigned_table_players)+' jugadores.</p>':'';
+  const rankingButton=t.state==='running'&&['playing','rebuy_window'].includes(t.participant_status)
+    ?'<button type="button" class="dfc-z37-btn" data-z37-action="ranking">Clasificación en vivo</button>':'';
   host.innerHTML=catalogNotice()+'<article class="dfc-z37-card" style="--accent:'+accent+'">'+
    '<div class="dfc-z37-bar"><b>'+esc(t.state)+'</b></div>'+
    '<div><div class="dfc-z37-title">'+esc(t.name)+'</div><p>'+esc(t.description)+'</p></div>'+
    '<div><div class="dfc-z37-summary">'+(t.preview?'Inscripciones aún cerradas':(t.state==='scheduled'?'Programado · ':'')+'Inscripción: '+esc(tournamentFee(t))+' · Inscritos: '+esc(t.registered_count||0)+' · Inicio: '+esc(t.starts_at?new Date(t.starts_at).toLocaleString('es-DO',{timeZone:'America/Santo_Domingo',dateStyle:'short',timeStyle:'short'}):'Pendiente'))+'</div>'+
-   '<div class="dfc-z37-actions"><button class="dfc-z37-btn dfc-z37-primary" data-z37-action="join"'+(action.rpc?'':' disabled')+'>'+esc(action.label)+'</button><button class="dfc-z37-btn" data-z37-action="info">Ver información</button></div>'+tableStatus+(t.state==='scheduled'?'<p class="dfc-z37-note">Entrada aún no disponible.</p>':'')+'</div></article>'+
+   '<div class="dfc-z37-actions"><button class="dfc-z37-btn dfc-z37-primary" data-z37-action="join"'+(action.rpc?'':' disabled')+'>'+esc(action.label)+'</button><button class="dfc-z37-btn" data-z37-action="info">Ver información</button>'+rankingButton+'</div>'+tableStatus+(t.state==='scheduled'?'<p class="dfc-z37-note">Entrada aún no disponible.</p>':'')+'</div></article>'+
    '<div class="dfc-z37-controls"><button class="dfc-z37-btn" data-z37-nav="-1">❮ Anterior</button><div class="dfc-z37-dots">'+slides.map((_,i)=>'<button aria-label="Torneo '+(i+1)+'" aria-current="'+(i===state.slide)+'" data-z37-nav="'+(i-state.slide)+'"></button>').join('')+'</div><button class="dfc-z37-btn" data-z37-nav="1">Siguiente ❯</button></div>';
   host.querySelectorAll('[data-z37-nav]').forEach(b=>b.onclick=()=>{state.lastInteraction=Date.now();if(!state.infoOpen){state.slide+=Number(b.dataset.z37Nav);drawSlide()}});
   let start=null;
@@ -240,6 +263,97 @@
   const join=host.querySelector('[data-z37-action=join]');
   if(action.rpc)join.onclick=()=>void updateTournamentEntry(join,t,action);
   host.querySelector('[data-z37-action=info]').onclick=()=>info(t);
+  const ranking=host.querySelector('[data-z37-action=ranking]');
+  if(ranking)ranking.onclick=()=>openTournamentRanking(t.id);
+ }
+ function openTournamentRanking(tournamentId){
+   if(!tournamentId||$('#dfcTournamentRanking'))return;
+   style();
+   const dialog=document.createElement('dialog');
+   dialog.id='dfcTournamentRanking';
+   dialog.setAttribute('aria-labelledby','dfc-ranking-title');
+   dialog.innerHTML='<div class="dfc-ranking-layout"><header><h2 id="dfc-ranking-title">Clasificación en vivo</h2><button type="button" data-close autofocus>Cerrar</button></header><p role="status">Cargando clasificación…</p><ul aria-label="Puestos por diamantes del torneo"></ul><footer hidden><div>Tu puesto actual<strong data-position></strong></div><button type="button" data-jump>Ver mi posición</button></footer></div>';
+   const list=$('ul',dialog),status=$('[role="status"]',dialog),footer=$('footer',dialog);
+   const numbers=new Intl.NumberFormat('es-DO');
+   let busy=false;
+   let accessEnded=false;
+   let previous='';
+   let timeout;
+   dialog.addEventListener('touchmove',event=>event.stopPropagation(),{passive:true});
+   $('[data-close]',dialog).onclick=()=>dialog.close();
+   $('[data-jump]',dialog).onclick=()=>{
+     const player=$('[data-me]',list);
+     player?.focus({preventScroll:true});
+     player?.scrollIntoView({block:'nearest'});
+   };
+   const schedule=()=>{if(dialog.open&&!accessEnded)timeout=setTimeout(refreshRanking,2000)};
+   async function refreshRanking(){
+     if(!dialog.open||busy)return;
+     if(document.hidden){schedule();return;}
+     busy=true;
+     try{
+       const {data,error}=await rpc('dfc_z39_tournament_leaderboard',{p_id:tournamentId});
+       if(!dialog.open)return;
+       if(error||!Array.isArray(data)){
+         if(error?.code==='42501'){
+           accessEnded=true;
+           list.replaceChildren();footer.hidden=true;
+           status.textContent='La clasificación en vivo ya no está disponible para este torneo.';
+           return;
+         }
+         throw error;
+       }
+       status.textContent=data.length?'':'Todavía no hay jugadores en la clasificación.';
+       const signature=JSON.stringify(data);
+       if(signature!==previous){
+         previous=signature;
+         const focusedOnPlayer=document.activeElement?.hasAttribute('data-me');
+         const scroll=list.scrollTop;
+         const rows=data.map((player)=>{
+           const row=document.createElement('li');
+           row.toggleAttribute('data-me',player.is_me);
+           row.toggleAttribute('data-leader',Number(player.position)===1);
+           if(player.is_me)row.tabIndex=-1;
+           row.innerHTML='<strong>'+esc(numbers.format(player.position))+'.º</strong><span class="dfc-ranking-avatar" aria-hidden="true">'+esc(player.player_name.slice(0,1).toUpperCase())+'</span><span class="dfc-ranking-name"><b>'+esc(player.player_name)+'</b><small>'+[Number(player.position)===1?'Líder actual':'',player.is_me?'Tú':''].filter(Boolean).join(' · ')+'</small></span><strong class="dfc-ranking-balance"><span aria-hidden="true">💎</span> '+esc(numbers.format(player.diamonds))+'<span class="dfc-ranking-unit"> diamantes</span></strong>';
+           if(/^https?:\/\//i.test(player.avatar_url??'')){
+             const avatar=new Image();
+             avatar.alt='';avatar.loading='lazy';avatar.referrerPolicy='no-referrer';
+             const frame=$('.dfc-ranking-avatar',row);
+             const initial=document.createElement('span');
+             initial.textContent=frame.textContent;
+             avatar.addEventListener('load',()=>{initial.hidden=true},{once:true});
+             avatar.addEventListener('error',()=>avatar.remove(),{once:true});
+             frame.replaceChildren(avatar,initial);
+             avatar.src=player.avatar_url;
+           }
+           return row;
+         });
+         list.replaceChildren(...rows);
+         list.scrollTop=scroll;
+         if(focusedOnPlayer)$('[data-me]',list)?.focus({preventScroll:true});
+         const me=data.find(player=>player.is_me);
+         footer.hidden=!me;
+         if(me)$('[data-position]',footer).textContent=numbers.format(me.position)+'.º · '+numbers.format(me.diamonds)+' diamantes';
+       }
+     }catch{
+       if(dialog.open)status.textContent='No se pudo actualizar. Reintentando…';
+     }finally{
+       busy=false;
+       schedule();
+     }
+   }
+   dialog.addEventListener('close',()=>{
+     clearTimeout(timeout);
+     dialog.remove();
+     if(state.screen?.dataset.mode==='tournament'&&state.pendingSlide&&!state.infoOpen){
+       state.pendingSlide=false;
+       drawSlide();
+       $('[data-z37-action=ranking]',state.screen)?.focus();
+     }
+   },{once:true});
+   document.body.append(dialog);
+   dialog.showModal();
+   void refreshRanking();
  }
  function info(t){
   if(state.infoOpen)return;
@@ -683,7 +797,7 @@
  function showTournament(){
   shell('Torneos FlashCoin','tournament');state.slide=0;state.lastInteraction=Date.now();drawSlide();
   state.timer=setInterval(async()=>{
-   if(!state.screen||state.infoOpen||tournamentRequest||tournamentPoll)return;
+   if(!state.screen||state.infoOpen||$('#dfcTournamentRanking')?.open||tournamentRequest||tournamentPoll)return;
    tournamentPoll=true;
    try{
     if(state.items.length&&state.items.every(item=>!item.registered)&&Date.now()-state.lastInteraction>=10000){
@@ -709,6 +823,6 @@
  }
  function boot(){style();buttons();document.addEventListener('click',event=>{const button=event.target.closest?.('#dfc-z37-shortcuts button[data-z37]');if(!button)return;event.preventDefault();event.stopImmediatePropagation();void open(button.dataset.z37)},true);const observer=new MutationObserver(buttons);['#appView','#dominoTablePanel','#leaderPanel','#leaderGatePanel','#mfAdmin16_domino'].forEach(id=>{const panel=$(id);if(panel)observer.observe(panel,{attributes:true,attributeFilter:['class']})});}
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot,{once:true});else boot();
- window.dfcZ37UI=Object.freeze({open,syncSpectator,refresh:()=>refresh(state.screen?.dataset.mode,state.screen)});
+ window.dfcZ37UI=Object.freeze({open,openTournamentRanking,syncSpectator,refresh:()=>refresh(state.screen?.dataset.mode,state.screen)});
 })();
 
