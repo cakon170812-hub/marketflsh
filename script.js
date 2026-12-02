@@ -2,7 +2,7 @@
 (() => {
   const base = document.currentScript?.src || location.href;
   const visual = document.createElement('script');
-  visual.src = new URL('./z39-visual.js?v=electric-8', base).href;
+  visual.src = new URL('./z39-visual.js?v=electric-9', base).href;
   document.head.append(visual);
 })();
 
@@ -963,7 +963,7 @@ const dfcRewardPackage=(()=>{
   }
   function flash(button,gift,amount,dates,known){
     const source=known||(gift.origin_name||gift.origin_detail?gift:null);
-    const update=receipt(button,'flash',amount,...(source?flashInfo(source):['Consultando…','Consultando…']),dates);
+    const update=receipt(button,'flash',amount.replace(/ FC$/,' Flash Coin'),...(source?flashInfo(source):['Consultando…','Consultando…']),dates);
     if(!source)void originFor(gift).then(data=>update(...flashInfo(data)));
   }
   return {receipt,flash,originFor};
@@ -1884,7 +1884,7 @@ const dfcRewardPackage=(()=>{
       #dfc-z37-admin-panel, #dfc012r-choice, #dfc012u-modal, #dfc-z9-modal,
       #dfcZ16WalletModal, #dfc-z20-admin-modal, #dfcLabGiftOverlay008,
       #dfcLabProfileOverlay016, #dfcZ32GiftFullScreen, #dfcZ32ExpiryModal, #dfcZ32RewardModal
-    ) :is(button, a.action, input[type="submit"]):not([role="switch"]),
+    ) :is(button, a.action, input[type="submit"]):not([role="switch"],.dfc-reward-package),
     html body #appView :is(.dfc09-tool, .dfc13-actions button, .action) {
       background-image: linear-gradient(150deg,#403023,#151526 75%) !important;
       border-color: #d9ae686b !important;
