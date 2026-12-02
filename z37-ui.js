@@ -68,6 +68,8 @@
  .dfc-z37-form label{display:flex;flex-direction:column;gap:5px;font-weight:650}
  .dfc-z37-form input,.dfc-z37-form select{width:100%;min-width:0;border:1px solid #8aa0ba;background:#102841;color:white;border-radius:8px;padding:9px}
  .dfc-z37-note{font-size:12px;color:#b6c8d9}
+ #dominoTablePanel[data-z39-tournament] :is(.domino-inside-pot,#dfcZ16DiamondChip,#dfcLuxBalancePlus,#dfcLuxMesasBtn,#dfcZ16TableInfo){display:none!important}
+ #dfcTournamentTableRanking{min-height:36px;padding:4px 8px;flex-shrink:0;border:1px solid #e3bd72;border-radius:9px;background:#112845;color:#fff0c6;font:700 clamp(10px,2.7vmin,14px) system-ui;cursor:pointer}
  #dfcTournamentRanking{box-sizing:border-box;width:min(94vw,540px);max-height:86vh;max-height:86dvh;margin:auto;padding:0;border:1px solid #8ebfe4;border-radius:20px;background:#0a1a32;color:#eff8ff;font:14px/1.4 system-ui;box-shadow:0 24px 80px #020916bb}
  #dfcTournamentRanking::backdrop{background:#050e20bd}
  #dfcTournamentRanking .dfc-ranking-layout{max-height:84vh;max-height:84dvh;display:flex;flex-direction:column;min-height:0}
@@ -210,6 +212,8 @@
   if(t.state==='cancelled')return {label:'Torneo cancelado'};
   if(t.participant_status==='champion')return {label:'Campeón'};
   if(t.participant_status==='eliminated')return {label:'Eliminado'};
+  if(t.state==='running'&&t.participant_status==='playing'&&t.assigned_table_no)
+    return {label:'Entrar a mi mesa',rpc:'dfc_z39_tournament_enter_table'};
   if(t.assigned_table_no)return {label:'Mesa '+t.assigned_table_no+' asignada'};
   if(t.checked_in)return {label:t.checkin_closed_at?'Esperando mesa':'Asistencia confirmada'};
   const now=Date.parse(t.server_now);
@@ -228,8 +232,14 @@
   tournamentRequest=true;
   button.disabled=true;
   try{
+   const entering=action.rpc==='dfc_z39_tournament_enter_table';
+   if(entering&&typeof armAudioFromGesture==='function')armAudioFromGesture(false);
    const result=await rpc(action.rpc,{p_id:t.id});
    if(result.error)throw result.error;
+   if(entering){
+     if(state.screen===screen)await showAssignedTournamentTable(t,result.data);
+     return;
+   }
    await refresh('tournament',screen);
   }catch(error){
    if(state.screen===screen)window.alert(error.message||'No se pudo completar la solicitud');
@@ -238,13 +248,51 @@
    button.disabled=false;
   }
  }
+ async function showAssignedTournamentTable(tournament,entry){
+   const id=Number(entry?.table_id);
+   const panel=$('#dominoTablePanel');
+   const controls=$('.domino-live-top-controls',panel??document);
+   if(!Number.isSafeInteger(id)||id<1||!panel||!controls)throw Error('No se pudo abrir tu mesa asignada.');
+   cleanup();
+   dominoCurrentTableId=id;
+   dominoViewAway=false;
+   window.dominoSpectatorMode=false;
+   document.body.classList.remove('domino-spectating');
+   dominoResetTableEffects();
+   for(const overlay of ['dominoBuyinPanel','dominoLobbyPanel','dominoMenuPanel'])hide(overlay);
+   $('#dfcTournamentTableRanking',controls)?.remove();
+   const ranking=document.createElement('button');
+   ranking.id='dfcTournamentTableRanking';
+   ranking.type='button';
+   ranking.textContent='Clasificación en vivo';
+   ranking.onclick=()=>openTournamentRanking(tournament.id);
+   controls.prepend(ranking);
+   panel.setAttribute('data-z39-tournament','');
+   show('dominoTablePanel');
+   const observer=new MutationObserver(()=>{
+     if(panel.classList.contains('active')&&dominoCurrentTableId===id)return;
+     observer.disconnect();
+     panel.removeAttribute('data-z39-tournament');
+     ranking.remove();
+     $('#dfcTournamentRanking')?.close();
+   });
+   observer.observe(panel,{attributes:true,attributeFilter:['class']});
+   dominoSetSyncState('Mesa '+entry.table_no+' · '+entry.ready_players+'/'+entry.assigned_players+' jugadores · '+entry.diamonds+' diamantes del torneo','ok');
+   dominoAcquireWakeLock().catch(()=>{});
+   dominoForceLandscape().catch(()=>{});
+   dominoStartPolling();
+   const sync=await Promise.allSettled([dominoHeartbeat(true),dominoStartRealtime(),loadDominoState(true)]);
+   if(sync.some(result=>result.status==='rejected')&&dominoCurrentTableId===id){
+     dominoSetSyncState('Asiento confirmado. Reconectando mesa…','warn');
+   }
+ }
  function drawSlide(){
   const host=$('#dfc-z37-content');if(!host)return;
   const slides=state.items.length?state.items:previewStyles;
   state.slide=(state.slide+slides.length)%slides.length;
   const t=slides[state.slide],accent=Object.hasOwn(accents,t.artwork_key)?accents[t.artwork_key]:accents.gold_blue;
   const action=tournamentAction(t);
-  const tableStatus=t.assigned_table_no?'<p class="dfc-z37-note">Tu mesa tiene '+esc(t.assigned_table_players)+' jugadores.</p>':'';
+  const tableStatus=t.assigned_table_no?'<p class="dfc-z37-note">Mesa '+esc(t.assigned_table_no)+' · '+esc(t.assigned_table_players)+' jugadores asignados</p>':'';
   const rankingButton=t.state==='running'&&['playing','rebuy_window'].includes(t.participant_status)
     ?'<button type="button" class="dfc-z37-btn" data-z37-action="ranking">Clasificación en vivo</button>':'';
   host.innerHTML=catalogNotice()+'<article class="dfc-z37-card" style="--accent:'+accent+'">'+
@@ -825,4 +873,3 @@
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot,{once:true});else boot();
  window.dfcZ37UI=Object.freeze({open,openTournamentRanking,syncSpectator,refresh:()=>refresh(state.screen?.dataset.mode,state.screen)});
 })();
-
