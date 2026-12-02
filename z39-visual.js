@@ -47,6 +47,30 @@
     bind();
   }
 
+  function lobbySignature(data, mode, getRules) {
+    if (!Array.isArray(data?.tables) || !Array.isArray(data?.configs)) return null;
+    const configs = new Map(data.configs.map(config => [String(config.id), config]));
+    const rows = [];
+    for (const table of data.tables) {
+      const config = configs.get(String(table.config_id));
+      const rules = getRules(table.id);
+      if (!config || Number(config.id) === 7 || table.visible === false || rules?.is_visible === false) continue;
+      const gameMode = rules?.game_mode || table.game_mode || config.mode;
+      if (gameMode === 'points') continue;
+      const category = gameMode === 'paid_pass' || rules?.paid_pass ? 'pintintin' : 'gane';
+      if (category !== mode) continue;
+      rows.push([
+        String(table.id), String(table.table_no ?? table.number ?? table.id), config.name,
+        Number(table.players || 0), ['playing','shuffling'].includes(String(table.hand_status || '')),
+        Number(config.min_entry || 0), Number(rules?.config_hand_stake ?? config.hand_stake ?? 0),
+        Number(rules?.commission_pct ?? config.commission_pct ?? 0),
+        Number(rules?.pass_fee_fc ?? config.pass_fee_fc ?? 0)
+      ]);
+    }
+    rows.sort((left, right) => left[0].localeCompare(right[0]));
+    return JSON.stringify([rows, data.my_table ?? null, data.my_state ?? null]);
+  }
+
   function prepareAccount() {
     const auth = $('authView')?.querySelector('.auth-card');
     if (auth) {
@@ -236,7 +260,52 @@
     let active = 0;
     let lobbyMode = 'gane';
     let loading = false;
+    let checkingLobby = false;
+    let renderedLobby = null;
+    let lobbyGeneration = 0;
     const refreshTables = button('↻ Actualizar mesas', () => browse(lobbyMode));
+    refreshTables.hidden = true;
+
+    function checkRenderedLobby() {
+      const current = typeof dominoLobbyData === 'undefined' ? null : dominoLobbyData;
+      if (!current || lobby.querySelector('.domino-spinner,#dominoRetryLobbyBtn')) return;
+      const next = lobbySignature(current,lobbyMode,id=>window.dfcZ16InfoFromLobby?.(id));
+      if (next !== renderedLobby) {
+        renderedLobby = next;
+        refreshTables.hidden = true;
+      }
+    }
+
+    const canCheckLobby = () => !rooms.hidden && !app.classList.contains('hidden') && !document.hidden &&
+      !$('dominoTablePanel')?.classList.contains('active') && !$('dfc-z37-screen') && renderedLobby !== null;
+    async function checkForLobbyUpdate() {
+      if (loading || checkingLobby || !canCheckLobby()) return;
+      const client = window.dfcSupabase || (typeof sb === 'undefined' ? null : sb);
+      if (!client) return;
+      const mode = lobbyMode;
+      const current = renderedLobby;
+      const generation = lobbyGeneration;
+      checkingLobby = true;
+      try {
+        const [lobbyResult, rulesResult] = await Promise.all([
+          client.rpc('rf_domino_get_lobby_v11'),
+          client.rpc('rf_domino_012o_table_list')
+        ]);
+        if (lobbyResult.error || loading || !canCheckLobby() || generation !== lobbyGeneration || current !== renderedLobby || mode !== lobbyMode) return;
+        const rules = !rulesResult.error && Array.isArray(rulesResult.data)
+          ? new Map(rulesResult.data.map(row => [String(row.table_id),row]))
+          : null;
+        const latest = lobbySignature(lobbyResult.data,mode,id=>rules ? rules.get(String(id)) : window.dfcZ16InfoFromLobby?.(id));
+        if (latest !== null) refreshTables.hidden = latest === current;
+      } catch (error) {
+        console.warn('Consulta de cambios en las mesas:', error);
+      } finally {
+        checkingLobby = false;
+      }
+    }
+    setInterval(checkForLobbyUpdate,20000);
+    document.addEventListener('visibilitychange',checkForLobbyUpdate);
+    window.addEventListener('online',checkForLobbyUpdate);
     rooms.querySelector('.dfc39-lobby-tools').append(refreshTables);
     const activeSeat = view.querySelector('.dfc39-seat');
     const seatStatus = document.createElement('span');
@@ -324,6 +393,7 @@
         }
       }
       syncSeat();
+      checkRenderedLobby();
       lobbyStatus.hidden = loading || shown > 0 || Boolean($('dominoRetryLobbyBtn'));
       roomControls.hidden = shown < 2;
       filters.querySelectorAll('button').forEach(control => {
@@ -333,7 +403,11 @@
     new MutationObserver(renderTables).observe(lobby, { childList: true });
 
     async function browse(mode) {
-      if (lobbyMode !== mode) lobby.scrollLeft = 0;
+      if (lobbyMode !== mode) {
+        lobby.scrollLeft = 0;
+        renderedLobby = null;
+        refreshTables.hidden = true;
+      }
       lobbyMode = mode;
       $('dfc39-lobby-title').textContent = 'Mesas · ' + modes.find(item => item[0] === mode)[1];
       lobby.setAttribute('aria-label', 'Mesas ' + modes.find(item => item[0] === mode)[1]);
@@ -341,11 +415,18 @@
       renderTables();
       if (loading) return;
       loading = true;
+      lobbyGeneration++;
       refreshTables.disabled = true;
       lobbyStatus.hidden = true;
       try { await window.openDominoLobby?.(); }
       catch (error) { console.warn('Consulta del listado de mesas:', error); }
-      finally { loading = false; refreshTables.disabled = false; renderTables(); }
+      finally {
+        loading = false;
+        refreshTables.disabled = false;
+        renderTables();
+        if ($('dominoRetryLobbyBtn')) refreshTables.hidden = true;
+        else void checkForLobbyUpdate();
+      }
     }
     function catalog(mode) {
       if (window.dfcZ37UI) return window.dfcZ37UI.open(mode);
