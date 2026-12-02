@@ -28,12 +28,22 @@
   if(!await verify()){window.alert('No se pudo confirmar el acceso a la administración Z37.');return;}
   close();view=e('div',{id:'dfc-z37-admin-panel',style:'position:fixed;inset:0;background:#09192f;color:#fff;z-index:2147483651;overflow-x:hidden;overflow-y:auto;overscroll-behavior-y:contain;touch-action:pan-y;padding:clamp(12px,3vw,24px);font:14px system-ui'});
   view.addEventListener('touchmove',event=>event.stopPropagation(),{passive:true});
-  view.innerHTML='<header style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2>ADMINISTRADOR Z37</h2><button type="button" id="z37-admin-exit">✕ Salir</button></header><div style="display:flex;gap:10px;flex-wrap:wrap" id="z37-admin-tabs"></div><div id="z37-admin-body"></div><p style="font-size:12px;color:#acc0d7">Las mesas por puntos activadas aparecen en el listado público. El acceso para jugar sigue pendiente.</p>';
+  view.innerHTML='<header style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px"><span class="dfc39-art dfc39-brand" aria-hidden="true"></span><h2>Administrador</h2><button type="button" id="z37-admin-exit">✕ Salir</button></header><div style="display:flex;gap:10px;flex-wrap:wrap" id="z37-admin-tabs"></div><div id="z37-admin-body"></div> ';
   document.body.append(view);
   view.querySelector('#z37-admin-exit').onclick=close;
   const tabs=view.querySelector('#z37-admin-tabs');
-  [['tournaments','🏆 Torneos'],['funds','💰 Premios y fondos'],['points','🪙 Por puntos'],['cards','🎁 Tarjetas'],['status','📋 Supervisión'],['updates','📲 Web y Android']].forEach(([id,name])=>{const btn=e('button',{type:'button','data-tab':id},name);btn.style.cssText='background:#1e486d;color:white;border:1px solid #81a1c5;border-radius:10px;padding:9px 12px';btn.onclick=()=>render(id);tabs.append(btn)});
-  render(section==='points'?'points':'tournaments');
+  async function selectTab(id){
+   for(const btn of tabs.children)btn.setAttribute('aria-pressed',String(btn.dataset.tab===id));
+   await render(id==='packets'?'tournaments':id);
+   if(id==='packets')view?.querySelector('[name="rebuy_fc"]')?.focus();
+  }
+  [['points','⚄ Mesas'],['tournaments','🏆 Torneos'],['packets','💎 Carteritas'],['updates','↻ Actualizaciones'],['funds','💰 Premios y fondos'],['cards','🎁 Tarjetas'],['status','▤ Supervisión']].forEach(([id,name])=>{
+   const btn=e('button',{type:'button','data-tab':id,'aria-pressed':'false'},name);
+   btn.style.cssText='background:#1e486d;color:white;border:1px solid #81a1c5;border-radius:10px;padding:9px 12px';
+   btn.onclick=()=>void selectTab(id);
+   tabs.append(btn);
+  });
+  void selectTab(section==='points'?'points':'tournaments');
  }
  function field(k,label,type='number',val='',other=''){
   return '<label style="display:flex;flex-direction:column;gap:4px;min-width:145px;flex:1 1 160px">'+esc(label)+'<input name="'+esc(k)+'" type="'+type+'" value="'+esc(val)+'" '+other+' style="padding:10px;border-radius:8px;color:#fff;background:#132d49;border:1px solid #8194a9"></label>'

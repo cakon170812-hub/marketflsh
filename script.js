@@ -1,4 +1,11 @@
 
+(() => {
+  const base = document.currentScript?.src || location.href;
+  const visual = document.createElement('script');
+  visual.src = new URL('./z39-visual.js?v=electric-1', base).href;
+  document.head.append(visual);
+})();
+
 /*
  * DOMINÓ FLASH COIN
  * Archivo: script.js
@@ -1765,7 +1772,7 @@
  function boot(){
    if(document.querySelector('script[data-dfc-z37-ui]'))return;
    const s=document.createElement('script');
-   s.src='./z37-ui.js?v=39-torneo-7';s.defer=true;s.dataset.dfcZ37Ui='true';
+   s.src='./z37-ui.js?v=39-torneo-8';s.defer=true;s.dataset.dfcZ37Ui='true';
    s.onerror=()=>console.warn('[DFC Z37] modulo visual no disponible');
    document.head.append(s);
    if(!document.querySelector('script[data-dfc-z37-admin]')){
@@ -1777,7 +1784,7 @@
        if(previous?.open)previous.close();
        void window.dfcZ37Admin.open('tournaments');
      },true);
-     admin.src='./z37-admin.js?v=39-torneo-2';admin.onload=()=>window.dfcZ36UnifiedEditor?.refresh();admin.defer=true;admin.dataset.dfcZ37Admin='true';document.head.append(admin);
+     admin.src='./z37-admin.js?v=39-torneo-3';admin.onload=()=>window.dfcZ36UnifiedEditor?.refresh();admin.defer=true;admin.dataset.dfcZ37Admin='true';document.head.append(admin);
    }
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot,{once:true});else boot();
@@ -3095,7 +3102,7 @@
    return account;
  }
  const homeInfo=document.createElement('button');
- homeInfo.type='button';homeInfo.className='action dark';homeInfo.textContent='ⓘ Historial de partidas';
+ homeInfo.id='dfc39-history-button';homeInfo.type='button';homeInfo.className='action dark';homeInfo.textContent='ⓘ Historial de partidas';
  homeInfo.hidden=true;
  const historyAnchor=document.getElementById('dfcHomeAction');
  if(historyAnchor)historyAnchor.after(homeInfo);else document.getElementById('appView')?.prepend(homeInfo);

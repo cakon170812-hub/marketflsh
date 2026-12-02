@@ -1,0 +1,329 @@
+/* Visual azul eléctrico. Las rutas conservan los controles y servicios de Z39. */
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const root = document.documentElement;
+  const entry = document.currentScript;
+  const modes = [
+    ['gane', 'Por gane', 'flashcoin'],
+    ['points', 'Por puntos', 'points'],
+    ['pintintin', 'Pintintín', 'table'],
+    ['tournament', 'Torneos', 'trophy'],
+  ];
+
+  function button(label, handler, classes = 'dfc39-secondary') {
+    const control = document.createElement('button');
+    control.type = 'button';
+    control.className = classes;
+    control.textContent = label;
+    control.addEventListener('click', handler);
+    return control;
+  }
+
+  function clickExisting(id) {
+    const target = $(id);
+    if (target && !target.disabled) target.click();
+  }
+
+  function prepareAccount() {
+    const auth = $('authView')?.querySelector('.auth-card');
+    if (auth) {
+      const logo = document.createElement('div');
+      logo.className = 'dfc39-art dfc39-login-logo';
+      logo.setAttribute('role', 'img');
+      logo.setAttribute('aria-label', 'Dominó Flash Coin');
+      auth.prepend(logo);
+      const email = $('loginEmail');
+      const password = $('loginPass');
+      email.placeholder = 'Correo electrónico';
+      email.setAttribute('aria-label', email.placeholder);
+      password.setAttribute('aria-label', 'Contraseña');
+      auth.querySelector('#loginForm button[type="submit"]').textContent = 'Entrar';
+      const visibility = button('Mostrar', () => {
+        const visible = password.type === 'password';
+        password.type = visible ? 'text' : 'password';
+        visibility.textContent = visible ? 'Ocultar' : 'Mostrar';
+        visibility.setAttribute('aria-pressed', String(visible));
+      }, 'dfc39-password-toggle');
+      visibility.setAttribute('aria-label', 'Mostrar contraseña');
+      visibility.setAttribute('aria-pressed', 'false');
+      const field = document.createElement('div');
+      field.className = 'dfc39-password';
+      password.before(field);
+      field.append(password, visibility);
+      const createAccount = button('Crear cuenta', () => clickExisting('tabRegister'));
+      createAccount.classList.add('dfc39-create-account');
+      $('loginForm').querySelector('[type="submit"]').after(createAccount);
+      if(!$('authView').classList.contains('hidden') && $('registerForm')?.classList.contains('hidden') === false){
+        clickExisting('tabLogin');
+      }
+    }
+
+    const wallet = $('balancePanel')?.querySelector('.panel');
+    const walletBalance = $('balancePanelValue');
+    if (wallet && walletBalance) {
+      wallet.querySelector('h2').textContent = 'Cartera';
+      const balanceCard = walletBalance.closest('.card');
+      balanceCard.classList.add('dfc39-wallet-card');
+      const balanceArt = document.createElement('span');
+      balanceArt.className = 'dfc39-art dfc39-wallet-emblem';
+      balanceArt.setAttribute('aria-hidden', 'true');
+      balanceCard.prepend(balanceArt);
+      const walletActions = document.createElement('div');
+      walletActions.className = 'dfc39-wallet-actions';
+      const send = $('dfcGiftOpenBalance004');
+      send.textContent = '➤ Enviar';
+      const diamondBalance = button('', () => clickExisting('dfc-z9-open'));
+      diamondBalance.classList.add('dfc39-wallet-diamonds');
+      const actualDiamonds = $('dfc-z9-total');
+      const syncDiamonds = () => {
+        diamondBalance.textContent = '💎 Diamantes · ' + (actualDiamonds?.textContent || 'Consultar');
+      };
+      syncDiamonds();
+      if (actualDiamonds) new MutationObserver(syncDiamonds).observe(actualDiamonds, {childList:true,characterData:true,subtree:true});
+      walletActions.append(button('＋ Recargar', () => {
+        wallet.closest('.overlay').classList.remove('active');
+        clickExisting('promotersInfoBtn');
+      }, 'dfc39-primary'), send);
+      balanceCard.after(diamondBalance, walletActions);
+      const history = $('ledgerList')?.previousElementSibling;
+      if (history?.tagName === 'H3') history.textContent = 'Movimientos';
+    }
+
+    const profile = $('settingsPanel')?.querySelector('.panel');
+    if (!profile) return;
+    const title = profile.querySelector('h2');
+    title.textContent = 'Perfil';
+    const identity = document.createElement('div');
+    identity.className = 'dfc39-profile';
+    const portrait = document.createElement('div');
+    portrait.className = 'dfc39-profile-photo';
+    portrait.setAttribute('aria-hidden', 'true');
+    const name = document.createElement('strong');
+    identity.append(portrait, name);
+    const history = button('▤ Historial de partidas', () => {
+      if (!$('dfc39-history-button')) return;
+      profile.closest('.overlay').classList.remove('active');
+      clickExisting('dfc39-history-button');
+    });
+    history.classList.add('dfc39-profile-action');
+    const sound = button('Sonido', () => {
+      clickExisting('dominoSoundBtn');
+      syncSound();
+    }, 'dfc39-profile-action dfc39-sound');
+    sound.setAttribute('role', 'switch');
+    const syncSound = () => sound.setAttribute('aria-checked', String(
+      typeof dominoSoundPreferenceEnabled === 'function' && dominoSoundPreferenceEnabled()
+    ));
+    const nativeSound = $('dominoSoundBtn');
+    if (nativeSound) new MutationObserver(syncSound).observe(nativeSound, {attributes:true,attributeFilter:['aria-pressed']});
+    const notifications = button('♧ Solicitudes y avisos', () => {
+      profile.closest('.overlay').classList.remove('active');
+      clickExisting('balanceBtn');
+    }, 'dfc39-profile-action');
+    title.after(identity, history, sound, notifications);
+    const syncProfile = () => {
+      name.textContent = $('dfc161Name')?.textContent || 'Jugador';
+      const photo = $('dfc161Avatar')?.querySelector('img');
+      if (photo && portrait.firstElementChild?.src !== photo.src) portrait.replaceChildren(photo.cloneNode());
+      else if (!photo) portrait.textContent = '♙';
+      syncSound();
+    };
+    const profileSources = [$('dfc161Name'), $('dfc161Avatar')].filter(Boolean);
+    const identityChanges = new MutationObserver(syncProfile);
+    profileSources.forEach(source => identityChanges.observe(source, { childList: true, subtree: true, characterData: true }));
+    new MutationObserver(syncProfile).observe(profile.closest('.overlay'), { attributes: true, attributeFilter: ['class'] });
+    syncProfile();
+  }
+
+  function mount() {
+    const app = $('appView');
+    const lobby = $('dominoLobbyModes');
+    if (!app || !lobby || $('dfc39-app')) return;
+    const view = document.createElement('div');
+    view.id = 'dfc39-app';
+    view.innerHTML = `
+      <header class="dfc39-header">
+        <span class="dfc39-art dfc39-brand" role="img" aria-label="Dominó Flash Coin"></span>
+        <div class="dfc39-header-actions"></div>
+      </header>
+      <section id="dfc39-home" aria-labelledby="dfc39-home-title">
+        <h1 id="dfc39-home-title">Inicio</h1>
+        <div class="dfc39-carousel" aria-label="Modalidades de dominó"></div>
+        <div class="dfc39-dots" aria-label="Elegir modalidad"></div>
+      </section>
+      <section id="dfc39-lobby" aria-labelledby="dfc39-lobby-title" hidden>
+        <h1 id="dfc39-lobby-title">Mesas</h1>
+        <div class="dfc39-filters" aria-label="Modalidades de mesa"></div>
+        <p class="dfc39-lobby-status" role="status" hidden>No hay mesas disponibles en esta modalidad.</p>
+      </section>
+      <nav class="dfc39-nav" aria-label="Navegación de Dominó Flash Coin"></nav>`;
+    app.prepend(view);
+    const home = $('dfc39-home'), rooms = $('dfc39-lobby'), nav = view.querySelector('nav');
+    const rail = home.querySelector('.dfc39-carousel'), dots = home.querySelector('.dfc39-dots');
+    const filters = rooms.querySelector('.dfc39-filters'), lobbyStatus = rooms.querySelector('.dfc39-lobby-status');
+    const headerActions = view.querySelector('.dfc39-header-actions');
+    const notices = button('🔔', () => clickExisting('balanceBtn'));
+    notices.setAttribute('aria-label', 'Ver solicitudes de FlashCoin');
+    headerActions.append(button('⚡ Cartera', () => clickExisting('balanceBtn')), notices);
+    const online = $('onlineUsersBtn');
+    if (online) headerActions.append(online);
+    rooms.append(lobby);
+    const notice = $('publicNoticeSide');
+    if (notice) home.prepend(notice);
+    if ($('dfc161AndroidHost')) home.append($('dfc161AndroidHost'));
+    const install = $('dfcPwaInstallRow');
+    if (install) home.append(install);
+
+    let active = 0;
+    let lobbyMode = 'gane';
+    let loading = false;
+    const slides = [], selectors = [];
+    function select(index) {
+      active = index;
+      selectors.forEach((dot, n) => dot.setAttribute('aria-current', String(n === index)));
+    }
+    function scrollToSlide(index) {
+      const distance = slides[index].getBoundingClientRect().left - rail.getBoundingClientRect().left;
+      const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      rail.scrollTo({ left: rail.scrollLeft + distance, behavior: smooth ? 'smooth' : 'auto' });
+      select(index);
+    }
+    modes.forEach(([, label, art], index) => {
+      const slide = button(label, () => scrollToSlide(index), 'dfc39-slide');
+      slide.dataset.art = art;
+      const labelNode = document.createElement('strong');
+      labelNode.textContent = label;
+      const artNode = document.createElement('span');
+      artNode.className = 'dfc39-art';
+      artNode.setAttribute('aria-hidden', 'true');
+      slide.replaceChildren(artNode, labelNode);
+      slides.push(slide);
+      rail.append(slide);
+      const dot = button('', () => scrollToSlide(index), 'dfc39-dot');
+      dot.setAttribute('aria-label', label);
+      dots.append(dot);
+      selectors.push(dot);
+    });
+    select(0);
+    rail.addEventListener('scroll', () => {
+      const edge = rail.getBoundingClientRect().left;
+      const distances = slides.map(slide => Math.abs(slide.getBoundingClientRect().left - edge));
+      select(distances.indexOf(Math.min(...distances)));
+    }, { passive: true });
+    const play = button('▶ Jugar', () => openMode(modes[active][0]), 'dfc39-primary dfc39-play');
+    dots.after(play);
+
+    function setPage(page) {
+      home.hidden = page === 'tables';
+      rooms.hidden = page !== 'tables';
+      for (const control of nav.children) {
+        if (control.dataset.page === page) control.setAttribute('aria-current', 'page');
+        else control.removeAttribute('aria-current');
+      }
+    }
+
+    function renderTables() {
+      const cards = [...lobby.querySelectorAll('.dfc012o-table-card, .dfc28-room[data-table-id]')];
+      let shown = 0;
+      for (const card of cards) {
+        const config = typeof dominoLobbyData === 'undefined' ? null : dominoLobbyData?.tables?.find(row => String(row.id) === card.dataset.tableId);
+        const type = config && window.dfcZ16InfoFromLobby?.(config.id)?.game_mode;
+        const fallback = config && dominoLobbyData.configs?.find(row => row.id === config.config_id)?.mode;
+        const paid = card.classList.contains('gold') || (type || fallback) === 'paid_pass';
+        const points = card.classList.contains('diamond') || type === 'points';
+        const featured = !points && !card.classList.contains('dfc-tournament-card') && (paid ? 'pintintin' : 'gane') === lobbyMode;
+        card.toggleAttribute('data-dfc39-filtered', !featured);
+        if (!featured) continue;
+        shown++;
+        if (!card.querySelector('.dfc39-table-thumbnail')) {
+          const thumb = document.createElement('span');
+          thumb.className = 'dfc39-art dfc39-table-thumbnail';
+          thumb.setAttribute('aria-hidden', 'true');
+          card.prepend(thumb);
+          const join = card.querySelector('.dfc012o-join,.dfc28-room-play');
+          const watch = card.querySelector('.dfc-z11-watch');
+          if (join) join.textContent = 'Sentarme';
+          if (watch) watch.textContent = 'Ver mesa';
+        }
+      }
+      lobbyStatus.hidden = loading || shown > 0;
+      filters.querySelectorAll('button').forEach(control => {
+        control.setAttribute('aria-pressed', String(control.dataset.mode === lobbyMode));
+      });
+    }
+    new MutationObserver(renderTables).observe(lobby, { childList: true });
+
+    async function browse(mode) {
+      lobbyMode = mode;
+      setPage('tables');
+      renderTables();
+      if (loading) return;
+      loading = true;
+      lobbyStatus.hidden = true;
+      try { await window.openDominoLobby?.(); }
+      catch (error) { console.warn('Consulta del listado de mesas:', error); }
+      finally { loading = false; renderTables(); }
+    }
+    function catalog(mode) {
+      if (window.dfcZ37UI) return window.dfcZ37UI.open(mode);
+      document.querySelector('#dfc-z37-shortcuts [data-z37="' + mode + '"]')?.click();
+    }
+    function openMode(mode) {
+      if (mode === 'points' || mode === 'tournament') void catalog(mode);
+      else void browse(mode);
+    }
+    for (const [mode, label] of [['gane', 'Por gane'], ['pintintin', 'Pintintín'], ['points', 'Por puntos']]) {
+      const tab = button(label, () => openMode(mode));
+      tab.dataset.mode = mode;
+      filters.append(tab);
+    }
+    for (const [page, icon, label, action] of [
+      ['home', '⌂', 'Inicio', () => setPage('home')],
+      ['tables', '⚄', 'Mesas', () => browse(lobbyMode)],
+      ['tournaments', '♜', 'Torneos', () => catalog('tournament')],
+      ['profile', '♙', 'Perfil', () => clickExisting('settingsBtn')],
+    ]) {
+      const control = button(label, action, 'dfc39-nav-item');
+      const symbol = document.createElement('span');
+      symbol.textContent = icon;
+      symbol.setAttribute('aria-hidden', 'true');
+      control.prepend(symbol);
+      control.dataset.page = page;
+      nav.append(control);
+    }
+    const more = document.createElement('details');
+    more.className = 'dfc39-more';
+    const summary = document.createElement('summary');
+    summary.textContent = 'Más acciones';
+    more.append(summary);
+    for (const [id, label] of [
+      ['inviteBtn', 'Invitar'], ['promotersInfoBtn', 'Promotores'], ['dfcGiftOpen004', 'Enviar FlashCoin'],
+      ['groupBtn', 'Grupo WhatsApp'], ['dfcLabGiftCard018', 'Regalos'],
+    ]) {
+      if ($(id)) more.append(button(label, () => clickExisting(id)));
+    }
+    for (const [id, label] of [['leaderBtn', 'Administrador'], ['promoterBtn', 'Panel Promotor']]) {
+      const native = $(id);
+      if (!native) continue;
+      const access = button(label, () => clickExisting(id));
+      const sync = () => { access.hidden = native.hidden || native.classList.contains('hidden'); };
+      new MutationObserver(sync).observe(native, { attributes: true, attributeFilter: ['class', 'hidden'] });
+      sync();
+      more.append(access);
+    }
+    play.after(more);
+    setPage('home');
+    prepareAccount();
+    root.classList.add('dfc39-electric');
+  }
+
+  const styles = document.createElement('link');
+  styles.rel = 'stylesheet';
+  styles.href = new URL('z39-visual.css?v=electric-1', entry?.src || location.href).href;
+  styles.addEventListener('load', () => {
+    if(document.readyState === 'loading')document.addEventListener('DOMContentLoaded', mount, {once:true});
+    else mount();
+  }, { once: true });
+  document.head.append(styles);
+})();

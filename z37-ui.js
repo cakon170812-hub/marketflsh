@@ -317,12 +317,13 @@
    const dialog=document.createElement('dialog');
    dialog.id='dfcTournamentHandResult';
    dialog.setAttribute('aria-labelledby','dfc-tournament-result-title');
-   dialog.innerHTML='<img data-avatar alt="" hidden><h2 id="dfc-tournament-result-title"></h2><p data-person></p><p data-summary></p><p data-time></p><div data-packets></div><label data-quantity-label hidden>Carteritas <input data-quantity type="number" step="1" inputmode="numeric"></label><p data-total></p><div data-purchased hidden></div><p role="status"></p><button type="button" data-confirm></button> <button type="button" data-back>Cerrar</button>';
+   dialog.innerHTML='<img data-avatar alt="" hidden><h2 id="dfc-tournament-result-title"></h2><p data-person></p><p data-summary></p><p data-time></p><div class="dfc39-art dfc39-packets-photo" aria-hidden="true" hidden></div><div data-packets></div><label data-quantity-label hidden>Carteritas <input data-quantity type="number" step="1" inputmode="numeric"></label><p data-total></p><div data-purchased hidden></div><p role="status"></p><button type="button" data-confirm></button> <button type="button" data-back>Cerrar</button>';
    const title=$('h2',dialog),person=$('[data-person]',dialog),avatar=$('[data-avatar]',dialog);
    const summary=$('[data-summary]',dialog),timer=$('[data-time]',dialog);
    const status=$('[role="status"]',dialog),action=$('[data-confirm]',dialog),back=$('[data-back]',dialog);
    const packets=$('[data-packets]',dialog),quantity=$('[data-quantity]',dialog),quantityLabel=$('[data-quantity-label]',dialog);
    const total=$('[data-total]',dialog),purchased=$('[data-purchased]',dialog);
+   const packetsPhoto=$('.dfc39-packets-photo',dialog);
    const number=new Intl.NumberFormat('es-DO');
    const reasons={
      limit:'Agotaste tus recompras.',
@@ -436,6 +437,7 @@
      back.hidden=!manual||eliminated||timed;
      packets.hidden=quantityLabel.hidden=total.hidden=!data.can_rebuy;
      purchased.hidden=true;
+     packetsPhoto.hidden=!data.can_rebuy||!document.documentElement.classList.contains('dfc39-electric');
      if(eliminated){status.textContent='';action.disabled=false}
      if(data.can_rebuy){
        selectPackets(data);
@@ -457,6 +459,7 @@
        card.setAttribute('aria-hidden','true');cards.push(card);
      }
      purchased.replaceChildren(...cards);
+     packetsPhoto.hidden=true;
      if(order.packets>cards.length){
        const count=document.createElement('strong');
        count.textContent=number.format(order.packets)+' carteritas';purchased.append(count);
@@ -555,6 +558,7 @@
   const rankingButton=t.state==='running'&&['playing','rebuy_window'].includes(t.participant_status)
     ?'<button type="button" class="dfc-z37-btn" data-z37-action="ranking">Clasificación en vivo</button>':'';
   host.innerHTML=catalogNotice()+'<article class="dfc-z37-card" style="--accent:'+accent+'">'+
+   '<div class="dfc39-art dfc39-trophy" aria-hidden="true"></div>'+
    '<div class="dfc-z37-bar"><b>'+esc(t.state)+'</b></div>'+
    '<div><div class="dfc-z37-title">'+esc(t.name)+'</div><p>'+esc(t.description)+'</p></div>'+
    '<div><div class="dfc-z37-summary">'+(t.preview?'Inscripciones aún cerradas':(t.state==='scheduled'?'Programado · ':'')+'Inscripción: '+esc(tournamentFee(t))+' · Inscritos: '+esc(t.registered_count||0)+' · Inicio: '+esc(t.starts_at?new Date(t.starts_at).toLocaleString('es-DO',{timeZone:'America/Santo_Domingo',dateStyle:'short',timeStyle:'short'}):'Pendiente'))+'</div>'+
