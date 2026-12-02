@@ -8,7 +8,7 @@ html.dfc39-electric {
   --dfc39-muted: #c4d0e8;
   --dfc39-cyan: #42e7ff;
   --dfc39-violet: #a46af4;
-  --dfc39-blue: linear-gradient(180deg,#0786f2,#075ce0);
+  --dfc39-blue: linear-gradient(180deg,#0c8cf8 0%,#0878ee 48%,#065de1 100%);
   --dfc39-art: url('./images2/z39/visual-electrica.jpeg');
   color-scheme: dark;
 }
@@ -202,34 +202,8 @@ html.dfc39-electric #dfc-z37-admin-panel button,
 html.dfc39-electric #dfcTournamentHandResult button:not(.dfc-diamond-wallet) {
   min-height:40px;
   padding:8px 12px;
-  border:1px solid var(--dfc39-edge) !important;
-  border-radius:10px !important;
-  background:var(--dfc39-panel) !important;
-  color:var(--dfc39-text) !important;
-  box-shadow:inset 0 1px #ffffff14 !important;
   font:700 14px/1.15 system-ui,sans-serif;
-  text-shadow:none !important;
-  cursor:pointer;
 }
-html.dfc39-electric :is(#dfc39-app,#authView,.overlay:not(#dominoTablePanel),#dfc-z37-screen,#dfc-z37-admin-panel) :is(.dfc39-primary,.primary,.action.blue,.action.green,.dfc-z37-primary,.dfc39-filters button[aria-pressed="true"]),
-html.dfc39-electric #dfc39-app #dominoLobbyModes :is(.dfc012o-join,.dfc28-room-play),
-html.dfc39-electric #dfc-z37-admin-panel button:is([type="submit"],[aria-pressed="true"]),
-html.dfc39-electric #dfcTournamentHandResult [data-confirm],
-html.dfc39-electric #dominoTablePanel #dfcPointsReplay .dfc-funding-confirm {
-  background:var(--dfc39-blue) !important;
-  border-color:#2b93ff !important;
-  color:#fff !important;
-}
-html.dfc39-electric :is(#dfc39-app,#authView,.overlay:not(#dominoTablePanel),#dfc-z37-screen) :is(.dfc39-secondary,.dfc-z37-btn:not(.dfc-z37-primary),.dfc-z11-watch) { border-color:var(--dfc39-violet) !important; }
-html.dfc39-electric #dfc-z37-screen .dfc-z37-card [data-z37-action="info"],
-html.dfc39-electric #balancePanel #dfcGiftOpenBalance004 { border-color:var(--dfc39-violet) !important; background:linear-gradient(180deg,#7837d7,#5626ad) !important; }
-html.dfc39-electric :is(#settingsPanel,.overlay:not(#dominoTablePanel)) :is(#logoutBtn,.action.red) {
-  color:#ffd7df !important;
-  background:#2b162b !important;
-  border-color:#ff5476 !important;
-}
-html.dfc39-electric :is(#dfc39-app,#authView,.overlay,#dfc-z37-screen,#dfc-z37-admin-panel,#dfcTournamentHandResult) :is(button,input,select):focus-visible { outline:2px solid var(--dfc39-cyan) !important; outline-offset:2px; }
-html.dfc39-electric :is(#dfc39-app,#authView,.overlay,#dfc-z37-screen,#dfc-z37-admin-panel,#dfcTournamentHandResult) button:disabled { opacity:.62; cursor:default; }
 
 html.dfc39-electric #balancePanel .dfc39-wallet-card {
   position:relative;
@@ -271,13 +245,6 @@ html.dfc39-electric #dfcTournamentHandResult .dfc39-packets-photo { margin:10px 
 html.dfc39-electric #dfcTournamentHandResult .dfc-diamond-wallet[aria-pressed=true] { outline-color:var(--dfc39-cyan); }
 
 /* La visual de mesa conserva el arte y la geometría del estilo elegido por el administrador. */
-html.dfc39-electric #dominoTablePanel :is(.domino-live-action,.domino-live-icon,#dfcLuxMesasBtn) {
-  background:linear-gradient(180deg,#182a52,#0d1835) !important;
-  border:1px solid #6486ce !important;
-  box-shadow:inset 0 1px #9dbdff36,0 2px 8px #060c2f6b !important;
-  color:#f4f8ff !important;
-}
-html.dfc39-electric #dominoTablePanel #dfcLuxBalancePlus { background:var(--dfc39-blue) !important; }
 html.dfc39-electric #dominoTablePanel :is(#dfcPointsReplay,#dfcPointsTopup) { background:linear-gradient(160deg,#15264f,#080f29 78%) !important; border-color:#7799e6 !important; }
 html.dfc39-electric #dominoTablePanel #dfcTournamentTableRanking { border-color:var(--dfc39-violet) !important; }
 
@@ -287,4 +254,97 @@ html.dfc39-electric #dominoTablePanel #dfcTournamentTableRanking { border-color:
   #dfc39-app .dfc39-header { min-height:30px; }
   #dfc39-app .dfc39-brand { width:100px; }
   #dfc39-app .dfc39-nav-item { min-height:38px; }
+}
+
+/* Botones de la interfaz aprobada. El estado cambia el acabado, no el tamaño. */
+html.dfc39-electric body :is(
+  .overlay, dialog, [role="dialog"], #dfc39-app, #authView, #dfc-z37-screen,
+  #dfc-z37-admin-panel, #dfcTournamentHandResult, #dfcTournamentRanking,
+  #dfcTableStylesDialog, #dfcPointsReplay, #dfcPointsTopup, #dominoTablePanel
+) :is(button,[role="button"],input[type="submit"],input[type="button"]):not(:where(
+  .dfc39-dot,.dfc39-nav-item,.dfc39-slide,.dfc-z37-dots button,
+  .hand-piece,.domino-piece,[data-domino-tile],.dfc-voice-note button,
+  .dfc-voice-strip-play,.dfc-voice-close,.dfc-diamond-wallet,#dominoProfilePhoto
+)),
+html.dfc39-electric #dominoTablePanel #dominoStage :is(
+  .domino-live-actions > button,#dfc012u-voice > button,#dfcLuxMesasBtn,
+  #dfcLuxBalancePlus,#dominoSoundBtn,#dominoGearBtn,#dominoSurrenderBtn,
+  #dfcZ16DiamondChip,#dominoMiniEmojiBtn,#dominoMiniChatSendBtn,#dominoAllMessagesBtn
+) {
+  border:1px solid var(--dfc39-button-edge,#3c4a74) !important;
+  border-radius:10px !important;
+  background:var(--dfc39-button-fill,linear-gradient(180deg,#202a4e,#141c38)) !important;
+  color:var(--dfc39-button-ink,#fff) !important;
+  box-shadow:inset 0 1px #ffffff25,0 2px 4px #02061360 !important;
+  text-shadow:0 1px #0005 !important;
+  cursor:pointer;
+  transition:scale .13s ease,filter .13s ease !important;
+  -webkit-tap-highlight-color:transparent;
+}
+
+html.dfc39-electric :is(
+  .dfc39-primary,.primary,.action.blue,.action.green,.dfc-z37-primary,
+  .dfc012o-join,.dfc28-room-play,.dfc-funding-confirm,
+  #dominoConfirmJoinBtn,#dfcLuxBalancePlus,#dominoMiniChatSendBtn,
+  #dfcTournamentHandResult [data-confirm],#dfc-z37-admin-panel button[type="submit"]
+) {
+  --dfc39-button-fill:var(--dfc39-blue);
+  --dfc39-button-edge:#2a91ff;
+}
+html.dfc39-electric :is(
+  .dfc39-secondary,.dfc-z37-btn:not(.dfc-z37-primary),.dfc-z11-watch,
+  .dfc-panel-close,.dfc-z37-card [data-z37-action="info"]
+) {
+  --dfc39-button-fill:linear-gradient(180deg,#191735,#10152c);
+  --dfc39-button-edge:#aa6df0;
+}
+html.dfc39-electric #balancePanel #dfcGiftOpenBalance004 {
+  --dfc39-button-fill:linear-gradient(180deg,#8747ec,#642cc7);
+  --dfc39-button-edge:#a16af3;
+}
+html.dfc39-electric :is(
+  .dfc39-filters button[aria-pressed="true"],#dfc-z37-admin-panel button[aria-pressed="true"],
+  #authView .tab.active,#dfcTableStylesDialog [data-gallery] button[aria-pressed="true"]
+) {
+  --dfc39-button-fill:var(--dfc39-blue);
+  --dfc39-button-edge:#2a91ff;
+}
+html.dfc39-electric :is(
+  #logoutBtn,#dominoExitAbandonBtn,.dfc-replay-abandon,.action.red
+) {
+  --dfc39-button-fill:linear-gradient(180deg,#2b1b34,#1b172b);
+  --dfc39-button-edge:#f35a79;
+  --dfc39-button-ink:#ffdbe3;
+}
+html.dfc39-electric #dominoTablePanel :is(
+  #dominoVoiceBtn[aria-pressed="true"],#dfc012u-mic[data-on="yes"]
+) {
+  --dfc39-button-fill:linear-gradient(180deg,#117f73,#0b4d53);
+  --dfc39-button-edge:#46e4c6;
+}
+html.dfc39-electric #dfc39-app .dfc39-nav-item[aria-current="page"] {
+  box-shadow:inset 0 1px #397aaf55;
+}
+html.dfc39-electric :is(
+  button,[role="button"],input[type="submit"],input[type="button"]
+):not(:where(
+  .hand-piece,.domino-piece,[data-domino-tile],.dfc-voice-note button,
+  .dfc-voice-strip-play,.dfc-voice-close,#dominoProfilePhoto,[disabled],[aria-disabled="true"]
+)):active {
+  scale:.97;
+  filter:brightness(.91);
+}
+html.dfc39-electric body :is(button,[role="button"],input[type="submit"],input[type="button"]):focus-visible {
+  outline:2px solid var(--dfc39-cyan) !important;
+  outline-offset:2px;
+}
+html.dfc39-electric body :is(button,[role="button"],input[type="submit"],input[type="button"]):is(:disabled,[aria-disabled="true"]) {
+  opacity:.58;
+  cursor:default;
+}
+@media (prefers-reduced-motion:reduce) {
+  html.dfc39-electric body :is(button,[role="button"],input[type="submit"],input[type="button"]) {
+    transition:none !important;
+    scale:1 !important;
+  }
 }
