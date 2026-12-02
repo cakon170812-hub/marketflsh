@@ -348,3 +348,93 @@ html.dfc39-electric body :is(button,[role="button"],input[type="submit"],input[t
     scale:1 !important;
   }
 }
+
+/* Inicio adaptable y carruseles de mesas. */
+html.dfc39-electric body #appView:not(.hidden) {
+  overflow-x:hidden !important;
+  overflow-y:auto !important;
+  overscroll-behavior-y:contain;
+}
+html.dfc39-electric body #dfc39-app {
+  min-width:0;
+  padding-bottom:calc(80px + env(safe-area-inset-bottom));
+}
+html.dfc39-electric body:has(#dfc39-app) :is(#dfcLabFloatingTables004,#dfcLabGiftCard018) {
+  display:none !important;
+}
+#dfc39-app .dfc39-header { flex-wrap:wrap; }
+#dfc39-app .dfc39-header-actions { min-width:0; }
+#dfc39-app .dfc39-home-cards {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:8px;
+  margin:0 0 8px;
+}
+html.dfc39-electric #dfc39-app .dfc39-home-card {
+  display:grid;
+  grid-template-columns:auto minmax(0,1fr);
+  align-items:center;
+  gap:2px 8px;
+  width:100%;
+  min-width:0;
+  min-height:58px;
+  padding:7px 8px;
+  text-align:left;
+  font:700 clamp(12px,3.5vw,15px)/1.15 system-ui,sans-serif;
+  --dfc39-button-fill:linear-gradient(145deg,#064295,#081b43 72%);
+  --dfc39-button-edge:#e4bc64;
+}
+html.dfc39-electric #dfc39-app .dfc39-home-diamonds {
+  --dfc39-button-fill:linear-gradient(145deg,#184168,#101b3a 72%);
+  --dfc39-button-edge:#49cde9;
+}
+#dfc39-app .dfc39-home-card :is(.dfc39-wallet-emblem,.dfc39-diamond-icon) { grid-row:1/span 2; }
+#dfc39-app .dfc39-home-card .dfc39-wallet-emblem { width:clamp(24px,8vw,37px); border-radius:5px; }
+#dfc39-app .dfc39-diamond-icon { font-size:clamp(19px,7vw,29px); }
+#dfc39-app .dfc39-home-card small { color:var(--dfc39-muted); font-size:11px; overflow-wrap:anywhere; }
+#dfc39-app .dfc39-home-access:has(button:not([hidden])) { margin:0 0 10px; }
+#dfc39-app .dfc39-home-access button { width:100%; min-height:42px; }
+#dfc39-app .dfc39-more[open] { display:flex; flex-wrap:wrap; }
+#dfc39-app .dfc39-more summary { width:100%; min-height:32px; }
+
+html.dfc39-electric body #dfc39-lobby #dominoLobbyModes {
+  display:flex !important;
+  align-items:stretch !important;
+  overflow-x:auto !important;
+  overflow-y:hidden !important;
+  scroll-snap-type:x mandatory;
+  overscroll-behavior-x:contain;
+  touch-action:pan-x pan-y;
+  gap:10px !important;
+  padding:3px 2px 8px !important;
+}
+html.dfc39-electric body #dfc39-lobby #dominoLobbyModes > .dfc39-room-card:not([data-dfc39-filtered]) {
+  flex:0 0 min(88%,420px) !important;
+  width:min(88%,420px) !important;
+  max-width:none !important;
+  min-width:0 !important;
+  min-height:0 !important;
+  height:auto !important;
+  scroll-snap-align:start;
+  transform:none !important;
+  filter:none !important;
+  opacity:1 !important;
+}
+html.dfc39-electric body #dfc39-lobby #dominoLobbyModes > .dfc39-room-card[data-dfc39-filtered] { display:none !important; }
+html.dfc39-electric body #dfc39-lobby #dominoLobbyModes > :not(.dfc39-room-card):not(:has(#dominoRetryLobbyBtn,.domino-spinner)) { display:none !important; }
+#dfc39-app .dfc39-room-controls { display:flex; justify-content:center; flex-wrap:wrap; gap:8px; }
+html.dfc39-electric body :is(#leaderPanel,#leaderGatePanel) > .panel {
+  box-sizing:border-box;
+  min-width:0;
+  width:min(100%,720px) !important;
+  max-width:100% !important;
+}
+html.dfc39-electric #dfc-z37-admin-panel > header {
+  max-width:1100px;
+  margin-inline:auto;
+}
+html.dfc39-electric #dfc-z37-admin-panel #z37-admin-tabs button {
+  min-width:0;
+  white-space:normal;
+  overflow-wrap:anywhere;
+}
