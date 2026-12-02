@@ -359,7 +359,7 @@ html.dfc39-electric body #dfc39-app {
   min-width:0;
   padding-bottom:calc(80px + env(safe-area-inset-bottom));
 }
-html.dfc39-electric body:has(#dfc39-app) :is(#dfcLabFloatingTables004,#dfcLabGiftCard018) {
+html.dfc39-electric body:has(#dfc39-app) :is(#dfcLabFloatingTables004,#dfcLabGiftCard018,#dfcDiamondFlashcardHome) {
   display:none !important;
 }
 #dfc39-app .dfc39-header { flex-wrap:wrap; }
@@ -372,25 +372,24 @@ html.dfc39-electric body:has(#dfc39-app) :is(#dfcLabFloatingTables004,#dfcLabGif
 }
 html.dfc39-electric #dfc39-app .dfc39-home-card {
   display:grid;
-  grid-template-columns:auto minmax(0,1fr);
-  align-items:center;
-  gap:2px 8px;
+  grid-template-columns:minmax(0,1fr) auto;
+  align-items:end;
+  gap:2px 7px;
   width:100%;
+  max-height:94px;
   min-width:0;
-  min-height:58px;
+  min-height:62px;
+  aspect-ratio:2.54;
   padding:7px 8px;
   text-align:left;
   font:700 clamp(12px,3.5vw,15px)/1.15 system-ui,sans-serif;
-  --dfc39-button-fill:linear-gradient(145deg,#064295,#081b43 72%);
+  --dfc39-button-fill:linear-gradient(0deg,#04102cdb,transparent 65%), var(--dfc-card-art019,linear-gradient(145deg,#064295,#081b43 72%)) center/100% 100% no-repeat;
   --dfc39-button-edge:#e4bc64;
 }
 html.dfc39-electric #dfc39-app .dfc39-home-diamonds {
-  --dfc39-button-fill:linear-gradient(145deg,#184168,#101b3a 72%);
+  --dfc39-button-fill:linear-gradient(0deg,#150d32db,transparent 65%), var(--dfc-violet-card,linear-gradient(145deg,#35256f,#191339 72%)) center/100% 100% no-repeat;
   --dfc39-button-edge:#49cde9;
 }
-#dfc39-app .dfc39-home-card :is(.dfc39-wallet-emblem,.dfc39-diamond-icon) { grid-row:1/span 2; }
-#dfc39-app .dfc39-home-card .dfc39-wallet-emblem { width:clamp(24px,8vw,37px); border-radius:5px; }
-#dfc39-app .dfc39-diamond-icon { font-size:clamp(19px,7vw,29px); }
 #dfc39-app .dfc39-home-card small { color:var(--dfc39-muted); font-size:11px; overflow-wrap:anywhere; }
 #dfc39-app .dfc39-home-access:has(button:not([hidden])) { margin:0 0 10px; }
 #dfc39-app .dfc39-home-access button { width:100%; min-height:42px; }

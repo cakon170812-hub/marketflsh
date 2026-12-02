@@ -33,10 +33,10 @@
     wallet.click();
   }
 
-  function mirrorText(id, update) {
+  function mirrorText(selector, update) {
     const observer = new MutationObserver(bind);
     function bind() {
-      const source = $(id);
+      const source = document.querySelector(selector);
       if (!source) return;
       observer.disconnect();
       const sync = () => update(source);
@@ -188,15 +188,15 @@
     const homeCards = home.querySelector('.dfc39-home-cards');
     const homeAccess = home.querySelector('.dfc39-home-access');
     const flash = button('', () => clickExisting('dfcLabGiftCard018'), 'dfc39-home-card dfc39-home-flash');
-    const diamonds = button('', () => clickExisting('dfc-z9-open'), 'dfc39-home-card dfc39-home-diamonds');
-    flash.innerHTML = '<span class="dfc39-art dfc39-wallet-emblem" aria-hidden="true"></span><strong>Tarjetas Flash Coin</strong><small hidden></small>';
-    diamonds.innerHTML = '<span class="dfc39-diamond-icon" aria-hidden="true">💎</span><strong>Diamantes</strong><small hidden></small>';
+    const diamonds = button('', () => clickExisting('dfcDiamondFlashcardHome'), 'dfc39-home-card dfc39-home-diamonds');
+    flash.innerHTML = '<strong>Tarjetas Flash Coin</strong><small hidden></small>';
+    diamonds.innerHTML = '<strong>Tarjetas de diamantes</strong><small hidden></small>';
     homeCards.append(flash, diamonds);
-    for (const [id, card] of [['dfcLabGiftCount020', flash], ['dfc-z9-total', diamonds]]) {
+    for (const [id, card] of [['#dfcLabGiftCount020', flash], ['#dfcDiamondFlashcardHome .dfc-diamond-count', diamonds]]) {
       const value = card.querySelector('small');
       mirrorText(id, source => {
         value.textContent = source.textContent.trim();
-        value.hidden = source.hidden || !value.textContent;
+        value.hidden = source.hidden || !value.textContent || Number(value.textContent) === 0;
       });
     }
     const filters = rooms.querySelector('.dfc39-filters'), lobbyStatus = rooms.querySelector('.dfc39-lobby-status');
@@ -377,7 +377,7 @@
 
   const styles = document.createElement('link');
   styles.rel = 'stylesheet';
-  styles.href = new URL('z39-visual.css?v=electric-4', entry?.src || location.href).href;
+  styles.href = new URL('z39-visual.css?v=electric-5', entry?.src || location.href).href;
   styles.addEventListener('load', () => {
     if(document.readyState === 'loading')document.addEventListener('DOMContentLoaded', mount, {once:true});
     else mount();
