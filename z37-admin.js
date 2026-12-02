@@ -207,8 +207,10 @@
     field('diamond_initial','Diamantes iniciales','number','100','min="1" required')+
     field('diamond_pass_cost','Costo por pase','number','1','min="1" required')+
     field('diamond_minimum','Mínimo de diamantes','number','10','min="0" required')+
-    field('rebuy_fc','Precio recompra FC','number','5','min="0" step=".01" required')+
-    field('rebuy_diamonds','Diamantes por recompra','number','100','min="0" required')+
+    field('rebuy_fc','FlashCoin por carterita','number','5','min="0" step=".01" required')+
+    field('rebuy_diamonds','Diamantes por carterita','number','100','min="0" required')+
+    field('rebuy_max','Carteritas disponibles por jugador','number','2','min="1" max="32767" step="1" required')+
+    field('rebuy_min_packets','Mínimo de carteritas por compra','number','1','min="1" max="32767" step="1" required')+
     field('card_expiry_days','Vencimiento tarjetas (días)','number','30','min="1" required')+
     sel('paid_places','Puestos premiados',Array.from({length:10},(_,i)=>[String(i+1),String(i+1)]))+
     field('prize_pct','Porcentajes ganadores separados por coma','text','90','required')+
@@ -230,6 +232,9 @@
      if(Number(x.entry_fc)>0&&Number(x.entry_diamonds)>0)throw Error('Elige FlashCoin o diamantes. Para un torneo gratis, deja ambos importes en cero.');
      const checkinMinutes=Number(x.checkin_minutes);
      if(!Number.isInteger(checkinMinutes)||checkinMinutes<1||checkinMinutes>2147483647)throw Error('Introduce una cantidad válida de minutos para entrar.');
+     const maxPackets=Number(x.rebuy_max),minPackets=Number(x.rebuy_min_packets);
+     if(!Number.isInteger(minPackets)||!Number.isInteger(maxPackets)||minPackets<1||maxPackets<minPackets||maxPackets>32767)
+       throw Error('El mínimo por compra debe estar entre 1 y el total de carteritas por jugador.');
      const p=x.prize_pct.split(',').map(v=>Number(v.trim()));
      if(p.length!==Number(x.paid_places)||p.some(v=>!Number.isFinite(v)||v<=0))throw Error('Introduzca un porcentaje válido por puesto premiado');
      const start=new Date(x.starts_at),end=new Date(x.registration_closes_at);
@@ -238,6 +243,7 @@
        entry_fc:Number(x.entry_fc),entry_diamonds:Number(x.entry_diamonds),checkin_minutes:checkinMinutes,guaranteed_fc:Number(x.guaranteed_fc),signup_admin_pct:Number(x.signup_admin_pct),
        min_players:Number(x.min_players),diamond_initial:Number(x.diamond_initial),diamond_pass_cost:Number(x.diamond_pass_cost),
        diamond_minimum:Number(x.diamond_minimum),rebuy_fc:Number(x.rebuy_fc),rebuy_diamonds:Number(x.rebuy_diamonds),
+       rebuy_max:maxPackets,rebuy_min_packets:minPackets,
        paid_places:Number(x.paid_places),card_expiry_days:Number(x.card_expiry_days)};
    },async (id,status,payload)=>{
      notice.textContent=payload.visible?'Torneo visible en el listado.':'Torneo guardado y oculto.';
