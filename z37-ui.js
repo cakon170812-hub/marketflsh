@@ -71,6 +71,14 @@
  #dominoTablePanel[data-z39-tournament] :is(.domino-inside-pot,#dfcZ16DiamondChip,#dfcLuxBalancePlus,#dfcLuxMesasBtn,#dfcZ16TableInfo){display:none!important}
  #dfcTournamentTableRanking{min-height:36px;padding:4px 8px;flex-shrink:0;border:1px solid #e3bd72;border-radius:9px;background:#112845;color:#fff0c6;font:700 clamp(10px,2.7vmin,14px) system-ui;cursor:pointer}
  #dfcTournamentPassRate{padding:5px 8px;flex-shrink:0;border-radius:9px;background:#112845;color:#fff0c6;font:700 clamp(10px,2.7vmin,14px) system-ui;white-space:nowrap}
+ #dfcTournamentHandResult{box-sizing:border-box;width:min(92vw,430px);max-height:90dvh;overflow:auto;margin:auto;padding:clamp(16px,4vmin,26px);border:1px solid #d4b573;border-radius:20px;background:linear-gradient(155deg,#183a5e,#08172b 75%);color:#f3f7ff;font:15px/1.45 system-ui;text-align:center;box-shadow:0 16px 48px #030810ba}
+ #dfcTournamentHandResult::backdrop{background:#050e20bb}
+ #dfcTournamentHandResult h2{font-size:clamp(21px,5vmin,28px);color:#ffe1a1;margin:0}
+ #dfcTournamentHandResult [data-avatar]{width:64px;height:64px;border-radius:50%;object-fit:cover;margin:0 auto 10px;border:2px solid #ffdf9b}
+ #dfcTournamentHandResult [role="status"]:empty,#dfcTournamentHandResult [data-person]:empty{display:none}
+ #dfcTournamentHandResult [data-time]{color:#ffe1a1;font-variant-numeric:tabular-nums}
+ #dfcTournamentHandResult button{min-height:44px;padding:8px 20px;font:700 15px system-ui;background:linear-gradient(#ffebaf,#e9ab2d);color:#152035;border:0;border-radius:10px;cursor:pointer}
+ #dfcTournamentHandResult button:disabled{opacity:.65;cursor:default}
  #dfcTournamentRanking{box-sizing:border-box;width:min(94vw,540px);max-height:86vh;max-height:86dvh;margin:auto;padding:0;border:1px solid #8ebfe4;border-radius:20px;background:#0a1a32;color:#eff8ff;font:14px/1.4 system-ui;box-shadow:0 24px 80px #020916bb}
  #dfcTournamentRanking::backdrop{background:#050e20bd}
  #dfcTournamentRanking .dfc-ranking-layout{max-height:84vh;max-height:84dvh;display:flex;flex-direction:column;min-height:0}
@@ -275,12 +283,14 @@
    controls.prepend(passRate,ranking);
    panel.setAttribute('data-z39-tournament','');
    show('dominoTablePanel');
+   const review=watchTournamentHand(tournament.id,panel,id);
    const observer=new MutationObserver(()=>{
      if(panel.classList.contains('active')&&dominoCurrentTableId===id)return;
      observer.disconnect();
      panel.removeAttribute('data-z39-tournament');
      passRate.remove();
      ranking.remove();
+     review.stop();
      $('#dfcTournamentRanking')?.close();
    });
    observer.observe(panel,{attributes:true,attributeFilter:['class']});
@@ -292,6 +302,89 @@
    if(sync.some(result=>result.status==='rejected')&&dominoCurrentTableId===id){
      dominoSetSyncState('Asiento confirmado. Reconectando mesa…','warn');
    }
+ }
+ function watchTournamentHand(tournamentId,panel,tableId){
+   const dialog=document.createElement('dialog');
+   dialog.id='dfcTournamentHandResult';
+   dialog.setAttribute('aria-labelledby','dfc-tournament-result-title');
+   dialog.innerHTML='<img data-avatar alt="" hidden><h2 id="dfc-tournament-result-title"></h2><p data-person></p><p data-summary></p><p data-time></p><p role="status"></p><button type="button"></button>';
+   const title=$('h2',dialog),person=$('[data-person]',dialog),avatar=$('[data-avatar]',dialog);
+   const summary=$('[data-summary]',dialog),timer=$('[data-time]',dialog);
+   const status=$('[role="status"]',dialog),action=$('button',dialog);
+   const number=new Intl.NumberFormat('es-DO');
+   const reasons={
+     limit:'Agotaste tus dos recompras.',
+     minimum:'La recompra disponible no alcanzaba para cubrir el mínimo.',
+     expired:'Venció el plazo de recompra.',
+   };
+   let poll,stopped=false,buying=false,lastHand;
+   const active=()=>!stopped&&panel.classList.contains('active')&&dominoCurrentTableId===tableId;
+   const stop=()=>{stopped=true;clearTimeout(poll);dialog.remove()};
+   dialog.addEventListener('cancel',event=>event.preventDefault());
+   avatar.addEventListener('error',()=>{avatar.hidden=true});
+   document.body.append(dialog);
+
+   function display(data){
+     if(!['rebuy_window','eliminated'].includes(data?.status)){
+       if(dialog.open)dialog.close();
+       return;
+     }
+     if(lastHand!==data.hand_id){lastHand=data.hand_id;status.textContent=''}
+     const eliminated=data.status==='eliminated',tie=data.reason==='tiebreak';
+     title.textContent=eliminated?'Eliminado del torneo':tie?'Desempate pendiente':'Recompra de diamantes';
+     person.textContent=eliminated?data.player_name??'':'';
+     if(eliminated&&/^https?:\/\//i.test(data.avatar_url??'')&&avatar.getAttribute('src')!==data.avatar_url){
+       avatar.referrerPolicy='no-referrer';avatar.src=data.avatar_url;avatar.hidden=false;
+     }
+     const seconds=Math.max(0,Math.ceil((Date.parse(data.deadline)-Date.parse(data.server_now))/1000))||0;
+     summary.textContent=eliminated?(reasons[data.reason]||'Tu saldo quedó por debajo del mínimo del torneo.'):
+       tie?'Empataste en diamantes y en puntos de fichas.':
+       number.format(data.diamonds)+' diamantes · Mínimo '+number.format(data.minimum)+' · '+number.format(data.rebuy_diamonds)+' diamantes por '+number.format(data.rebuy_price)+' FlashCoin';
+     timer.textContent=eliminated||tie?'':seconds?seconds+' s · Recompras disponibles '+number.format(data.rebuys_left):'Procesando el cierre…';
+     action.hidden=tie;
+     action.disabled=buying||(!eliminated&&(!seconds||Boolean(data.reason)));
+     action.textContent=eliminated?'Confirmar y cerrar':buying?'Confirmando…':'Recomprar';
+     if(eliminated)status.textContent='';
+     action.onclick=async()=>{
+       if(eliminated){
+         stop();
+         dominoStopPolling();
+         void dominoStopRealtime();
+         void dominoReleaseWakeLock();
+         window.DFC_Z15?.onExit();
+         dominoCurrentTableId=null;dominoViewAway=false;
+         dominoResetTableEffects();dominoReleaseLandscape();
+         for(const overlay of ['dominoTablePanel','dominoMenuPanel','dominoExitConfirmPanel','dominoLobbyPanel'])hide(overlay);
+         void Promise.resolve(loadMe()).then(()=>renderMe()).catch(()=>{});
+         return;
+       }
+       if(!active()||buying||action.disabled)return;
+       buying=true;action.disabled=true;action.textContent='Confirmando…';status.textContent='';
+       try{
+         const result=await rpc('dfc_z39_tournament_rebuy',{p_id:tournamentId,p_hand_id:data.hand_id});
+         if(result.error)throw result.error;
+         if(active()&&dialog.open)dialog.close();
+         if(active())dominoShowToast('Recompra confirmada');
+       }catch(error){
+         if(active())status.textContent=error.message||'No se pudo confirmar la recompra.';
+       }finally{buying=false}
+     };
+     if(!dialog.open){
+       $('#dfcTournamentRanking')?.close();
+       dialog.showModal();
+     }
+   }
+
+   async function refresh(){
+     if(!active()){stop();return}
+     try{
+       const {data,error}=await rpc('dfc_z39_tournament_player_status',{p_id:tournamentId});
+       if(!error&&active()&&!buying)display(data);
+     }catch{}
+     if(active())poll=setTimeout(refresh,750);
+   }
+   void refresh();
+   return {stop};
  }
  function drawSlide(){
   const host=$('#dfc-z37-content');if(!host)return;
