@@ -2,7 +2,7 @@
 (() => {
   const base = document.currentScript?.src || location.href;
   const visual = document.createElement('script');
-  visual.src = new URL('./z39-visual.js?v=electric-7', base).href;
+  visual.src = new URL('./z39-visual.js?v=electric-8', base).href;
   document.head.append(visual);
 })();
 
@@ -916,7 +916,60 @@
 })();
 
 
-/* DFC Z32 — anuncio universal de tarjetas FlashCoin recibidas */
+/* Etiqueta reutilizada en los avisos y en los premios pendientes. */
+const dfcRewardPackage=(()=>{
+  const sources=new Map();
+  const textNode=(tag,value,className)=>{
+    const node=document.createElement(tag);
+    if(className)node.className=className;
+    node.textContent=value;
+    return node;
+  };
+  function receipt(button,kind,amount,origin,reason,dates=[]){
+    button.classList.add('dfc-reward-package','dfc-reward-'+kind);
+    const label=textNode('span','','dfc-reward-label');
+    const from=textNode('span','Origen: '+origin);
+    const why=textNode('span','Motivo: '+reason);
+    label.append(textNode('strong',amount,'dfc-reward-amount'),from,why);
+    for(const date of dates)if(date)label.append(textNode('small',date));
+    // El contenido visible también proporciona el nombre accesible del botón.
+    button.removeAttribute('aria-label');
+    button.replaceChildren(label);
+    return (newOrigin,newReason)=>{
+      from.textContent='Origen: '+newOrigin;
+      why.textContent='Motivo: '+newReason;
+    };
+  }
+  function flashInfo(source){
+    const name=String(source?.origin_name||'').trim();
+    const detail=String(source?.origin_detail||'').trim();
+    if(/^premio de mesa por puntos$/i.test(name))return [detail||'Mesa por puntos',name];
+    if(/^Mano\s/i.test(detail))return [name||'Mesa de dominó','Premio de partida · '+detail];
+    if(/campaña/i.test(name))return [name,detail||'Regalo de campaña'];
+    return [name&&name!=='Tarjeta FlashCoin'?name:'Sin registrar',detail||'Sin registrar'];
+  }
+  function originFor(gift){
+    if(gift.origin_name || gift.origin_detail)return Promise.resolve(gift);
+    const client=window.dfcSupabase||window.sb;
+    const id=gift.gift_id;
+    if(!client||!id)return Promise.resolve(null);
+    if(!sources.has(id)){
+      if(sources.size>=200)sources.delete(sources.keys().next().value);
+      sources.set(id,Promise.resolve().then(()=>client.rpc('dfc_gift_card_details_v1',{p_gift_id:id}))
+        .then(({data,error})=>{if(error)throw error;return data?.[0]||null;})
+        .catch(()=>{sources.delete(id);return null;}));
+    }
+    return sources.get(id);
+  }
+  function flash(button,gift,amount,dates,known){
+    const source=known||(gift.origin_name||gift.origin_detail?gift:null);
+    const update=receipt(button,'flash',amount,...(source?flashInfo(source):['Consultando…','Consultando…']),dates);
+    if(!source)void originFor(gift).then(data=>update(...flashInfo(data)));
+  }
+  return {receipt,flash,originFor};
+})();
+
+/* DFC Z32 — anuncio universal de paquetes Flash Coin recibidos */
 (function dfcZ32UniversalGiftAnnouncement(){
   'use strict';
   if(window.dfcZ32UniversalGiftAnnouncement)return;
@@ -1009,39 +1062,19 @@
     overlay.id='dfcZ32GiftFullScreen';
     overlay.setAttribute('role','dialog');
     overlay.setAttribute('aria-modal','true');
-    overlay.setAttribute('aria-label','Nueva tarjeta FlashCoin de '+money(card.amount));
+    overlay.setAttribute('aria-label','Nuevo paquete Flash Coin de '+money(card.amount));
     overlay.style.cssText='position:fixed;inset:0;z-index:2147483646;display:grid;padding:12px;background:radial-gradient(circle at center,#102548ed,#010712f5);overflow:auto;';
     const content=document.createElement('div');content.className='dfc-z32-card-announcement';
     const btn=document.createElement('button');
     btn.type='button';btn.dataset.sound='card';
-    btn.className='dfc-z32-native-announcement';
-    const artwork = getComputedStyle(document.documentElement).getPropertyValue('--dfc-card-art019').trim();
-    const artworkUrl = artwork.match(/^url\(["']?(data:image\/webp;base64,[A-Za-z0-9+/=]+)["']?\)$/)?.[1];
-    if (artworkUrl) {
-      const image = document.createElement('img');
-      image.alt = '';
-      image.draggable = false;
-      image.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none;z-index:-1';
-      btn.style.position = 'relative';
-      btn.style.isolation = 'isolate';
-      btn.style.overflow = 'hidden';
-      image.addEventListener('load', () => btn.style.setProperty('background-image', 'none', 'important'), {once:true});
-      image.src = artworkUrl;
-      btn.append(image);
-    }
-    const top=document.createElement('strong');top.className='dfc-z32-card-announcement-title';
-    top.textContent='Nueva tarjeta FlashCoin';
-    const amount=document.createElement('strong');amount.className='dfc-z32-card-amount';
-    amount.textContent=money(card.amount);
-    const help=document.createElement('p');help.className='dfc-z32-card-announcement-help';
-    help.textContent='Toca la tarjeta para guardarla';
-    const dates=window.dfcZ32GiftDates?.render(card);
-    btn.setAttribute('aria-label',dates
-      ?'Guardar tarjeta de '+amount.textContent+'. Emisión: '+dates.issued.textContent+'. Vencimiento: '+dates.expires.textContent
-      :'Guardar tarjeta de '+amount.textContent);
-    if(dates)btn.append(dates.issued);
-    btn.append(top,document.createElement('span'),amount);
-    if(dates)btn.append(dates.expires);
+    const help=document.createElement('p');
+    help.className='dfc-z32-card-announcement-help';
+    help.textContent='Toca el paquete para guardarlo';
+    const dates=window.dfcZ32GiftDates?.format;
+    dfcRewardPackage.flash(btn,card,money(card.amount),[
+      card.created_at&&dates?'Emisión: '+dates(card.created_at,'—'):'',
+      card.expires_at&&dates?'Vence: '+dates(card.expires_at,'—'):''
+    ],origins.get(String(card.gift_id)));
     content.append(btn,help);overlay.append(content);document.body.append(overlay);
     const previouslyFocused=document.activeElement;
     btn.focus({preventScroll:true});
@@ -2269,31 +2302,16 @@
   document.head.append(style);
   const dates = window.dfcZ32GiftDates;
   if (!dates?.render) return;
-  let details = new Map();
   function render(gift) {
-    const fields = dates.render(gift);
-    if (gift?.gift_id) {
-      requestAnimationFrame(() => {
-        const parent = fields.issued.parentElement;
-        if (!parent) return;
-        const label = document.createElement('span');
-        label.className = 'dfc-gift-origin';
-        label.textContent = 'Tarjeta FlashCoin';
-        fields.issued.after(label);
-        const client = window.dfcSupabase || window.sb;
-        if (!client) return;
-        const key = gift.gift_id;
-        if (!details.has(key)) {
-          if (details.size>=200) details.delete(details.keys().next().value);
-          details.set(key,Promise.resolve().then(()=>client.rpc('dfc_gift_card_details_v1',{p_gift_id:key}))
-            .then(({data,error})=>{if(error)throw error;return data?.[0];})
-            .catch(()=>{details.delete(key);return null;}));
-        }
-        void details.get(key).then(origin => {
-          if (origin?.origin_name) label.textContent = origin.origin_name + (origin.origin_detail ? ' · ' + origin.origin_detail : '');
-        });
-      });
-    }
+    const fields=dates.render(gift);
+    if(gift?.gift_id)requestAnimationFrame(()=>{
+      const parent=fields.issued.parentElement;
+      if(!parent?.classList.contains('dfc-z31-gift-choice'))return;
+      const amount=parent.querySelector('.dfc-z32-card-amount')?.textContent;
+      if(amount)dfcRewardPackage.flash(parent,gift,amount,[
+        'Emisión: '+fields.issued.textContent,'Vence: '+fields.expires.textContent
+      ]);
+    });
     return fields;
   }
   window.dfcZ32GiftDates = Object.freeze({...dates,render});
@@ -2426,24 +2444,19 @@
   }
   function draw(card,action){
     const element=document.createElement('button');
-    element.type='button';element.className='dfc-diamond-flashcard';
-    const image=document.createElement('img');
-    image.className='dfc-diamond-art';
-    image.alt='';
-    image.src=artwork;
-    element.append(image);
-    element.setAttribute('aria-label',format.format(card.amount)+' diamantes, '+card.origin+', creada el '+dates.format(new Date(card.created_on)));
-    for(const [tag,value] of [
-      ['strong',format.format(card.amount)],
-      ['span','Diamantes Flashcard'],
-      ['small',card.origin+' · '+dates.format(new Date(card.created_on))]
-    ]){
-      const label=document.createElement(tag);label.textContent=value;element.append(label);
-    }
+    element.type='button';
+    const source=String(card.origin||'').trim();
+    const room=source.match(/^Premio\s*·\s*(.+)$/i)?.[1];
+    const daily=/recompensa diaria/i.test(source);
+    dfcRewardPackage.receipt(element,'diamonds',format.format(card.amount)+' diamantes',
+      room||(daily?'Dominó Flash Coin':source||'Sin registrar'),
+      daily?'Recompensa diaria':card.prize_id?'Premio de partida':'Sin registrar',
+      [card.created_on?'Recibido: '+dates.format(new Date(card.created_on)):'']);
     element.onclick=()=>action(element,card);
     return element;
   }
   async function refresh(announce=false){
+    if(announce&&(document.hidden||dialog.open||document.getElementById('dfcZ32GiftFullScreen')||document.getElementById('dominoTablePanel')?.classList.contains('active')))return;
     const id=++request;
     const uid=account();
     if(!uid)return;
@@ -2459,12 +2472,12 @@
       showCount((wallet?.cards_pending??daily.length)+prizes.length);
       if(announce){
         const card=cards.at(-1);
-        if(!card||dialog.open)return;
+        if(!card||dialog.open||document.getElementById('dfcZ32GiftFullScreen'))return;
         const key='dfc-diamond-arrival:'+uid;
         const noticeId=card.prize_id||card.created_on;
         try{if(localStorage.getItem(key)===noticeId)return;localStorage.setItem(key,noticeId)}catch{}
         dialog.dataset.arrival='';
-        status.textContent='Toca la tarjeta para guardarla.';
+        status.textContent='Toca el paquete para guardarlo.';
         list.replaceChildren(draw(card,()=>dialog.close()));
         dialog.showModal();
         return;
@@ -2472,7 +2485,7 @@
       list.replaceChildren(...cards.map(card=>draw(card,claim)));
       all.hidden=daily.length<2;
       all.textContent=prizes.length?'Reclamar todas las diarias':'Reclamar todas';
-      status.textContent=cards.length?'Toca una tarjeta para reclamar sus diamantes.':'No tienes tarjetas pendientes.';
+      status.textContent=cards.length?'Toca un paquete para reclamar sus diamantes.':'No tienes paquetes pendientes.';
     }catch(e){if(id===request&&!announce)status.textContent=e.message}
   }
   async function claim(element,card){
@@ -2520,13 +2533,14 @@
   function update(){
     place();
     const uid=account();
-    if(uid&&!button.hidden&&openedFor!==uid){openedFor=uid;void refresh(true);}
+    if(uid&&!home.classList.contains('hidden')&&openedFor!==uid){openedFor=uid;void refresh(true);}
     if(!uid){openedFor='';request++;showCount(0);if(dialog.open)dialog.close();}
   }
   new MutationObserver(update).observe(flashcoin,{attributes:true,attributeFilter:['hidden','style']});
   new MutationObserver(update).observe(home,{attributes:true,attributeFilter:['class']});
   addEventListener('resize',place);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden){update();if(account())void refresh(true);}});
+  setInterval(()=>{if(account()&&!home.classList.contains('hidden'))void refresh(true);},20000);
   update();
 })();
 

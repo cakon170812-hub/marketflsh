@@ -471,3 +471,75 @@ html.dfc39-electric #dfc-z37-admin-panel #z37-admin-tabs button {
 }
 #dfc39-app .dfc39-lobby-tools button { min-height:40px; }
 #settingsPanel .dfc39-player-id { font-size:13px; }
+
+/* La etiqueta contiene los datos del premio y crece si su origen es largo. */
+html.dfc39-electric {
+  --dfc-flash-package:url('./images2/z39/paquete-flash-coin-c.webp');
+  --dfc-diamond-package:url('./images2/z39/paquete-diamantes-d.webp');
+}
+html.dfc39-electric #dfc39-app .dfc39-home-flash {
+  --dfc39-button-fill:linear-gradient(0deg,#04102c 0%,#04102c80 42%,transparent 72%), var(--dfc-flash-package) center 19%/100% auto no-repeat;
+}
+html.dfc39-electric #dfc39-app .dfc39-home-diamonds {
+  --dfc39-button-fill:linear-gradient(0deg,#150d32 0%,#150d3290 42%,transparent 72%), var(--dfc-diamond-package) center 15%/100% auto no-repeat;
+}
+html.dfc39-electric body #dfcLabGiftUser008:has(.dfc-reward-package),
+html.dfc39-electric body #dfcDiamondFlashcardPanel .dfc-diamond-cards {
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,255px),1fr));
+}
+html.dfc39-electric body :is(#dfcZ32GiftFullScreen,#dfcLabGiftOverlay008,#dfcDiamondFlashcardPanel) button.dfc-reward-package {
+  display:block !important;
+  box-sizing:border-box;
+  width:100% !important;
+  height:auto !important;
+  max-height:none !important;
+  min-height:0 !important;
+  margin:0 !important;
+  padding:32.5% var(--dfc-reward-pad,24%) 10% !important;
+  border:1px solid var(--dfc-reward-edge,#e6b14a) !important;
+  border-radius:14px !important;
+  background:#060e2d var(--dfc-reward-art) center top/100% auto no-repeat !important;
+  color:var(--dfc-reward-ink,#18112b) !important;
+  cursor:pointer;
+  text-shadow:none !important;
+  container-type:inline-size;
+  touch-action:manipulation;
+}
+.dfc-reward-flash { --dfc-reward-art:var(--dfc-flash-package); --dfc-reward-paper:#ffe9c2; --dfc-reward-pad:27.5%; }
+.dfc-reward-diamonds { --dfc-reward-art:var(--dfc-diamond-package); --dfc-reward-paper:#f4e5ff; --dfc-reward-edge:#a16aff; --dfc-reward-pad:23%; }
+.dfc-reward-package .dfc-reward-label {
+  display:grid;
+  justify-items:center;
+  gap:2px;
+  width:100%;
+  min-width:0;
+  box-sizing:border-box;
+  padding:2px 4px;
+  border-radius:6px;
+  background:var(--dfc-reward-paper);
+  color:var(--dfc-reward-ink,#18112b);
+  font:650 12px/1.15 system-ui,sans-serif;
+  font-size:clamp(11px,7cqw,16px);
+  text-align:center;
+  overflow-wrap:anywhere;
+}
+.dfc-reward-package .dfc-reward-amount {
+  font-size:clamp(15px,11cqw,28px);
+  line-height:1.05;
+  font-weight:900;
+  font-variant-numeric:tabular-nums;
+}
+.dfc-reward-package .dfc-reward-label small {
+  font-size:clamp(9px,6cqw,13px);
+  font-weight:650;
+}
+@media (prefers-reduced-motion:no-preference) {
+  #dfcZ32GiftFullScreen .dfc-reward-package,
+  #dfcDiamondFlashcardPanel[data-arrival] .dfc-reward-package {
+    animation:dfc-reward-arrival .38s ease-out both;
+  }
+  @keyframes dfc-reward-arrival {
+    from { scale:.92; opacity:.45; }
+    to { scale:1; opacity:1; }
+  }
+}
