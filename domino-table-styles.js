@@ -519,6 +519,6 @@
   if (document.getElementById('dominoVoiceBtn') || document.querySelector('script[data-dfc-table-chat]')) return;
   const chat = document.createElement('script');
   chat.dataset.dfcTableChat = '';
-  chat.src = './domino-table-chat.js?v=z39-voz-sobre-mesa';
+  chat.src = './domino-table-chat.js?v=z39-voz-azul-marino';
   document.head.append(chat);
 })();

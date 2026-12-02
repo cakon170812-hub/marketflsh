@@ -64,9 +64,14 @@
       left:45.4%!important;top:50%!important;transform:translate(-50%,-50%)!important;
       width:122px!important;height:44px!important;margin:0!important;padding:0!important;
       background:transparent!important;border:0!important;box-shadow:none!important;
-      pointer-events:none;color:#f3fff6;
+      isolation:isolate;pointer-events:none;color:#f0f7ff;
       font:700 12px/1 system-ui,sans-serif;font-variant-numeric:tabular-nums;
       text-shadow:0 1px 3px #000
+    }
+    #dominoTablePanel #dominoStage > #dominoVoiceCard::before{
+      content:'';position:absolute;inset:6px 0;z-index:-1;pointer-events:none;
+      border:1px solid #4b759c;border-radius:16px;background:rgba(8,24,49,.88);
+      box-shadow:0 2px 8px #030b2059
     }
     #dominoTablePanel #dominoStage > #dominoVoiceCard[hidden]{display:none!important}
     #dominoVoiceCard > button{
@@ -81,10 +86,10 @@
     }
     .dfc-voice-strip-icon{display:grid;place-items:center;flex:0 0 12px;font-size:11px;line-height:1}
     .dfc-voice-strip-wave{
-      display:flex;align-items:center;gap:2px;color:#87e3b5;filter:drop-shadow(0 1px 1px #000b)
+      display:flex;align-items:center;gap:2px;color:#52deff;filter:drop-shadow(0 1px 1px #000b)
     }
     .dfc-voice-strip-wave i{width:2px;height:var(--bar-height);border-radius:3px;background:currentColor}
-    .dfc-voice-strip-play[aria-pressed="true"] .dfc-voice-strip-wave{color:#fff}
+    .dfc-voice-strip-play[aria-pressed="true"] .dfc-voice-strip-wave{color:#a4edff}
     .dfc-voice-strip-duration{min-width:4ch;text-align:center;white-space:nowrap}
     #dominoVoiceCard > .dfc-voice-close{
       display:grid;place-items:center;flex:0 0 44px;
@@ -99,7 +104,7 @@
     .dfc-voice-ui .dfc-voice-track{display:block;height:7px;background:#394338;border-radius:10px;overflow:hidden;width:100%}
     .dfc-voice-ui .dfc-voice-fill{display:block;height:100%;width:100%;background:#22c55e;border-radius:10px;transition:width 120ms linear}
     .dfc-voice-ui:focus-visible{outline:2px solid #169347;outline-offset:-2px}
-    #dominoVoiceCard > button:focus-visible{outline:2px solid #a4eab4;outline-offset:-5px}
+    #dominoVoiceCard > button:focus-visible{outline:2px solid #8eeeff;outline-offset:-5px}
     @media(prefers-reduced-motion:reduce){.dfc-voice-fill{transition:none!important}}
   `;
   document.head.append(voiceStyle);
