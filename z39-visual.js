@@ -25,6 +25,14 @@
     if (target && !target.disabled) target.click();
   }
 
+  function openWallet() {
+    const wallet = $('balanceBtn');
+    if (!wallet || wallet.disabled) return;
+    // La pantalla clásica redirige el clic del saldo al formulario de envío.
+    if (typeof wallet.onclick === 'function') return wallet.onclick.call(wallet);
+    wallet.click();
+  }
+
   function prepareAccount() {
     const auth = $('authView')?.querySelector('.auth-card');
     if (auth) {
@@ -119,7 +127,7 @@
     if (nativeSound) new MutationObserver(syncSound).observe(nativeSound, {attributes:true,attributeFilter:['aria-pressed']});
     const notifications = button('♧ Solicitudes y avisos', () => {
       profile.closest('.overlay').classList.remove('active');
-      clickExisting('balanceBtn');
+      openWallet();
     }, 'dfc39-profile-action');
     title.after(identity, history, sound, notifications);
     const syncProfile = () => {
@@ -163,9 +171,9 @@
     const rail = home.querySelector('.dfc39-carousel'), dots = home.querySelector('.dfc39-dots');
     const filters = rooms.querySelector('.dfc39-filters'), lobbyStatus = rooms.querySelector('.dfc39-lobby-status');
     const headerActions = view.querySelector('.dfc39-header-actions');
-    const notices = button('🔔', () => clickExisting('balanceBtn'));
+    const notices = button('🔔', () => openWallet());
     notices.setAttribute('aria-label', 'Ver solicitudes de FlashCoin');
-    headerActions.append(button('⚡ Cartera', () => clickExisting('balanceBtn')), notices);
+    headerActions.append(button('⚡ Cartera', () => openWallet()), notices);
     const online = $('onlineUsersBtn');
     if (online) headerActions.append(online);
     rooms.append(lobby);
