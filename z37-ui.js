@@ -112,7 +112,7 @@
    let result;
    try{
      const results=await Promise.all([
-       rpc(isPoints?'dfc_z37_points_catalog_terms':'dfc_z39_public_tournament_signups'),
+       rpc(isPoints?'dfc_z37_points_catalog_terms':'dfc_z39_tournament_entry_catalog'),
        isPoints?Promise.resolve().then(()=>rpc('dfc_z37_points_live_boards')).catch(()=>null):null
      ]);
      if(state.screen!==screen)return;
@@ -128,7 +128,10 @@
      state.pointTables=items.map(row=>({...row.terms,id:row.id,name:row.name,terms:row.terms}));
      drawPoints();
    }else{
-     state.items=items;
+     const visibleId=state.items[state.slide]?.id;
+     state.items=items.map(t=>({...t,clockOffset:Date.parse(t.server_now)-Date.now()}));
+     const currentIndex=items.findIndex(t=>t.id===visibleId);
+     if(currentIndex>=0)state.slide=currentIndex;
      if(state.infoOpen)state.pendingSlide=true;
      else drawSlide();
    }
@@ -207,6 +210,60 @@
      if(currentControl?.dataset.tournamentId===t.id)currentControl.disabled=t.my_registered || !t.can_register;
    }
  }
+ const entryRequests = new Set();
+ function tournamentEntry(t){
+   return t.my_registered && ['open','locked'].includes(t.state) && t.entry_deadline;
+ }
+ function updateTournamentEntry(t){
+   const panel=$('#dfc-z37-content [data-tournament-entry]');
+   if(!panel || panel.dataset.tournamentEntry!==t?.id)return;
+   const note=panel.querySelector('[data-entry-time]');
+   const button=panel.querySelector('button');
+   const now=Date.now()+(t.clockOffset||0);
+   const seconds=Math.max(0,Math.ceil((Date.parse(t.entry_deadline)-now)/1000));
+   const started=now>=Date.parse(t.starts_at);
+   const inactive=Boolean(t.entry_confirmed_at||t.entry_missed||t.entry_closed_at);
+   button.hidden=inactive;
+   button.disabled=inactive||!started||seconds===0||entryRequests.has(t.id);
+   let message;
+   if(t.entry_missed){
+     const terms=signupTerms(t);
+     message='No entraste a tiempo. '+(terms.currency==='free'?'Se liberó tu plaza.':'Se devolvieron '+terms.label+' a tu cartera.');
+   }else if(t.entry_confirmed_at){
+     message='Entrada confirmada. Tu plaza queda lista para la asignación de mesa.';
+   }else if(seconds===0 || t.entry_closed_at){
+     message='Terminó el tiempo para entrar. Verificando tu inscripción…';
+   }else if(!started){
+     message='Podrás entrar al inicio. Tendrás '+t.entry_minutes+(t.entry_minutes===1?' minuto.':' minutos.');
+   }else{
+     message='Tiempo para entrar: '+Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
+   }
+   if(note.textContent!==message)note.textContent=message;
+ }
+ async function confirmTournamentEntry(t,button){
+   if(button.disabled||entryRequests.has(t.id))return;
+   const screen=state.screen;
+   const feedback=button.parentElement.querySelector('[role="status"]');
+   entryRequests.add(t.id);
+   updateTournamentEntry(t);
+   feedback.textContent='Confirmando entrada…';
+   try{
+     const {data,error}=await rpc('dfc_z39_confirm_tournament_entry',{p_tournament:t.id});
+     if(error)throw Error(error.message);
+     if(data?.status==='cancelled'){
+       if(state.screen===screen)await refresh('tournament',screen);
+       return;
+     }
+     if(data?.status!=='confirmed')throw Error('El servidor no confirmó la entrada');
+     t.entry_confirmed_at=data.confirmed_at;
+     feedback.textContent='';
+   }catch(error){
+     feedback.textContent=error.message||'No se pudo confirmar la entrada';
+   }finally{
+     entryRequests.delete(t.id);
+     updateTournamentEntry(t);
+   }
+ }
  function signupStateNote(t){
    if (t.state==='cancelled') {
      const terms=signupTerms(t);
@@ -223,7 +280,7 @@
   const slides=state.items.length?state.items:previewStyles;
   state.slide=(state.slide+slides.length)%slides.length;
   const t=slides[state.slide],accent=Object.hasOwn(accents,t.artwork_key)?accents[t.artwork_key]:accents.gold_blue;
-  const cancelled=t.state==='cancelled',note=signupStateNote(t);
+  const cancelled=t.state==='cancelled',note=signupStateNote(t),entry=tournamentEntry(t);
   const stateLabel=cancelled?'Cancelado':t.state==='locked'?'Grupo confirmado':t.state;
   host.innerHTML=catalogNotice()+'<article class="dfc-z37-card" style="--accent:'+accent+'">'+
    '<div class="dfc39-art dfc39-trophy" aria-hidden="true"></div>'+
@@ -231,7 +288,8 @@
    '<div class="dfc-z37-bar"><b>'+esc(stateLabel)+'</b></div>'+
    '<div><div class="dfc-z37-title">'+esc(t.name)+'</div><p>'+esc(t.description)+'</p></div>'+
    '<div><div class="dfc-z37-summary">'+(cancelled?'Inscripción: '+esc(signupTerms(t).label):t.preview?'Inscripciones aún cerradas':(t.state==='scheduled'?'Programado · ':'')+'Inscripción: '+esc(signupTerms(t).label)+' · Inscritos: '+esc(t.registered_count||0)+' · Inicio: '+esc(t.starts_at?new Date(t.starts_at).toLocaleString('es-DO',{timeZone:'America/Santo_Domingo',dateStyle:'short',timeStyle:'short'}):'Pendiente'))+'</div>'+
-   '<div class="dfc-z37-actions">'+(cancelled?'':'<button class="dfc-z37-btn dfc-z37-primary" data-z37-action="join" data-tournament-id="'+esc(t.id||'')+'" '+(t.can_register&&!t.my_registered&&!signupPending.has(t.id)?'':'disabled')+'>'+(t.my_registered?'Ya estás inscrito':'Registrarse')+'</button>')+'<button class="dfc-z37-btn" data-z37-action="info">Ver información</button></div>'+(note?'<p class="dfc-z37-note">'+esc(note)+'</p>':'')+'<p class="dfc-z37-signup-status" role="status"></p>'+'</div></article>'+
+   '<div class="dfc-z37-actions">'+(cancelled||entry?'':'<button class="dfc-z37-btn dfc-z37-primary" data-z37-action="join" data-tournament-id="'+esc(t.id||'')+'" '+(t.can_register&&!t.my_registered&&!signupPending.has(t.id)?'':'disabled')+'>'+(t.my_registered?'Ya estás inscrito':'Registrarse')+'</button>')+'<button class="dfc-z37-btn" data-z37-action="info">Ver información</button></div>'+(note?'<p class="dfc-z37-note">'+esc(note)+'</p>':'')+'<p class="dfc-z37-signup-status" role="status"></p>'+
+   (entry?'<div class="dfc-z37-summary" data-tournament-entry="'+esc(t.id)+'"><p data-entry-time></p><button type="button" class="dfc-z37-btn dfc-z37-primary">Entrar</button><p class="dfc-z37-signup-status" role="status"></p></div>':'')+'</div></article>'+
    '<div class="dfc-z37-controls"><button class="dfc-z37-btn" data-z37-nav="-1">❮ Anterior</button><div class="dfc-z37-dots">'+slides.map((_,i)=>'<button aria-label="Torneo '+(i+1)+'" aria-current="'+(i===state.slide)+'" data-z37-nav="'+(i-state.slide)+'"></button>').join('')+'</div><button class="dfc-z37-btn" data-z37-nav="1">Siguiente ❯</button></div>';
   host.querySelectorAll('[data-z37-nav]').forEach(b=>b.onclick=()=>{state.lastInteraction=Date.now();if(!state.infoOpen){state.slide+=Number(b.dataset.z37Nav);drawSlide()}});
   let start=null;
@@ -240,6 +298,11 @@
   host.ontouchend=ev=>{if(!start)return;const end=ev.changedTouches[0];const distance=end.clientX-start.clientX;const vertical=end.clientY-start.clientY;start=null;
     if(Math.abs(distance)>45 && Math.abs(distance)>Math.abs(vertical) && !state.infoOpen){state.slide+=distance<0?1:-1;state.lastInteraction=Date.now();drawSlide()}
   };
+  const enter=host.querySelector('[data-tournament-entry] button');
+  if(enter){
+    updateTournamentEntry(t);
+    enter.onclick=()=>{state.lastInteraction=Date.now();void confirmTournamentEntry(t,enter)};
+  }
   const join=host.querySelector('[data-z37-action=join]');
   if(join)join.onclick=()=>registerTournament(t,join,host.querySelector('.dfc-z37-signup-status'));
   host.querySelector('[data-z37-action=info]').onclick=()=>info(t);
@@ -686,7 +749,21 @@
  }
  function showTournament(){
   shell('Torneos FlashCoin','tournament');state.slide=0;state.lastInteraction=Date.now();drawSlide();
-  state.timer=setInterval(()=>{if(!state.screen)return;if(!state.infoOpen&&Date.now()-state.lastInteraction>=10000){state.slide++;state.lastInteraction=Date.now();drawSlide()}},1000);
+  let lastRefresh=Date.now(),refreshing=false;
+  const screen=state.screen;
+  state.timer=setInterval(async ()=>{
+    if(state.screen!==screen)return;
+    const t=state.items[state.slide];
+    updateTournamentEntry(t);
+    if(!state.infoOpen&&!tournamentEntry(t??{})&&Date.now()-state.lastInteraction>=10000){
+      state.slide++;state.lastInteraction=Date.now();drawSlide();
+    }
+    if(!refreshing&&!entryRequests.size&&!signupPending.size&&Date.now()-lastRefresh>=15000){
+      lastRefresh=Date.now();
+      refreshing=true;
+      try{await refresh('tournament',screen)}finally{refreshing=false}
+    }
+  },1000);
  }
  function open(mode){
    state.catalogStatus='loading';

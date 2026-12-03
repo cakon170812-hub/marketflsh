@@ -212,6 +212,7 @@
     sel('artwork_key','Diseño', [['gold_blue','Dorado y azul'],['purple_neon','Morado neón'],['red_championship','Campeonato rojo'],['emerald_green','Esmeralda']])+
     field('starts_at','Inicio (fecha y hora)','datetime-local','','required')+
     field('registration_closes_at','Cierre de inscripción','datetime-local','','required')+
+    field('entry_minutes','Tiempo para entrar (minutos)','number','3','min="1" step="1" required')+
     field('min_players','Mínimo de jugadores','number','8','min="2" required')+
     sel('entry_currency','Inscripción',[['fc','Flash Coin'],['diamonds','Diamantes'],['free','Gratis']])+
     field('entry_amount','Importe de inscripción','number','10','min=".001" max="1000000" step=".001" required')+
@@ -270,7 +271,7 @@
        entry_fc:x.entry_currency==='fc'?Number(x.entry_amount):0,
        entry_diamonds:x.entry_currency==='diamonds'?Number(x.entry_amount):0,
        guaranteed_fc:Number(x.guaranteed_fc),reserve_prize:x.reserve_prize==='1',signup_admin_pct:x.entry_currency==='free'?0:Number(x.signup_admin_pct),
-       min_players:Number(x.min_players),diamond_initial:Number(x.diamond_initial),diamond_pass_cost:Number(x.diamond_pass_cost),
+       entry_minutes:Number(x.entry_minutes),min_players:Number(x.min_players),diamond_initial:Number(x.diamond_initial),diamond_pass_cost:Number(x.diamond_pass_cost),
        diamond_minimum:Number(x.diamond_minimum),rebuy_fc:Number(x.rebuy_fc),rebuy_diamonds:Number(x.rebuy_diamonds),
        paid_places:Number(x.paid_places),card_expiry_days:Number(x.card_expiry_days)};
    },async (id,status,payload)=>{

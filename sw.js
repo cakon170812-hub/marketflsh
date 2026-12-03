@@ -21,7 +21,7 @@
 
 'use strict';
 
-const DFC_SW_REVISION = '0.12Z.39-torneo-cierre-2';
+const DFC_SW_REVISION = '0.12Z.39-torneo-entrada-3';
 
 // Solicita los recursos de interfaz actualizados aunque el HTML mantenga su versión.
 const DFC_WEB_REVALIDATE = new Set(['script.js', 'z37-ui.js', 'z37-admin.js', 'z39-visual.js', 'z39-visual.css', 'domino-table-styles.css', 'domino-table-styles.js', 'domino-table-chat.js'].map(path=>new URL(path,self.registration.scope).pathname));
