@@ -198,13 +198,14 @@
     view.innerHTML = `
       <header class="dfc39-header">
         <span class="dfc39-art dfc39-brand" role="img" aria-label="Dominó Flash Coin"></span>
-        <div class="dfc39-home-access"></div>
         <div class="dfc39-header-actions"></div>
       </header>
       <div class="dfc39-seat" hidden></div>
       <section id="dfc39-home" aria-labelledby="dfc39-home-title">
         <h1 id="dfc39-home-title">Inicio</h1>
-         <div class="dfc39-carousel" aria-label="Modalidades de dominó"></div>
+        <div class="dfc39-home-cards" aria-label="Tarjetas"></div>
+        <div class="dfc39-home-access"></div>
+        <div class="dfc39-carousel" aria-label="Modalidades de dominó"></div>
         <div class="dfc39-dots" aria-label="Elegir modalidad"></div>
       </section>
       <section id="dfc39-lobby" aria-labelledby="dfc39-lobby-title" hidden>
@@ -217,25 +218,13 @@
     app.prepend(view);
     const home = $('dfc39-home'), rooms = $('dfc39-lobby'), nav = view.querySelector('nav');
     const rail = home.querySelector('.dfc39-carousel'), dots = home.querySelector('.dfc39-dots');
-    const homeAccess = view.querySelector('.dfc39-home-access');
-    const shortcuts = document.createElement('div');
-    shortcuts.className = 'dfc39-shortcuts';
-    shortcuts.setAttribute('role','group');
-    shortcuts.setAttribute('aria-label','Accesos de Inicio');
-    const rails = ['left','right'].map(side=>{
-      const rail = document.createElement('div');
-      rail.className = 'dfc39-shortcut-rail';
-      rail.dataset.side = side;
-      shortcuts.append(rail);
-      return rail;
-    });
-    const [leftRail,rightRail] = rails;
+    const homeCards = home.querySelector('.dfc39-home-cards');
+    const homeAccess = home.querySelector('.dfc39-home-access');
     const flash = button('', () => clickExisting('dfcLabGiftCard018'), 'dfc39-home-card dfc39-home-flash');
     const diamonds = button('', () => clickExisting('dfcDiamondFlashcardHome'), 'dfc39-home-card dfc39-home-diamonds');
     flash.innerHTML = '<strong>Tarjetas Flash Coin</strong><small hidden></small>';
     diamonds.innerHTML = '<strong>Tarjetas de diamantes</strong><small hidden></small>';
-    leftRail.append(flash);
-    rightRail.append(diamonds);
+    homeCards.append(flash, diamonds);
     for (const [id, card] of [['#dfcLabGiftCount020', flash], ['#dfcDiamondFlashcardHome .dfc-diamond-count', diamonds]]) {
       const value = card.querySelector('small');
       mirrorText(id, source => {
@@ -365,12 +354,11 @@
       select(distances.indexOf(Math.min(...distances)));
     }, { passive: true });
     const play = button('▶ Jugar', () => openMode(modes[active][0]), 'dfc39-primary dfc39-play');
-    rightRail.append(play);
+    dots.after(play);
 
     function setPage(page) {
       if (home.hidden !== (page === 'tables')) app.scrollTop = 0;
       home.hidden = page === 'tables';
-      homeAccess.hidden = home.hidden;
       rooms.hidden = page !== 'tables';
       for (const control of nav.children) {
         if (control.dataset.page === page) control.setAttribute('aria-current', 'page');
@@ -467,16 +455,19 @@
       control.dataset.page = page;
       nav.append(control);
     }
-    for (const [rail, id, label] of [
-      [leftRail, 'inviteBtn', 'Invitar'], [leftRail, 'promotersInfoBtn', 'Promotores'],
-      [leftRail, 'groupBtn', 'Grupo WhatsApp'], [rightRail, 'dfcGiftOpen004', 'Enviar Flash Coin'],
-      [rightRail, 'copyMyIdBtn', 'Copiar ID'], [rightRail, 'dfc-z9-open', 'Tarro de diamantes'],
+    const shortcuts = document.createElement('div');
+    shortcuts.className = 'dfc39-shortcuts';
+    shortcuts.setAttribute('role', 'group');
+    shortcuts.setAttribute('aria-label', 'Accesos de Inicio');
+    for (const [id, label] of [
+      ['inviteBtn', 'Invitar'], ['promotersInfoBtn', 'Promotores'], ['dfcGiftOpen004', 'Enviar Flash Coin'],
+      ['groupBtn', 'Grupo WhatsApp'], ['copyMyIdBtn', 'Copiar ID'], ['dfc-z9-open', 'Tarro de diamantes'],
     ]) {
       const access = button(label, () => clickExisting(id));
       if (id === 'copyMyIdBtn') mirrorText('#myPublicId', source => {
         access.disabled = !/\d/.test(source.textContent);
       });
-      rail.append(access);
+      shortcuts.append(access);
     }
     for (const [id, label] of [['leaderBtn', 'Administrador'], ['promoterBtn', 'Panel Promotor']]) {
       const native = $(id);
@@ -486,7 +477,7 @@
       new MutationObserver(sync).observe(native, { attributes: true, attributeFilter: ['class', 'hidden'] });
       sync();
       if (id === 'leaderBtn') homeAccess.append(access);
-      else leftRail.append(access);
+      else shortcuts.append(access);
     }
     home.append(shortcuts);
     setPage('home');
@@ -497,7 +488,7 @@
 
   const styles = document.createElement('link');
   styles.rel = 'stylesheet';
-  styles.href = new URL('z39-visual.css?v=electric-11', entry?.src || location.href).href;
+  styles.href = new URL('z39-visual.css?v=electric-10', entry?.src || location.href).href;
   styles.addEventListener('load', () => {
     if(document.readyState === 'loading')document.addEventListener('DOMContentLoaded', mount, {once:true});
     else mount();
