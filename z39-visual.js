@@ -222,8 +222,8 @@
     const homeAccess = home.querySelector('.dfc39-home-access');
     const flash = button('', () => clickExisting('dfcLabGiftCard018'), 'dfc39-home-card dfc39-home-flash');
     const diamonds = button('', () => clickExisting('dfcDiamondFlashcardHome'), 'dfc39-home-card dfc39-home-diamonds');
-    flash.innerHTML = '<strong>Paquetes Flash Coin</strong><small hidden></small>';
-    diamonds.innerHTML = '<strong>Paquetes de diamantes</strong><small hidden></small>';
+    flash.innerHTML = '<strong>Tarjetas Flash Coin</strong><small hidden></small>';
+    diamonds.innerHTML = '<strong>Tarjetas de diamantes</strong><small hidden></small>';
     homeCards.append(flash, diamonds);
     for (const [id, card] of [['#dfcLabGiftCount020', flash], ['#dfcDiamondFlashcardHome .dfc-diamond-count', diamonds]]) {
       const value = card.querySelector('small');
@@ -479,7 +479,7 @@
       if (id === 'leaderBtn') homeAccess.append(access);
       else shortcuts.append(access);
     }
-    play.after(shortcuts);
+    home.append(shortcuts);
     setPage('home');
     syncSeat();
     prepareAccount();
@@ -488,7 +488,7 @@
 
   const styles = document.createElement('link');
   styles.rel = 'stylesheet';
-  styles.href = new URL('z39-visual.css?v=electric-8', entry?.src || location.href).href;
+  styles.href = new URL('z39-visual.css?v=electric-10', entry?.src || location.href).href;
   styles.addEventListener('load', () => {
     if(document.readyState === 'loading')document.addEventListener('DOMContentLoaded', mount, {once:true});
     else mount();

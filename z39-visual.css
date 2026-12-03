@@ -452,6 +452,16 @@ html.dfc39-electric #dfc-z37-admin-panel #z37-admin-tabs button {
   white-space:normal;
   overflow-wrap:anywhere;
 }
+@media (min-width:1000px) {
+  #dfc39-app .dfc39-shortcuts {
+    position:absolute;
+    inset-block-start:max(90px,env(safe-area-inset-top));
+    inset-inline-start:calc(100% + 12px);
+    inline-size:min(176px,calc((100vw - 680px)/2 - 24px));
+    grid-template-columns:minmax(0,1fr);
+    margin:0;
+  }
+}
 #dfc39-app .dfc39-seat {
   display:flex;
   flex-wrap:wrap;
@@ -476,12 +486,6 @@ html.dfc39-electric #dfc-z37-admin-panel #z37-admin-tabs button {
 html.dfc39-electric {
   --dfc-flash-package:url('./images2/z39/paquete-flash-coin-c.webp');
   --dfc-diamond-package:url('./images2/z39/paquete-diamantes-d.webp');
-}
-html.dfc39-electric #dfc39-app .dfc39-home-flash {
-  --dfc39-button-fill:linear-gradient(0deg,#04102c 0%,#04102c80 42%,transparent 72%), var(--dfc-flash-package) center 19%/100% auto no-repeat;
-}
-html.dfc39-electric #dfc39-app .dfc39-home-diamonds {
-  --dfc39-button-fill:linear-gradient(0deg,#150d32 0%,#150d3290 42%,transparent 72%), var(--dfc-diamond-package) center 15%/100% auto no-repeat;
 }
 html.dfc39-electric body #dfcLabGiftUser008:has(.dfc-reward-package),
 html.dfc39-electric body #dfcDiamondFlashcardPanel .dfc-diamond-cards {
