@@ -123,6 +123,7 @@ jobs:
           updated_chat = git('show', f'{approved}:domino-table-chat.js')
           visual_paths = ['domino-table-styles.js', 'domino-table-styles.css',
                           'z37-admin.js', 'z37-ui.js', 'torneo-z32.svg',
+                          'z39-visual.js', 'z39-visual.css',
                           'manifest.webmanifest', 'sw.js', 'privacidad.html']
           visual_paths += [p for p in git('ls-tree', '-r', '--name-only', approved, '--', 'images2/').decode().splitlines() if p.lower().endswith(('.webp','.png','.jpg','.jpeg','.svg','.gif'))]
           # The reviewed voice decoder must be locally bundled before an OTA is published.
@@ -146,7 +147,7 @@ jobs:
               verified_decoder.add(path)
           if verified_decoder != set(decoder_paths) - {decoder_root+'SHA256SUMS'}:
               stop('El inventario de checksums del decodificador está incompleto.')
-          for name in ('domino-table-styles.js', 'z37-admin.js', 'z37-ui.js', 'sw.js'):
+          for name in ('domino-table-styles.js', 'z37-admin.js', 'z37-ui.js', 'z39-visual.js', 'sw.js'):
               subprocess.run(['node', '--check'], input=visual_assets[name], check=True)
           for label, js in [('script.js', updated_script), ('domino-table-chat.js', updated_chat)]:
               print(f'Checking {label}')

@@ -235,6 +235,7 @@
    };
    window.dominoUpdateRotateGuard = () => document.getElementById('dominoRotateGuard')?.classList.remove('show');
    App.addListener('appStateChange', async ({isActive}) => {
+      window.dfcScreenAwake?.setNativeActive(isActive);
      if (!isActive) return;
      void check();
      await applyImmersiveMode();

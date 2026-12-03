@@ -5694,25 +5694,12 @@ $('leaderUsersRechargeBtn').onclick=()=>leaderUsersOperation('recharge');
 
 
 // ===== HTML 1.1: DOMINÓ FLASH COIN =====
-let dominoLobbyData=null,dominoCurrentTableId=null,dominoState=null,dominoPollTimer=null,dominoJoinConfig=null,dominoLastWinnerHand=null,dominoRealtimeChannel=null,dominoRealtimeBusy=false,dominoSelectedTile=null,dominoDragState=null,dominoLastMoveId=null,dominoMoveEffectsPrimed=false,dominoAutoPassTimer=null,dominoSuppressTickUntil=0,dominoSkipOwnPlaySoundUntil=0,dominoUrgentTickKey='',dominoWakeLock=null,dominoWakeWanted=false,dominoCameraZoomTimer=null;
+let dominoLobbyData=null,dominoCurrentTableId=null,dominoState=null,dominoPollTimer=null,dominoJoinConfig=null,dominoLastWinnerHand=null,dominoRealtimeChannel=null,dominoRealtimeBusy=false,dominoSelectedTile=null,dominoDragState=null,dominoLastMoveId=null,dominoMoveEffectsPrimed=false,dominoAutoPassTimer=null,dominoSuppressTickUntil=0,dominoSkipOwnPlaySoundUntil=0,dominoUrgentTickKey='',dominoCameraZoomTimer=null;
 const dominoUserMessageCache=new Map();
 let dominoHeartbeatLast=0,dominoHeartbeatBusy=false;
 function dominoMoney(v){return Number(v||0).toFixed(3)}
-async function dominoAcquireWakeLock(){
-  dominoWakeWanted=true;
-  if(document.hidden||!dominoCurrentTableId||!$('dominoTablePanel')?.classList.contains('active'))return;
-  if(!('wakeLock' in navigator))return;
-  try{
-    if(dominoWakeLock&&!dominoWakeLock.released)return;
-    dominoWakeLock=await navigator.wakeLock.request('screen');
-    dominoWakeLock.addEventListener('release',()=>{dominoWakeLock=null});
-  }catch(e){console.warn('Dominó Wake Lock:',e)}
-}
-async function dominoReleaseWakeLock(){
-  dominoWakeWanted=false;
-  const lock=dominoWakeLock;dominoWakeLock=null;
-  if(lock&&!lock.released){try{await lock.release()}catch(e){}}
-}
+async function dominoAcquireWakeLock(){ return window.dfcScreenAwake?.sync(); }
+async function dominoReleaseWakeLock(){ /* Exiting the table leaves the app visible. */ }
 function dominoSetSyncState(text,state='warn'){
   const el=$('dominoSyncState');if(!el)return;
   el.textContent=text;el.className='domino-sync-state '+state;
@@ -5848,7 +5835,6 @@ function dominoUpdateRotateGuard(){
 }
 window.addEventListener('orientationchange',()=>setTimeout(dominoUpdateRotateGuard,150));
 window.addEventListener('resize',dominoUpdateRotateGuard);
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&dominoWakeWanted&&dominoCurrentTableId&&$('dominoTablePanel')?.classList.contains('active'))dominoAcquireWakeLock().catch(()=>{});});
 
 async function verifyDominoBackendVersion(){
   const badge=$('dominoBuildBadge');
@@ -16935,8 +16921,8 @@ body.domino-spectating #dominoTablePanel #dominoSpectatorNext{display:flex!impor
 </script>
 <script id="dfc-z27-html-ready-signal">document.dispatchEvent(new Event("dfc-z27-html-ready"));</script>
 <link rel="stylesheet" href="./style.css?v=0.12Z.31">
-<script src="./script.js?v=0.12Z.39-voz-sobre-mesa" defer></script>
-<script src="./native-bridge.js?v=0.12Z.37" type="module"></script>
+<script src="./script.js?v=0.12Z.39-cofre-pantalla" defer></script>
+<script src="./native-bridge.js?v=0.12Z.39-pantalla" type="module"></script>
 <style id="dfc-z27-shared-home-lobby-wallpaper">
 #appView.bg.dfc09-view,
 #gamesPanel.overlay,
@@ -17058,23 +17044,52 @@ body.domino-spectating #dominoTablePanel #dominoSpectatorNext{display:flex!impor
 <!-- Ajuste visual interno: conserva identificador público 0.12Z.33. Superficie como en 0.12Z.22. -->
 
 <script id="dfc-screen-awake-global">
-(function(){'use strict';
-  let active=null, pending=false;
-  async function keepAwake(){
-    if(document.visibilityState!=='visible'||!('wakeLock' in navigator)||pending||active&&!active.released)return;
-    pending=true;
-    try {active=await navigator.wakeLock.request('screen');active.addEventListener('release',()=>{active=null},{once:true});}
-    catch(e){/* iOS/Safari y ahorro de batería pueden no permitir este permiso. */}
-    finally{pending=false;}
+(() => {
+  'use strict';
+  let lock = null, pending = false, replay = false, pageActive = true, nativeActive = true;
+  const canHold = () => pageActive && nativeActive && document.visibilityState === 'visible';
+  const release = async () => {
+    const previous = lock;
+    lock = null;
+    if (previous && !previous.released) { try { await previous.release(); } catch {} }
+  };
+  async function sync() {
+    if (!canHold()) { await release(); return; }
+    if (!navigator.wakeLock?.request || (lock && !lock.released)) return;
+    if (pending) { replay = true; return; }
+    pending = true;
+    try {
+      const requested = await navigator.wakeLock.request('screen');
+      if (!canHold()) {
+        if (!requested.released) await requested.release();
+        return;
+      }
+      if (requested.released) return;
+      lock = requested;
+      requested.addEventListener('release', () => {
+        if (lock === requested) lock = null;
+      }, {once:true});
+    } catch {
+      // A browser or a device's battery policy may decline the request.
+    } finally {
+      pending = false;
+      if (replay) { replay = false; if (canHold()) void sync(); }
+    }
   }
-  // Pedir desde la pantalla de carga y reintentar al primer toque si el navegador exige gesto.
-  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',keepAwake,{once:true});
-  else keepAwake();
-  document.addEventListener('pointerdown',keepAwake,{passive:true});
-  document.addEventListener('touchstart',keepAwake,{passive:true});
-  document.addEventListener('keydown',keepAwake);
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden)keepAwake()});
-  window.addEventListener('pageshow',keepAwake);
+  window.dfcScreenAwake = Object.freeze({
+    sync,
+    setNativeActive(active) { nativeActive = Boolean(active); void sync(); }
+  });
+  const request = () => { void sync(); };
+  document.addEventListener('visibilitychange', request);
+  document.addEventListener('pointerdown', request, {passive:true});
+  document.addEventListener('touchstart', request, {passive:true});
+  document.addEventListener('keydown', request);
+  window.addEventListener('pageshow', () => { pageActive = true; request(); });
+  window.addEventListener('pagehide', () => { pageActive = false; request(); });
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', request, {once:true});
+  } else request();
 })();
 </script>
 <script id="dfc-domino-round-latency-diagnostic">

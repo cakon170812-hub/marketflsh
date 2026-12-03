@@ -233,14 +233,20 @@
     const [leftRail,rightRail] = rails;
     const flash = button('', () => clickExisting('dfcLabGiftCard018'), 'dfc39-home-card dfc39-home-flash');
     const diamonds = button('', () => clickExisting('dfcDiamondFlashcardHome'), 'dfc39-home-card dfc39-home-diamonds');
-    flash.innerHTML = '<strong>Paquetes Flash Coin</strong><small hidden></small>';
-    diamonds.innerHTML = '<strong>Paquetes de diamantes</strong><small hidden></small>';
+    flash.innerHTML = '<strong><span class="dfc39-home-label-full">Paquetes Flash Coin</span><span class="dfc39-home-label-compact" aria-hidden="true">Flash Coin</span></strong><small hidden></small>';
+    diamonds.innerHTML = '<strong><span class="dfc39-home-label-full">Paquetes de diamantes</span><span class="dfc39-home-label-compact" aria-hidden="true">Diamantes</span></strong><small hidden></small>';
     const homeCards = home.querySelector('.dfc39-home-cards');
+    const flashGiftTitle = $('dfcLabGiftOverlay008')?.querySelector('.dfc-lab-gift-top strong');
+    if(flashGiftTitle)flashGiftTitle.textContent='COFRES FLASH COIN';
     for (const [id, card] of [['#dfcLabGiftCount020', flash], ['#dfcDiamondFlashcardHome .dfc-diamond-count', diamonds]]) {
       const value = card.querySelector('small');
+      const name = card.querySelector('.dfc39-home-label-full').textContent;
+      const nameWithCount = () => card.setAttribute('aria-label',value.hidden?name:name+' · '+value.textContent+' pendientes');
+      nameWithCount();
       mirrorText(id, source => {
         value.textContent = source.textContent.trim();
         value.hidden = source.hidden || !value.textContent || Number(value.textContent) === 0;
+        nameWithCount();
       });
     }
     const filters = rooms.querySelector('.dfc39-filters'), lobbyStatus = rooms.querySelector('.dfc39-lobby-status');
@@ -523,7 +529,7 @@
 
   const styles = document.createElement('link');
   styles.rel = 'stylesheet';
-  styles.href = new URL('z39-visual.css?v=electric-13', entry?.src || location.href).href;
+  styles.href = new URL('z39-visual.css?v=electric-14', entry?.src || location.href).href;
   styles.addEventListener('load', () => {
     if(document.readyState === 'loading')document.addEventListener('DOMContentLoaded', mount, {once:true});
     else mount();

@@ -365,26 +365,58 @@ html.dfc39-electric body:has(#dfc39-app) :is(#dfcLabFloatingTables004,#dfcLabGif
 #dfc39-app .dfc39-header { flex-wrap:wrap; }
 #dfc39-app .dfc39-header-actions { min-width:0; }
 html.dfc39-electric #dfc39-app .dfc39-home-card {
+  position:relative;
+  isolation:isolate;
+  overflow:hidden;
   display:grid;
-  grid-template-columns:minmax(0,1fr) auto;
-  align-items:end;
-  gap:2px 7px;
+  grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+  align-items:center;
+  column-gap:3px;
   width:100%;
-  max-height:94px;
   min-width:0;
   min-height:62px;
+  max-height:94px;
   aspect-ratio:2.54;
-  padding:7px 8px;
+  padding:5px 7px 5px 0;
   text-align:left;
-  font:700 clamp(12px,3.5vw,15px)/1.15 system-ui,sans-serif;
-  --dfc39-button-fill:linear-gradient(0deg,#04102cdb,transparent 65%), var(--dfc-flash-package,linear-gradient(145deg,#064295,#081b43 72%)) center 16%/100% auto no-repeat;
+  font:750 clamp(11px,3.3vw,15px)/1.1 system-ui,sans-serif;
+  --dfc39-button-fill:radial-gradient(ellipse at left center,#15376c,#090f28 70%);
   --dfc39-button-edge:#e4bc64;
 }
 html.dfc39-electric #dfc39-app .dfc39-home-diamonds {
-  --dfc39-button-fill:linear-gradient(0deg,#150d32db,transparent 65%), var(--dfc-diamond-package,linear-gradient(145deg,#35256f,#191339 72%)) center 12%/100% auto no-repeat;
+  --dfc39-button-fill:radial-gradient(ellipse at left center,#183b76,#170e31 70%);
   --dfc39-button-edge:#49cde9;
 }
-#dfc39-app .dfc39-home-card small { color:var(--dfc39-muted); font-size:11px; overflow-wrap:anywhere; }
+#dfc39-app .dfc39-home-card strong {
+  grid-column:2;
+  position:relative;
+  z-index:1;
+  overflow-wrap:anywhere;
+}
+#dfc39-app .dfc39-home-label-compact {display:none}
+#dfc39-app .dfc39-home-card small {
+  position:absolute;
+  inset-block-start:3px;
+  inset-inline-start:4px;
+  z-index:1;
+  padding:2px 4px;
+  border-radius:8px;
+  background:#050c24e6;
+  color:#fff;
+  font:750 10px/1 system-ui,sans-serif;
+  overflow-wrap:anywhere;
+  max-width:45%;
+}
+#dfc39-app .dfc39-home-card::before {
+  content:'';
+  position:absolute;
+  inset:1px 50% 1px 2px;
+  background:var(--dfc-reward-art) center / contain no-repeat;
+  /* Edges dissolve into the panel; the coin, lid and diamond stay visible. */
+  -webkit-mask-image:radial-gradient(ellipse closest-side,#000 88%,#000d 108%,transparent 135%);
+  mask-image:radial-gradient(ellipse closest-side,#000 88%,#000d 108%,transparent 135%);
+  pointer-events:none;
+}
 #dfc39-app .dfc39-home-access:not(:has(button:not([hidden]))) { display:none; }
 #dfc39-app .dfc39-home-access button {
   min-height:34px;
@@ -509,9 +541,13 @@ html.dfc39-electric #dfc-z37-admin-panel #z37-admin-tabs button {
   html.dfc39-electric #dfc39-app .dfc39-shortcut-rail .dfc39-home-card {
     min-height:42px;
     aspect-ratio:auto;
-    padding:5px;
-    font-size:clamp(10px,1.35vw,12px);
+    padding:3px 3px 3px 0;
+    font-size:clamp(10px,1.2vw,12px);
+    grid-template-columns:minmax(0,42%) minmax(0,1fr);
   }
+  #dfc39-app .dfc39-shortcut-rail .dfc39-home-label-full {display:none}
+  #dfc39-app .dfc39-shortcut-rail .dfc39-home-label-compact {display:inline}
+  #dfc39-app .dfc39-shortcut-rail .dfc39-home-card::before {inset-inline-end:58%}
 }
 #dfc39-app .dfc39-seat {
   display:flex;
@@ -533,69 +569,211 @@ html.dfc39-electric #dfc-z37-admin-panel #z37-admin-tabs button {
 #dfc39-app .dfc39-lobby-tools button { min-height:40px; }
 #settingsPanel .dfc39-player-id { font-size:13px; }
 
-/* La etiqueta contiene los datos del premio y crece si su origen es largo. */
+/* Reuse the approved packages everywhere, including legacy previews/results. */
 html.dfc39-electric {
   --dfc-flash-package:url('./images2/z39/paquete-flash-coin-c.webp');
   --dfc-diamond-package:url('./images2/z39/paquete-diamantes-d.webp');
+  --dfc-card-art019:var(--dfc-flash-package);
+  --dfc-official-fc-card:var(--dfc-flash-package);
+  --dfc-violet-card:var(--dfc-diamond-package);
 }
-html.dfc39-electric body #dfcLabGiftUser008:has(.dfc-reward-package),
+html.dfc39-electric :is(#dfcLabGiftCard018,#dfcZ32GiftFullScreen .dfc-z32-native-announcement,
+  #dfcLabGiftOverlay008 .dfc-lab-gift-preview019:not(button),#dfcDiamondFlashcardHome) {
+  background-size:contain !important;
+  background-position:center !important;
+  background-repeat:no-repeat !important;
+  animation:none !important;
+}
+html.dfc39-electric #dfcLabGiftOverlay008 .dfc-lab-gift-preview019:not(button) {
+  position:relative;
+  width:min(100%,320px);
+  margin:5px auto;
+  border:0 !important;
+  box-shadow:none !important;
+  background-color:#010d3e !important;
+}
+html.dfc39-electric body .dfc-expired-gift-card {
+  width:min(100%,230px);
+  min-height:90px;
+  aspect-ratio:auto;
+  justify-content:center;
+  background:#060e2d var(--dfc-flash-package) right center/auto 100% no-repeat !important;
+  box-shadow:inset 110px 0 38px -36px #060e2d;
+  border-color:#5d523d;
+}
+html.dfc39-electric body .dfc-expired-gift-card :is(strong,span,small) {
+  max-width:54%;
+  padding:1px 3px;
+  border-radius:3px;
+  background:#060e2de4;
+}
+html.dfc39-electric body #dfcLabGiftUser008:has(.dfc-z31-gift-choice),
 html.dfc39-electric body #dfcDiamondFlashcardPanel .dfc-diamond-cards {
-  grid-template-columns:repeat(auto-fit,minmax(min(100%,255px),1fr));
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));
+  justify-items:center;
 }
-html.dfc39-electric body :is(#dfcZ32GiftFullScreen,#dfcLabGiftOverlay008,#dfcDiamondFlashcardPanel) button.dfc-reward-package {
-  display:block !important;
+html.dfc39-electric :is(#dfcZ32GiftFullScreen .dfc-z32-card-announcement,#dfcDiamondFlashcardPanel[data-arrival]) {
+  width:min(94%,410px,max(265px,calc(130dvh - 84px)));
+}
+html.dfc39-electric body #dfcLabGiftOverlay008 #dfcLabGiftUser008 button.dfc-z31-gift-choice,
+html.dfc39-electric body :is(#dfcZ32GiftFullScreen,#dfcLabGiftOverlay008,#dfcDiamondFlashcardPanel)
+  button:is(.dfc-reward-package,.dfc-z31-gift-choice) {
+  position:relative;
+  isolation:isolate;
+  overflow:hidden;
+  display:grid !important;
+  justify-items:center;
+  align-content:start;
+  grid-template-rows:none !important;
   box-sizing:border-box;
   width:100% !important;
+  max-width:390px;
+  aspect-ratio:auto !important;
   height:auto !important;
   max-height:none !important;
   min-height:0 !important;
   margin:0 !important;
-  padding:32.5% var(--dfc-reward-pad,24%) 10% !important;
-  border:1px solid var(--dfc-reward-edge,#e6b14a) !important;
-  border-radius:14px !important;
-  background:#060e2d var(--dfc-reward-art) center top/100% auto no-repeat !important;
-  color:var(--dfc-reward-ink,#18112b) !important;
+  padding-block:33% 7% !important;
+  padding-inline:var(--dfc-reward-pad,25%) !important;
+  border:1px solid var(--dfc-reward-edge,#d1a458) !important;
+  border-radius:13px !important;
+  background:var(--dfc-reward-back,#010d3e) var(--dfc-reward-art,var(--dfc-flash-package)) center top/100% auto no-repeat !important;
+  color:var(--dfc-reward-ink,#19132c) !important;
   cursor:pointer;
   text-shadow:none !important;
-  container-type:inline-size;
-  touch-action:manipulation;
+  box-shadow:0 6px 18px #0005 !important;
+  touch-action:pan-y;
 }
-.dfc-reward-flash { --dfc-reward-art:var(--dfc-flash-package); --dfc-reward-paper:#ffe9c2; --dfc-reward-pad:27.5%; }
-.dfc-reward-diamonds { --dfc-reward-art:var(--dfc-diamond-package); --dfc-reward-paper:#f4e5ff; --dfc-reward-edge:#a16aff; --dfc-reward-pad:23%; }
+html.dfc39-electric body #dfcLabGiftOverlay008 #dfcLabGiftUser008 button.dfc-reward-package,
+html.dfc39-electric body :is(#dfcZ32GiftFullScreen,#dfcDiamondFlashcardPanel) button.dfc-reward-package {
+  padding:0 !important;
+}
+.dfc-reward-package::before {
+  /* A minimum scene height that grows when an unusually long receipt wraps. */
+  content:'';
+  grid-area:1/1;
+  width:100%;
+  align-self:start;
+  aspect-ratio:3/2;
+  pointer-events:none;
+}
+.dfc-reward-flash,.dfc39-home-flash {
+  --dfc-reward-art:var(--dfc-flash-package);
+  --dfc-reward-paper:#fff0d7;
+  --dfc-reward-pad:25%;
+  --dfc-reward-light:#ffd475a8;
+}
+.dfc-reward-diamonds,.dfc39-home-diamonds {
+  --dfc-reward-art:var(--dfc-diamond-package);
+  --dfc-reward-paper:#f5e9ff;
+  --dfc-reward-edge:#a16aff;
+  --dfc-reward-back:#050a27;
+  --dfc-reward-pad:21%;
+  --dfc-reward-light:#98eaff99;
+}
 .dfc-reward-package .dfc-reward-label {
+  position:relative;
+  z-index:1;
   display:grid;
   justify-items:center;
   gap:2px;
-  width:100%;
+  grid-area:1/1;
+  align-self:start;
+  width:calc(100% - 2 * var(--dfc-reward-pad,25%));
+  margin-block:33% 7%;
   min-width:0;
   box-sizing:border-box;
-  padding:2px 4px;
-  border-radius:6px;
+  padding:4px;
+  border-radius:8px;
   background:var(--dfc-reward-paper);
-  color:var(--dfc-reward-ink,#18112b);
-  font:650 12px/1.15 system-ui,sans-serif;
-  font-size:clamp(11px,7cqw,16px);
+  color:var(--dfc-reward-ink,#19132c);
+  font:650 clamp(10px,3.25vmin,14px)/1.18 system-ui,sans-serif;
   text-align:center;
   overflow-wrap:anywhere;
 }
 .dfc-reward-package .dfc-reward-amount {
-  font-size:clamp(15px,11cqw,28px);
+  font-size:clamp(14px,5.5vmin,27px);
   line-height:1.05;
   font-weight:900;
   font-variant-numeric:tabular-nums;
 }
 .dfc-reward-package .dfc-reward-label small {
-  font-size:clamp(9px,6cqw,13px);
+  font-size:clamp(9px,2.9vmin,12px);
   font-weight:650;
 }
+html.dfc39-electric #dfcLabGiftUser008 button.dfc-z31-gift-choice:not(.dfc-reward-package) > :is(strong,span,small) {
+  position:relative;
+  z-index:1;
+  box-sizing:border-box;
+  max-width:100%;
+  margin:1px 0 !important;
+  padding:2px 3px !important;
+  border:0 !important;
+  border-radius:4px !important;
+  background:#fff0d7 !important;
+  color:#19132c !important;
+  font:700 12px/1.12 system-ui,sans-serif !important;
+  text-shadow:none !important;
+  white-space:normal;
+  overflow-wrap:anywhere;
+}
+html.dfc39-electric :is(#dfcPointsResult,#dfcStandardResult) .dfc-points-prize {
+  background:var(--dfc-flash-package) center/contain no-repeat !important;
+  filter:drop-shadow(0 5px 12px #081125a8);
+}
+html.dfc39-electric :is(#dfcPointsResult,#dfcStandardResult) .dfc-points-prize-amount {
+  inset:47% 24% 19% 26%;
+  height:auto;
+  border:0;
+  border-radius:5px;
+  background:transparent;
+  box-shadow:none;
+  text-shadow:none;
+  color:#322148;
+  white-space:normal;
+  overflow-wrap:anywhere;
+  font-size:clamp(12px,12cqw,29px);
+  z-index:1;
+}
+/* One burst of light and an art-only lift. No motion blocks a receipt or button. */
 @media (prefers-reduced-motion:no-preference) {
-  #dfcZ32GiftFullScreen .dfc-reward-package,
-  #dfcDiamondFlashcardPanel[data-arrival] .dfc-reward-package {
-    animation:dfc-reward-arrival .38s ease-out both;
+  html.dfc39-electric :is(#dfc39-app .dfc39-home-card,#dfcLabGiftOverlay008 .dfc-lab-gift-preview019,
+    #dfcZ32GiftFullScreen .dfc-reward-package,#dfcDiamondFlashcardPanel .dfc-reward-package,
+    #dfcPointsResult .dfc-points-prize,#dfcStandardResult .dfc-points-prize)::after {
+    content:'';
+    position:absolute;
+    inset:0 0 auto;
+    aspect-ratio:3/2;
+    z-index:0;
+    border-radius:inherit;
+    opacity:0;
+    pointer-events:none;
+    background:
+      radial-gradient(ellipse at 51% 29%,var(--dfc-reward-light,#ffd475a8),transparent 39%),
+      radial-gradient(circle at 36% 14%,#fffce8 0,transparent 2.5%),
+      radial-gradient(circle at 68% 21%,#fff8d8 0,transparent 2%),
+      radial-gradient(circle at 52% 8%,#fff 0,transparent 2%);
+    animation:dfc-package-light .96s cubic-bezier(.24,.68,.36,1) both;
   }
-  @keyframes dfc-reward-arrival {
-    from { scale:.92; opacity:.45; }
-    to { scale:1; opacity:1; }
+  html.dfc39-electric #dfc39-app .dfc39-home-card::after {
+    inset:0 50% 0 0;
+    aspect-ratio:auto;
+    background-position:50% 50%;
+  }
+  html.dfc39-electric #dfc39-app .dfc39-home-card::before {animation:dfc-package-lift .8s ease-out both}
+  html.dfc39-electric #dfc39-app .dfc39-home-card:active::before {transform:scale(.95)}
+  html.dfc39-electric :is(#dfcZ32GiftFullScreen,#dfcLabGiftUser008,#dfcDiamondFlashcardPanel)
+    .dfc-reward-package {animation:dfc-package-lift .64s cubic-bezier(.2,.73,.27,1.2) both}
+  @keyframes dfc-package-lift {
+    from {transform:perspective(600px) translateY(4px) rotateX(-7deg)}
+    55% {transform:perspective(600px) translateY(-1px) rotateX(2deg)}
+    to {transform:none}
+  }
+  @keyframes dfc-package-light {
+    0% {opacity:0;transform:translateY(4%) scale(.92)}
+    24% {opacity:.82}
+    52% {opacity:.45;transform:translateY(-3%) scale(1.02)}
+    100% {opacity:0;transform:translateY(-8%) scale(1.05)}
   }
 }
 
