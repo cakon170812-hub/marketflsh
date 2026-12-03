@@ -409,6 +409,13 @@
           artwork.className = 'dfc39-art dfc39-room-art';
           artwork.setAttribute('aria-hidden', 'true');
           card.prepend(artwork);
+          const title = card.querySelector(':scope > h3, :scope > .dfc28-room-head');
+          const actions = card.querySelector(':scope > .dfc-z11-lobby-actions') ||
+            card.querySelector(':scope > .dfc13-actions');
+          if (actions) {
+            actions.classList.add('dfc39-room-actions');
+            if (title) title.after(actions);
+          }
           const join = card.querySelector('.dfc012o-join,.dfc28-room-play');
           const watch = card.querySelector('.dfc-z11-watch');
           for (const [control, label, emoji] of [[join, 'Sentarme', '🪑'], [watch, 'Ver mesa', '👁️']]) {
@@ -547,7 +554,7 @@
 
   const styles = document.createElement('link');
   styles.rel = 'stylesheet';
-  styles.href = new URL('z39-visual.css?v=electric-16', entry?.src || location.href).href;
+  styles.href = new URL('z39-visual.css?v=electric-17', entry?.src || location.href).href;
   styles.addEventListener('load', () => {
     if(document.readyState === 'loading')document.addEventListener('DOMContentLoaded', mount, {once:true});
     else mount();

@@ -166,7 +166,7 @@ html.dfc39-electric #dfc39-app #dominoLobbyModes > :is(.dfc012o-table-card,.dfc2
   color:var(--dfc39-text);
   box-shadow:none !important;
 }
-html.dfc39-electric #dfc39-app #dominoLobbyModes :is(.dfc012o-art,.dfc28-room-scene,.dfc13-actions,.dfc-lab-close006) { display:none !important; }
+html.dfc39-electric #dfc39-app #dominoLobbyModes :is(.dfc012o-art,.dfc28-room-scene,.dfc13-actions:not(.dfc39-room-actions),.dfc-lab-close006) { display:none !important; }
 html.dfc39-electric #dfc39-app #dominoLobbyModes :is(h3,.dfc28-room-head) { margin:0 !important; color:var(--dfc39-text) !important; font-size:15px !important; }
 html.dfc39-electric #dfc39-app #dominoLobbyModes :is(.mode-desc,.online-line) { font-size:11px !important; color:var(--dfc39-muted) !important; }
 html.dfc39-electric #dfc39-app #dominoLobbyModes .table-stats { display:grid !important; grid-template-columns:repeat(2,minmax(0,1fr)) !important; gap:4px !important; }
@@ -929,4 +929,56 @@ html.dfc39-electric #dfc39-app .dfc39-shortcut {
     justify-items:center;
     padding:3px 4px;
   }
+}
+
+/* Las acciones quedan inmediatamente debajo del nombre de la mesa. */
+html.dfc39-electric body #dfc39-lobby #dominoLobbyModes > .dfc39-room-card > :is(h3,.dfc28-room-head) {
+  order:-2 !important;
+}
+html.dfc39-electric body #dfc39-lobby #dominoLobbyModes > .dfc39-room-card > .dfc39-room-actions,
+html.dfc39-electric #dfc-z37-screen .dfc39-points-room > .dfc39-room-actions {
+  display:grid !important;
+  grid-template-columns:repeat(2,minmax(0,1fr)) !important;
+  gap:5px !important;
+  margin:0 !important;
+  padding:0 !important;
+  position:relative !important;
+  top:auto !important;
+  right:auto !important;
+  bottom:auto !important;
+  left:auto !important;
+  z-index:2 !important;
+  order:-1 !important;
+}
+html.dfc39-electric #dfc-z37-screen .dfc39-points-room > h3 { order:-2; }
+html.dfc39-electric #dfc-z37-screen .dfc39-points-room > .dfc39-room-actions > [role="status"] {
+  grid-column:1/-1;
+}
+html.dfc39-electric #dfc-z37-screen .dfc39-points-room > .dfc39-room-actions > [role="status"]:empty {
+  display:none;
+}
+html.dfc39-electric body #dfc39-lobby #dominoLobbyModes > .dfc39-room-card > .dfc39-room-actions > button,
+html.dfc39-electric #dfc-z37-screen .dfc39-points-room > .dfc39-room-actions > button {
+  box-sizing:border-box;
+  display:block !important;
+  position:relative !important;
+  top:auto !important;
+  right:auto !important;
+  bottom:auto !important;
+  left:auto !important;
+  width:100% !important;
+  min-width:0 !important;
+  min-height:40px !important;
+  height:auto !important;
+  margin:0 !important;
+  padding:4px !important;
+  white-space:normal !important;
+  overflow-wrap:anywhere;
+  touch-action:manipulation;
+}
+html.dfc39-electric body #dfc39-lobby #dominoLobbyModes > .dfc39-room-card > .dfc39-room-actions > button:not(:disabled),
+html.dfc39-electric #dfc-z37-screen .dfc39-points-room > .dfc39-room-actions > button:not(:disabled) {
+  visibility:visible !important;
+  pointer-events:auto !important;
+  opacity:1 !important;
 }

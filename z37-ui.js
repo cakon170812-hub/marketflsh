@@ -449,11 +449,12 @@
   const tiles=state.pointTables.map(t=>{
     const boards=pointIds.filter(row=>row.config_id===t.id);
     const watch=boards.find(row=>row.state==='playing')||boards[0];
-    return '<article class="dfc-z37-tile dfc39-points-room dfc39-card-size" data-art="points"><span class="dfc39-art dfc39-room-art" aria-hidden="true"></span><h3>'+esc(t.name)+'</h3><p>Meta '+esc(t.target_points)+' puntos</p><p class="dfc39-points-entry">Entrada <strong>'+esc(t.entry_fc)+' FC + '+esc(t.entry_diamonds)+' diamantes</strong></p>'+
+    return '<article class="dfc-z37-tile dfc39-points-room dfc39-card-size" data-art="points"><span class="dfc39-art dfc39-room-art" aria-hidden="true"></span><h3>'+esc(t.name)+'</h3>'+
+     '<div class="dfc-z37-actions dfc39-room-actions"><button type="button" class="dfc-z37-btn" data-z37-watch="'+esc(watch?.table_id||'')+'" '+(watch?'':'disabled')+'>Ver mesa</button>'+
+     '<button type="button" class="dfc-z37-btn" data-z37-point-config="'+esc(t.id)+'" data-seat-table="'+esc(Number(t.players)===4&&watch?.state==='playing'?watch.table_id:'')+'">Sentarse</button><p role="status"></p></div>'+
+     '<p>Meta '+esc(t.target_points)+' puntos</p><p class="dfc39-points-entry">Entrada <strong>'+esc(t.entry_fc)+' FC + '+esc(t.entry_diamonds)+' diamantes</strong></p>'+
      (Number(t.pass_fee_fc)>0?'<p>Cada pase: '+esc(t.pass_fee_fc)+' FlashCoin</p>':'')+
-     '<p>'+esc(t.players)+' jugadores</p>'+pointIdControls(boards,watch,t)+
-     '<div class="dfc-z37-actions"><button type="button" class="dfc-z37-btn" data-z37-watch="'+esc(watch?.table_id||'')+'" '+(watch?'':'disabled')+'>Ver mesa</button>'+
-     '<button type="button" class="dfc-z37-btn" data-z37-point-config="'+esc(t.id)+'" data-seat-table="'+esc(Number(t.players)===4&&watch?.state==='playing'?watch.table_id:'')+'">Sentarse</button><p role="status"></p></div></article>';
+     '<p>'+esc(t.players)+' jugadores</p>'+pointIdControls(boards,watch,t)+'</article>';
   }).join('');
   e.innerHTML=catalogNotice()+(tiles?'<div class="dfc-z37-points-carousel dfc39-card-carousel" aria-label="Mesas por puntos" tabindex="0">'+tiles+'</div>'+
     (state.pointTables.length>1?'<nav class="dfc-z37-points-nav" aria-label="Cambiar de mesa"><button type="button" class="dfc-z37-btn" data-step="-1">‹ Anterior</button><button type="button" class="dfc-z37-btn" data-step="1">Siguiente ›</button></nav>':''):
