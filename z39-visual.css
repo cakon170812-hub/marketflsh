@@ -377,11 +377,11 @@ html.dfc39-electric #dfc39-app .dfc39-home-card {
   padding:7px 8px;
   text-align:left;
   font:700 clamp(12px,3.5vw,15px)/1.15 system-ui,sans-serif;
-  --dfc39-button-fill:linear-gradient(0deg,#04102cdb,transparent 65%), var(--dfc-card-art019,linear-gradient(145deg,#064295,#081b43 72%)) center/100% 100% no-repeat;
+  --dfc39-button-fill:linear-gradient(0deg,#04102cdb,transparent 65%), var(--dfc-flash-package,linear-gradient(145deg,#064295,#081b43 72%)) center 16%/100% auto no-repeat;
   --dfc39-button-edge:#e4bc64;
 }
 html.dfc39-electric #dfc39-app .dfc39-home-diamonds {
-  --dfc39-button-fill:linear-gradient(0deg,#150d32db,transparent 65%), var(--dfc-violet-card,linear-gradient(145deg,#35256f,#191339 72%)) center/100% 100% no-repeat;
+  --dfc39-button-fill:linear-gradient(0deg,#150d32db,transparent 65%), var(--dfc-diamond-package,linear-gradient(145deg,#35256f,#191339 72%)) center 12%/100% auto no-repeat;
   --dfc39-button-edge:#49cde9;
 }
 #dfc39-app .dfc39-home-card small { color:var(--dfc39-muted); font-size:11px; overflow-wrap:anywhere; }
@@ -485,11 +485,12 @@ html.dfc39-electric #dfc-z37-admin-panel #z37-admin-tabs button {
     overflow:hidden;
     white-space:nowrap;
   }
-  #dfc39-app #dfc39-home .dfc39-carousel { margin-top:8px; }
+  #dfc39-app #dfc39-home { --dfc39-carousel-drop:clamp(18px,10dvh,82px); }
+  #dfc39-app #dfc39-home .dfc39-carousel { margin-top:var(--dfc39-carousel-drop); }
   #dfc39-app #dfc39-home .dfc39-slide {
     flex-basis:calc((100% - 10px)/2);
     aspect-ratio:1.25;
-    max-height:calc(100dvh - 128px - env(safe-area-inset-bottom));
+    max-height:calc(100dvh - 120px - var(--dfc39-carousel-drop) - env(safe-area-inset-bottom));
   }
   #dfc39-app #dfc39-home .dfc39-carousel::after { flex-basis:calc((100% - 10px)/2); }
   #dfc39-app #dfc39-home .dfc39-slide strong { font-size:clamp(14px,4vmin,24px); }
@@ -595,5 +596,42 @@ html.dfc39-electric body :is(#dfcZ32GiftFullScreen,#dfcLabGiftOverlay008,#dfcDia
   @keyframes dfc-reward-arrival {
     from { scale:.92; opacity:.45; }
     to { scale:1; opacity:1; }
+  }
+}
+
+/* Accesos de Inicio con iconos y el acabado de Jugar. */
+html.dfc39-electric #dfc39-app .dfc39-shortcut {
+  display:grid;
+  grid-template-columns:1.35em minmax(0,1fr);
+  align-items:center;
+  gap:4px;
+  text-align:center;
+  --dfc39-button-fill:linear-gradient(180deg,var(--dfc39-tone-light),var(--dfc39-tone-dark));
+}
+#dfc39-app .dfc39-shortcut-icon {
+  position:relative;
+  display:inline-grid;
+  place-items:center;
+  font-size:1.25em;
+  line-height:1;
+}
+#dfc39-app .dfc39-shortcut[data-tone="indigo"] { --dfc39-tone-light:#6656d8; --dfc39-tone-dark:#28206f; --dfc39-button-edge:#a29aff; }
+#dfc39-app .dfc39-shortcut[data-tone="amber"] { --dfc39-tone-light:#ad5508; --dfc39-tone-dark:#703005; --dfc39-button-edge:#ffb550; }
+#dfc39-app .dfc39-shortcut[data-tone="emerald"] { --dfc39-tone-light:#16813b; --dfc39-tone-dark:#074b23; --dfc39-button-edge:#56da7e; }
+#dfc39-app .dfc39-shortcut[data-tone="cyan"] { --dfc39-tone-light:#097e9e; --dfc39-tone-dark:#04445f; --dfc39-button-edge:#4ed6fa; }
+#dfc39-app .dfc39-shortcut[data-tone="purple"] { --dfc39-tone-light:#9145ce; --dfc39-tone-dark:#47246b; --dfc39-button-edge:#c888ff; }
+#dfc39-app .dfc39-shortcut[data-tone="sapphire"] { --dfc39-tone-light:#1469e7; --dfc39-tone-dark:#082a69; --dfc39-button-edge:#62adff; }
+#dfc39-app .dfc39-shortcut[data-tone="sapphire"] .dfc39-shortcut-icon::after {
+  content:'💎';
+  position:absolute;
+  inset-block-end:0;
+  font-size:.48em;
+}
+@media (orientation:landscape) and (min-width:570px) and (max-width:825px) {
+  html.dfc39-electric #dfc39-app .dfc39-shortcut {
+    grid-template-columns:minmax(0,1fr);
+    gap:2px;
+    justify-items:center;
+    padding:3px 4px;
   }
 }

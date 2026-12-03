@@ -233,8 +233,8 @@
     const [leftRail,rightRail] = rails;
     const flash = button('', () => clickExisting('dfcLabGiftCard018'), 'dfc39-home-card dfc39-home-flash');
     const diamonds = button('', () => clickExisting('dfcDiamondFlashcardHome'), 'dfc39-home-card dfc39-home-diamonds');
-    flash.innerHTML = '<strong>Tarjetas Flash Coin</strong><small hidden></small>';
-    diamonds.innerHTML = '<strong>Tarjetas de diamantes</strong><small hidden></small>';
+    flash.innerHTML = '<strong>Paquetes Flash Coin</strong><small hidden></small>';
+    diamonds.innerHTML = '<strong>Paquetes de diamantes</strong><small hidden></small>';
     const homeCards = home.querySelector('.dfc39-home-cards');
     for (const [id, card] of [['#dfcLabGiftCount020', flash], ['#dfcDiamondFlashcardHome .dfc-diamond-count', diamonds]]) {
       const value = card.querySelector('small');
@@ -467,12 +467,21 @@
       control.dataset.page = page;
       nav.append(control);
     }
-    for (const [rail, id, label] of [
-      [leftRail, 'inviteBtn', 'Invitar'], [leftRail, 'promotersInfoBtn', 'Promotores'],
-      [leftRail, 'groupBtn', 'WhatsApp'], [rightRail, 'dfcGiftOpen004', 'Enviar FC'],
-      [rightRail, 'copyMyIdBtn', 'Copiar ID'], [rightRail, 'dfc-z9-open', 'Tarro'],
+    for (const [rail,id,label,icon,tone] of [
+      [leftRail,'inviteBtn','Invitar','👤⁺','indigo'],
+      [leftRail,'promotersInfoBtn','Promotores','👨‍💼','amber'],
+      [leftRail,'groupBtn','WhatsApp','☎','emerald'],
+      [rightRail,'dfcGiftOpen004','Enviar FC','➤','cyan'],
+      [rightRail,'copyMyIdBtn','Copiar ID','⧉','purple'],
+      [rightRail,'dfc-z9-open','Tarro','🫙','sapphire'],
     ]) {
-      const access = button(label, () => clickExisting(id));
+      const access = button(label, () => clickExisting(id),'dfc39-secondary dfc39-shortcut');
+      access.dataset.tone = tone;
+      const symbol = document.createElement('span');
+      symbol.className = 'dfc39-shortcut-icon';
+      symbol.setAttribute('aria-hidden','true');
+      symbol.textContent = icon;
+      access.prepend(symbol);
       if (id === 'dfcGiftOpen004') access.setAttribute('aria-label','Enviar Flash Coin');
       if (id === 'dfc-z9-open') access.setAttribute('aria-label','Tarro de diamantes');
       if (id === 'copyMyIdBtn') mirrorText('#myPublicId', source => {
@@ -514,7 +523,7 @@
 
   const styles = document.createElement('link');
   styles.rel = 'stylesheet';
-  styles.href = new URL('z39-visual.css?v=electric-12', entry?.src || location.href).href;
+  styles.href = new URL('z39-visual.css?v=electric-13', entry?.src || location.href).href;
   styles.addEventListener('load', () => {
     if(document.readyState === 'loading')document.addEventListener('DOMContentLoaded', mount, {once:true});
     else mount();
