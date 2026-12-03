@@ -982,3 +982,129 @@ html.dfc39-electric #dfc-z37-screen .dfc39-points-room > .dfc39-room-actions > b
   pointer-events:auto !important;
   opacity:1 !important;
 }
+
+/* Detalles de mesa y cabeceras ilustradas de los paneles. */
+html.dfc39-electric body :is(#dfc39-app,#dfc-z37-screen) button.dfc39-room-detail-trigger {
+  display:block;
+  width:100%;
+  min-height:32px;
+  padding:4px 0;
+  border:0 !important;
+  background:none !important;
+  box-shadow:none !important;
+  color:inherit !important;
+  font:inherit !important;
+  font-weight:800 !important;
+  text-align:inherit;
+  white-space:normal;
+  overflow-wrap:anywhere;
+}
+.dfc39-room-card,.dfc39-points-room { cursor:pointer; }
+html.dfc39-electric #dfc39-room-details {
+  box-sizing:border-box;
+  width:min(calc(100% - 24px),500px);
+  max-height:calc(100dvh - max(10px,env(safe-area-inset-top)) - max(10px,env(safe-area-inset-bottom)));
+  padding:0;
+  border:1px solid var(--dfc39-edge);
+  border-radius:15px;
+  background:#111a38;
+  color:var(--dfc39-text);
+  overflow:auto;
+  overscroll-behavior:contain;
+}
+#dfc39-room-details::backdrop { background:#070b1edf; }
+#dfc39-room-details > header,#dfc39-room-details > footer {
+  display:flex;
+  align-items:center;
+  gap:8px;
+  padding:8px 10px;
+  background:#111a38;
+}
+#dfc39-room-details > header { justify-content:space-between; }
+#dfc39-room-details > header h2 { margin:0; font-size:clamp(15px,4.6vmin,21px); overflow-wrap:anywhere; }
+#dfc39-room-details > footer {
+  position:sticky;
+  bottom:0;
+  z-index:2;
+  border-top:1px solid var(--dfc39-edge);
+}
+#dfc39-room-details > footer button { flex:1 1 0; min-width:0; }
+#dfc39-room-details button { min-height:40px; padding:5px 9px; white-space:normal; }
+#dfc39-room-details .dfc39-room-detail-body { position:relative; isolation:isolate; min-height:106px; }
+#dfc39-room-details .dfc39-room-detail-art { position:absolute; inset:0; z-index:-2; }
+#dfc39-room-details .dfc39-room-detail-body::before {
+  content:'';
+  position:absolute;
+  inset:0;
+  z-index:-1;
+  background:linear-gradient(100deg,#050b1ee8,#050b1e7a);
+}
+#dfc39-room-details .dfc39-room-detail-values { display:grid; gap:6px; padding:10px; }
+#dfc39-room-details .table-stats {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:5px;
+}
+#dfc39-room-details :is(.table-stat,.dfc39-point-detail) {
+  min-width:0;
+  margin:0;
+  padding:5px 7px;
+  border:1px solid var(--dfc39-edge);
+  border-radius:8px;
+  background:#0c1633e0;
+  overflow-wrap:anywhere;
+}
+#dfc39-room-details :is(.table-stat b,.dfc39-point-detail strong) { display:block; color:#ffe49a; }
+#dfc39-room-details .dfc39-room-detail-status { margin:0; padding:4px 10px; }
+#dfc39-room-details .dfc39-room-detail-status:empty { display:none; }
+
+html.dfc39-electric #dfc-z37-screen .dfc39-trophy {
+  background:linear-gradient(180deg,transparent 55%,#0a102744),url('./images2/z37/torneos.webp') center/cover no-repeat;
+}
+html.dfc39-electric #dfcGiftPanel004 { --dfc39-panel-icon:'➤'; --dfc39-panel-color:#0d82ab; --dfc39-panel-image:var(--dfc-flash-package); }
+html.dfc39-electric :is(#adminWalletPanel,#rouletteWalletPanel,#receiptPanel,#incomingRequestPanel,#incomingTransferPanel) {
+  --dfc39-panel-icon:'⚡'; --dfc39-panel-color:#b37b29; --dfc39-panel-image:var(--dfc-flash-package);
+}
+html.dfc39-electric :is(#promotersPanel,#promoterPanel,#promUserPanel,#promConfirmPanel,#leaderPanel,#leaderGatePanel,#dfcAdminModerationPanel,#dfcDeletionAdminPanel) {
+  --dfc39-panel-icon:'👥'; --dfc39-panel-color:#7b46b1; --dfc39-panel-image:url('./images2/administracion-azul-electrico.jpeg');
+}
+html.dfc39-electric :is(#settingsPanel,#editProfilePanel,#dominoProfilePanel,#allUsersPanel,#onlineUsersPanel) {
+  --dfc39-panel-icon:'👤'; --dfc39-panel-color:#423b9b; --dfc39-panel-image:var(--dfc39-art);
+}
+html.dfc39-electric :is(#dominoChatPanel,#dominoUserMessagesPanel) {
+  --dfc39-panel-icon:'💬'; --dfc39-panel-color:#137b66; --dfc39-panel-image:url('./images2/z37/pool.webp');
+}
+html.dfc39-electric :is(#gamesPanel,#dominoMenuPanel,#dominoBuyinPanel) {
+  --dfc39-panel-icon:'🁫'; --dfc39-panel-color:#0c619b; --dfc39-panel-image:url('./images2/z37/pool.webp');
+}
+html.dfc39-electric :is(#appInformationPanel,#gameDevelopmentPanel,#dfcPrivacyPanel) {
+  --dfc39-panel-icon:'ℹ️'; --dfc39-panel-color:#315eac; --dfc39-panel-image:var(--dfc39-art);
+}
+html.dfc39-electric :is(
+  #dfcGiftPanel004,#adminWalletPanel,#rouletteWalletPanel,#incomingRequestPanel,#incomingTransferPanel,#receiptPanel,
+  #promoterPanel,#promotersPanel,#promUserPanel,#leaderPanel,#leaderGatePanel,
+  #settingsPanel,#editProfilePanel,#dominoProfilePanel,#allUsersPanel,#onlineUsersPanel,
+  #dominoChatPanel,#dominoUserMessagesPanel,#gamesPanel,#dominoMenuPanel,#dominoBuyinPanel,
+  #appInformationPanel,#gameDevelopmentPanel,#dfcPrivacyPanel
+) > .panel::before {
+  content:var(--dfc39-panel-icon,none);
+  display:grid;
+  place-items:center;
+  grid-column:1/-1;
+  box-sizing:border-box;
+  min-height:42px;
+  height:clamp(42px,11dvh,80px);
+  margin:0 0 8px;
+  border:1px solid var(--dfc39-edge);
+  border-radius:10px;
+  background:linear-gradient(90deg,#07112dd6,#09163745,#07112dcf),
+    var(--dfc39-panel-image) center/cover no-repeat;
+  color:#fff;
+  text-shadow:0 2px 10px #000;
+  font:800 clamp(20px,6vmin,34px)/1 system-ui,sans-serif;
+  box-shadow:inset 0 -2px var(--dfc39-panel-color);
+  pointer-events:none;
+}
+html.dfc39-electric #dfcGiftPanel004 #dfcGiftFind004 { --dfc39-button-fill:linear-gradient(#087b9a,#064362); --dfc39-button-edge:#4ed6fa; }
+html.dfc39-electric #dfcGiftPanel004 :is(#dfcGiftPrepare004,#dfcGiftSend004) { --dfc39-button-fill:linear-gradient(#157253,#094535); --dfc39-button-edge:#5ad9a5; }
+html.dfc39-electric #dfcGiftPanel004 #dfcGiftCancel004 { --dfc39-button-fill:linear-gradient(#544073,#271d43); --dfc39-button-edge:#b49ae8; }

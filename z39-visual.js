@@ -189,6 +189,76 @@
     syncProfile();
   }
 
+  function bindRoomDetails() {
+    document.addEventListener('click', event => {
+      const target = event.target.closest?.('.dfc39-room-card,.dfc39-points-room');
+      if (!target || target.hasAttribute('data-dfc39-filtered')) return;
+      if (event.target.closest('a,button,input,select,textarea,[role="button"]:not(article)') &&
+          !event.target.closest('.dfc39-room-detail-trigger')) return;
+      if (document.getSelection()?.toString()) return;
+
+      const actions = target.querySelector(':scope > .dfc39-room-actions');
+      const title = target.querySelector(':scope > h3, :scope > .dfc28-room-head');
+      if (!actions || !title) return;
+      const watch = actions.querySelector('.dfc-z11-watch,.dfc13-view,[data-z37-watch]');
+      const join = actions.querySelector('.dfc012o-join,.dfc13-seat,[data-z37-point-config]');
+      if (!watch && !join) return;
+      event.preventDefault();
+      event.stopPropagation();
+
+      const dialog = document.createElement('dialog');
+      dialog.id = 'dfc39-room-details';
+      dialog.className = 'dfc39-room-details';
+      dialog.dataset.art = target.dataset.art || 'table';
+      dialog.setAttribute('aria-labelledby', 'dfc39-room-detail-title');
+      dialog.innerHTML = `<header><h2 id="dfc39-room-detail-title"></h2>
+        <button type="button" class="dfc39-secondary dfc39-room-dismiss" autofocus>Cerrar</button></header>
+        <div class="dfc39-room-detail-body"><div class="dfc39-art dfc39-room-detail-art" aria-hidden="true"></div>
+          <div class="dfc39-room-detail-values"></div></div>
+        <p class="dfc39-room-detail-status" role="status"></p>
+        <footer class="dfc39-room-detail-actions"></footer>`;
+      dialog.querySelector('h2').textContent = title.textContent.trim();
+      const body = dialog.querySelector('.dfc39-room-detail-body');
+      body.dataset.art = dialog.dataset.art;
+      const values = body.querySelector('.dfc39-room-detail-values');
+      for (const field of target.querySelectorAll(':scope > .mode-desc, :scope > .table-stats, :scope > .online-line, :scope > .dfc28-room-meta, :scope > .dfc28-room-price, :scope > .dfc39-point-detail')) {
+        const copy = field.cloneNode(true);
+        copy.removeAttribute('id');
+        copy.querySelectorAll('[id]').forEach(element => element.removeAttribute('id'));
+        copy.querySelectorAll('button,a,input,select,textarea').forEach(element => element.remove());
+        values.append(copy);
+      }
+      const footer = dialog.querySelector('footer');
+      const trigger = title.querySelector('.dfc39-room-detail-trigger');
+      function dismiss(restoreFocus = true) {
+        dialog.close();
+        dialog.remove();
+        if (restoreFocus && trigger?.isConnected) trigger.focus();
+      }
+      for (const [source, label, style] of [[watch, '👁️ Ver mesa', 'dfc39-secondary'], [join, '🪑 Entrar', 'dfc39-primary']]) {
+        if (!source) continue;
+        const control = button(label, () => {
+          if (!source.isConnected || source.disabled || target.hasAttribute('data-dfc39-filtered')) {
+            control.disabled = true;
+            dialog.querySelector('[role="status"]').textContent = 'La mesa cambió. Cierra este panel y vuelve a abrir la tarjeta.';
+            return;
+          }
+          dismiss(false);
+          source.click();
+        }, style);
+        control.disabled = source.disabled;
+        footer.append(control);
+      }
+      dialog.querySelector('.dfc39-room-dismiss').onclick = () => dismiss();
+      dialog.addEventListener('cancel', event => {
+        event.preventDefault();
+        dismiss();
+      });
+      document.body.append(dialog);
+      dialog.showModal();
+    }, true);
+  }
+
   function mount() {
     const app = $('appView');
     const lobby = $('dominoLobbyModes');
@@ -410,6 +480,13 @@
           artwork.setAttribute('aria-hidden', 'true');
           card.prepend(artwork);
           const title = card.querySelector(':scope > h3, :scope > .dfc28-room-head');
+          if (title && !title.querySelector('a,button,input')) {
+            const details = document.createElement('button');
+            details.className = 'dfc39-room-detail-trigger';
+            details.type = 'button';
+            details.append(...title.childNodes);
+            title.append(details);
+          }
           const actions = card.querySelector(':scope > .dfc-z11-lobby-actions') ||
             card.querySelector(':scope > .dfc13-actions');
           if (actions) {
@@ -549,12 +626,13 @@
     setPage('home');
     syncSeat();
     prepareAccount();
+    bindRoomDetails();
     root.classList.add('dfc39-electric');
   }
 
   const styles = document.createElement('link');
   styles.rel = 'stylesheet';
-  styles.href = new URL('z39-visual.css?v=electric-17', entry?.src || location.href).href;
+  styles.href = new URL('z39-visual.css?v=electric-18', entry?.src || location.href).href;
   styles.addEventListener('load', () => {
     if(document.readyState === 'loading')document.addEventListener('DOMContentLoaded', mount, {once:true});
     else mount();
