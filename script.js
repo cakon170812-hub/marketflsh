@@ -463,14 +463,13 @@
     }
     #dominoStage .dfc-closing-seat-tiles{position:absolute;z-index:24502;pointer-events:none;transform:translate(-50%,-50%);width:max-content;max-width:44%;animation:dfc-closing-flip 280ms ease-out both}
     #dominoStage .dfc-closing-seat-tiles[data-closing-winner]{animation:none;z-index:24503}
-    #dominoStage .dfc-closing-seat-tiles [data-deciding-tile]{outline:2px solid #ffdf75;box-shadow:0 0 12px #ffcf52!important}
+    #dominoStage .dfc-closing-winner-label{display:block;padding:.28em .65em;border:1px solid #ffdf75;border-radius:999px;background:#0c1834;color:#ffe59b;font:800 clamp(11px,2.6vmin,19px)/1.2 system-ui;white-space:nowrap;box-shadow:0 2px 8px #0009}
     :is(#dominoBuyinPanel,#dominoMenuPanel,#dominoExitConfirmPanel,#dominoProfilePanel,#dominoChatPanel,#dominoUserMessagesPanel) .panel h2{font-size:clamp(19px,5.5vmin,34px)}
     :is(#dominoBuyinPanel,#dominoMenuPanel,#dominoExitConfirmPanel,#dominoProfilePanel,#dominoChatPanel,#dominoUserMessagesPanel) .panel :is(p,.tiny,button,input,select,textarea){font-size:clamp(13px,3.2vmin,18px)}
     @keyframes dfc-closing-flip{from{opacity:0;transform:translate(-50%,-50%) rotateY(90deg)}to{opacity:1;transform:translate(-50%,-50%) rotateY(0)}}
     @media(prefers-reduced-motion:reduce){#dominoStage .dfc-closing-seat-tiles{animation:none}}
     @media(prefers-reduced-motion:reduce){.dfc-domino-diamond-burst{display:none!important}}
     #dfcClosingBoard .dfc-closing-glow{filter:brightness(1.35) drop-shadow(0 0 9px #ffcf52)!important;outline:2px solid #ffdf75;outline-offset:2px;z-index:2!important}
-    #dfcClosingBoard[data-capicua] :is(.domino-end-left,.domino-end-right){box-shadow:0 0 12px 3px #5cecff}
     #dominoStage[data-dfc-closing-preview]:has(#dfcClosingBoard) #dominoBoard{visibility:hidden!important}
     #dominoStage[data-dfc-closing-preview] #dominoHand{visibility:hidden!important}
     #dominoStage[data-dfc-closing-preview] :is(#dfc012c-scene,#dfcPointsResult,#dfcStandardResult,#dominoVictory,#mf110WinnerOverlay){display:none!important}
@@ -530,15 +529,24 @@
   }
   let active=null, frame=null, trackedTable='', closedHand='';
   function table(){return panel.classList.contains('active')?String(dominoCurrentTableId||''):'';}
+  function boardFrame(state){
+    const hand=state?.hand;
+    if(!hand?.board?.length)return null;
+    const move=state.last_move;
+    const winner=state.last_result;
+    const closingMove=String(winner?.id)===String(hand.id)&&winner?.winner_user_id!=null&&
+      String(move?.user_id)===String(winner.winner_user_id)&&['PLAY','AUTO_PLAY'].includes(move?.action);
+    return {id:hand.id,tiles:hand.board,side:move?.side,tile:closingMove?move.tile:null};
+  }
   function stateFrame(state, handId){
-    const hand=state?.hand, previous=frame;
-    if(String(hand?.id)===String(handId)&&hand.board?.length)return {tiles:hand.board,side:state.last_move?.side,turn:hand.turn_seat??hand.turn_seat_no??null};
-    if(String(previous?.id)===String(handId))return previous;
+    const live=boardFrame(state);
+    if(String(live?.id)===String(handId))return live;
+    if(String(frame?.id)===String(handId))return frame;
     return null;
   }
-  async function loadFrame(state,handId,kind,{preferFinal=false}={}){
+  async function loadFrame(state,handId,kind,{preferFinal=false,tile}={}){
     const source=stateFrame(state,handId);
-    if((source&&!preferFinal)||kind==='trancazo')return source;
+    if(kind==='trancazo'||(source&&!preferFinal&&sideOf(source.tiles,tile??source.tile,source.side)))return source;
     const tableId=table();
     const key=tableId+':'+handId;
     if(!requestedScenes.has(key)){
@@ -578,26 +586,42 @@
     stage.removeAttribute('data-dfc-result-managed');
   }
   const pips=tile=>[tile?.a??tile?.[0],tile?.b??tile?.[1]];
+  const tileCode=tile=>{
+    const [a,b]=pips(tile);
+    return [a,b].every(n=>Number.isInteger(n)&&n>=0&&n<=6)?Math.min(a,b)+':'+Math.max(a,b):null;
+  };
   function sideOf(tiles,tile,side){
-    if(side==='left'||side==='right')return side;
-    const code=value=>pips(value).sort((a,b)=>a-b).join(':');
-    return code(tiles[0])===code(tile)?'left':'right';
+    const code=tileCode(tile);
+    if(!code)return null;
+    const left=tileCode(tiles?.[0])===code,right=tileCode(tiles?.at(-1))===code;
+    if(left&&right)return side==='right'?'right':'left';
+    return left?'left':right?'right':null;
+  }
+  function syncBoardLayout(snapshot){
+    if(!snapshot.id)return;
+    const layout=getComputedStyle(board);
+    for(const property of ['left','right','top','bottom','width','height','transform']){
+      snapshot.style.setProperty(property,layout.getPropertyValue(property),'important');
+    }
+    const livePath=board.querySelector('.domino-board-path');
+    const path=snapshot.querySelector('.domino-board-path');
+    if(livePath&&path){
+      const pathLayout=getComputedStyle(livePath);
+      for(const property of ['scale','rotate','translate','transform']){
+        path.style.setProperty(property,pathLayout.getPropertyValue(property),'important');
+      }
+    }
   }
   function snapshotOf(source,tile,kind){
     const snapshot=document.createElement('div');
     snapshot.id='dfcClosingBoard';
     snapshot.className='domino-board';
     snapshot.setAttribute('aria-label','Tira de fichas al cierre');
-    const stageRect=stage.getBoundingClientRect(), rect=board.getBoundingClientRect();
-    if(rect.width&&rect.height){
-      snapshot.style.cssText='position:absolute;transform:none;left:'+(rect.left-stageRect.left)+'px;top:'+(rect.top-stageRect.top)+'px;width:'+rect.width+'px;height:'+rect.height+'px;';
-    }
     snapshot.innerHTML=dominoRows(source.tiles,null,false);
     if(kind!=='trancazo'){
       const side=sideOf(source.tiles,tile,source.side);
-      snapshot.querySelector('.domino-end-'+side)?.classList.add('dfc-closing-glow');
+      if(side)snapshot.querySelector('.domino-end-'+side)?.classList.add('dfc-closing-glow');
     }
-    if(kind==='capicua')snapshot.setAttribute('data-capicua','');
     return snapshot;
   }
   function displayTiles(values,host){
@@ -627,11 +651,10 @@
     return requestedTiles.get(key);
   }
   function revealSeats(entry){
-    if(active!==entry)return null;
+    if(active!==entry)return;
     const seats=[...stage.querySelectorAll('#dominoSeats .domino-seat')];
     const bounds=stage.getBoundingClientRect();
-    if(!bounds.width||!bounds.height)return null;
-    let winnerTile=null;
+    if(!bounds.width||!bounds.height)return;
     const visible=new Set();
     for(const seat of seats){
       const matches=player=>{
@@ -643,15 +666,15 @@
         return typeof dominoVisualSeatForReal==='function'&&dominoVisualSeatForReal(realSeat)===Number(seat.dataset.visualSeat);
       };
       const row=entry.rows?.find(matches);
-      const decisive=matches(entry.winner)?entry.tile:null;
-      if(!decisive&&!row?.tiles?.length)continue;
+      const won=matches(entry.winner);
+      if(!won&&!row?.tiles?.length)continue;
       const profile=seat.getBoundingClientRect();
       if(!profile.width||!profile.height)continue;
-      const player=decisive?entry.winner:row;
+      const player=won?entry.winner:row;
       const name=player?.full_name||player?.name||seat.querySelector('.domino-seat-name')?.textContent||'Jugador';
-      const values=decisive?[decisive,...(row?.tiles||[])]:row.tiles;
+      const values=won?[]:row.tiles;
       const key=seat.dataset.visualSeat||seat.dataset.seatUser;
-      const tilesKey=JSON.stringify([Boolean(decisive),name,values]);
+      const tilesKey=JSON.stringify([won,name,values]);
       let reveal=entry.groups.get(key);
       if(reveal?.dataset.tiles!==tilesKey){
         reveal?.remove();
@@ -659,17 +682,20 @@
         reveal.className='dfc-closing-seat-tiles';
         reveal.dataset.tiles=tilesKey;
         reveal.setAttribute('role','group');
-        reveal.setAttribute('aria-label',(decisive?'Ficha de cierre de ':'Fichas de ')+name);
-        displayTiles(values,reveal);
-        if(decisive){
+        reveal.setAttribute('aria-label',won?name+', ganador':'Fichas de '+name);
+        if(won){
           reveal.setAttribute('data-closing-winner','');
-          reveal.querySelector('.hand-piece')?.setAttribute('data-deciding-tile','');
+          const label=document.createElement('strong');
+          label.className='dfc-closing-winner-label';
+          label.textContent='Ganador';
+          reveal.append(label);
+        }else{
+          displayTiles(values,reveal);
         }
         entry.reveals.append(reveal);
         entry.groups.set(key,reveal);
       }
       visible.add(key);
-      if(decisive)winnerTile=reveal.querySelector('[data-deciding-tile]');
       // Use the full layout width while the flip is still turning into view.
       const halfWidth=reveal.offsetWidth/2;
       const halfHeight=reveal.offsetHeight/2;
@@ -688,19 +714,31 @@
     for(const [key,group] of entry.groups){
       if(!visible.has(key)){group.remove();entry.groups.delete(key);}
     }
-    return winnerTile;
   }
-  function show(handId,tile,kind,source=stateFrame(typeof dominoState==='undefined'?null:dominoState,handId),winner,rows){
+  function show(handId,tile,kind,source,winner,rows){
     reset();
     const tableId=table(), key=tableId+':'+handId;
     if(!tableId||!handId||document.hidden)return 0;
+    const state=typeof dominoState==='undefined'?null:dominoState;
+    if(source===undefined){
+      source=stateFrame(state,handId);
+      tile=source?.tile;
+      if(!sideOf(source?.tiles,tile,source?.side))return 0;
+    }
+    const decidingTile=tile??source?.tile;
     const win=kind==='domino'||kind==='capicua';
     const seenEntry=seen.get(key);
     if(seenEntry){
       if(active&&seenEntry===active){
         if(win){
           active.winner=winner??active.winner;
-          active.tile??=tile;
+          if(source?.tiles?.length&&sideOf(source.tiles,decidingTile,source.side)&&
+            (source.tiles.length!==active.boardSize||!active.snapshot.querySelector('.dfc-closing-glow'))){
+            const snapshot=snapshotOf(source,decidingTile,kind);
+            active.snapshot.replaceWith(snapshot);
+            active.snapshot=snapshot;
+            active.boardSize=source.tiles.length;
+          }
         }
         if(rows)active.rows=rows;
         active.render();
@@ -709,18 +747,19 @@
     }
     if(!['domino','capicua','trancazo'].includes(kind))return 0;
     clear();
-    const snapshot=source?.tiles?.length?snapshotOf(source,tile,kind):document.createElement('div');
+    const snapshot=source?.tiles?.length?snapshotOf(source,decidingTile,kind):document.createElement('div');
     const reveals=document.createElement('div');
     stage.append(snapshot,reveals);
     stage.setAttribute('data-dfc-closing-preview','');
-    const result=typeof dominoState==='undefined'?null:dominoState?.last_result;
+    const result=state?.last_result;
     const identity=winner??(String(result?.id)===String(handId)?{user_id:result.winner_user_id}:null);
-    const entry={handId,snapshot,reveals,groups:new Map(),rows,winner:win?identity:null,tile:win?tile:null,
+    const entry={handId,snapshot,boardSize:source?.tiles?.length,reveals,groups:new Map(),rows,winner:win?identity:null,
       ends:performance.now()+closingDuration};
     active=entry;
     entry.render=()=>{
-      const winnerTile=revealSeats(entry);
-      if(win)burst(handId,snapshot.querySelector('.dfc-closing-glow')||winnerTile,true);
+      syncBoardLayout(entry.snapshot);
+      revealSeats(entry);
+      if(win)burst(handId,entry.snapshot.querySelector('.dfc-closing-glow'),true);
     };
     entry.render();
     if(typeof ResizeObserver==='function'){
@@ -753,13 +792,13 @@
       if(!error&&String(data?.hand_id)===String(closure.id)&&Array.isArray(data.board))scene=data;
     }catch{}
     if(table()!==tableId||String(closure.id)!==closedHand||dominoState?.hand?.status==='playing')return;
-    const source=scene?{tiles:scene.board,side:scene.move?.side}:await loadFrame(state,closure.id,kind,{preferFinal:true});
+    const source=scene?{tiles:scene.board,side:scene.move?.side,tile:scene.move?.tile}:await loadFrame(state,closure.id,kind,{preferFinal:true});
     if(table()!==tableId||String(closure.id)!==closedHand||dominoState?.hand?.status==='playing')return;
     const win=kind!=='trancazo';
     const move=state.last_move;
     const recordedTile=!state.hand&&String(move?.user_id)===String(closure.winner_user_id)&&
       ['PLAY','AUTO_PLAY'].includes(move?.action)?move.tile:null;
-    const tile=win?(scene?.move?.tile??source?.tile??recordedTile):null;
+    const tile=win?(source?.tile??recordedTile):null;
     const rows=Array.isArray(scene?.rows)?scene.rows:null;
     const winner=(rows||state.seats)?.find(seat=>String(seat.user_id)===String(closure.winner_user_id));
     const identity={...winner,user_id:closure.winner_user_id||winner?.user_id};
@@ -770,7 +809,7 @@
   if(typeof previous==='function')window.renderDominoState=function(state){
     reset();
     const hand=state?.hand, closure=state?.last_result;
-    if(hand?.board?.length)frame={id:hand.id,tiles:hand.board,side:state.last_move?.side,turn:hand.turn_seat??hand.turn_seat_no??null};
+    if(hand?.board?.length)frame=boardFrame(state);
     const age=(typeof mfDominoNow==='function'?mfDominoNow():Date.now())-Date.parse(closure?.settled_at);
     const reason=String(closure?.winner_reason||'');
     if(table()&&closure?.id&&age>=-3000&&age<10000&&String(closure.id)!==closedHand){
@@ -810,10 +849,8 @@
   function settledBurst(handId,tile,fallback,kind='domino'){
     const state=typeof dominoState==='undefined'?null:dominoState;
     const same=String(state?.hand?.id)===String(handId);
-    const side=state?.last_move?.side;
-    const code=value=>pips(value).sort((a,b)=>a-b).join(':');
-    const end=same&&side==='left'?state.hand.board?.[0]:same&&side==='right'?state.hand.board?.at(-1):null;
-    const origin=end&&tile&&code(end)===code(tile)?board.querySelector('.domino-end-'+side):null;
+    const side=same?sideOf(state.hand.board,tile,state.last_move?.side):null;
+    const origin=side?board.querySelector('.domino-end-'+side):null;
     burst(handId,origin)||burst(handId,fallback);
     announceClosure(handId,kind);
   }
@@ -3960,7 +3997,7 @@ const dfcRewardPackage=(()=>{
        if(!data.victory_closed&&!data.victory_auto&&hand?.id&&Date.now()+replayOffset-Date.parse(hand.settled_at)<6000){
          const state=typeof dominoState==='undefined'?null:dominoState;
          const kind=handKind(hand);
-         const source=await preview?.loadFrame(state,hand.id,kind);
+         const source=await preview?.loadFrame(state,hand.id,kind,{tile:hand.deciding_tile});
          if(token!==epoch||current()!==id)return;
          const winner=data.players.find(player=>player.seat===hand.seat);
          const rows=hand.remaining?.map(row=>({...data.players.find(player=>player.seat===row.seat),...row}));
@@ -4006,7 +4043,7 @@ const dfcRewardPackage=(()=>{
        if(!hand.closed&&preview&&shown!==handId){
          const state=typeof dominoState==='undefined'?null:dominoState;
          const kind=handKind(hand);
-         const source=await preview.loadFrame(state,hand.id,kind);
+         const source=await preview.loadFrame(state,hand.id,kind,{tile:hand.deciding_tile});
          if(token!==epoch||current()!==id)return;
          if(!outdatedHand()){
            const winner=data.players.find(player=>player.seat===hand.seat);
