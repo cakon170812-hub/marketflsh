@@ -212,7 +212,7 @@
  }
  const entryRequests = new Set();
  function tournamentEntry(t){
-   return t.my_registered && ['open','locked'].includes(t.state) && t.entry_deadline;
+   return t.my_registered && ['open','locked','running'].includes(t.state) && t.entry_deadline;
  }
  function updateTournamentEntry(t){
    const panel=$('#dfc-z37-content [data-tournament-entry]');
@@ -222,13 +222,17 @@
    const now=Date.now()+(t.clockOffset||0);
    const seconds=Math.max(0,Math.ceil((Date.parse(t.entry_deadline)-now)/1000));
    const started=now>=Date.parse(t.starts_at);
-   const inactive=Boolean(t.entry_confirmed_at||t.entry_missed||t.entry_closed_at);
+   const inactive=Boolean(t.entry_confirmed_at||t.entry_missed||t.entry_closed_at||t.state==='running');
    button.hidden=inactive;
    button.disabled=inactive||!started||seconds===0||entryRequests.has(t.id);
    let message;
    if(t.entry_missed){
      const terms=signupTerms(t);
      message='No entraste a tiempo. '+(terms.currency==='free'?'Se liberó tu plaza.':'Se devolvieron '+terms.label+' a tu cartera.');
+   }else if(t.entry_table_no){
+     message='Mesa '+t.entry_table_no+' asignada. Entrada a la partida pendiente.';
+   }else if(t.entry_confirmed_at&&t.entry_closed_at){
+     message='Entrada confirmada. Aún no tienes una mesa asignada.';
    }else if(t.entry_confirmed_at){
      message='Entrada confirmada. Tu plaza queda lista para la asignación de mesa.';
    }else if(seconds===0 || t.entry_closed_at){
@@ -281,7 +285,7 @@
   state.slide=(state.slide+slides.length)%slides.length;
   const t=slides[state.slide],accent=Object.hasOwn(accents,t.artwork_key)?accents[t.artwork_key]:accents.gold_blue;
   const cancelled=t.state==='cancelled',note=signupStateNote(t),entry=tournamentEntry(t);
-  const stateLabel=cancelled?'Cancelado':t.state==='locked'?'Grupo confirmado':t.state;
+  const stateLabel=cancelled?'Cancelado':t.state==='locked'?'Grupo confirmado':t.state==='running'?'En curso':t.state;
   host.innerHTML=catalogNotice()+'<article class="dfc-z37-card" style="--accent:'+accent+'">'+
    '<div class="dfc39-art dfc39-trophy" aria-hidden="true"></div>'+
    (!cancelled&&Number(t.guaranteed_fc)>0?'<aside class="dfc-z37-guaranteed-prize"><strong>'+esc(t.prize_funded?'Premio garantizado':'Premio previsto')+' · '+esc(signupFormat.format(t.guaranteed_fc))+' FC</strong><span> '+(t.prize_funded?'Aportado por Administración':'Aporte de Administración pendiente de reserva')+'</span></aside>':'')+
