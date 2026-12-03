@@ -196,6 +196,7 @@
     const view = document.createElement('div');
     view.id = 'dfc39-app';
     view.innerHTML = `
+      <div class="dfc39-scroll"><div class="dfc39-content">
       <header class="dfc39-header">
         <span class="dfc39-art dfc39-brand" role="img" aria-label="Dominó Flash Coin"></span>
         <div class="dfc39-home-access"></div>
@@ -214,9 +215,11 @@
         <div class="dfc39-lobby-tools"></div>
         <p class="dfc39-lobby-status" role="status" hidden>No hay mesas disponibles en esta modalidad.</p>
       </section>
+      </div></div>
       <nav class="dfc39-nav" aria-label="Navegación de Dominó Flash Coin"></nav>`;
     app.prepend(view);
     const home = $('dfc39-home'), rooms = $('dfc39-lobby'), nav = view.querySelector('nav');
+    const scrollArea = view.querySelector('.dfc39-scroll');
     const rail = home.querySelector('.dfc39-carousel'), dots = home.querySelector('.dfc39-dots');
     const homeAccess = view.querySelector('.dfc39-home-access');
     const shortcuts = document.createElement('div');
@@ -374,7 +377,7 @@
 
 
     function setPage(page) {
-      if (home.hidden !== (page === 'tables')) app.scrollTop = 0;
+      if (home.hidden !== (page === 'tables')) scrollArea.scrollTop = 0;
       home.hidden = page === 'tables';
       homeAccess.hidden = home.hidden;
       rooms.hidden = page !== 'tables';
@@ -406,8 +409,13 @@
           card.prepend(thumb);
           const join = card.querySelector('.dfc012o-join,.dfc28-room-play');
           const watch = card.querySelector('.dfc-z11-watch');
-          if (join) join.textContent = 'Sentarme';
-          if (watch) watch.textContent = 'Ver mesa';
+          for (const [control, label, emoji] of [[join, 'Sentarme', '🪑'], [watch, 'Ver mesa', '👁️']]) {
+            if (!control) continue;
+            const icon = document.createElement('span');
+            icon.textContent = emoji + ' ';
+            icon.setAttribute('aria-hidden', 'true');
+            control.replaceChildren(icon, label);
+          }
         }
       }
       syncSeat();
@@ -454,8 +462,16 @@
       if (mode === 'points' || mode === 'tournament') void catalog(mode);
       else void browse(mode);
     }
-    for (const [mode, label] of [['gane', 'Por gane'], ['pintintin', 'Pintintín'], ['points', 'Por puntos']]) {
+    for (const [mode, label, emoji] of [
+      ['gane', 'Por gane', '🏆'],
+      ['pintintin', 'Pintintín', '💎'],
+      ['points', 'Por puntos', '🎯'],
+    ]) {
       const tab = button(label, () => openMode(mode));
+      const icon = document.createElement('span');
+      icon.textContent = emoji;
+      icon.setAttribute('aria-hidden', 'true');
+      tab.prepend(icon);
       tab.dataset.mode = mode;
       filters.append(tab);
     }
@@ -529,7 +545,7 @@
 
   const styles = document.createElement('link');
   styles.rel = 'stylesheet';
-  styles.href = new URL('z39-visual.css?v=electric-14', entry?.src || location.href).href;
+  styles.href = new URL('z39-visual.css?v=electric-15', entry?.src || location.href).href;
   styles.addEventListener('load', () => {
     if(document.readyState === 'loading')document.addEventListener('DOMContentLoaded', mount, {once:true});
     else mount();
