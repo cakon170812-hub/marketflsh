@@ -107,6 +107,9 @@ html.dfc39-electric #dfc39-app {
 }
 #dfc39-app .dfc39-slide[data-art="flashcoin"] { background:#0c2860; border-color:#ecc35e; }
 #dfc39-app .dfc39-slide .dfc39-art { width:100%; height:100%; }
+#dfc39-home .dfc39-slide[data-art="flashcoin"] > .dfc39-art {
+  background:#020c31 var(--dfc-flash-package) center/contain no-repeat;
+}
 [data-art="table"] > .dfc39-art { background:50% 47%/cover no-repeat url('./images2/z37/pool.webp'); }
 #dfc39-app .dfc39-slide strong { display:block; padding:6px 10px 10px; }
 #dfc39-app .dfc39-dots { display:flex; align-items:center; justify-content:center; gap:2px; }
@@ -877,7 +880,10 @@ html.dfc39-electric :is(#dfcPointsResult,#dfcStandardResult) .dfc-points-prize-a
     aspect-ratio:auto;
     background-position:50% 50%;
   }
-  html.dfc39-electric #dfc39-app .dfc39-home-card::before {animation:dfc-package-lift .8s ease-out both}
+  html.dfc39-electric #dfc39-app .dfc39-home-card::before,
+  #dfc39-home .dfc39-slide[data-art="flashcoin"] > .dfc39-art {
+    animation:dfc-package-lift .8s ease-out both;
+  }
   html.dfc39-electric #dfc39-app .dfc39-home-card:active::before {transform:scale(.95)}
   html.dfc39-electric :is(#dfcZ32GiftFullScreen,#dfcLabGiftUser008,#dfcDiamondFlashcardPanel)
     .dfc-reward-package {animation:dfc-package-lift .64s cubic-bezier(.2,.73,.27,1.2) both}
