@@ -206,7 +206,7 @@
       <section id="dfc39-home" aria-labelledby="dfc39-home-title">
         <h1 id="dfc39-home-title">Inicio</h1>
         <div class="dfc39-home-cards" aria-label="Tarjetas"></div>
-        <div class="dfc39-carousel" aria-label="Modalidades de dominó"></div>
+        <div class="dfc39-carousel dfc39-card-carousel" aria-label="Modalidades de dominó"></div>
         <div class="dfc39-dots" aria-label="Elegir modalidad"></div>
       </section>
       <section id="dfc39-lobby" aria-labelledby="dfc39-lobby-title" hidden>
@@ -260,6 +260,7 @@
     const online = $('onlineUsersBtn');
     if (online) headerActions.append(online);
     lobby.setAttribute('aria-label', 'Mesas disponibles');
+    lobby.classList.add('dfc39-card-carousel');
     lobby.tabIndex = 0;
     const roomControls = document.createElement('div');
     roomControls.className = 'dfc39-room-controls';
@@ -267,7 +268,7 @@
     for (const [direction, label] of [[-1, '‹ Anterior'], [1, 'Siguiente ›']]) {
       roomControls.append(button(label, () => {
         const card = lobby.querySelector('.dfc39-room-card:not([data-dfc39-filtered])');
-        if (card) lobby.scrollBy({left:direction*(card.offsetWidth+10),behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+        if (card) lobby.scrollBy({left:direction*(card.offsetWidth+(parseFloat(getComputedStyle(lobby).columnGap)||0)),behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
       }));
     }
     rooms.append(lobby, roomControls);
@@ -352,7 +353,7 @@
       select(index);
     }
     modes.forEach(([mode, label, art], index) => {
-      const slide = button(label, () => openMode(mode), 'dfc39-slide');
+      const slide = button(label, () => openMode(mode), 'dfc39-slide dfc39-card-size');
       slide.dataset.art = art;
       const labelNode = document.createElement('strong');
       labelNode.textContent = label;
@@ -398,15 +399,16 @@
         const paid = mode === 'paid_pass' || (!mode && card.classList.contains('gold'));
         const points = mode === 'points' || card.classList.contains('diamond');
         const featured = !points && !card.classList.contains('dfc-tournament-card') && (paid ? 'pintintin' : 'gane') === lobbyMode;
-        card.classList.add('dfc39-room-card');
+        card.classList.add('dfc39-room-card', 'dfc39-card-size');
+        card.dataset.art = paid ? 'table' : 'flashcoin';
         card.toggleAttribute('data-dfc39-filtered', !featured);
         if (!featured) continue;
         shown++;
-        if (!card.querySelector('.dfc39-table-thumbnail')) {
-          const thumb = document.createElement('span');
-          thumb.className = 'dfc39-art dfc39-table-thumbnail';
-          thumb.setAttribute('aria-hidden', 'true');
-          card.prepend(thumb);
+        if (!card.querySelector('.dfc39-room-art')) {
+          const artwork = document.createElement('span');
+          artwork.className = 'dfc39-art dfc39-room-art';
+          artwork.setAttribute('aria-hidden', 'true');
+          card.prepend(artwork);
           const join = card.querySelector('.dfc012o-join,.dfc28-room-play');
           const watch = card.querySelector('.dfc-z11-watch');
           for (const [control, label, emoji] of [[join, 'Sentarme', '🪑'], [watch, 'Ver mesa', '👁️']]) {
@@ -545,7 +547,7 @@
 
   const styles = document.createElement('link');
   styles.rel = 'stylesheet';
-  styles.href = new URL('z39-visual.css?v=electric-15', entry?.src || location.href).href;
+  styles.href = new URL('z39-visual.css?v=electric-16', entry?.src || location.href).href;
   styles.addEventListener('load', () => {
     if(document.readyState === 'loading')document.addEventListener('DOMContentLoaded', mount, {once:true});
     else mount();
