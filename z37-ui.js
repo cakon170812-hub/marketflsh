@@ -207,18 +207,31 @@
      if(currentControl?.dataset.tournamentId===t.id)currentControl.disabled=t.my_registered || !t.can_register;
    }
  }
+ function signupStateNote(t){
+   if (t.state==='cancelled') {
+     const terms=signupTerms(t);
+     return 'El torneo se canceló por falta de jugadores. '+(terms.currency==='free'
+       ?'Tu inscripción gratuita quedó cancelada.'
+       :'Se devolvieron '+terms.label+' a tu cartera.');
+   }
+   if (t.state==='locked') return 'Inscripciones cerradas. Se alcanzó el mínimo de jugadores.';
+   if (t.state==='scheduled') return 'Inscripciones aún cerradas.';
+   return '';
+ }
  function drawSlide(){
   const host=$('#dfc-z37-content');if(!host)return;
   const slides=state.items.length?state.items:previewStyles;
   state.slide=(state.slide+slides.length)%slides.length;
   const t=slides[state.slide],accent=Object.hasOwn(accents,t.artwork_key)?accents[t.artwork_key]:accents.gold_blue;
+  const cancelled=t.state==='cancelled',note=signupStateNote(t);
+  const stateLabel=cancelled?'Cancelado':t.state==='locked'?'Grupo confirmado':t.state;
   host.innerHTML=catalogNotice()+'<article class="dfc-z37-card" style="--accent:'+accent+'">'+
    '<div class="dfc39-art dfc39-trophy" aria-hidden="true"></div>'+
-   (Number(t.guaranteed_fc)>0?'<aside class="dfc-z37-guaranteed-prize"><strong>'+esc(t.prize_funded?'Premio garantizado':'Premio previsto')+' · '+esc(signupFormat.format(t.guaranteed_fc))+' FC</strong><span> '+(t.prize_funded?'Aportado por Administración':'Aporte de Administración pendiente de reserva')+'</span></aside>':'')+
-   '<div class="dfc-z37-bar"><b>'+esc(t.state)+'</b></div>'+
+   (!cancelled&&Number(t.guaranteed_fc)>0?'<aside class="dfc-z37-guaranteed-prize"><strong>'+esc(t.prize_funded?'Premio garantizado':'Premio previsto')+' · '+esc(signupFormat.format(t.guaranteed_fc))+' FC</strong><span> '+(t.prize_funded?'Aportado por Administración':'Aporte de Administración pendiente de reserva')+'</span></aside>':'')+
+   '<div class="dfc-z37-bar"><b>'+esc(stateLabel)+'</b></div>'+
    '<div><div class="dfc-z37-title">'+esc(t.name)+'</div><p>'+esc(t.description)+'</p></div>'+
-   '<div><div class="dfc-z37-summary">'+(t.preview?'Inscripciones aún cerradas':(t.state==='scheduled'?'Programado · ':'')+'Inscripción: '+esc(signupTerms(t).label)+' · Inscritos: '+esc(t.registered_count||0)+' · Inicio: '+esc(t.starts_at?new Date(t.starts_at).toLocaleString('es-DO',{timeZone:'America/Santo_Domingo',dateStyle:'short',timeStyle:'short'}):'Pendiente'))+'</div>'+
-   '<div class="dfc-z37-actions"><button class="dfc-z37-btn dfc-z37-primary" data-z37-action="join" data-tournament-id="'+esc(t.id||'')+'" '+(t.can_register&&!t.my_registered&&!signupPending.has(t.id)?'':'disabled')+'>'+(t.my_registered?'Ya estás inscrito':'Registrarse')+'</button><button class="dfc-z37-btn" data-z37-action="info">Ver información</button></div>'+(t.state==='scheduled'?'<p class="dfc-z37-note">Inscripciones aún cerradas.</p>':'')+'<p class="dfc-z37-signup-status" role="status"></p>'+'</div></article>'+
+   '<div><div class="dfc-z37-summary">'+(cancelled?'Inscripción: '+esc(signupTerms(t).label):t.preview?'Inscripciones aún cerradas':(t.state==='scheduled'?'Programado · ':'')+'Inscripción: '+esc(signupTerms(t).label)+' · Inscritos: '+esc(t.registered_count||0)+' · Inicio: '+esc(t.starts_at?new Date(t.starts_at).toLocaleString('es-DO',{timeZone:'America/Santo_Domingo',dateStyle:'short',timeStyle:'short'}):'Pendiente'))+'</div>'+
+   '<div class="dfc-z37-actions">'+(cancelled?'':'<button class="dfc-z37-btn dfc-z37-primary" data-z37-action="join" data-tournament-id="'+esc(t.id||'')+'" '+(t.can_register&&!t.my_registered&&!signupPending.has(t.id)?'':'disabled')+'>'+(t.my_registered?'Ya estás inscrito':'Registrarse')+'</button>')+'<button class="dfc-z37-btn" data-z37-action="info">Ver información</button></div>'+(note?'<p class="dfc-z37-note">'+esc(note)+'</p>':'')+'<p class="dfc-z37-signup-status" role="status"></p>'+'</div></article>'+
    '<div class="dfc-z37-controls"><button class="dfc-z37-btn" data-z37-nav="-1">❮ Anterior</button><div class="dfc-z37-dots">'+slides.map((_,i)=>'<button aria-label="Torneo '+(i+1)+'" aria-current="'+(i===state.slide)+'" data-z37-nav="'+(i-state.slide)+'"></button>').join('')+'</div><button class="dfc-z37-btn" data-z37-nav="1">Siguiente ❯</button></div>';
   host.querySelectorAll('[data-z37-nav]').forEach(b=>b.onclick=()=>{state.lastInteraction=Date.now();if(!state.infoOpen){state.slide+=Number(b.dataset.z37Nav);drawSlide()}});
   let start=null;
@@ -228,14 +241,14 @@
     if(Math.abs(distance)>45 && Math.abs(distance)>Math.abs(vertical) && !state.infoOpen){state.slide+=distance<0?1:-1;state.lastInteraction=Date.now();drawSlide()}
   };
   const join=host.querySelector('[data-z37-action=join]');
-  join.onclick=()=>registerTournament(t,join,host.querySelector('.dfc-z37-signup-status'));
+  if(join)join.onclick=()=>registerTournament(t,join,host.querySelector('.dfc-z37-signup-status'));
   host.querySelector('[data-z37-action=info]').onclick=()=>info(t);
  }
  function info(t){
   if(state.infoOpen)return;
   state.lastInteraction=Date.now();
   state.infoOpen=true;const v=document.createElement('div');v.className='dfc-z37-summary';
-  v.innerHTML='<h3>'+esc(t.name)+'</h3><p>'+esc(t.description)+'</p>'+(t.preview?'<p>La fecha, el aporte y los premios aparecerán cuando se publique un torneo.</p>':'<p>Inicio: '+esc(t.starts_at)+'</p><p>Inscripción: '+esc(signupTerms(t).label)+' · Diamantes iniciales: '+esc(t.diamond_initial)+'</p><p>Por pase: '+esc(t.diamond_pass_cost)+' · Mínimo: '+esc(t.diamond_minimum)+'</p><p>Recompra: '+esc(t.rebuy_fc)+' FC / '+esc(t.rebuy_diamonds)+' diamantes · Máximo 2</p><p>Puestos premiados: '+esc(t.paid_places)+'</p>')+'<button class="dfc-z37-btn">Cerrar información</button>';
+  v.innerHTML='<h3>'+esc(t.name)+'</h3><p>'+esc(t.description)+'</p>'+(t.state==='cancelled'?'<p>'+esc(signupStateNote(t))+'</p>':t.preview?'<p>La fecha, el aporte y los premios aparecerán cuando se publique un torneo.</p>':'<p>Inicio: '+esc(t.starts_at)+'</p><p>Inscripción: '+esc(signupTerms(t).label)+' · Diamantes iniciales: '+esc(t.diamond_initial)+'</p><p>Por pase: '+esc(t.diamond_pass_cost)+' · Mínimo: '+esc(t.diamond_minimum)+'</p><p>Recompra: '+esc(t.rebuy_fc)+' FC / '+esc(t.rebuy_diamonds)+' diamantes · Máximo 2</p><p>Puestos premiados: '+esc(t.paid_places)+'</p>')+'<button class="dfc-z37-btn">Cerrar información</button>';
   $('#dfc-z37-content').append(v);v.querySelector('button').onclick=()=>{v.remove();state.infoOpen=false;state.lastInteraction=Date.now();if(state.pendingSlide){state.pendingSlide=false;drawSlide()}};
  }
 

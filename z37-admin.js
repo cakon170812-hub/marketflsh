@@ -199,7 +199,12 @@
    function show(table){
      if(!table&&!tournaments.length){picker.value='';}
      if(table)picker.value=table.id;
-     if(table&&table.state!=='draft'){formHost.textContent='Este torneo ya no está en edición.';return;}
+     if(table&&table.state!=='draft'){
+       formHost.textContent=table.state==='cancelled'?'Torneo cancelado por falta de jugadores. Se completaron las devoluciones y se liberó el premio reservado.'
+         :table.state==='locked'?'Inscripciones cerradas. Se alcanzó el mínimo de jugadores.'
+         :'Este torneo ya no está en edición.';
+       return;
+     }
    const f=e('form',{style:formStyle});
    f.innerHTML='<h3 style="width:100%">Configuración del torneo</h3>'+
     field('name','Nombre','text','Gran Torneo FlashCoin','required maxlength="160"')+
