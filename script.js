@@ -600,14 +600,17 @@
   function syncBoardLayout(snapshot){
     if(!snapshot.id)return;
     const layout=getComputedStyle(board);
-    for(const property of ['left','right','top','bottom','width','height','transform']){
+    for(const property of [
+      'left','right','top','bottom','width','height','transform',
+      'display','flex-direction','align-items','justify-items','justify-content','gap'
+    ]){
       snapshot.style.setProperty(property,layout.getPropertyValue(property),'important');
     }
     const livePath=board.querySelector('.domino-board-path');
     const path=snapshot.querySelector('.domino-board-path');
     if(livePath&&path){
       const pathLayout=getComputedStyle(livePath);
-      for(const property of ['scale','rotate','translate','transform']){
+      for(const property of ['position','left','top','scale','rotate','translate','transform']){
         path.style.setProperty(property,pathLayout.getPropertyValue(property),'important');
       }
     }
