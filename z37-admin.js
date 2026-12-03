@@ -208,8 +208,10 @@
     field('starts_at','Inicio (fecha y hora)','datetime-local','','required')+
     field('registration_closes_at','Cierre de inscripción','datetime-local','','required')+
     field('min_players','Mínimo de jugadores','number','8','min="2" required')+
-    field('entry_fc','Inscripción FC (0=gratis)','number','10','min="0" step=".01" required')+
-    field('guaranteed_fc','Fondo garantizado gratis','number','0','min="0" step=".01" required')+
+    sel('entry_currency','Inscripción',[['fc','Flash Coin'],['diamonds','Diamantes'],['free','Gratis']])+
+    field('entry_amount','Importe de inscripción','number','10','min=".001" max="1000000" step=".001" required')+
+    field('guaranteed_fc','Premio de Administración (FC)','number','0','min="0" max="1000000" step=".001" required')+
+    '<label style="width:100%"><input type="checkbox" name="reserve_prize" value="1"> Reservar el premio desde mi cartera de Administración al guardar</label>'+
     field('signup_admin_pct','Administración inscripción %','number','10','min="0" max="100" step=".01" required')+
     field('diamond_initial','Diamantes iniciales','number','100','min="1" required')+
     field('diamond_pass_cost','Costo por pase','number','1','min="1" required')+
@@ -232,6 +234,27 @@
        }else control.value=Array.isArray(value)?value.join(', '):String(value);
      }
    }
+   const currency = f.elements.entry_currency;
+   const amount = f.elements.entry_amount;
+   const guarantee = f.elements.guaranteed_fc;
+   const commission = f.elements.signup_admin_pct;
+   const reserve = f.elements.reserve_prize;
+   reserve.checked=Number(table?.funded_fc)>0;
+   currency.value = Number(table?.entry_diamonds)>0 ? 'diamonds' : table && !Number(table.entry_fc) ? 'free' : 'fc';
+   amount.value = table ? Number(table.entry_diamonds || table.entry_fc) || '' : '10';
+   function syncEntry() {
+     const free = currency.value==='free';
+     amount.disabled=free;
+     amount.closest('label').style.display=free?'none':'flex';
+     commission.disabled=free;
+     commission.closest('label').style.display=free?'none':'flex';
+     guarantee.min=free && (f.elements.visible.checked || reserve.checked) ? '.001' : '0';
+     reserve.disabled=!free;
+   }
+   currency.addEventListener('change',syncEntry);
+   f.elements.visible.addEventListener('change',syncEntry);
+   reserve.addEventListener('change',syncEntry);
+   syncEntry();
    formHost.replaceChildren(f);
    saveHandler(f,'dfc_z37_admin_save_tournament',x=>{
      const p=x.prize_pct.split(',').map(v=>Number(v.trim()));
@@ -239,7 +262,9 @@
      const start=new Date(x.starts_at),end=new Date(x.registration_closes_at);
      if(!Number.isFinite(start.getTime())||!Number.isFinite(end.getTime()))throw Error('Fechas inválidas');
      return {...x,visible:x.visible==='1',...(table?{id:table.id}:{}),starts_at:start.toISOString(),registration_closes_at:end.toISOString(),prize_pct:p,
-       entry_fc:Number(x.entry_fc),guaranteed_fc:Number(x.guaranteed_fc),signup_admin_pct:Number(x.signup_admin_pct),
+       entry_fc:x.entry_currency==='fc'?Number(x.entry_amount):0,
+       entry_diamonds:x.entry_currency==='diamonds'?Number(x.entry_amount):0,
+       guaranteed_fc:Number(x.guaranteed_fc),reserve_prize:x.reserve_prize==='1',signup_admin_pct:x.entry_currency==='free'?0:Number(x.signup_admin_pct),
        min_players:Number(x.min_players),diamond_initial:Number(x.diamond_initial),diamond_pass_cost:Number(x.diamond_pass_cost),
        diamond_minimum:Number(x.diamond_minimum),rebuy_fc:Number(x.rebuy_fc),rebuy_diamonds:Number(x.rebuy_diamonds),
        paid_places:Number(x.paid_places),card_expiry_days:Number(x.card_expiry_days)};
