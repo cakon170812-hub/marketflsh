@@ -1310,21 +1310,21 @@ const dfcRewardPackage=(()=>{
    modal.hidden=true;
    modal.setAttribute('role','dialog');
    modal.setAttribute('aria-modal','true');
-   modal.setAttribute('aria-label','Caducidad de tarjetas FlashCoin');
+   modal.setAttribute('aria-label','Caducidad de cofres Flash Coin');
    modal.style.cssText='position:fixed;inset:0;z-index:2147483500;display:flex;align-items:center;justify-content:center;background:#020b19e9;padding:clamp(5px,2vw,12px);box-sizing:border-box;';
    const box=document.createElement('section');
    box.style.cssText='width:min(96vw,550px);max-height:calc(100dvh - 14px);overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;background:linear-gradient(145deg,#092b50,#050e26);border:1px solid #5bbdff;border-radius:13px;color:#f3f9ff;padding:clamp(9px,2vw,15px);box-sizing:border-box;font:13px system-ui;display:grid;gap:9px;';
    const header=document.createElement('div');
    header.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:8px;';
-   const title=document.createElement('strong');title.textContent='⏳ Caducidad de tarjetas FlashCoin';
+   const title=document.createElement('strong');title.textContent='⏳ Caducidad de cofres Flash Coin';
    const close=document.createElement('button');close.type='button';close.textContent='✕ Cerrar';
    const desc=document.createElement('p');
-   desc.textContent='Plazo para todas las tarjetas pendientes, existentes y nuevas. Las reclamadas no cambian.';
+   desc.textContent='Plazo para los cofres pendientes, existentes y nuevos.';
    desc.style.cssText='margin:0;color:#cae7fb;font-size:12px;';
    const line=document.createElement('div');
    line.style.cssText='display:flex;gap:7px;flex-wrap:wrap;align-items:center;';
    const select=document.createElement('select');select.id='dfcZ32ExpiryDays';
-   select.setAttribute('aria-label','Plazo de caducidad de las tarjetas');
+   select.setAttribute('aria-label','Plazo de caducidad de los cofres');
    select.style.cssText='flex:1;min-width:110px;padding:7px;color:#fff;background:#103657;border:1px solid #6caad4;border-radius:8px;font-size:13px;';
    for(const [v,t] of [['','Sin caducidad'],['1','1 día'],['3','3 días'],['7','7 días'],['15','15 días'],['30','30 días']]){
      const option=document.createElement('option');option.value=v;option.textContent=t;select.append(option);
@@ -1565,7 +1565,7 @@ const dfcRewardPackage=(()=>{
   section.id=id;
   section.style.cssText='border-top:1px solid #407aa2;margin:8px 0;padding:7px 2px;';
   const heading=document.createElement('button');
-  heading.type='button';heading.textContent='⚙ Tarifa por Dominó (tarjeta FlashCoin)';
+  heading.type='button';heading.textContent='⚙ Tarifa por Dominó (cofre Flash Coin)';
   heading.setAttribute('aria-expanded','false');
   heading.style.cssText='background:#103f6a;color:#fff;border:1px solid #68bbef;border-radius:7px;padding:6px 9px;font:700 12px system-ui;max-width:100%;';
   const body=document.createElement('div');body.hidden=true;
@@ -2195,7 +2195,7 @@ const dfcRewardPackage=(()=>{
   const bin = document.createElement('button');
   bin.type = 'button';
   bin.id = 'dfcExpiredBin';
-  bin.setAttribute('aria-label', 'Abrir zafacón de tarjetas vencidas');
+  bin.setAttribute('aria-label', 'Abrir zafacón de cofres vencidos');
   bin.innerHTML = '<span class="bin-lid" aria-hidden="true"></span><span class="bin-body" aria-hidden="true"></span>';
   function mountBin() {
     const overlay = document.getElementById('dfcLabGiftOverlay008');
@@ -2215,7 +2215,7 @@ const dfcRewardPackage=(()=>{
   const panel = document.createElement('dialog');
   panel.id = 'dfcExpiredTrashDialog';
   panel.setAttribute('aria-labelledby','dfcExpiredTrashTitle');
-  panel.innerHTML = '<header><strong id="dfcExpiredTrashTitle">Tarjetas vencidas</strong><button type="button" data-close>Cerrar</button></header><p role="status"></p><ol data-cards aria-label="Tarjetas vencidas" tabindex="0"></ol><button type="button" data-clear hidden>Borrar todas las tarjetas</button>';
+  panel.innerHTML = '<header><strong id="dfcExpiredTrashTitle">Cofres vencidos</strong><button type="button" data-close>Cerrar</button></header><p role="status"></p><ol data-cards aria-label="Cofres vencidos" tabindex="0"></ol><button type="button" data-clear hidden>Borrar todos los cofres</button>';
   document.body.append(panel);
   panel.addEventListener('touchmove',event=>event.stopPropagation(),{passive:true});
   const status = panel.querySelector('[role="status"]');
@@ -2225,13 +2225,13 @@ const dfcRewardPackage=(()=>{
   let loadId = 0;
   async function loadTrash() {
     const request = ++loadId;
-    status.textContent = 'Consultando tarjetas…';
+    status.textContent = 'Consultando cofres…';
     clear.hidden = true;
     cards.replaceChildren();
     try {
       const list = await call('dfc_gift_trash_all') || [];
       if (request !== loadId) return;
-      status.textContent = list.length === 1 ? '1 tarjeta en el zafacón' : list.length + ' tarjetas en el zafacón';
+      status.textContent = list.length === 1 ? '1 cofre en el zafacón' : list.length + ' cofres en el zafacón';
       clear.hidden = !list.length;
       const rows = document.createDocumentFragment();
       for (const [index,gift] of list.entries()) {
@@ -2242,7 +2242,7 @@ const dfcRewardPackage=(()=>{
         const row = document.createElement('article');
         row.className = 'dfc-expired-gift-card';
         const origin = document.createElement('strong');
-        origin.textContent = gift.origin_name || 'Tarjeta FlashCoin';
+        origin.textContent = gift.origin_name && gift.origin_name !== 'Tarjeta FlashCoin' ? gift.origin_name : 'Cofre Flash Coin';
         const amount = document.createElement('span');
         amount.textContent = amounts.format(Number(gift.amount)) + ' FC';
         const expired = document.createElement('small');
@@ -2253,7 +2253,7 @@ const dfcRewardPackage=(()=>{
       }
       cards.replaceChildren(rows);
     } catch {
-      if (request === loadId) status.textContent = 'No se pudieron consultar las tarjetas.';
+      if (request === loadId) status.textContent = 'No se pudieron consultar los cofres.';
     }
   }
   panel.querySelector('[data-close]').onclick = () => panel.close();
@@ -2262,7 +2262,7 @@ const dfcRewardPackage=(()=>{
     void loadTrash();
   };
   clear.onclick = async () => {
-    if (clear.disabled || !window.confirm('¿Borrar todas las tarjetas vencidas del zafacón?')) return;
+    if (clear.disabled || !window.confirm('¿Borrar todos los cofres vencidos del zafacón?')) return;
     clear.disabled = true;
     try {
       await call('dfc_gift_trash_clear_v1', {p_ids:null});
@@ -2311,14 +2311,14 @@ const dfcRewardPackage=(()=>{
     const status = document.getElementById('dfcLabGiftStatus008');
     if (!card || !status || card.disabled) return;
     const rect = card.getBoundingClientRect();
-    const amount = card.querySelector('.dfc-z32-card-amount')?.textContent || 'Tarjeta vencida';
+    const amount = card.querySelector('.dfc-reward-amount,.dfc-z32-card-amount')?.textContent || 'Cofre vencido';
     if (typeof armAudioFromGesture === 'function') armAudioFromGesture(false);
     const observer = new MutationObserver(() => {
       const text = status.textContent.trim();
       if (!text || text === 'Canjeando tarjeta…') return;
       observer.disconnect();
       clearTimeout(timeout);
-      if (text.includes('Esta tarjeta FlashCoin ha vencido')) void discard(rect, amount);
+      if (/(?:tarjeta|cofre) Flash ?Coin ha vencido/i.test(text)) void discard(rect, amount);
     });
     const timeout = setTimeout(() => observer.disconnect(), 30000);
     observer.observe(status, {childList:true,subtree:true,characterData:true});
@@ -2538,7 +2538,7 @@ const dfcRewardPackage=(()=>{
     const id=++request;
     const uid=account();
     if(!uid)return;
-    if(!announce){status.textContent='Consultando tarjetas…';list.replaceChildren();}
+    if(!announce){status.textContent='Consultando cofres…';list.replaceChildren();}
     try{
       const [daily,wallet,prizes]=await Promise.all([
         rpc('dfc_diamond_flashcards_pending_v1'),
@@ -4170,7 +4170,7 @@ const dfcRewardPackage=(()=>{
      const {data,error}=await client.rpc('dfc_flashcoin_pending_total');
      if(request!==version)return;
      if(error||!data){balance.hidden=true;return;}
-     balance.textContent='Saldo de tarjetas FlashCoin · '+format.format(data.total)+' FC';
+     balance.textContent='Saldo de cofres Flash Coin · '+format.format(data.total)+' FC';
      balance.hidden=false;
      if(data.next_expiry){
        const delay=Date.parse(data.next_expiry)-Date.parse(data.server_time);
