@@ -108,6 +108,11 @@
  #dfcTournamentRanking tr[data-me]{background:#35416f;color:#ffe292;font-weight:750}
  #dfcTournamentRanking [role="status"]:empty{display:none}
  #dfcTournamentRanking [data-position]{font-weight:750;color:#ffe292}
+ #dfcTournamentRanking nav{display:flex;gap:6px;margin:10px 0}
+ #dfcTournamentRanking nav [aria-pressed="true"]{background:#ffe292;color:#29213d;font-weight:750}
+ #dfcTournamentRanking .dfc-eliminated-profile{display:flex;align-items:center;gap:8px}
+ #dfcTournamentRanking .dfc-eliminated-avatar{width:30px;height:30px;flex:none;border-radius:50%;object-fit:cover;background:#35416f}
+ #dfcTournamentRanking .dfc-eliminated-initial{display:grid;place-items:center}
  #dfcTournamentEliminated{width:min(86vw,420px);margin:auto;padding:22px;border:1px solid #e2b66a;border-radius:16px;color:#fff0d0;background:#161d41;font:15px system-ui}
  #dfcTournamentEliminated::backdrop{background:#080d22b5}
  #dfcTournamentEliminated button{min-height:44px;margin:4px 6px 0 0;padding:6px 14px;border:1px solid #e2b66a;border-radius:9px;background:#343b68;color:#fff4db;font:inherit}
@@ -466,46 +471,102 @@
    dialog.setAttribute('aria-labelledby','dfcTournamentRankingTitle');
    dialog.innerHTML=`<header><h2 id="dfcTournamentRankingTitle">Clasificación en vivo</h2>
      <button type="button" data-close autofocus>Cerrar</button></header>
-     <p role="status">Cargando clasificación…</p><p data-position hidden></p>
-     <div data-rows hidden><table><thead><tr><th scope="col">Puesto</th><th scope="col">Jugador</th>
-     <th scope="col">Diamantes</th></tr></thead><tbody></tbody></table></div>`;
+     <nav aria-label="Resultados del torneo">
+       <button type="button" data-ranking aria-pressed="true" aria-controls="dfcRankingActive">Clasificación</button>
+       <button type="button" data-history aria-pressed="false" aria-controls="dfcRankingHistory">Eliminados</button>
+     </nav><p role="status">Cargando clasificación…</p>
+     <section id="dfcRankingActive" aria-label="Jugadores en juego">
+       <p data-position hidden></p><div data-rows hidden><table><thead><tr><th scope="col">Puesto</th><th scope="col">Jugador</th>
+       <th scope="col">Diamantes</th></tr></thead><tbody></tbody></table></div>
+     </section><section id="dfcRankingHistory" aria-label="Historial de eliminados" hidden>
+       <div data-rows hidden><table><thead><tr><th scope="col">Jugador</th><th scope="col">ID público</th>
+       <th scope="col">Puesto final</th></tr></thead><tbody></tbody></table></div>
+     </section>`;
    const status=$('[role="status"]',dialog),position=$('[data-position]',dialog);
-   const rows=$('[data-rows]',dialog),body=$('tbody',dialog);
-   let timeout,lastRanking;
+   const active=$('#dfcRankingActive',dialog),history=$('#dfcRankingHistory',dialog);
+   const rankingButton=$('[data-ranking]',dialog),historyButton=$('[data-history]',dialog);
+   const activeRows=$('[data-rows]',active),historyRows=$('[data-rows]',history);
+   let timeout,lastRanking,lastHistory,historyOpen=false,fetching=false;
    $('[data-close]',dialog).onclick=()=>dialog.close();
+   function selectView(showHistory){
+     if(historyOpen===showHistory)return;
+     historyOpen=showHistory;
+     active.hidden=showHistory;
+     history.hidden=!showHistory;
+     rankingButton.setAttribute('aria-pressed',String(!showHistory));
+     historyButton.setAttribute('aria-pressed',String(showHistory));
+     status.textContent=showHistory?'Cargando historial…':'Cargando clasificación…';
+     clearTimeout(timeout);
+     void refreshRanking();
+   }
+   rankingButton.onclick=()=>selectView(false);
+   historyButton.onclick=()=>selectView(true);
    dialog.addEventListener('close',()=>{
      clearTimeout(timeout);
      dialog.remove();
    },{once:true});
    async function refreshRanking(){
-     if(!dialog.open)return;
+     if(!dialog.open||fetching)return;
+     const requestedHistory=historyOpen;
+     fetching=true;
      let refresh=true;
      try{
        if(document.hidden)return;
-       const {data,error}=await rpc('dfc_z39_tournament_leaderboard',{p_id:tournamentId});
+       const {data,error}=await rpc('dfc_z39_tournament_ranking_panel',{p_id:tournamentId,p_history:requestedHistory});
        if(!dialog.open)return;
        if(error?.code==='42501'){
-         rows.hidden=position.hidden=true;
+         activeRows.hidden=historyRows.hidden=position.hidden=true;
+         rankingButton.disabled=historyButton.disabled=true;
          status.textContent='La clasificación en vivo ya no está disponible para este torneo.';
          refresh=false;
          return;
        }
-       if(error||!Array.isArray(data))throw Error(error?.message);
-       status.textContent=data.length?'':'Todavía no hay jugadores en la clasificación.';
-       const snapshot=JSON.stringify(data);
-       if(snapshot===lastRanking)return;
-       lastRanking=snapshot;
-       const player=data.find(row=>row.is_me);
-       position.hidden=!player;
-       position.textContent=player?'Tu puesto: '+signupFormat.format(player.position)+' / '+signupFormat.format(data.length):'';
-       rows.hidden=!data.length;
-       body.innerHTML=data.map(row=>`<tr${row.is_me?' data-me':''}><td>${signupFormat.format(row.position)}.</td>
-         <th scope="row">${esc(row.player_name)}${row.is_me?' (Tú)':''}</th>
-         <td>${signupFormat.format(row.diamonds)}</td></tr>`).join('');
+       if(error||!Array.isArray(data?.ranking)||(requestedHistory&&!Array.isArray(data.history)))throw Error(error?.message);
+       historyButton.textContent='Eliminados ('+signupFormat.format(data.eliminated)+')';
+       if(requestedHistory!==historyOpen)return;
+       if(historyOpen){
+         const entries=data.history;
+         status.textContent=entries.length?'':'Todavía no hay jugadores eliminados.';
+         const snapshot=JSON.stringify(entries);
+         if(snapshot!==lastHistory){
+           lastHistory=snapshot;
+           historyRows.hidden=!entries.length;
+           const body=$('tbody',historyRows);
+           body.innerHTML=entries.map(row=>`<tr><th scope="row"><span class="dfc-eliminated-profile">
+             <span class="dfc-eliminated-avatar dfc-eliminated-initial" aria-hidden="true">${esc(row.player_name.slice(0,1).toUpperCase())}</span>
+             <span>${esc(row.player_name)}</span></span></th><td>${esc(row.public_id??'—')}</td>
+             <td>${row.position==null?'—':signupFormat.format(row.position)+'.º'}</td></tr>`).join('');
+           entries.forEach((row,index)=>{
+             if(!/^https:\/\//i.test(row.avatar_url??''))return;
+             const initial=$('.dfc-eliminated-initial',body.rows[index]);
+             const avatar=new Image();
+             avatar.className='dfc-eliminated-avatar';
+             avatar.alt='';
+             avatar.referrerPolicy='no-referrer';
+             avatar.onload=()=>initial.replaceWith(avatar);
+             avatar.src=row.avatar_url;
+           });
+         }
+       }else{
+         const entries=data.ranking;
+         status.textContent=entries.length?'':'Todavía no hay jugadores en la clasificación.';
+         const snapshot=JSON.stringify(entries);
+         if(snapshot!==lastRanking){
+           lastRanking=snapshot;
+           const player=entries.find(row=>row.is_me);
+           position.hidden=!player;
+           position.textContent=player?'Tu puesto: '+signupFormat.format(player.position)+' / '+signupFormat.format(entries.length):'';
+           activeRows.hidden=!entries.length;
+           $('tbody',activeRows).innerHTML=entries.map(row=>`<tr${row.is_me?' data-me':''}><td>${signupFormat.format(row.position)}.</td>
+             <th scope="row">${esc(row.player_name)}${row.is_me?' (Tú)':''}</th>
+             <td>${signupFormat.format(row.diamonds)}</td></tr>`).join('');
+         }
+       }
      }catch{
-       if(dialog.open)status.textContent='No se pudo actualizar la clasificación. Reintentando…';
+       if(dialog.open&&requestedHistory===historyOpen)status.textContent='No se pudieron actualizar los resultados. Reintentando…';
      }finally{
-       if(dialog.open&&refresh)timeout=setTimeout(refreshRanking,3000);
+       fetching=false;
+       if(dialog.open&&refresh)timeout=setTimeout(refreshRanking,requestedHistory===historyOpen?3000:0);
      }
    }
    document.body.append(dialog);
