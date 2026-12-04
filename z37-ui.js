@@ -35,18 +35,18 @@
  #dfc-z37-screen button,#dfc-z37-screen select,#dfc-z37-screen input{font:inherit}
  #dfc-z37-screen button{cursor:pointer}
  #dfc-z37-content{flex:1 0 auto;min-height:0;width:min(100%,560px);display:flex;flex-direction:column;gap:8px}
- html #dfc-z37-screen[data-mode="tournament"]{background:radial-gradient(ellipse at 50% 12%,#182f5b,#080f24 72%)!important}
+ html #dfc-z37-screen[data-mode="tournament"]{background:linear-gradient(180deg,#050b1ccd,transparent 25%,transparent 70%,#050b1cba),var(--tournament-cover) center 55%/cover no-repeat,#080f24!important}
  html #dfc-z37-screen[data-mode="tournament"] :is(.dfc-z37-header,#dfc-z37-content){width:min(100%,980px);margin-inline:auto}
- #dfc-z37-screen[data-mode="tournament"] .dfc-z37-header{display:grid;grid-template-columns:auto 1fr auto;align-items:center}
+ #dfc-z37-screen[data-mode="tournament"] .dfc-z37-header{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:8px}
  #dfc-z37-screen[data-mode="tournament"] .dfc-z37-header h1{grid-column:2;text-align:center;font-size:clamp(18px,4vw,36px)}
- #dfc-z37-screen[data-mode="tournament"] .dfc-z37-header::after{content:'';width:clamp(60px,10vw,92px)}
- #dfc-z37-screen[data-mode="tournament"] .dfc-z37-tournament-card{display:grid;grid-template-columns:minmax(0,1.23fr) minmax(0,1fr);gap:0;overflow:hidden;border:1px solid var(--accent,#cfaf60);border-radius:20px;background:#0c1832;box-shadow:0 12px 36px #04081780}
- .dfc-z37-tournament-cover{display:block;width:100%;height:100%;min-height:230px;max-height:480px;object-fit:cover;object-position:55% center;background:#101d3c}
- .dfc-z37-tournament-body{min-width:0;display:grid;align-content:center;gap:10px;padding:clamp(16px,3vw,34px);background:radial-gradient(ellipse at top right,#1c3860,#0d1933 75%);text-align:left;overflow-wrap:anywhere}
+ #dfc-z37-screen[data-mode="tournament"] .dfc-z37-tournament-card{width:min(100%,420px);margin-block:auto;border:1px solid var(--accent,#cfaf60);border-radius:18px;background:linear-gradient(145deg,#112448e8,#080f24f2);box-shadow:0 12px 36px #04081780;backdrop-filter:blur(8px)}
+ .dfc-z37-tournament-body{min-width:0;display:grid;align-content:center;gap:10px;padding:clamp(14px,2.5vw,26px);text-align:left;overflow-wrap:anywhere}
  .dfc-z37-tournament-body .dfc-z37-title{margin:0;line-height:1.15}
  #dfc-z37-screen[data-mode="tournament"] .dfc-z37-tournament-body .dfc-z37-bar{margin:0;color:var(--accent);min-height:0;font-size:13px;justify-content:flex-start}
- #dfc-z37-screen[data-mode="tournament"] :is(#dfc-z37-back,.dfc-z37-controls>.dfc-z37-btn){--dfc39-button-ink:#edf5ff;--dfc39-button-edge:#5d7dab;--dfc39-button-fill:#111f3f}
- #dfc-z37-screen[data-mode="tournament"] [data-z37-action="info"]{--dfc39-button-ink:#e4fbff;--dfc39-button-edge:#73dcff;--dfc39-button-fill:linear-gradient(#174273,#112d56)}
+ #dfc-z37-screen[data-mode="tournament"] #dfc-z37-back{display:grid;place-items:center;width:44px;height:44px;min-height:44px;padding:0;border-radius:50%!important;font-size:23px;--dfc39-button-ink:#fff2ef;--dfc39-button-edge:#ff9a92;--dfc39-button-fill:linear-gradient(#a83a44,#631d32)}
+ #dfc-z37-screen[data-mode="tournament"] [data-z37-action="info"]{--dfc39-button-ink:#e8fffa;--dfc39-button-edge:#78e1c5;--dfc39-button-fill:linear-gradient(#165951,#0b363c)}
+ #dfc-z37-screen[data-mode="tournament"] .dfc-z37-controls [data-z37-nav="-1"].dfc-z37-btn{--dfc39-button-ink:#f7edff;--dfc39-button-edge:#c7a6f6;--dfc39-button-fill:linear-gradient(#583f86,#362752)}
+ #dfc-z37-screen[data-mode="tournament"] .dfc-z37-controls [data-z37-nav="1"].dfc-z37-btn{--dfc39-button-ink:#edf8ff;--dfc39-button-edge:#83caff;--dfc39-button-fill:linear-gradient(#1556a0,#10316b)}
  #dfc-z37-screen[data-mode="tournament"] :is([data-z37-action="join"],[data-tournament-entry] button):not(:disabled){--dfc39-button-ink:#16233e;--dfc39-button-edge:#ffe6a6;--dfc39-button-fill:linear-gradient(#ffe6a6,#e7ad54)}
  #dfc-z37-screen[data-mode="tournament"] :is([data-z37-action="join"],[data-tournament-entry] button):disabled{--dfc39-button-ink:#b7c5da;--dfc39-button-edge:#546581;--dfc39-button-fill:#20304b;opacity:1}
  html #dfc-z37-screen[data-mode="tournament"] .dfc-z37-btn{color:var(--dfc39-button-ink,#edf5ff);background:var(--dfc39-button-fill,#111f3f);border-color:var(--dfc39-button-edge,#5d7dab)}
@@ -55,13 +55,12 @@
  #dfc-z37-screen[data-mode="tournament"] .dfc-z37-actions>button:only-child{grid-column:1/-1}
  #dfc-z37-screen[data-mode="tournament"] .dfc-z37-controls{display:grid;grid-template-columns:auto 1fr auto;gap:4px;align-items:center}
  html #dfc-z37-screen[data-mode="tournament"] nav.dfc-z37-controls>.dfc-z37-btn{min-height:44px}
- #dfc-z37-screen[data-mode="tournament"] .dfc-z37-dots{justify-content:center;gap:2px}
+ #dfc-z37-screen[data-mode="tournament"] .dfc-z37-dots{justify-content:center;justify-self:center;gap:2px;padding-inline:4px;border-radius:22px;background:#080f24c9}
  #dfc-z37-screen[data-mode="tournament"] .dfc-z37-dots button{width:24px}
  #dfc-z37-screen[data-mode="tournament"] .dfc-z37-dots button[aria-current="true"]::before{background:var(--accent,#cfaf60)}
  @media(max-width:560px){
-   html #dfc-z37-screen[data-mode="tournament"]{padding-inline:max(10px,env(safe-area-inset-left)) max(10px,env(safe-area-inset-right))}
-   #dfc-z37-screen[data-mode="tournament"] .dfc-z37-tournament-card{grid-template-columns:minmax(0,1fr);border-radius:15px}
-   .dfc-z37-tournament-cover{height:auto;min-height:0;aspect-ratio:1.8;object-position:center 55%}
+   html #dfc-z37-screen[data-mode="tournament"]{background-position:center,69% center!important;padding-inline:max(10px,env(safe-area-inset-left)) max(10px,env(safe-area-inset-right))}
+   #dfc-z37-screen[data-mode="tournament"] .dfc-z37-tournament-card{margin:clamp(150px,42dvh,330px) auto 0;border-radius:15px}
    .dfc-z37-tournament-body{padding:12px;gap:8px}
    html #dfc-z37-screen[data-mode="tournament"] nav.dfc-z37-controls>.dfc-z37-btn{padding-inline:7px;font-size:12px}
  }
@@ -258,10 +257,15 @@
  function shell(title,mode){
   cleanup();const e=document.createElement('section');e.id='dfc-z37-screen';e.dataset.mode=mode;e.style.setProperty('--z37-art','url("'+artwork.tournament+'")');e.setAttribute('role','dialog');e.setAttribute('aria-modal','true');e.setAttribute('aria-label',title);
   e.innerHTML='<header class="dfc-z37-header"><button type="button" class="dfc-z37-btn" id="dfc-z37-back">← Volver</button><h1>'+esc(title)+'</h1></header><div id="dfc-z37-content"></div>';
+  const back=$('#dfc-z37-back',e);
+  if(mode==='tournament'){
+    e.style.setProperty('--tournament-cover','url("'+tournamentCover+'")');
+    back.textContent='←';back.setAttribute('aria-label','Volver');back.title='Volver';
+  }
   // Keep this vertical scroll surface outside the legacy game touch lock.
   e.addEventListener('touchmove',event=>event.stopPropagation(),{passive:true});
   e.addEventListener('scroll',()=>{state.lastInteraction=Date.now()},{passive:true});
-  document.body.append(e);state.screen=e;$('#dfc-z37-back',e).addEventListener('click',cleanup);
+  document.body.append(e);state.screen=e;back.addEventListener('click',cleanup);
   activeEscape=event=>{if(event.key==='Escape')cleanup()};window.addEventListener('keydown',activeEscape);
   buttons();return $('#dfc-z37-content',e);
  }
@@ -406,7 +410,7 @@
   const stateLabel=cancelled?'Cancelado':t.state==='locked'?'Grupo confirmado':t.state==='running'?'En curso':
     t.state==='settlement_pending'?'Liquidación pendiente':t.state==='settled'?'Finalizado':t.state;
   host.innerHTML=catalogNotice()+'<article class="dfc-z37-card dfc-z37-tournament-card">'+
-   '<img class="dfc-z37-tournament-cover" alt="" src="'+esc(tournamentCover)+'" decoding="async"><div class="dfc-z37-tournament-body">'+
+   '<div class="dfc-z37-tournament-body">'+
    '<p class="dfc-z37-bar"><b>'+esc(stateLabel)+'</b></p>'+
    '<div><h2 class="dfc-z37-title">'+esc(t.name)+'</h2>'+(t.description?'<p>'+esc(t.description)+'</p>':'')+'</div>'+
    (!cancelled&&Number(t.guaranteed_fc)>0?'<aside class="dfc-z37-guaranteed-prize"><strong>'+esc(t.prize_funded?'Premio garantizado':'Premio previsto')+' · '+esc(signupFormat.format(t.guaranteed_fc))+' FC</strong><span> '+(t.prize_funded?'Aportado por Administración':'Aporte de Administración pendiente de reserva')+'</span></aside>':'')+
