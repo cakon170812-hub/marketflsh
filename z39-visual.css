@@ -1306,3 +1306,47 @@ html.dfc39-electric #dfcLabGiftOverlay008 #dfcLabGiftUser008 .dfc-reward-flash .
   font-size:clamp(7px,3.35cqw,11px);
   letter-spacing:-.015em;
 }
+
+/* Un solo tratamiento visual para el regreso entre pantallas. */
+html.dfc39-electric body :is([data-dfc39-back],.overlay[id]:not(#dominoTablePanel,#dominoPhotoFullscreen) > .panel > button.close)[data-dfc39-back]:where(:not([hidden],.hidden,[style*='display: none'],[style*='display:none'])) {
+  display:inline-grid !important;
+  place-items:center !important;
+  flex:0 0 auto;
+  box-sizing:border-box;
+  width:44px !important;
+  height:44px !important;
+  min-width:44px !important;
+  max-width:44px !important;
+  min-height:44px !important;
+  max-height:44px !important;
+  padding:0 !important;
+  border:1px solid #ff9a92 !important;
+  border-radius:50% !important;
+  background:linear-gradient(#a83a44,#631d32) !important;
+  color:#fff2ef !important;
+  font-size:0 !important;
+  text-decoration:none !important;
+  box-shadow:inset 0 1px #ffffff35,0 3px 9px #080c2a80 !important;
+}
+html.dfc39-electric body [data-dfc39-back][hidden],
+html.dfc39-electric body [data-dfc39-back].hidden,
+html.dfc39-electric body [data-dfc39-back][style*='display: none'],
+html.dfc39-electric body [data-dfc39-back][style*='display:none'] { display:none !important; }
+html.dfc39-electric body [data-dfc39-back] > * { display:none !important; }
+html.dfc39-electric body [data-dfc39-back]::before {
+  content:'←' !important;
+  display:block !important;
+  position:static !important;
+  width:auto !important;
+  height:auto !important;
+  transform:none !important;
+  color:inherit;
+  background:none !important;
+  font:700 23px/1 system-ui,sans-serif;
+}
+html.dfc39-electric body [data-dfc39-back]::after { content:none !important; }
+html.dfc39-electric body #dfc-z37-admin-panel button.dfc39-tournament-remove {
+  --dfc39-button-edge:#f38f88;
+  --dfc39-button-ink:#fff2ef;
+  --dfc39-button-fill:linear-gradient(#843544,#471e32);
+}

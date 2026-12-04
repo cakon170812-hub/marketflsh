@@ -392,7 +392,7 @@
  function signupStateNote(t){
    if (t.state==='cancelled') {
      const terms=signupTerms(t);
-     return 'El torneo se canceló por falta de jugadores. '+(terms.currency==='free'
+     return (t.archived_at?'Administración canceló el torneo. ':'El torneo se canceló por falta de jugadores. ')+(terms.currency==='free'
        ?'Tu inscripción gratuita quedó cancelada.'
        :'Se devolvieron '+terms.label+' a tu cartera.');
    }

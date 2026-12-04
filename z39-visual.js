@@ -636,12 +636,50 @@
     root.classList.add('dfc39-electric');
   }
 
+  function unifyBackButtons(){
+    const controls='button,a[href],a[role="button"]';
+    const known='#dominoBackBtn,#dfc-z37-back,#z37-admin-exit,[data-lab-back005],.dfc-lab-close006,.mf192-back,.mf-admin-return';
+    const back=/^(?:[←⬅❮‹↩]\s*)?(?:atrás|retroceder|regresar|volver)(?:\s+(?:a|al)\s+(?:la pantalla anterior|inicio|el inicio|menú|juegos|las mesas|administrador|historial|(?:panel\s+)?bots))?$/i;
+    const generatedNames=new WeakMap();
+    function mark(control){
+      const label=control.getAttribute('aria-label');
+      const generated=label&&generatedNames.get(control)===label;
+      const names=[generated?null:label,control.getAttribute('title'),control.textContent]
+        .map(value=>value?.trim().replace(/\s+/g,' ')||'');
+      if(!control.matches(known)&&!names.some(name=>back.test(name))){
+        control.removeAttribute('data-dfc39-back');
+        if(generated){generatedNames.delete(control);control.removeAttribute('aria-label');}
+        return;
+      }
+      control.setAttribute('data-dfc39-back','');
+      if(!label){
+        const name=names.find(name=>back.test(name))?.replace(/^[←⬅❮‹↩]\s*/,'')||'Volver';
+        generatedNames.set(control,name);
+        control.setAttribute('aria-label',name);
+      }
+    }
+    function scan(node){
+      if(node.nodeType!==Node.ELEMENT_NODE)return;
+      if(node.matches(controls))mark(node);
+      node.querySelectorAll(controls).forEach(mark);
+    }
+    scan(document.body);
+    new MutationObserver(records=>{
+      for(const change of records){
+        const target=(change.target.nodeType===Node.ELEMENT_NODE?change.target:change.target.parentElement)?.closest(controls);
+        if(target)mark(target);
+        if(change.type==='childList')change.addedNodes.forEach(scan);
+      }
+    }).observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['title','aria-label','data-lab-back005']});
+  }
+
   const styles = document.createElement('link');
   styles.rel = 'stylesheet';
-  styles.href = new URL('z39-visual.css?v=electric-cofres-importes', entry?.src || location.href).href;
+  styles.href = new URL('z39-visual.css?v=electric-volver-oficial', entry?.src || location.href).href;
   styles.addEventListener('load', () => {
-    if(document.readyState === 'loading')document.addEventListener('DOMContentLoaded', mount, {once:true});
-    else mount();
+    const initialize=()=>{mount();unifyBackButtons();};
+    if(document.readyState === 'loading')document.addEventListener('DOMContentLoaded', initialize, {once:true});
+    else initialize();
   }, { once: true });
   document.head.append(styles);
 })();

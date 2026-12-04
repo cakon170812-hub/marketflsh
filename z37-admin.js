@@ -195,14 +195,18 @@
    const section=e('section'),toolbar=e('div'),formHost=e('div'),notice=e('p',{'aria-live':'polite'});
    const picker=e('select',{'aria-label':'Seleccionar torneo'});
    const add=e('button',{type:'button'},'+ Agregar torneo');
+   const remove=e('button',{type:'button',class:'dfc39-tournament-remove',hidden:''},'Borrar torneo');
    toolbar.style.cssText='display:flex;flex-wrap:wrap;gap:8px;margin:12px 0';
-   toolbar.append(picker,add);
+   toolbar.append(picker,add,remove);
    section.append(toolbar,notice,formHost);
    host.replaceChildren(section);
    let tournaments=[];
+   let removing=false;
    function show(table){
      if(!table&&!tournaments.length){picker.value='';}
      if(table)picker.value=table.id;
+     remove.hidden=!table;
+     remove.onclick=table?()=>removeTournament(table):null;
      if(table&&table.state!=='draft'){
        formHost.textContent=table.state==='cancelled'?'Torneo cancelado por falta de jugadores. Se completaron las devoluciones y se liberó el premio reservado.'
          :table.state==='locked'?'Inscripciones cerradas. Se alcanzó el mínimo de jugadores.'
@@ -325,6 +329,24 @@
      };
    }
    }
+   async function removeTournament(table){
+     if(removing)return;
+     const effect=table.state==='draft'?'El borrador saldrá del listado y se liberará el premio si está reservado.'
+       :['open','locked'].includes(table.state)?'Se cancelará el torneo y se devolverán las inscripciones y el premio reservado.'
+       :['running','settlement_pending'].includes(table.state)?'Se retirará del listado público. Los inscritos podrán completar el torneo y recibir sus premios.'
+       :'Se retirará del listado. Los resultados y los movimientos se conservarán.';
+     if(!window.confirm('¿Borrar «'+table.name+'»? '+effect))return;
+     removing=true;
+     remove.disabled=picker.disabled=add.disabled=true;
+     try{
+       const result=await rpc('dfc_z39_admin_remove_tournament',{p_tournament:table.id});
+       if(!section.isConnected)return;
+       notice.textContent=result==='cancelled'?'Torneo cancelado. Devoluciones y liberación del premio completadas.'
+         :'Torneo retirado del listado.';
+       await refresh();
+     }catch(error){if(section.isConnected)notice.textContent='No se pudo borrar el torneo: '+error.message;}
+     finally{removing=false;remove.disabled=picker.disabled=add.disabled=false;}
+   }
    add.onclick=()=>{picker.value='';show(null)};
    picker.onchange=()=>show(tournaments.find(table=>table.id===picker.value)||null);
    async function refresh(id){
@@ -334,7 +356,7 @@
        picker.replaceChildren(e('option',{value:''},'Seleccionar torneo'));
        for(const table of tournaments)picker.append(e('option',{value:table.id},table.name+(table.visible?' · Visible':'')));
        const current=tournaments.find(table=>table.id===id)??tournaments[0];
-       if(current)show(current);else formHost.textContent='Aún no hay torneos.';
+       if(current)show(current);else {remove.hidden=true;formHost.textContent='Aún no hay torneos.';}
      }catch(err){notice.textContent='No se pudo cargar el listado: '+err.message;}
    }
    await refresh();
