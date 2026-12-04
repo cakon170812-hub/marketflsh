@@ -151,6 +151,13 @@
   // unsupported Opus containers use a local decoder, not a lower-quality copy.
   const captureFormats=['audio/mp4;codecs=mp4a.40.2','audio/webm;codecs=opus','audio/ogg;codecs=opus','audio/mp4'];
   function chooseCaptureFormat(supports){return captureFormats.find(type=>supports(type));}
+  function voiceMime(bytes){
+    if(bytes.length<8)return '';
+    if(bytes[0]===0x1a&&bytes[1]===0x45&&bytes[2]===0xdf&&bytes[3]===0xa3)return 'audio/webm';
+    if(bytes[0]===0x4f&&bytes[1]===0x67&&bytes[2]===0x67&&bytes[3]===0x53)return 'audio/ogg';
+    if(bytes[4]===0x66&&bytes[5]===0x74&&bytes[6]===0x79&&bytes[7]===0x70)return 'audio/mp4';
+    return '';
+  }
   function isOpusContainer(mime){return /^(audio\/(webm|ogg))$/i.test(String(mime||'').split(';')[0]);}
   let decoderLoading=null;
   const decoderBase=new URL('./vendor/ogv-1.9.0/',document.baseURI).href;
@@ -311,7 +318,9 @@
   async function getClipBlob(id,tableId){
     const {data,error}=await sb.rpc('dfc_domino_read_voice',{p_table_id:tableId,p_note_id:id});
     if(error||!data)throw Error(error?.message||'La nota ya no está disponible');
-    const bytes=Uint8Array.from(atob(data.audio),char=>char.charCodeAt(0));
+    const decoded=atob(data.audio);
+    const bytes=new Uint8Array(decoded.length);
+    for(let i=0;i<decoded.length;i++)bytes[i]=decoded.charCodeAt(i);
     return new Blob([bytes],{type:data.mime});
   }
   async function fetchVoiceClip(entry){
@@ -319,17 +328,19 @@
     if(!entry.loading){
       const version=roomVersion,tableId=room;
       entry.loading=getClipBlob(entry.id,tableId).then(blob=>{
-        if(version!==roomVersion||tableId!==currentRoom())throw Error('La mesa cambió');
+        if(version!==roomVersion||tableId!==currentRoom()||!clips.has(entry.id))throw Error('La nota ya no está disponible');
         installBlob(entry,blob);
       }).finally(()=>{entry.loading=null});
     }
     await entry.loading;
   }
   async function replayClip(entry,fromTable=false){
+    expireVoiceClips();
+    if(!clips.has(entry.id))return;
     if(recorder||requesting||document.hidden||!room)return;
     if(!entry.player.paused){entry.player.pause();return;}
     const version=roomVersion,token=++manualGeneration;
-    const isCurrent=()=>version===roomVersion&&token===manualGeneration&&(!fromTable||tableClip===entry);
+    const isCurrent=()=>version===roomVersion&&token===manualGeneration&&clips.has(entry.id)&&(!fromTable||tableClip===entry);
     try{
       if(!entry.url){
         setVoiceMessage(entry,'Cargando…');
@@ -354,6 +365,21 @@
     manualGeneration++;
     clips.forEach(entry=>{disposeVoicePlayer(entry.player);if(entry.url)URL.revokeObjectURL(entry.url);});
     clips.clear();voiceHistory.replaceChildren();voiceHistory.hidden=true;
+  }
+  function expireVoiceClips(){
+    const cutoff=mfDominoNow()-voiceHistoryMs;
+    for(const [id,entry] of clips){
+      if(!(Date.parse(entry.meta.created_at)<=cutoff))continue;
+      clips.delete(id);
+      notifiedVoice.delete(id);
+      if(tableClip===entry)hideTableVoice();
+      const queued=voiceQueue.indexOf(entry);
+      if(queued!==-1)voiceQueue.splice(queued,1);
+      disposeVoicePlayer(entry.player);
+      if(entry.url)URL.revokeObjectURL(entry.url);
+      entry.row.remove();
+    }
+    voiceHistory.hidden=!clips.size;
   }
 
   const voiceCard=document.createElement('div');
@@ -387,8 +413,9 @@
   voiceCard.append(playVoiceButton,closeVoiceButton);
   stage.append(voiceCard);
 
-  const maxRecordingMs = 300000;
-  const maxVoiceBytes = 5 * 1024 * 1024;
+  const maxRecordingMs = 20 * 60 * 1000;
+  const maxVoiceBytes = 16 * 1024 * 1024;
+  const voiceHistoryMs = 48 * 60 * 60 * 1000;
   const voiceBitrate = 96000;
   let requesting = false, clockTimer = 0, startedAt = 0;
   let room = 0;
@@ -538,10 +565,10 @@
 
   async function sendVoice(blob, noteId, version) {
     if (version !== roomVersion || room !== currentRoom()) return;
-    if (!blob.size || blob.size > maxVoiceBytes || !['audio/webm','audio/ogg','audio/mp4'].includes(blob.type.split(';')[0])) {
+    if (!blob.size || blob.size > maxVoiceBytes) {
       setRecording(false);
       pendingNote = null;
-      dominoShowToast('La nota está vacía, tiene un formato incompatible o supera el tamaño permitido.');
+      dominoShowToast('La nota está vacía o supera el tamaño permitido.');
       return;
     }
     pendingNote = {blob, noteId};
@@ -549,20 +576,30 @@
     voiceButton.disabled = true;
     try {
       const bytes = new Uint8Array(await blob.arrayBuffer());
+      if (version !== roomVersion || room !== currentRoom()) return;
+      const mime = voiceMime(bytes);
+      if(!mime){
+        pendingNote = null;
+        setRecording(false);
+        dominoShowToast('El formato de esta grabación no es compatible.');
+        return;
+      }
       const parts = [];
-      for (let offset = 0; offset < bytes.length; offset += 8192) {
-        parts.push(String.fromCharCode(...bytes.subarray(offset, offset + 8192)));
+      // A multiple of three avoids padding between base64 segments.
+      const blockSize = 8190;
+      for (let offset = 0; offset < bytes.length; offset += blockSize) {
+        parts.push(btoa(String.fromCharCode(...bytes.subarray(offset, offset + blockSize))));
       }
       if (version !== roomVersion || room !== currentRoom()) return;
       const {data, error} = await sb.rpc('dfc_domino_send_voice', {
-        p_table_id:room, p_note_id:noteId, p_mime:blob.type.split(';')[0],
-        p_audio:btoa(parts.join(''))
+        p_table_id:room, p_note_id:noteId, p_mime:mime,
+        p_audio:parts.join('')
       });
       if (error) throw error;
       if (String(data) !== String(noteId)) throw Error('El servidor no confirmó la nota');
       if (version !== roomVersion || room !== currentRoom()) return;
       pendingNote = null;
-      rememberClip({id:noteId,sender_name:'Tú',mine:true},blob);
+      rememberClip({id:noteId,sender_name:'Tú',mine:true,created_at:new Date(mfDominoNow()).toISOString()},blob.slice(0,blob.size,mime));
       void window.syncDominoTableMessages(true).catch(()=>{});
       setRecording(false);
       dominoShowToast('Nota de voz enviada.');
@@ -632,7 +669,7 @@
         else setRecording(false);
       };
       recording.start();
-      setRecording(true,'Grabando. Toca de nuevo para enviar (máximo 5 minutos)');
+      setRecording(true,'Grabando. Toca de nuevo para enviar (máximo 20 minutos)');
       startedAt=Date.now();
       const tick=()=>{const seconds=Math.min(maxRecordingMs/1000,Math.floor((Date.now()-startedAt)/1000));voiceButton.textContent=String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0');};
       tick();clockTimer=setInterval(tick,200);
@@ -696,6 +733,7 @@
 
   window.syncDominoTableMessages = async function(force = false) {
     syncRoom();
+    expireVoiceClips();
     if (!room || document.hidden || readingRoom === roomVersion || (!force && Date.now()-lastPoll<1600)) return;
     const version = roomVersion;
     const tableId = room;
@@ -712,10 +750,11 @@
       const now = mfDominoNow();
       for (const note of orderedNotes) {
         if(!note?.id)continue;
+        const sentAt=Date.parse(note.created_at);
+        if(!Number.isFinite(sentAt)||sentAt<=now-voiceHistoryMs)continue;
         const id=String(note.id);
         const entry=rememberClip(note);
         if(notifiedVoice.has(id))continue;
-        const sentAt=Date.parse(note.created_at);
         if(sentAt>=roomOpenedAt-120000&&sentAt<=now+3000){
           notifiedVoice.add(id);
           voiceQueue.push(entry);

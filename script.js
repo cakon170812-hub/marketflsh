@@ -4248,4 +4248,4 @@ document.addEventListener('dfc:giftRedeemed', event => {
 });
 
 /* Cargar el módulo de mensajes de mesa en la revisión web. */
-(function(){if(document.getElementById('dominoVoiceBtn')||document.querySelector('script[data-dfc-table-chat]'))return;const script=document.createElement('script');script.dataset.dfcTableChat='';script.src='./domino-table-chat.js?v=z39-voz-azul-marino';script.async=false;document.head.append(script);})();
+(function(){if(document.getElementById('dominoVoiceBtn')||document.querySelector('script[data-dfc-table-chat]'))return;const script=document.createElement('script');script.dataset.dfcTableChat='';script.src='./domino-table-chat.js?v=z39-voz-20min';script.async=false;document.head.append(script);})();
