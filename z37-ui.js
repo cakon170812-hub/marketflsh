@@ -19,6 +19,9 @@
  function style(){
  if($('#dfc-z37-styles'))return;
  const e=document.createElement('style');e.id='dfc-z37-styles';e.textContent=`
+ #dfcTournamentHandFee{position:absolute;right:0;top:calc(100% + 4px);padding:3px 7px;border:1px solid #a7d9ff;border-radius:9px;background:#143459;color:#eef8ff;font-size:11px;font-weight:700;line-height:1.15;white-space:nowrap;pointer-events:none}
+ #dfcTournamentHandFee.dfc-fee-rising{border-color:#ffd27d;background:#563311;color:#fff2c5}
+
  #dfc-z37-shortcuts{position:fixed!important;top:31dvh!important;right:max(3.5vw,env(safe-area-inset-right))!important;z-index:2147482001!important;flex-direction:column;align-items:stretch;gap:clamp(6px,2vh,14px)}
  body:has(#dfc-z37-shortcuts[data-dfc-z37-bound="1"]) #dominoLobbyModes > [data-dfc-z36-future]{display:none!important}
  #dfc-z37-shortcuts button{min-height:36px;min-width:clamp(82px,13vw,132px);font:800 clamp(11px,1.5vw,15px) system-ui;color:white;padding:8px 13px;border-radius:12px;border:2px solid #f0d089;box-shadow:0 4px 14px #0008;background:linear-gradient(120deg,#805416,#21162e);cursor:pointer;white-space:nowrap}
@@ -466,6 +469,27 @@
    if(!key)return;
    pendingSeatRequests.delete(key);
    try{sessionStorage.removeItem(key);}catch{}
+ }
+ function syncTournamentHandFee(tournament,stage){
+   let badge=$('#dfcTournamentHandFee',stage);
+   const next=Number(tournament?.next_hand_fee);
+   const current=Number(tournament?.current_hand_fee);
+   if(!(next>0)||tournament?.is_tiebreak){
+     badge?.remove();
+     return;
+   }
+   const host=$('.domino-live-top-controls',stage);
+   if(!host)return;
+   if(!badge){
+     badge=document.createElement('output');
+     badge.id='dfcTournamentHandFee';
+     host.append(badge);
+   }
+   const previous=Number(tournament?.previous_hand_fee);
+   const rise=!current&&previous>0&&next>previous;
+   const label=(current?'Cuota':rise?'La cuota sube a':'Próxima cuota')+' '+(current||next).toLocaleString('es-DO')+' 💎';
+   if(badge.textContent!==label)badge.textContent=label;
+   badge.classList.toggle('dfc-fee-rising',rise);
  }
  function syncTournamentRebuy(tournament,user,stage){
    let button=$('#dfcTournamentRebuy',stage);
@@ -1176,6 +1200,6 @@
  }
  function boot(){style();buttons();document.addEventListener('click',event=>{const button=event.target.closest?.('#dfc-z37-shortcuts button[data-z37]');if(!button)return;event.preventDefault();event.stopImmediatePropagation();void open(button.dataset.z37)},true);const observer=new MutationObserver(buttons);['#appView','#dominoTablePanel','#leaderPanel','#leaderGatePanel','#mfAdmin16_domino'].forEach(id=>{const panel=$(id);if(panel)observer.observe(panel,{attributes:true,attributeFilter:['class']})});}
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot,{once:true});else boot();
- window.dfcZ37UI=Object.freeze({open,syncSpectator,syncTournamentRebuy,syncTournamentRanking,
+ window.dfcZ37UI=Object.freeze({open,syncSpectator,syncTournamentRebuy,syncTournamentRanking,syncTournamentHandFee,
    showTournamentElimination,showTournamentResult,refresh:()=>refresh(state.screen?.dataset.mode,state.screen)});
 })();

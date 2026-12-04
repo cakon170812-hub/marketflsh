@@ -226,6 +226,10 @@
     field('signup_admin_pct','Administración inscripción %','number','10','min="0" max="100" step=".01" required')+
     field('diamond_initial','Diamantes iniciales','number','100','min="1" required')+
     field('diamond_pass_cost','Costo por pase','number','1','min="1" required')+
+    field('hand_fee_start','Cuota inicial por mano (diamantes)','number','0','min="0" max="1000000000" step="1" required')+
+    field('hand_fee_cap','Cuota máxima por mano (diamantes)','number','0','min="0" max="1000000000" step="1" required')+
+    field('hand_fee_step','Aumento de cuota (diamantes)','number','1','min="1" max="1000000000" step="1" required')+
+    field('hand_fee_every','Aumentar cada cuántas manos por mesa','number','5','min="1" max="1000000" step="1" required')+
     field('max_negative_diamonds','Límite de diamantes bajo cero','number','0','min="0" max="9007199254740991" step="1" required')+
     field('diamond_minimum','Mínimo de diamantes','number','10','min="0" required')+
     field('rebuy_fc','Precio recompra FC','number','5','min="0" step=".01" required')+
@@ -285,6 +289,9 @@
      if(!Number.isSafeInteger(negativeLimit)||negativeLimit<0)throw Error('Indica un límite de diamantes entero y mayor o igual a cero');
      const rebuyMax=Number(x.rebuy_max);
      if(!Number.isInteger(rebuyMax)||rebuyMax<0||rebuyMax>2)throw Error('El máximo de paquetes debe ser 0, 1 o 2');
+     const feeStart=Number(x.hand_fee_start),feeCap=Number(x.hand_fee_cap);
+     if(feeStart>Number(x.diamond_initial))throw Error('La cuota inicial debe caber en los diamantes iniciales');
+     if(feeCap<feeStart||(!feeStart&&feeCap))throw Error('La cuota máxima debe cubrir la inicial. Usa cero en ambas para desactivar la cuota.');
      const free=x.entry_currency==='free';
      const reserving=free && submitter===reserve;
      const prize=free?Number(x.guaranteed_fc):0;
@@ -295,6 +302,7 @@
        guaranteed_fc:prize,reserve_prize:free?(reserving?true:null):false,signup_admin_pct:free?0:Number(x.signup_admin_pct),
        entry_minutes:Number(x.entry_minutes),min_players:Number(x.min_players),diamond_initial:Number(x.diamond_initial),diamond_pass_cost:Number(x.diamond_pass_cost),
        diamond_minimum:Number(x.diamond_minimum),max_negative_diamonds:negativeLimit,
+       hand_fee_start:feeStart,hand_fee_cap:feeCap,hand_fee_step:Number(x.hand_fee_step),hand_fee_every:Number(x.hand_fee_every),
        rebuy_fc:Number(x.rebuy_fc),rebuy_prize_pct:Number(x.rebuy_prize_pct),rebuy_diamonds:Number(x.rebuy_diamonds),rebuy_max:rebuyMax,
        paid_places:Number(x.paid_places),card_expiry_days:Number(x.card_expiry_days)};
    },async (id,status,payload)=>{
