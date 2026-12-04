@@ -221,6 +221,7 @@
     field('signup_admin_pct','Administración inscripción %','number','10','min="0" max="100" step=".01" required')+
     field('diamond_initial','Diamantes iniciales','number','100','min="1" required')+
     field('diamond_pass_cost','Costo por pase','number','1','min="1" required')+
+    field('max_negative_diamonds','Límite de diamantes bajo cero','number','0','min="0" max="9007199254740991" step="1" required')+
     field('diamond_minimum','Mínimo de diamantes','number','10','min="0" required')+
     field('rebuy_fc','Precio recompra FC','number','5','min="0" step=".01" required')+
     field('rebuy_diamonds','Diamantes por recompra','number','100','min="0" required')+
@@ -267,12 +268,15 @@
      if(p.length!==Number(x.paid_places)||p.some(v=>!Number.isFinite(v)||v<=0))throw Error('Introduzca un porcentaje válido por puesto premiado');
      const start=new Date(x.starts_at),end=new Date(x.registration_closes_at);
      if(!Number.isFinite(start.getTime())||!Number.isFinite(end.getTime()))throw Error('Fechas inválidas');
+     const negativeLimit=Number(x.max_negative_diamonds);
+     if(!Number.isSafeInteger(negativeLimit)||negativeLimit<0)throw Error('Indica un límite de diamantes entero y mayor o igual a cero');
      return {...x,visible:x.visible==='1',...(table?{id:table.id}:{}),starts_at:start.toISOString(),registration_closes_at:end.toISOString(),prize_pct:p,
        entry_fc:x.entry_currency==='fc'?Number(x.entry_amount):0,
        entry_diamonds:x.entry_currency==='diamonds'?Number(x.entry_amount):0,
        guaranteed_fc:Number(x.guaranteed_fc),reserve_prize:x.reserve_prize==='1',signup_admin_pct:x.entry_currency==='free'?0:Number(x.signup_admin_pct),
        entry_minutes:Number(x.entry_minutes),min_players:Number(x.min_players),diamond_initial:Number(x.diamond_initial),diamond_pass_cost:Number(x.diamond_pass_cost),
-       diamond_minimum:Number(x.diamond_minimum),rebuy_fc:Number(x.rebuy_fc),rebuy_diamonds:Number(x.rebuy_diamonds),
+       diamond_minimum:Number(x.diamond_minimum),max_negative_diamonds:negativeLimit,
+       rebuy_fc:Number(x.rebuy_fc),rebuy_diamonds:Number(x.rebuy_diamonds),
        paid_places:Number(x.paid_places),card_expiry_days:Number(x.card_expiry_days)};
    },async (id,status,payload)=>{
      notice.textContent=payload.visible?'Torneo visible en el listado.':'Torneo guardado y oculto.';
