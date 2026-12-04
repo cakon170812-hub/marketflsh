@@ -812,9 +812,12 @@
   const previous=window.renderDominoState;
   if(typeof previous==='function')window.renderDominoState=function(state){
     reset();
-    if(state?.tournament_eliminated&&table()&&window.dfcZ37UI?.showTournamentElimination){
+    const showTournamentEnd=state?.tournament_result
+      ?window.dfcZ37UI?.showTournamentResult
+      :state?.tournament_eliminated?window.dfcZ37UI?.showTournamentElimination:null;
+    if(showTournamentEnd&&table()){
       clear();
-      window.dfcZ37UI.showTournamentElimination(async()=>{
+      showTournamentEnd(async()=>{
         dominoStopPolling();
         dominoCurrentTableId=null;
         dominoViewAway=false;
@@ -825,7 +828,7 @@
         window.DFC_Z15?.onExit();
         dominoReleaseLandscape();
         await Promise.allSettled([dominoStopRealtime(),dominoReleaseWakeLock()]);
-      });
+      },state.tournament_result);
       return;
     }
     const hand=state?.hand, closure=state?.last_result;
@@ -855,7 +858,7 @@
       const subtitle=document.getElementById('dominoTableSub');
       const pot=document.getElementById('dominoPotBadge');
       if(title)title.textContent=tournament.name;
-      if(subtitle)subtitle.textContent='Mesa '+tournament.table_no;
+      if(subtitle)subtitle.textContent=tournament.is_tiebreak?'Mesa de desempate':'Mesa '+tournament.table_no;
       if(pot){
         pot.textContent=tournament.diamonds+' diamantes de torneo';
         pot.title='Tu saldo de diamantes de torneo';
@@ -1883,7 +1886,7 @@ const dfcRewardPackage=(()=>{
  function boot(){
    if(document.querySelector('script[data-dfc-z37-ui]'))return;
    const s=document.createElement('script');
-   s.src='./z37-ui.js?v=39.4-premios-recompras';s.defer=true;s.dataset.dfcZ37Ui='true';
+   s.src='./z37-ui.js?v=39.6-cierre-torneo';s.defer=true;s.dataset.dfcZ37Ui='true';
    s.onerror=()=>console.warn('[DFC Z37] modulo visual no disponible');
    document.head.append(s);
    if(!document.querySelector('script[data-dfc-z37-admin]')){
@@ -1895,7 +1898,7 @@ const dfcRewardPackage=(()=>{
        if(previous?.open)previous.close();
        void window.dfcZ37Admin.open('tournaments');
      },true);
-     admin.src='./z37-admin.js?v=39.5-fondo-premio';admin.onload=()=>window.dfcZ36UnifiedEditor?.refresh();admin.defer=true;admin.dataset.dfcZ37Admin='true';document.head.append(admin);
+     admin.src='./z37-admin.js?v=39.6-cierre-torneo';admin.onload=()=>window.dfcZ36UnifiedEditor?.refresh();admin.defer=true;admin.dataset.dfcZ37Admin='true';document.head.append(admin);
    }
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot,{once:true});else boot();

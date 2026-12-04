@@ -348,7 +348,8 @@
   state.slide=(state.slide+slides.length)%slides.length;
   const t=slides[state.slide],accent=Object.hasOwn(accents,t.artwork_key)?accents[t.artwork_key]:accents.gold_blue;
   const cancelled=t.state==='cancelled',note=signupStateNote(t),entry=tournamentEntry(t);
-  const stateLabel=cancelled?'Cancelado':t.state==='locked'?'Grupo confirmado':t.state==='running'?'En curso':t.state;
+  const stateLabel=cancelled?'Cancelado':t.state==='locked'?'Grupo confirmado':t.state==='running'?'En curso':
+    t.state==='settlement_pending'?'Liquidación pendiente':t.state==='settled'?'Finalizado':t.state;
   host.innerHTML=catalogNotice()+'<article class="dfc-z37-card" style="--accent:'+accent+'">'+
    '<div class="dfc39-art dfc39-trophy" aria-hidden="true"></div>'+
    (!cancelled&&Number(t.guaranteed_fc)>0?'<aside class="dfc-z37-guaranteed-prize"><strong>'+esc(t.prize_funded?'Premio garantizado':'Premio previsto')+' · '+esc(signupFormat.format(t.guaranteed_fc))+' FC</strong><span> '+(t.prize_funded?'Aportado por Administración':'Aporte de Administración pendiente de reserva')+'</span></aside>':'')+
@@ -381,6 +382,12 @@
   const floor=t.max_negative_diamonds>0?'-'+t.max_negative_diamonds:'0';
   v.innerHTML='<h3>'+esc(t.name)+'</h3><p>'+esc(t.description)+'</p>'+(t.state==='cancelled'?'<p>'+esc(signupStateNote(t))+'</p>':t.preview?'<p>La fecha, el aporte y los premios aparecerán cuando se publique un torneo.</p>':'<p>Inicio: '+esc(t.starts_at)+'</p><p>Inscripción: '+esc(signupTerms(t).label)+' · Diamantes iniciales: '+esc(t.diamond_initial)+'</p><p>Por pase: '+esc(t.diamond_pass_cost)+' diamantes de torneo · Límite de saldo: '+esc(floor)+'</p><p>Mínimo de diamantes: '+esc(t.diamond_minimum)+'</p><p>Paquete de '+esc(t.rebuy_diamonds)+' diamantes por '+esc(t.rebuy_fc)+' FC · Máximo '+esc(t.rebuy_max??2)+' por jugador</p><p>Puestos premiados: '+esc(t.paid_places)+'</p>')+'<button class="dfc-z37-btn">Cerrar información</button>';
   const close=v.querySelector('button');
+  if(t.final_position){
+    const result=document.createElement('p');
+    result.textContent='Tu puesto final: '+signupFormat.format(t.final_position)+'.º'+
+      (Number(t.my_prize_fc)>0?' · Cofre Flash Coin de '+signupFormat.format(t.my_prize_fc)+' FC':'');
+    close.before(result);
+  }
   if(!t.preview&&t.state!=='cancelled'){
     const summary=document.createElement('section');
     summary.dataset.rebuyPrizes=t.id;
@@ -439,16 +446,32 @@
    button.onclick=()=>openTournamentRebuy(tournament,user,button);
  }
  function showTournamentElimination(onClose){
-   if($('#dfcTournamentEliminated'))return;
+   showTournamentEnd(onClose,'Has perdido','Te quedaste sin los diamantes necesarios para continuar. Tu asiento fue liberado.');
+ }
+ function showTournamentResult(onClose,result){
+   const pending=result.state==='settlement_pending';
+   const title=pending?'Liquidación pendiente':'Torneo finalizado';
+   const place='Puesto final: '+signupFormat.format(result.place)+'.º';
+   const message=place+(Number(result.amount_fc)>0?' · Cofre Flash Coin de '+signupFormat.format(result.amount_fc)+' FC disponible.':'');
+   showTournamentEnd(onClose,title,message);
+ }
+ function showTournamentEnd(onClose,title,message){
+   const current=$('#dfcTournamentEliminated');
+   if(current){
+     $('h2',current).textContent=title;
+     $('p',current).textContent=message;
+     return;
+   }
    $('#dfcTournamentRanking[open]')?.close();
    const rebuy=$('#dfcTournamentRebuyDialog');
    if(rebuy?.open)rebuy.close();
    const dialog=document.createElement('dialog');
    dialog.id='dfcTournamentEliminated';
    dialog.setAttribute('aria-labelledby','dfcTournamentEliminatedTitle');
-   dialog.innerHTML='<h2 id="dfcTournamentEliminatedTitle">Has perdido</h2>'+
-     '<p>Te quedaste sin los diamantes necesarios para continuar. Tu asiento fue liberado.</p>'+
+   dialog.innerHTML='<h2 id="dfcTournamentEliminatedTitle"></h2><p></p>'+
      '<button type="button" data-confirm>Confirmar</button><button type="button" data-close>Cerrar</button>';
+   $('h2',dialog).textContent=title;
+   $('p',dialog).textContent=message;
    let exiting=false;
    const exit=async()=>{
      if(exiting)return;
@@ -1102,5 +1125,6 @@
  }
  function boot(){style();buttons();document.addEventListener('click',event=>{const button=event.target.closest?.('#dfc-z37-shortcuts button[data-z37]');if(!button)return;event.preventDefault();event.stopImmediatePropagation();void open(button.dataset.z37)},true);const observer=new MutationObserver(buttons);['#appView','#dominoTablePanel','#leaderPanel','#leaderGatePanel','#mfAdmin16_domino'].forEach(id=>{const panel=$(id);if(panel)observer.observe(panel,{attributes:true,attributeFilter:['class']})});}
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot,{once:true});else boot();
- window.dfcZ37UI=Object.freeze({open,syncSpectator,syncTournamentRebuy,syncTournamentRanking,showTournamentElimination,refresh:()=>refresh(state.screen?.dataset.mode,state.screen)});
+ window.dfcZ37UI=Object.freeze({open,syncSpectator,syncTournamentRebuy,syncTournamentRanking,
+   showTournamentElimination,showTournamentResult,refresh:()=>refresh(state.screen?.dataset.mode,state.screen)});
 })();
