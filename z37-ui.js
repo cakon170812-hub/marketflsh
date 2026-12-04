@@ -96,31 +96,43 @@
  #dfcTournamentRebuyDialog button{display:block;width:100%;min-height:44px;margin-top:8px;padding:8px;border:1px solid #e2b66a;border-radius:9px;background:#343b68;color:#fff4db;font:inherit}
  #dfcTournamentRebuyDialog button[data-packs]{background:#ffe292;color:#29213d;font-weight:750}
  #dfcTournamentRebuyDialog button:disabled{opacity:.55}
- #dfcTournamentRanking{box-sizing:border-box;width:min(92vw,460px);max-height:85dvh;margin:auto;padding:14px;overflow:auto;border:1px solid #e2b66a;border-radius:16px;color:#fff0d0;background:#161d41;font:14px system-ui}
+ #dfcTournamentRanking{box-sizing:border-box;width:min(94vw,460px);max-height:85dvh;margin:auto;padding:14px;overflow:auto;border:1px solid var(--tournament-accent,#75e4ff);border-radius:16px;color:#f2f6ff;background:linear-gradient(145deg,var(--tournament-surface,#133751),#0b122b 70%);font:14px system-ui}
  #dfcTournamentRanking::backdrop{background:#080d22a6}
  #dfcTournamentRanking header{display:flex;align-items:center;justify-content:space-between;gap:10px}
- #dfcTournamentRanking h2{margin:0;color:#ffe292;font-size:clamp(17px,4vw,23px)}
+ #dfcTournamentRanking h2{margin:0;color:var(--tournament-accent,#75e4ff);font-size:clamp(17px,4vw,23px)}
  #dfcTournamentRanking button{min-height:36px;padding:5px 10px;border:1px solid #e2b66a;border-radius:9px;background:#343b68;color:#fff4db;font:inherit}
  #dfcTournamentRanking [data-rows]{max-height:48dvh;overflow:auto;overscroll-behavior:contain;touch-action:pan-y}
  #dfcTournamentRanking table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
  #dfcTournamentRanking :is(th,td){padding:7px 5px;border-bottom:1px solid #7782aa66;text-align:left;overflow-wrap:anywhere}
  #dfcTournamentRanking :is(th,td):last-child{text-align:right}
- #dfcTournamentRanking tr[data-me]{background:#35416f;color:#ffe292;font-weight:750}
+ #dfcTournamentRanking tr[data-me]{background:#15374e;color:#b9f3ff;font-weight:750}
  #dfcTournamentRanking [role="status"]:empty{display:none}
- #dfcTournamentRanking [data-position]{font-weight:750;color:#ffe292}
- #dfcTournamentRanking nav{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
- #dfcTournamentRanking nav [aria-pressed="true"]{background:#ffe292;color:#29213d;font-weight:750}
+ #dfcTournamentRanking [data-position]{font-weight:750;color:#9aeaff}
+ #dfcTournamentRanking nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:10px 0}
+ #dfcTournamentRanking[data-view="ranking"],#dfcTournamentRanking [data-ranking]{--tournament-accent:#75e4ff;--tournament-surface:#15364d;--tournament-ink:#092439}
+ #dfcTournamentRanking[data-view="history"],#dfcTournamentRanking [data-history]{--tournament-accent:#ffb1a8;--tournament-surface:#472538;--tournament-ink:#391923}
+ #dfcTournamentRanking[data-view="prizes"],#dfcTournamentRanking [data-prizes],.dfc-z39-prize-pool{--tournament-accent:#ffdf87;--tournament-surface:#443321;--tournament-ink:#332309}
+ #dfcTournamentRanking nav button{display:grid;place-content:center;justify-items:center;gap:3px;min-width:0;min-height:44px;padding:4px 2px;color:var(--tournament-accent);border-color:var(--tournament-accent);background:var(--tournament-surface);font-size:clamp(11px,3.4vw,14px);font-weight:700;line-height:1.13}
+ #dfcTournamentRanking nav [aria-pressed="true"]{background:var(--tournament-accent);color:var(--tournament-ink);font-weight:800}
+ #dfcTournamentRanking button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+ #dfcRankingHistory th[scope="col"]{color:#ffb1a8}
+ #dfcRankingActive th[scope="col"]{color:#75e4ff}
  #dfcTournamentRanking .dfc-eliminated-profile{display:flex;align-items:center;gap:8px}
- #dfcTournamentRanking .dfc-eliminated-avatar{width:30px;height:30px;flex:none;border-radius:50%;object-fit:cover;background:#35416f}
+ #dfcTournamentRanking .dfc-eliminated-avatar{width:30px;height:30px;flex:none;border-radius:50%;object-fit:cover;background:#5e3242;color:#ffd0c9}
  #dfcTournamentRanking .dfc-eliminated-initial{display:grid;place-items:center}
+ .dfc-z39-prize-pool:not(:empty){margin-block:8px;padding:10px 12px;border:1px solid #997043;border-radius:12px;background:linear-gradient(145deg,#3f2c21,#1b2038 70%);color:#fff2cf;text-align:left}
+ .dfc-z39-prize-pool h3{color:var(--tournament-accent)}
  .dfc-z39-prize-pool h3,.dfc-z39-prize-pool p{margin:6px 0}
  .dfc-z39-prize-pool dl{margin:6px 0 10px;font-variant-numeric:tabular-nums}
  .dfc-z39-prize-pool dl div{display:flex;justify-content:space-between;gap:10px;padding:3px 0}
  .dfc-z39-prize-pool dd{margin:0;white-space:nowrap;font-weight:750}
  .dfc-z39-prize-pool [data-prize-total]{color:#ffe292;font-weight:900;font-size:1.35em}
- .dfc-z39-prize-pool ol{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,134px),1fr));gap:4px 12px;margin:0;padding-inline-start:24px;text-align:left}
+ .dfc-z39-prize-pool ol{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,84px),1fr));gap:4px 20px;margin:0;padding-inline-start:24px;text-align:left}
  .dfc-z39-prize-pool li{padding:2px 0;font-variant-numeric:tabular-nums}
+ .dfc-z39-prize-pool li::marker{color:var(--tournament-accent);font-weight:800}
  .dfc-z39-prize-pool [data-prize-change]:empty{display:none}
+ .dfc-z39-prize-pool [data-prize-change="up"]{color:#a0f3b6}
+ .dfc-z39-prize-pool [data-prize-change="down"]{color:#ffb1a8}
  #dfcTournamentEliminated{width:min(86vw,420px);margin:auto;padding:22px;border:1px solid #e2b66a;border-radius:16px;color:#fff0d0;background:#161d41;font:15px system-ui}
  #dfcTournamentEliminated::backdrop{background:#080d22b5}
  #dfcTournamentEliminated button{min-height:44px;margin:4px 6px 0 0;padding:6px 14px;border:1px solid #e2b66a;border-radius:9px;background:#343b68;color:#fff4db;font:inherit}
@@ -412,13 +424,17 @@
    const difference=hasPrior?Math.round((total-Number(summary.dataset.totalFc))*100)/100:0;
    const fc=value=>signupFormat.format(value)+' FC';
    if(!summary.firstElementChild){
-     summary.innerHTML='<h3>Bote de premios</h3><p data-prize-total aria-live="polite"></p><p data-prize-change></p>'+
+     summary.innerHTML='<h3><span aria-hidden="true">🪙</span> Bote de premios</h3><p data-prize-total aria-live="polite"></p><p data-prize-change></p>'+
        '<dl></dl><ol aria-label="Premio por puesto"></ol>';
    }
    const heading=$('[data-prize-total]',summary);
    const label=fc(total)+(pool.settled?' · Repartido':'');
    if(heading.textContent!==label)heading.textContent=label;
-   if(difference)$('[data-prize-change]',summary).textContent=(difference>0?'Subió ':'Bajó ')+fc(Math.abs(difference));
+   if(difference){
+     const change=$('[data-prize-change]',summary);
+     change.dataset.prizeChange=difference>0?'up':'down';
+     change.textContent=(difference>0?'Subió ':'Bajó ')+fc(Math.abs(difference));
+   }
    summary.dataset.totalFc=String(total);
    const breakdown=[['Inscritos',signupFormat.format(pool.registered_count)]];
    if(Number(pool.signup_fc)>0||!Number(pool.sponsor_fc))breakdown.push(['Inscripciones acumuladas',fc(pool.signup_fc)]);
@@ -539,13 +555,14 @@
    const dialog=document.createElement('dialog');
    dialog.id='dfcTournamentRanking';
    dialog.dataset.tournament=tournamentId;
+   dialog.dataset.view='ranking';
    dialog.setAttribute('aria-labelledby','dfcTournamentRankingTitle');
-   dialog.innerHTML=`<header><h2 id="dfcTournamentRankingTitle">Clasificación en vivo</h2>
+   dialog.innerHTML=`<header><h2 id="dfcTournamentRankingTitle">Torneo en vivo</h2>
      <button type="button" data-close autofocus>Cerrar</button></header>
      <nav aria-label="Resultados del torneo">
-       <button type="button" data-ranking aria-pressed="true" aria-controls="dfcRankingActive">Clasificación</button>
-       <button type="button" data-history aria-pressed="false" aria-controls="dfcRankingHistory">Eliminados</button>
-       <button type="button" data-prizes aria-pressed="false" aria-controls="dfcRankingPrizes">Bote y premios</button>
+       <button type="button" data-ranking aria-pressed="true" aria-controls="dfcRankingActive"><span aria-hidden="true">📊</span> Clasificación</button>
+       <button type="button" data-history aria-pressed="false" aria-controls="dfcRankingHistory"><span aria-hidden="true">🚪</span> <span data-eliminated-count>Eliminados</span></button>
+       <button type="button" data-prizes aria-pressed="false" aria-controls="dfcRankingPrizes"><span aria-hidden="true">🪙</span> Bote y premios</button>
      </nav><p role="status">Cargando clasificación…</p>
      <section id="dfcRankingActive" aria-label="Jugadores en juego">
        <p data-position hidden></p><div data-rows hidden><table><thead><tr><th scope="col">Puesto</th><th scope="col">Jugador</th>
@@ -557,6 +574,7 @@
    const status=$('[role="status"]',dialog),position=$('[data-position]',dialog);
    const active=$('#dfcRankingActive',dialog),history=$('#dfcRankingHistory',dialog);
    const rankingButton=$('[data-ranking]',dialog),historyButton=$('[data-history]',dialog);
+   const eliminatedCount=$('[data-eliminated-count]',historyButton);
    const prizes=$('#dfcRankingPrizes',dialog),prizesButton=$('[data-prizes]',dialog);
    const views={ranking:[active,rankingButton],history:[history,historyButton],prizes:[prizes,prizesButton]};
    const activeRows=$('[data-rows]',active),historyRows=$('[data-rows]',history);
@@ -565,6 +583,7 @@
    function selectView(next){
      if(view===next)return;
      view=next;
+     dialog.dataset.view=view;
      for(const [name,[section,button]] of Object.entries(views)){
        section.hidden=name!==view;
        button.setAttribute('aria-pressed',String(name===view));
@@ -595,7 +614,7 @@
          return;
        }
        if(error||!Array.isArray(data?.ranking)||(requestedHistory&&!Array.isArray(data.history)))throw Error(error?.message);
-       historyButton.textContent='Eliminados ('+signupFormat.format(data.eliminated)+')';
+       eliminatedCount.textContent='Eliminados ('+signupFormat.format(data.eliminated)+')';
        if(requestedView!==view)return;
        if(view==='prizes'){
          status.textContent=renderPrizePool(prizes,data.prize_pool)?'':'El bote todavía no está disponible.';
