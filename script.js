@@ -443,6 +443,7 @@
   const style=document.createElement('style');
   style.textContent=`
     #dominoStage #dfcClosingBoard{z-index:24500!important;pointer-events:none!important;visibility:visible!important}
+    #dominoStage[data-dfc-tournament-engine] :is(#dfcPointsAddBalance,#dfcZ16DiamondChip,.domino-inside-pot>span){display:none!important}
     .dfc-domino-diamond-burst{position:fixed;inset:0;z-index:2147483000;pointer-events:none;overflow:hidden}
     .dfc-domino-diamond-burst span{position:absolute;width:clamp(9px,3vmin,20px);aspect-ratio:1;display:block;clip-path:polygon(22% 0,78% 0,100% 33%,50% 100%,0 33%);background:conic-gradient(from 45deg,#c9ffff,#20b4fa,#e6ffff,#0875db,#c9ffff);filter:drop-shadow(0 0 5px #9beeff);animation:dfc-domino-diamond-scatter 850ms cubic-bezier(.14,.68,.31,1) both}
     @keyframes dfc-domino-diamond-scatter{0%{opacity:0;transform:translate(-50%,-50%) scale(.25)}8%{opacity:1}28%{opacity:1}100%{opacity:0;transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy))) rotate(var(--rot)) scale(.75)}}
@@ -828,6 +829,20 @@
       }
     }
     const result=previous.apply(this,arguments);
+    const tournament=state?.tournament;
+    stage.toggleAttribute('data-dfc-tournament-engine',Boolean(tournament));
+    if(tournament){
+      stage.setAttribute('data-tournament','');
+      const title=document.getElementById('dominoTableTitle');
+      const subtitle=document.getElementById('dominoTableSub');
+      const pot=document.getElementById('dominoPotBadge');
+      if(title)title.textContent=tournament.name;
+      if(subtitle)subtitle.textContent='Mesa '+tournament.table_no;
+      if(pot){
+        pot.textContent=tournament.diamonds+' diamantes de torneo';
+        pot.title='Tu saldo de diamantes de torneo';
+      }
+    }
     if(hand?.status==='playing'&&active&&String(hand.id)!==String(active.handId))finish(active.handId);
     active?.render();
     if(hand?.status==='shuffling'){

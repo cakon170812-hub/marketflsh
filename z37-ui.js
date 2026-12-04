@@ -135,7 +135,8 @@
      if(state.infoOpen)state.pendingSlide=true;
      else {
        drawSlide();
-       await openAssignedTournamentTable(state.items[state.slide],screen);
+       const assigned=state.items.find(t=>t.entry_engine_table_id);
+       await openAssignedTournamentTable(assigned,screen);
      }
    }
  }
@@ -254,8 +255,10 @@
      message='No entraste a tiempo. '+(terms.currency==='free'?'Se liberó tu plaza.':'Se devolvieron '+terms.label+' a tu cartera.');
    }else if(t.entry_engine_table_id){
      message='Abriendo tu mesa '+t.entry_table_no+'…';
+   }else if(t.entry_other_table){
+     message='Tu asiento en otra partida sigue ocupado. El torneo te sentará cuando se libere.';
    }else if(t.entry_table_no){
-     message='Mesa '+t.entry_table_no+' asignada. Entrada a la partida pendiente.';
+     message='Mesa '+t.entry_table_no+' asignada. Preparando el inicio.';
    }else if(t.entry_confirmed_at&&t.entry_closed_at){
      message='Entrada confirmada. Aún no tienes una mesa asignada.';
    }else if(t.entry_confirmed_at){
