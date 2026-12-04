@@ -263,9 +263,8 @@ html.dfc39-electric #dfc-z37-admin-panel #z37-admin-tabs { display:grid !importa
 html.dfc39-electric #dfc-z37-admin-panel #z37-admin-body { max-width:1100px; margin:auto; }
 html.dfc39-electric #dfc-z37-admin-panel form { box-sizing:border-box; }
 html.dfc39-electric #dfc-z37-admin-panel form input { width:100%; box-sizing:border-box; }
-html.dfc39-electric #dfcTournamentRanking,
 html.dfc39-electric #dfcTournamentHandResult { background:linear-gradient(155deg,#1b254b,#0b132d 72%) !important; border-color:#506394 !important; color:var(--dfc39-text) !important; }
-html.dfc39-electric :is(#dfcTournamentRanking,#dfcTournamentHandResult) h2 { color:var(--dfc39-text); }
+html.dfc39-electric #dfcTournamentHandResult h2 { color:var(--dfc39-text); }
 html.dfc39-electric #dfcTournamentHandResult .dfc39-packets-photo { margin:10px 0; border-radius:10px; }
 html.dfc39-electric #dfcTournamentHandResult .dfc-diamond-wallet[aria-pressed=true] { outline-color:var(--dfc39-cyan); }
 
@@ -1097,49 +1096,113 @@ html.dfc39-electric #dfc39-room-details {
 html.dfc39-electric #dfc-z37-screen .dfc39-trophy {
   background:linear-gradient(180deg,transparent 55%,#0a102744),url('./images2/z37/torneos.webp') center/cover no-repeat;
 }
-html.dfc39-electric #dfcGiftPanel004 { --dfc39-panel-icon:'➤'; --dfc39-panel-color:#0d82ab; --dfc39-panel-image:var(--dfc-flash-package); }
-html.dfc39-electric :is(#adminWalletPanel,#rouletteWalletPanel,#receiptPanel,#incomingRequestPanel,#incomingTransferPanel) {
-  --dfc39-panel-icon:'⚡'; --dfc39-panel-color:#b37b29; --dfc39-panel-image:var(--dfc-flash-package);
+/* Encabezados compactos con los acentos de la interfaz eléctrica. */
+html.dfc39-electric :is(#dfcGiftPanel004,#promUserPanel,#promConfirmPanel) {
+  --dfc39-panel-color:#77e1f8; --dfc39-panel-image:var(--dfc-flash-package);
 }
-html.dfc39-electric :is(#promotersPanel,#promoterPanel,#promUserPanel,#promConfirmPanel,#leaderPanel,#leaderGatePanel,#dfcAdminModerationPanel,#dfcDeletionAdminPanel) {
-  --dfc39-panel-icon:'👥'; --dfc39-panel-color:#7b46b1; --dfc39-panel-image:url('./images2/administracion-azul-electrico.jpeg');
+html.dfc39-electric :is(#balancePanel,#adminWalletPanel,#rouletteWalletPanel,#receiptPanel,#incomingRequestPanel,#incomingTransferPanel) {
+  --dfc39-panel-color:#ffdc86; --dfc39-panel-image:var(--dfc-flash-package);
 }
-html.dfc39-electric :is(#settingsPanel,#editProfilePanel,#dominoProfilePanel,#allUsersPanel,#onlineUsersPanel) {
-  --dfc39-panel-icon:'👤'; --dfc39-panel-color:#423b9b; --dfc39-panel-image:var(--dfc39-art);
+html.dfc39-electric :is(#promoterPanel,#promotersPanel,#leaderPanel,#leaderGatePanel,#dfcAdminModerationPanel,#dfcDeletionAdminPanel,#dfc-z37-admin-panel) {
+  --dfc39-panel-color:#d8b5ff; --dfc39-panel-image:url('./images2/administracion-azul-electrico.jpeg');
+}
+html.dfc39-electric :is(#settingsPanel,#editProfilePanel,#dominoProfilePanel,#allUsersPanel,#onlineUsersPanel,#passwordResetPanel,#emailConfirmPanel) {
+  --dfc39-panel-color:#c3baff; --dfc39-panel-image:var(--dfc39-art);
 }
 html.dfc39-electric :is(#dominoChatPanel,#dominoUserMessagesPanel) {
-  --dfc39-panel-icon:'💬'; --dfc39-panel-color:#137b66; --dfc39-panel-image:url('./images2/z37/pool.webp');
+  --dfc39-panel-color:#80ebcd; --dfc39-panel-image:url('./images2/z37/pool.webp');
 }
-html.dfc39-electric :is(#gamesPanel,#dominoMenuPanel,#dominoBuyinPanel) {
-  --dfc39-panel-icon:'🁫'; --dfc39-panel-color:#0c619b; --dfc39-panel-image:url('./images2/z37/pool.webp');
+html.dfc39-electric :is(#gamesPanel,#dominoLobbyPanel,#dominoMenuPanel,#dominoBuyinPanel,#appInformationPanel,#gameDevelopmentPanel,#dfcPrivacyPanel) {
+  --dfc39-panel-color:#99d9ff; --dfc39-panel-image:url('./images2/z37/pool.webp');
 }
-html.dfc39-electric :is(#appInformationPanel,#gameDevelopmentPanel,#dfcPrivacyPanel) {
-  --dfc39-panel-icon:'ℹ️'; --dfc39-panel-color:#315eac; --dfc39-panel-image:var(--dfc39-art);
+html.dfc39-electric #dominoExitConfirmPanel { --dfc39-panel-color:#ffb2aa; --dfc39-panel-image:url('./images2/z37/pool.webp'); }
+html.dfc39-electric body .overlay[id]:not(#dominoTablePanel,#dominoPhotoFullscreen) {
+  padding-block:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-bottom));
+  padding-inline:max(8px,env(safe-area-inset-left)) max(8px,env(safe-area-inset-right));
 }
-html.dfc39-electric :is(
-  #dfcGiftPanel004,#adminWalletPanel,#rouletteWalletPanel,#incomingRequestPanel,#incomingTransferPanel,#receiptPanel,
-  #promoterPanel,#promotersPanel,#promUserPanel,#leaderPanel,#leaderGatePanel,
-  #settingsPanel,#editProfilePanel,#dominoProfilePanel,#allUsersPanel,#onlineUsersPanel,
-  #dominoChatPanel,#dominoUserMessagesPanel,#gamesPanel,#dominoMenuPanel,#dominoBuyinPanel,
-  #appInformationPanel,#gameDevelopmentPanel,#dfcPrivacyPanel
-) > .panel::before {
-  content:var(--dfc39-panel-icon,none);
-  display:grid;
-  place-items:center;
-  grid-column:1/-1;
+html.dfc39-electric body .overlay[id]:not(#dominoTablePanel,#dominoPhotoFullscreen) > .panel {
   box-sizing:border-box;
-  min-height:42px;
-  height:clamp(42px,11dvh,80px);
+  margin-block:clamp(1px,2vh,12px);
+  padding:clamp(9px,2.7vmin,15px);
+  border-color:var(--dfc39-panel-color,var(--dfc39-edge)) !important;
+  border-radius:14px;
+}
+html.dfc39-electric body .overlay[id]:not(#dominoTablePanel,#dominoPhotoFullscreen) > .panel > :is(h2,h3):first-of-type {
+  box-sizing:border-box;
+  grid-column:1/-1;
+  display:flex;
+  align-items:center;
+  gap:7px;
+  min-height:40px;
   margin:0 0 8px;
-  border:1px solid var(--dfc39-edge);
-  border-radius:10px;
-  background:linear-gradient(90deg,#07112dd6,#09163745,#07112dcf),
-    var(--dfc39-panel-image) center/cover no-repeat;
-  color:#fff;
-  text-shadow:0 2px 10px #000;
-  font:800 clamp(20px,6vmin,34px)/1 system-ui,sans-serif;
-  box-shadow:inset 0 -2px var(--dfc39-panel-color);
-  pointer-events:none;
+  padding:5px 42px 5px 8px;
+  border-inline-start:3px solid var(--dfc39-panel-color,#99d9ff);
+  border-radius:7px;
+  background:linear-gradient(90deg,#0c1537 35%,#0c1537b8),var(--dfc39-panel-image,none) center/cover no-repeat;
+  color:var(--dfc39-panel-color,#e6efff) !important;
+  font-size:clamp(16px,4vmin,22px);
+  line-height:1.16;
+  overflow-wrap:anywhere;
+}
+html.dfc39-electric body .overlay[id]:not(#dominoTablePanel,#dominoPhotoFullscreen) > .panel > button.close {
+  top:9px !important;right:9px !important;width:36px !important;height:36px !important;
+  --dfc39-button-edge:var(--dfc39-panel-color,#8aa2ca);
+}
+html.dfc39-electric body .overlay[id]:not(#dominoTablePanel,#dominoPhotoFullscreen) > .panel > :is(p,.tiny) {
+  margin-block:5px;
+  line-height:1.3;
+}
+html.dfc39-electric body :is(#dominoExitConfirmPanel,#dfcGiftPanel004,#promConfirmPanel,#leaderGatePanel) > .panel {max-width:430px !important}
+html.dfc39-electric #dominoExitConfirmPanel > .panel > h2::before {content:'🚪'}
+html.dfc39-electric #receiptPanel > .panel > h2::before {content:'🧾'}
+html.dfc39-electric #editProfilePanel > .panel > h2::before {content:'👤'}
+html.dfc39-electric #dominoBuyinPanel > .panel > h2::before {content:'🁫'}
+html.dfc39-electric #promUserPanel > .panel > h2::before {content:'👤'}
+html.dfc39-electric #promConfirmPanel > .panel > h2::before {content:'✓'}
+html.dfc39-electric #dominoExitConfirmPanel .domino-exit-choice {
+  margin:5px 0 0;padding:7px;min-width:0;border-radius:10px;background:#101d38;
+}
+html.dfc39-electric #dominoExitConfirmPanel .domino-exit-choice.danger {background:#2b172b;border-color:#a04e62}
+html.dfc39-electric #dominoExitConfirmPanel .domino-exit-choice .tiny {margin:5px 0 0;line-height:1.3}
+html.dfc39-electric #dominoExitConfirmPanel .domino-exit-choice button {width:100%;margin:0;white-space:normal;min-height:44px !important}
+html.dfc39-electric #dominoExitTemporaryBtn {--dfc39-button-fill:linear-gradient(#123e69,#122b52);--dfc39-button-edge:#71d9ff}
+html.dfc39-electric #dominoTablePanel #dominoSurrenderBtn,
+html.dfc39-electric :is(#dominoMenuPanel,#dominoExitConfirmPanel) :is(#dominoExitBtn,#dominoExitAbandonBtn) {
+  --dfc39-button-fill:linear-gradient(#672935,#3b1930);--dfc39-button-edge:#ff9ba8;--dfc39-button-ink:#fff0f1;
+}
+html.dfc39-electric body :is(#dominoExitConfirmPanel,#dominoMenuPanel,#dominoTablePanel)
+  :is(#dominoExitTemporaryBtn,#dominoExitAbandonBtn,#dominoExitBtn,#dominoSurrenderBtn),
+html.dfc39-electric body #dfcGiftPanel004 :is(#dfcGiftFind004,#dfcGiftPrepare004,#dfcGiftSend004,#dfcGiftCancel004),
+html.dfc39-electric body #dfcTournamentRanking nav button {
+  background:var(--dfc39-button-fill) !important;
+  border-color:var(--dfc39-button-edge) !important;
+  color:var(--dfc39-button-ink,#fff) !important;
+}
+html.dfc39-electric #dfcGiftPanel004 .row {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:center}
+html.dfc39-electric #dfcGiftPanel004 .panel :is(.field,.dfc-gift-actions) {margin-block:4px 7px}
+html.dfc39-electric #dfcGiftPanel004 .row .field {margin:0}
+html.dfc39-electric #dfcGiftPanel004 #dfcGiftLimit005 {margin:0 0 6px}
+html.dfc39-electric #dfcGiftPanel004 :is(#dfcGiftTarget004,#dfcGiftReceipt004) {margin:6px 0;padding:8px}
+html.dfc39-electric #dfcGiftPanel004 #dfcGiftStatus004:empty {display:none}
+html.dfc39-electric #balancePanel .dfc39-wallet-card {min-height:88px;padding-block:9px}
+html.dfc39-electric #settingsPanel .dfc39-profile {gap:5px;margin:6px 0 9px}
+html.dfc39-electric #settingsPanel .dfc39-profile-photo {width:64px;height:64px}
+html.dfc39-electric #dfc-z37-admin-panel #z37-admin-tabs {gap:5px !important;margin-bottom:8px}
+html.dfc39-electric #dfc-z37-admin-panel #z37-admin-body form {gap:7px !important;padding:10px !important}
+html.dfc39-electric body #dfcTournamentRanking {
+  background:linear-gradient(145deg,var(--tournament-surface,#133751),#0b122b 70%) !important;
+  border-color:var(--tournament-accent,#75e4ff) !important;
+}
+html.dfc39-electric body #dfcTournamentRanking nav button:not([aria-pressed="true"]) {
+  --dfc39-button-fill:var(--tournament-surface);--dfc39-button-edge:var(--tournament-accent);--dfc39-button-ink:var(--tournament-accent);
+}
+html.dfc39-electric body #dfcTournamentRanking nav button[aria-pressed="true"] {
+  --dfc39-button-fill:var(--tournament-accent);--dfc39-button-edge:var(--tournament-accent);--dfc39-button-ink:var(--tournament-ink);
+}
+@media (orientation:landscape) and (min-width:540px) and (max-height:520px) {
+  html.dfc39-electric body #dominoExitConfirmPanel > .panel {
+    display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;max-width:540px !important;
+  }
 }
 html.dfc39-electric #dfcGiftPanel004 #dfcGiftFind004 { --dfc39-button-fill:linear-gradient(#087b9a,#064362); --dfc39-button-edge:#4ed6fa; }
 html.dfc39-electric #dfcGiftPanel004 :is(#dfcGiftPrepare004,#dfcGiftSend004) { --dfc39-button-fill:linear-gradient(#157253,#094535); --dfc39-button-edge:#5ad9a5; }

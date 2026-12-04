@@ -632,7 +632,7 @@
 
   const styles = document.createElement('link');
   styles.rel = 'stylesheet';
-  styles.href = new URL('z39-visual.css?v=electric-20-cofre', entry?.src || location.href).href;
+  styles.href = new URL('z39-visual.css?v=electric-21-paneles', entry?.src || location.href).href;
   styles.addEventListener('load', () => {
     if(document.readyState === 'loading')document.addEventListener('DOMContentLoaded', mount, {once:true});
     else mount();

@@ -2,7 +2,7 @@
 (() => {
   const base = document.currentScript?.src || location.href;
   const visual = document.createElement('script');
-  visual.src = new URL('./z39-visual.js?v=electric-20-cofre', base).href;
+  visual.src = new URL('./z39-visual.js?v=electric-21-paneles', base).href;
   document.head.append(visual);
 })();
 
