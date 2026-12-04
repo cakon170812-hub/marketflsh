@@ -53,6 +53,7 @@
  function wrap(html){const el=e('div');el.innerHTML=html;el.style.cssText='max-width:1100px;margin:10px auto;display:flex;flex-wrap:wrap;gap:10px';return el}
  const formStyle='width:100%;display:flex;flex-wrap:wrap;gap:10px;border:1px solid #54728e;border-radius:14px;padding:15px';
  function formValues(f){return Object.fromEntries(new FormData(f).entries())}
+ const actionFeedback=(kind,message)=>window.dfcTableAdminFeedback?.(kind,message);
  function saveHandler(f,rpcName,map,onSaved){
    let saving=false;
    f.addEventListener('submit',async ev=>{
@@ -60,8 +61,18 @@
     const status=f.querySelector('[data-status]');
     const buttons=Array.from(f.querySelectorAll('[type=submit]:not(:disabled)'));
     saving=true;buttons.forEach(button=>{button.disabled=true});status.textContent='Guardando...';
-    try{const payload=map(formValues(f),ev.submitter);const id=await rpc(rpcName,{p_input:payload});if(onSaved)await onSaved(id,status,payload);else status.textContent='Borrador guardado correctamente.';}
-    catch(err){status.textContent='No se guardó: '+err.message;}
+    let confirmed=false;
+    try{
+      const payload=map(formValues(f),ev.submitter);
+      const id=await rpc(rpcName,{p_input:payload});
+      if(!id)throw Error('El servidor no confirmó el cambio');
+      confirmed=true;
+      actionFeedback('saved',rpcName==='dfc_z37_admin_save_tournament'?'Torneo guardado.':'Mesa guardada.');
+      if(onSaved)await onSaved(id,status,payload);else status.textContent='Borrador guardado correctamente.';
+    }catch(err){
+      status.textContent=(confirmed?'Guardado. No se pudo actualizar el listado: ':'No se guardó: ')+err.message;
+      if(!confirmed)actionFeedback('error',status.textContent);
+    }
     finally{saving=false;buttons.forEach(button=>{button.disabled=button.hidden});}
    });
  }
@@ -87,13 +98,17 @@
        if(!window.confirm('¿Borrar «'+table.name+'» de Mesas guardadas?'))return;
        remove.disabled=true;
        try{
-         await rpc('dfc_z37_admin_archive_points',{p_config:table.id});
+         const result=await rpc('dfc_z37_admin_archive_points',{p_config:table.id});
+         if(result===false||result?.ok===false)throw Error('El servidor no confirmó el borrado');
+         actionFeedback('removed','Mesa retirada del listado.');
          if(!section.isConnected)return;
          notice.textContent='Mesa retirada del listado.';
          if(selected===table.id)selected=null;
          await loadTables();
        }catch(error){
-         if(section.isConnected)notice.textContent='No se pudo retirar la mesa: '+error.message;
+         const message='No se pudo retirar la mesa: '+error.message;
+         actionFeedback('error',message);
+         if(section.isConnected)notice.textContent=message;
        }finally{remove.disabled=false;}
      };
      const form=e('form',{style:formStyle});
@@ -340,11 +355,17 @@
      remove.disabled=picker.disabled=add.disabled=true;
      try{
        const result=await rpc('dfc_z39_admin_remove_tournament',{p_tournament:table.id});
+       if(!['archived','cancelled'].includes(result))throw Error('El servidor no confirmó el borrado');
+       actionFeedback('removed',result==='cancelled'?'Torneo cancelado y retirado.':'Torneo retirado del listado.');
        if(!section.isConnected)return;
        notice.textContent=result==='cancelled'?'Torneo cancelado. Devoluciones y liberación del premio completadas.'
          :'Torneo retirado del listado.';
        await refresh();
-     }catch(error){if(section.isConnected)notice.textContent='No se pudo borrar el torneo: '+error.message;}
+     }catch(error){
+       const message='No se pudo borrar el torneo: '+error.message;
+       actionFeedback('error',message);
+       if(section.isConnected)notice.textContent=message;
+     }
      finally{removing=false;remove.disabled=picker.disabled=add.disabled=false;}
    }
    add.onclick=()=>{picker.value='';show(null)};

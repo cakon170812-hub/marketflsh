@@ -2,8 +2,64 @@
 (() => {
   const base = document.currentScript?.src || location.href;
   const visual = document.createElement('script');
-  visual.src = new URL('./z39-visual.js?v=electric-volver-oficial', base).href;
+  visual.src = new URL('./z39-visual.js?v=electric-confirmacion-mesas', base).href;
   document.head.append(visual);
+})();
+
+(() => {
+  const icons={saved:'✓',removed:'🗑',error:'✕'};
+  let box,icon,label,timer;
+  function showResult(kind,message){
+    if(!box){
+      box=document.createElement('div');
+      box.id='dfc-table-admin-feedback';
+      box.setAttribute('role','status');
+      box.setAttribute('aria-live','polite');
+      box.setAttribute('aria-atomic','true');
+      icon=document.createElement('span');
+      icon.setAttribute('aria-hidden','true');
+      label=document.createElement('strong');
+      box.append(icon,label);
+      document.body.append(box);
+    }
+    clearTimeout(timer);
+    box.dataset.result=kind;
+    icon.textContent=icons[kind];
+    label.textContent=message;
+    box.hidden=false;
+    timer=setTimeout(()=>{box.hidden=true;},kind==='error'?5200:3200);
+  }
+  window.dfcTableAdminFeedback=showResult;
+  document.addEventListener('invalid',event=>{
+    if(event.target.closest?.('#dfcZ36UnifiedEditor,#dfc-z37-admin-panel,#dfc-z20-admin-modal,#dominoAdminConfigs')){
+      showResult('error','No se guardó. Revisa los datos de la mesa.');
+    }
+  },true);
+
+  const client=typeof sb==='undefined'?window.sb:sb;
+  if(!client?.rpc)return;
+  const saveRules={
+    dfc_z37_admin_create_domino_config:data=>Number(data)>0,
+    rf_domino_012v_save_table:data=>data?.ok===true,
+    rf_domino_admin_save_config_v11:data=>Number(data?.id)>0,
+    rf_domino_admin_save_config_v012:data=>Number(data?.id)>0,
+    rf_domino_012n_set_mode:data=>data?.ok===true,
+    dfc_z20_admin_table_number:data=>data?.ok===true,
+    dfc_z20_admin_table_visibility:data=>data?.ok===true
+  };
+  const rpc=client.rpc;
+  client.rpc=function(name,...args){
+    const request=rpc.call(this,name,...args);
+    if(!Object.hasOwn(saveRules,name))return request;
+    return Promise.resolve(request).then(result=>{
+      if(result&&!result.error&&saveRules[name](result.data))showResult('saved','Mesa guardada.');
+      else showResult('error','No se guardó la mesa. '+(result?.error?.message||result?.data?.message||'El servidor no confirmó el cambio.'));
+      return result;
+    },error=>{
+      showResult('error','No se guardó la mesa. '+(error?.message||'Comprueba la conexión.'));
+      throw error;
+    });
+  };
 })();
 
 /*
@@ -1887,7 +1943,7 @@ const dfcRewardPackage=(()=>{
  function boot(){
    if(document.querySelector('script[data-dfc-z37-ui]'))return;
    const s=document.createElement('script');
-   s.src='./z37-ui.js?v=39.9-trofeo-torneos';s.defer=true;s.dataset.dfcZ37Ui='true';
+   s.src='./z37-ui.js?v=39.9-torneo-vidrio';s.defer=true;s.dataset.dfcZ37Ui='true';
    s.onerror=()=>console.warn('[DFC Z37] modulo visual no disponible');
    document.head.append(s);
    if(!document.querySelector('script[data-dfc-z37-admin]')){
@@ -1899,7 +1955,7 @@ const dfcRewardPackage=(()=>{
        if(previous?.open)previous.close();
        void window.dfcZ37Admin.open('tournaments');
      },true);
-     admin.src='./z37-admin.js?v=39.9-borrar-torneo';admin.onload=()=>window.dfcZ36UnifiedEditor?.refresh();admin.defer=true;admin.dataset.dfcZ37Admin='true';document.head.append(admin);
+     admin.src='./z37-admin.js?v=39.9-confirmacion-mesas';admin.onload=()=>window.dfcZ36UnifiedEditor?.refresh();admin.defer=true;admin.dataset.dfcZ37Admin='true';document.head.append(admin);
    }
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot,{once:true});else boot();
