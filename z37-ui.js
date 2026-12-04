@@ -12,7 +12,7 @@
    tournament:new URL('./images2/z37/torneos.webp',scriptUrl).href,
    points:new URL('./images2/z37/pool.webp',scriptUrl).href
  };
- const tournamentCover=new URL('./images2/z37/cofre-torneos-z39.webp',scriptUrl).href;
+ const tournamentCover=new URL('./images2/z37/trofeo-torneos-z39.webp',scriptUrl).href;
  Object.values(artwork).forEach(src=>{const image=new Image();image.src=src});
  const state={screen:null,slide:0,timer:null,items:[],pointTables:[],mode:'tournament',lastInteraction:0,infoOpen:false,catalogStatus:'loading',pendingSlide:false};
  const previewStyles=[['Azul y oro','gold_blue'],['Morado neón','purple_neon'],['Campeonato rojo','red_championship'],['Verde esmeralda','emerald_green']].map(([name,artwork_key])=>({name,artwork_key,state:'Vista previa',preview:true}));
@@ -35,8 +35,8 @@
  #dfc-z37-screen button,#dfc-z37-screen select,#dfc-z37-screen input{font:inherit}
  #dfc-z37-screen button{cursor:pointer}
  #dfc-z37-content{flex:1 0 auto;min-height:0;width:min(100%,560px);display:flex;flex-direction:column;gap:8px}
- html #dfc-z37-screen[data-mode="tournament"]{background:linear-gradient(180deg,#050b1ccd,transparent 25%,transparent 70%,#050b1cba),var(--tournament-cover) center 55%/cover no-repeat,#080f24!important}
- html #dfc-z37-screen[data-mode="tournament"] :is(.dfc-z37-header,#dfc-z37-content){width:min(100%,980px);margin-inline:auto}
+ html body #dfc-z37-screen[data-mode="tournament"]{background:linear-gradient(180deg,#050b1ccd,transparent 25%,transparent 70%,#050b1cba),var(--tournament-cover) center 55%/cover no-repeat,#080f24!important}
+ html body #dfc-z37-screen[data-mode="tournament"] :is(.dfc-z37-header,#dfc-z37-content){width:min(100%,980px);margin-inline:auto}
  #dfc-z37-screen[data-mode="tournament"] .dfc-z37-header{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:8px}
  #dfc-z37-screen[data-mode="tournament"] .dfc-z37-header h1{grid-column:2;text-align:center;font-size:clamp(18px,4vw,36px)}
  #dfc-z37-screen[data-mode="tournament"] .dfc-z37-tournament-card{width:min(100%,420px);margin-block:auto;border:1px solid var(--accent,#cfaf60);border-radius:18px;background:linear-gradient(145deg,#112448e8,#080f24f2);box-shadow:0 12px 36px #04081780;backdrop-filter:blur(8px)}
@@ -59,7 +59,7 @@
  #dfc-z37-screen[data-mode="tournament"] .dfc-z37-dots button{width:24px}
  #dfc-z37-screen[data-mode="tournament"] .dfc-z37-dots button[aria-current="true"]::before{background:var(--accent,#cfaf60)}
  @media(max-width:560px){
-   html #dfc-z37-screen[data-mode="tournament"]{background-position:center,69% center!important;padding-inline:max(10px,env(safe-area-inset-left)) max(10px,env(safe-area-inset-right))}
+   html body #dfc-z37-screen[data-mode="tournament"]{background-position:center,64% center!important;padding-inline:max(10px,env(safe-area-inset-left)) max(10px,env(safe-area-inset-right))}
    #dfc-z37-screen[data-mode="tournament"] .dfc-z37-tournament-card{margin:clamp(150px,42dvh,330px) auto 0;border-radius:15px}
    .dfc-z37-tournament-body{padding:12px;gap:8px}
    html #dfc-z37-screen[data-mode="tournament"] nav.dfc-z37-controls>.dfc-z37-btn{padding-inline:7px;font-size:12px}
