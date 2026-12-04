@@ -229,6 +229,7 @@
     field('max_negative_diamonds','Límite de diamantes bajo cero','number','0','min="0" max="9007199254740991" step="1" required')+
     field('diamond_minimum','Mínimo de diamantes','number','10','min="0" required')+
     field('rebuy_fc','Precio recompra FC','number','5','min="0" step=".01" required')+
+    field('rebuy_prize_pct','Porcentaje de cada recompra para el bote','number','50','min="0" max="100" step=".01" required')+
     field('rebuy_diamonds','Diamantes por recompra','number','100','min="0" required')+
     field('rebuy_max','Máximo de paquetes por jugador','number','2','min="0" max="2" step="1" required')+
     field('card_expiry_days','Vencimiento de cofres (días)','number','30','min="1" required')+
@@ -294,7 +295,7 @@
        guaranteed_fc:prize,reserve_prize:free?(reserving?true:null):false,signup_admin_pct:free?0:Number(x.signup_admin_pct),
        entry_minutes:Number(x.entry_minutes),min_players:Number(x.min_players),diamond_initial:Number(x.diamond_initial),diamond_pass_cost:Number(x.diamond_pass_cost),
        diamond_minimum:Number(x.diamond_minimum),max_negative_diamonds:negativeLimit,
-       rebuy_fc:Number(x.rebuy_fc),rebuy_diamonds:Number(x.rebuy_diamonds),rebuy_max:rebuyMax,
+       rebuy_fc:Number(x.rebuy_fc),rebuy_prize_pct:Number(x.rebuy_prize_pct),rebuy_diamonds:Number(x.rebuy_diamonds),rebuy_max:rebuyMax,
        paid_places:Number(x.paid_places),card_expiry_days:Number(x.card_expiry_days)};
    },async (id,status,payload)=>{
      notice.textContent=payload.reserve_prize?'Premio reservado: '+payload.guaranteed_fc.toLocaleString('es-DO')+' FC.':payload.visible?'Torneo visible en el listado.':'Torneo guardado y oculto.';
@@ -347,7 +348,7 @@
    host.innerHTML='<h3>Actualización Web y Android</h3><p>Consulta la versión disponible para Android y revisa la nueva versión web antes de publicarla. El panel indica si ya está disponible o si falta verificar la conexión con GitHub.</p><p>El icono instalado de la APK requiere reconstruir el proyecto nativo y firmarlo con el certificado original; las OTA web no modifican iconos nativos.</p><button type="button" id="z37-back-to-admin">Abrir publicación Android</button>';
    host.querySelector('#z37-back-to-admin').onclick=()=>{close();document.getElementById('dfcOTAAdminLaunch')?.click();};
   }else if(tab==='funds'){
-   host.innerHTML='<h3>Premios, tarjetas y fondos</h3><p>La distribución acordada de recompras es 50% administración y 50% premios, sin segunda comisión.</p><p>Los fondos y premios reales se habilitarán después de verificar el libro de diamantes y las tarjetas FlashCoin de Z36. Esta pantalla no genera premios ficticios.</p>';
+   host.innerHTML='<h3>Premios y fondos</h3><p>Configura el porcentaje que va al bote en el borrador de cada torneo. El resto de las recompras corresponde a Administración.</p>';
   }else{
    host.innerHTML='<h3>Supervisión</h3><p>Consultando los borradores guardados...</p>';
    try{const [t,p]=await Promise.all([rpc('dfc_z37_admin_tournaments'),rpc('dfc_z37_admin_points')]);

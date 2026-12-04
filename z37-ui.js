@@ -108,11 +108,19 @@
  #dfcTournamentRanking tr[data-me]{background:#35416f;color:#ffe292;font-weight:750}
  #dfcTournamentRanking [role="status"]:empty{display:none}
  #dfcTournamentRanking [data-position]{font-weight:750;color:#ffe292}
- #dfcTournamentRanking nav{display:flex;gap:6px;margin:10px 0}
+ #dfcTournamentRanking nav{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
  #dfcTournamentRanking nav [aria-pressed="true"]{background:#ffe292;color:#29213d;font-weight:750}
  #dfcTournamentRanking .dfc-eliminated-profile{display:flex;align-items:center;gap:8px}
  #dfcTournamentRanking .dfc-eliminated-avatar{width:30px;height:30px;flex:none;border-radius:50%;object-fit:cover;background:#35416f}
  #dfcTournamentRanking .dfc-eliminated-initial{display:grid;place-items:center}
+ .dfc-z39-prize-pool h3,.dfc-z39-prize-pool p{margin:6px 0}
+ .dfc-z39-prize-pool dl{margin:6px 0 10px;font-variant-numeric:tabular-nums}
+ .dfc-z39-prize-pool dl div{display:flex;justify-content:space-between;gap:10px;padding:3px 0}
+ .dfc-z39-prize-pool dd{margin:0;white-space:nowrap;font-weight:750}
+ .dfc-z39-prize-pool [data-prize-total]{color:#ffe292;font-weight:900;font-size:1.35em}
+ .dfc-z39-prize-pool ol{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,134px),1fr));gap:4px 12px;margin:0;padding-inline-start:24px;text-align:left}
+ .dfc-z39-prize-pool li{padding:2px 0;font-variant-numeric:tabular-nums}
+ .dfc-z39-prize-pool [data-prize-change]:empty{display:none}
  #dfcTournamentEliminated{width:min(86vw,420px);margin:auto;padding:22px;border:1px solid #e2b66a;border-radius:16px;color:#fff0d0;background:#161d41;font:15px system-ui}
  #dfcTournamentEliminated::backdrop{background:#080d22b5}
  #dfcTournamentEliminated button{min-height:44px;margin:4px 6px 0 0;padding:6px 14px;border:1px solid #e2b66a;border-radius:9px;background:#343b68;color:#fff4db;font:inherit}
@@ -162,9 +170,9 @@
      if(currentIndex>=0)state.slide=currentIndex;
      if(state.infoOpen){
        state.pendingSlide=true;
-       const prizeSummary=$('[data-rebuy-prizes]',screen);
-       const tournament=state.items.find(t=>t.id===prizeSummary?.dataset.rebuyPrizes);
-       if(tournament)renderRebuyPrizes(prizeSummary,tournament);
+       const prizeSummary=$('[data-tournament-prize]',screen);
+       const tournament=state.items.find(t=>t.id===prizeSummary?.dataset.tournamentPrize);
+       if(tournament)renderPrizePool(prizeSummary,tournament.prize_pool);
      }
      else {
        drawSlide();
@@ -390,19 +398,39 @@
   }
   if(!t.preview&&t.state!=='cancelled'){
     const summary=document.createElement('section');
-    summary.dataset.rebuyPrizes=t.id;
-    renderRebuyPrizes(summary,t);
+    summary.className='dfc-z39-prize-pool';
+    summary.dataset.tournamentPrize=t.id;
+    renderPrizePool(summary,t.prize_pool);
     close.before(summary);
   }
   $('#dfc-z37-content').append(v);close.onclick=()=>{v.remove();state.infoOpen=false;state.lastInteraction=Date.now();if(state.pendingSlide){state.pendingSlide=false;drawSlide()}};
  }
- function renderRebuyPrizes(summary,t){
-   const prizes=t.rebuy_prizes;
-   summary.hidden=!(Number(t.rebuy_prizes_total_fc)>0&&Array.isArray(prizes)&&prizes.length);
-   if(summary.hidden)return;
-   const total=signupFormat.format(t.rebuy_prizes_total_fc);
-   summary.innerHTML='<h4>Extra por recompras · '+total+' FC</h4><ol aria-label="Extra por puesto premiado">'+
-     prizes.map(prize=>'<li>'+signupFormat.format(prize.amount_fc)+' FC</li>').join('')+'</ol>';
+ function renderPrizePool(summary,pool){
+   if(!pool||!Array.isArray(pool.positions))return false;
+   const total=Number(pool.total_fc);
+   const hasPrior=summary.dataset.totalFc!==undefined;
+   const difference=hasPrior?Math.round((total-Number(summary.dataset.totalFc))*100)/100:0;
+   const fc=value=>signupFormat.format(value)+' FC';
+   if(!summary.firstElementChild){
+     summary.innerHTML='<h3>Bote de premios</h3><p data-prize-total aria-live="polite"></p><p data-prize-change></p>'+
+       '<dl></dl><ol aria-label="Premio por puesto"></ol>';
+   }
+   const heading=$('[data-prize-total]',summary);
+   const label=fc(total)+(pool.settled?' · Repartido':'');
+   if(heading.textContent!==label)heading.textContent=label;
+   if(difference)$('[data-prize-change]',summary).textContent=(difference>0?'Subió ':'Bajó ')+fc(Math.abs(difference));
+   summary.dataset.totalFc=String(total);
+   const breakdown=[['Inscritos',signupFormat.format(pool.registered_count)]];
+   if(Number(pool.signup_fc)>0||!Number(pool.sponsor_fc))breakdown.push(['Inscripciones acumuladas',fc(pool.signup_fc)]);
+   if(Number(pool.signup_admin_fc)>0)breakdown.push(['Comisión de inscripción',fc(pool.signup_admin_fc)]);
+   if(Number(pool.sponsor_fc)>0)breakdown.push(['Premio de Administración',fc(pool.sponsor_fc)]);
+   breakdown.push(['Recompras al bote · '+signupFormat.format(pool.rebuy_pct)+' %',fc(pool.rebuy_bonus_fc)]);
+   const parts=breakdown.map(([name,value])=>'<div><dt>'+name+'</dt><dd>'+value+'</dd></div>').join('');
+   const prizes=pool.positions.map(prize=>'<li value="'+Number(prize.position)+'">'+fc(prize.amount_fc)+'</li>').join('');
+   const detail=$('dl',summary),positions=$('ol',summary);
+   if(detail.innerHTML!==parts)detail.innerHTML=parts;
+   if(positions.innerHTML!==prizes)positions.innerHTML=prizes;
+   return true;
  }
 
 
@@ -517,6 +545,7 @@
      <nav aria-label="Resultados del torneo">
        <button type="button" data-ranking aria-pressed="true" aria-controls="dfcRankingActive">Clasificación</button>
        <button type="button" data-history aria-pressed="false" aria-controls="dfcRankingHistory">Eliminados</button>
+       <button type="button" data-prizes aria-pressed="false" aria-controls="dfcRankingPrizes">Bote y premios</button>
      </nav><p role="status">Cargando clasificación…</p>
      <section id="dfcRankingActive" aria-label="Jugadores en juego">
        <p data-position hidden></p><div data-rows hidden><table><thead><tr><th scope="col">Puesto</th><th scope="col">Jugador</th>
@@ -524,33 +553,35 @@
      </section><section id="dfcRankingHistory" aria-label="Historial de eliminados" hidden>
        <div data-rows hidden><table><thead><tr><th scope="col">Jugador</th><th scope="col">ID público</th>
        <th scope="col">Puesto final</th></tr></thead><tbody></tbody></table></div>
-     </section>`;
+     </section><section id="dfcRankingPrizes" class="dfc-z39-prize-pool" aria-label="Bote y premios del torneo" hidden></section>`;
    const status=$('[role="status"]',dialog),position=$('[data-position]',dialog);
    const active=$('#dfcRankingActive',dialog),history=$('#dfcRankingHistory',dialog);
    const rankingButton=$('[data-ranking]',dialog),historyButton=$('[data-history]',dialog);
+   const prizes=$('#dfcRankingPrizes',dialog),prizesButton=$('[data-prizes]',dialog);
+   const views={ranking:[active,rankingButton],history:[history,historyButton],prizes:[prizes,prizesButton]};
    const activeRows=$('[data-rows]',active),historyRows=$('[data-rows]',history);
-   let timeout,lastRanking,lastHistory,historyOpen=false,fetching=false;
+   let timeout,lastRanking,lastHistory,view='ranking',fetching=false;
    $('[data-close]',dialog).onclick=()=>dialog.close();
-   function selectView(showHistory){
-     if(historyOpen===showHistory)return;
-     historyOpen=showHistory;
-     active.hidden=showHistory;
-     history.hidden=!showHistory;
-     rankingButton.setAttribute('aria-pressed',String(!showHistory));
-     historyButton.setAttribute('aria-pressed',String(showHistory));
-     status.textContent=showHistory?'Cargando historial…':'Cargando clasificación…';
+   function selectView(next){
+     if(view===next)return;
+     view=next;
+     for(const [name,[section,button]] of Object.entries(views)){
+       section.hidden=name!==view;
+       button.setAttribute('aria-pressed',String(name===view));
+     }
+     status.textContent='Cargando…';
      clearTimeout(timeout);
      void refreshRanking();
    }
-   rankingButton.onclick=()=>selectView(false);
-   historyButton.onclick=()=>selectView(true);
+   for(const [name,[,button]] of Object.entries(views))button.onclick=()=>selectView(name);
    dialog.addEventListener('close',()=>{
      clearTimeout(timeout);
      dialog.remove();
    },{once:true});
    async function refreshRanking(){
      if(!dialog.open||fetching)return;
-     const requestedHistory=historyOpen;
+     const requestedView=view;
+     const requestedHistory=requestedView==='history';
      fetching=true;
      let refresh=true;
      try{
@@ -558,16 +589,17 @@
        const {data,error}=await rpc('dfc_z39_tournament_ranking_panel',{p_id:tournamentId,p_history:requestedHistory});
        if(!dialog.open)return;
        if(error?.code==='42501'){
-         activeRows.hidden=historyRows.hidden=position.hidden=true;
-         rankingButton.disabled=historyButton.disabled=true;
+         for(const [section,button] of Object.values(views)){section.hidden=true;button.disabled=true;}
          status.textContent='La clasificación en vivo ya no está disponible para este torneo.';
          refresh=false;
          return;
        }
        if(error||!Array.isArray(data?.ranking)||(requestedHistory&&!Array.isArray(data.history)))throw Error(error?.message);
        historyButton.textContent='Eliminados ('+signupFormat.format(data.eliminated)+')';
-       if(requestedHistory!==historyOpen)return;
-       if(historyOpen){
+       if(requestedView!==view)return;
+       if(view==='prizes'){
+         status.textContent=renderPrizePool(prizes,data.prize_pool)?'':'El bote todavía no está disponible.';
+       }else if(view==='history'){
          const entries=data.history;
          status.textContent=entries.length?'':'Todavía no hay jugadores eliminados.';
          const snapshot=JSON.stringify(entries);
@@ -606,10 +638,10 @@
          }
        }
      }catch{
-       if(dialog.open&&requestedHistory===historyOpen)status.textContent='No se pudieron actualizar los resultados. Reintentando…';
+       if(dialog.open&&requestedView===view)status.textContent='No se pudieron actualizar los resultados. Reintentando…';
      }finally{
        fetching=false;
-       if(dialog.open&&refresh)timeout=setTimeout(refreshRanking,requestedHistory===historyOpen?3000:0);
+       if(dialog.open&&refresh)timeout=setTimeout(refreshRanking,requestedView===view?3000:0);
      }
    }
    document.body.append(dialog);
