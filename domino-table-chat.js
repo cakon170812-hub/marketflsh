@@ -415,7 +415,7 @@
 
   const maxRecordingMs = 20 * 60 * 1000;
   const maxVoiceBytes = 16 * 1024 * 1024;
-  const voiceHistoryMs = 48 * 60 * 60 * 1000;
+  const voiceHistoryMs = 7 * 24 * 60 * 60 * 1000;
   const voiceBitrate = 96000;
   let requesting = false, clockTimer = 0, startedAt = 0;
   let room = 0;
