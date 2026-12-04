@@ -160,7 +160,12 @@
      state.items=items.map(t=>({...t,clockOffset:Date.parse(t.server_now)-Date.now()}));
      const currentIndex=items.findIndex(t=>t.id===visibleId);
      if(currentIndex>=0)state.slide=currentIndex;
-     if(state.infoOpen)state.pendingSlide=true;
+     if(state.infoOpen){
+       state.pendingSlide=true;
+       const prizeSummary=$('[data-rebuy-prizes]',screen);
+       const tournament=state.items.find(t=>t.id===prizeSummary?.dataset.rebuyPrizes);
+       if(tournament)renderRebuyPrizes(prizeSummary,tournament);
+     }
      else {
        drawSlide();
        const assigned=state.items.find(t=>t.entry_engine_table_id);
@@ -375,7 +380,22 @@
   state.infoOpen=true;const v=document.createElement('div');v.className='dfc-z37-summary';
   const floor=t.max_negative_diamonds>0?'-'+t.max_negative_diamonds:'0';
   v.innerHTML='<h3>'+esc(t.name)+'</h3><p>'+esc(t.description)+'</p>'+(t.state==='cancelled'?'<p>'+esc(signupStateNote(t))+'</p>':t.preview?'<p>La fecha, el aporte y los premios aparecerán cuando se publique un torneo.</p>':'<p>Inicio: '+esc(t.starts_at)+'</p><p>Inscripción: '+esc(signupTerms(t).label)+' · Diamantes iniciales: '+esc(t.diamond_initial)+'</p><p>Por pase: '+esc(t.diamond_pass_cost)+' diamantes de torneo · Límite de saldo: '+esc(floor)+'</p><p>Mínimo de diamantes: '+esc(t.diamond_minimum)+'</p><p>Paquete de '+esc(t.rebuy_diamonds)+' diamantes por '+esc(t.rebuy_fc)+' FC · Máximo '+esc(t.rebuy_max??2)+' por jugador</p><p>Puestos premiados: '+esc(t.paid_places)+'</p>')+'<button class="dfc-z37-btn">Cerrar información</button>';
-  $('#dfc-z37-content').append(v);v.querySelector('button').onclick=()=>{v.remove();state.infoOpen=false;state.lastInteraction=Date.now();if(state.pendingSlide){state.pendingSlide=false;drawSlide()}};
+  const close=v.querySelector('button');
+  if(!t.preview&&t.state!=='cancelled'){
+    const summary=document.createElement('section');
+    summary.dataset.rebuyPrizes=t.id;
+    renderRebuyPrizes(summary,t);
+    close.before(summary);
+  }
+  $('#dfc-z37-content').append(v);close.onclick=()=>{v.remove();state.infoOpen=false;state.lastInteraction=Date.now();if(state.pendingSlide){state.pendingSlide=false;drawSlide()}};
+ }
+ function renderRebuyPrizes(summary,t){
+   const prizes=t.rebuy_prizes;
+   summary.hidden=!(Number(t.rebuy_prizes_total_fc)>0&&Array.isArray(prizes)&&prizes.length);
+   if(summary.hidden)return;
+   const total=signupFormat.format(t.rebuy_prizes_total_fc);
+   summary.innerHTML='<h4>Extra por recompras · '+total+' FC</h4><ol aria-label="Extra por puesto premiado">'+
+     prizes.map(prize=>'<li>'+signupFormat.format(prize.amount_fc)+' FC</li>').join('')+'</ol>';
  }
 
 
