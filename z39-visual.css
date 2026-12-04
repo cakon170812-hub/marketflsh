@@ -1287,7 +1287,7 @@ html.dfc39-electric body #dfcLabGiftOverlay008 #dfcLabGiftUser008 > button.dfc-z
   }
 }
 html.dfc39-electric #dfcLabGiftOverlay008 #dfcLabGiftUser008 .dfc-reward-flash .dfc-reward-label {
-  inset:45% 24% 17% 26%;
+  inset:44% 24% 16% 26%;
   gap:0;
   background:none;
   color:#27334e;
@@ -1295,9 +1295,12 @@ html.dfc39-electric #dfcLabGiftOverlay008 #dfcLabGiftUser008 .dfc-reward-flash .
   line-height:1.06;
 }
 html.dfc39-electric #dfcLabGiftOverlay008 #dfcLabGiftUser008 .dfc-reward-flash .dfc-reward-amount {
-  color:#1f2a45;
-  font-size:clamp(10px,6.5cqw,22px);
-  line-height:1.05;
+  display:block;
+  color:#111d38;
+  font:900 clamp(12px,7.8cqw,29px)/1.02 system-ui,sans-serif;
+  font-variant-numeric:tabular-nums;
+  letter-spacing:-.035em;
+  text-align:center;
 }
 html.dfc39-electric #dfcLabGiftOverlay008 #dfcLabGiftUser008 .dfc-reward-flash .dfc-reward-label small {
   font-size:clamp(7px,3.35cqw,11px);

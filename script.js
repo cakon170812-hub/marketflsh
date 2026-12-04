@@ -2,7 +2,7 @@
 (() => {
   const base = document.currentScript?.src || location.href;
   const visual = document.createElement('script');
-  visual.src = new URL('./z39-visual.js?v=electric-cofres-cuadricula', base).href;
+  visual.src = new URL('./z39-visual.js?v=electric-cofres-importes', base).href;
   document.head.append(visual);
 })();
 
@@ -2383,7 +2383,7 @@ const dfcRewardPackage=(()=>{
   `;
   document.head.append(style);
   const dates = window.dfcZ32GiftDates;
-  if (!dates?.render) return;
+  const giftByDate = new WeakMap();
   const chestAmount = new Intl.NumberFormat('en-US',{minimumFractionDigits:2,maximumFractionDigits:3});
   const chestDate = new Intl.DateTimeFormat('es-DO',{
     timeZone:'America/Santo_Domingo',day:'2-digit',month:'2-digit',year:'numeric',
@@ -2393,19 +2393,40 @@ const dfcRewardPackage=(()=>{
     const time = new Date(value || '');
     return Number.isFinite(time.getTime()) ? chestDate.format(time).replace(/,\s*/g,' ') : '—';
   }
-  function render(gift) {
-    const fields=dates.render(gift);
-    if(gift?.gift_id)requestAnimationFrame(()=>{
-      const parent=fields.issued.parentElement;
-      if(!parent?.classList.contains('dfc-z31-gift-choice'))return;
-      const amount=parent.querySelector('.dfc-z32-card-amount')?.textContent;
-      if(amount)dfcRewardPackage.flash(parent,gift,'$'+chestAmount.format(gift.amount),[
-        'Em. '+dateOnChest(gift.created_at),gift.expires_at?'Vto. '+dateOnChest(gift.expires_at):'Sin vencimiento'
-      ]);
-    });
-    return fields;
+  if(dates?.render){
+    window.dfcZ32GiftDates = Object.freeze({...dates,render(gift){
+      const fields=dates.render(gift);
+      giftByDate.set(fields.issued,gift);
+      return fields;
+    }});
   }
-  window.dfcZ32GiftDates = Object.freeze({...dates,render});
+  function labelChest(card){
+    if(card.classList.contains('dfc-reward-package'))return;
+    const amount=card.querySelector('.dfc-z32-card-amount');
+    if(!amount)return;
+    const [issued,expires]=card.querySelectorAll('.dfc-z32-card-date');
+    const gift=giftByDate.get(issued)||{
+      amount:Number(amount.textContent.replace(/[^\d.]/g,'')),
+      created_at:issued?.dateTime,
+      expires_at:expires?.dateTime
+    };
+    if(!Number.isFinite(Number(gift.amount))||Number(gift.amount)<=0)return;
+    dfcRewardPackage.flash(card,gift,'$'+chestAmount.format(gift.amount),[
+      'Em. '+dateOnChest(gift.created_at),gift.expires_at?'Vto. '+dateOnChest(gift.expires_at):'Sin vencimiento'
+    ]);
+  }
+  function connect(){
+    const cards=document.getElementById('dfcLabGiftUser008');
+    if(!cards)return false;
+    const labelCards=()=>cards.querySelectorAll(':scope > button.dfc-z31-gift-choice').forEach(labelChest);
+    new MutationObserver(labelCards).observe(cards,{childList:true});
+    labelCards();
+    return true;
+  }
+  if(!connect()){
+    const observer=new MutationObserver(()=>{if(connect())observer.disconnect();});
+    observer.observe(document.body,{childList:true});
+  }
 })();
 
 

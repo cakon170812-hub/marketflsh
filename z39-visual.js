@@ -638,7 +638,7 @@
 
   const styles = document.createElement('link');
   styles.rel = 'stylesheet';
-  styles.href = new URL('z39-visual.css?v=electric-cofres-cuadricula', entry?.src || location.href).href;
+  styles.href = new URL('z39-visual.css?v=electric-cofres-importes', entry?.src || location.href).href;
   styles.addEventListener('load', () => {
     if(document.readyState === 'loading')document.addEventListener('DOMContentLoaded', mount, {once:true});
     else mount();
