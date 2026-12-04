@@ -133,7 +133,10 @@
      const currentIndex=items.findIndex(t=>t.id===visibleId);
      if(currentIndex>=0)state.slide=currentIndex;
      if(state.infoOpen)state.pendingSlide=true;
-     else drawSlide();
+     else {
+       drawSlide();
+       await openAssignedTournamentTable(state.items[state.slide],screen);
+     }
    }
  }
  function catalogNotice(){
@@ -211,6 +214,26 @@
    }
  }
  const entryRequests = new Set();
+ let openingTournamentTable=false;
+ async function openAssignedTournamentTable(t,screen){
+   if(!t?.entry_engine_table_id||openingTournamentTable||document.hidden||
+      state.screen!==screen||$('#dominoTablePanel')?.classList.contains('active'))return;
+   openingTournamentTable=true;
+   try{
+     const {data,error}=await rpc('rf_domino_get_lobby_v11');
+     if(error||Number(data?.my_table)!==Number(t.entry_engine_table_id)||state.screen!==screen)return;
+     await window.openDominoLobby();
+     if(state.screen!==screen||Number(dominoLobbyData?.my_table)!==Number(t.entry_engine_table_id))return;
+     const resume=$('#dominoResumeTableBtn');
+     if(typeof resume?.onclick!=='function')return;
+     await resume.onclick();
+     if(state.screen===screen&&$('#dominoTablePanel')?.classList.contains('active'))cleanup();
+   }catch(error){
+     console.warn('Entrada a la mesa de torneo:',error);
+   }finally{
+     openingTournamentTable=false;
+   }
+ }
  function tournamentEntry(t){
    return t.my_registered && ['open','locked','running'].includes(t.state) && t.entry_deadline;
  }
@@ -229,6 +252,8 @@
    if(t.entry_missed){
      const terms=signupTerms(t);
      message='No entraste a tiempo. '+(terms.currency==='free'?'Se liberó tu plaza.':'Se devolvieron '+terms.label+' a tu cartera.');
+   }else if(t.entry_engine_table_id){
+     message='Abriendo tu mesa '+t.entry_table_no+'…';
    }else if(t.entry_table_no){
      message='Mesa '+t.entry_table_no+' asignada. Entrada a la partida pendiente.';
    }else if(t.entry_confirmed_at&&t.entry_closed_at){
