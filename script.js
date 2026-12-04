@@ -812,6 +812,22 @@
   const previous=window.renderDominoState;
   if(typeof previous==='function')window.renderDominoState=function(state){
     reset();
+    if(state?.tournament_eliminated&&table()&&window.dfcZ37UI?.showTournamentElimination){
+      clear();
+      window.dfcZ37UI.showTournamentElimination(async()=>{
+        dominoStopPolling();
+        dominoCurrentTableId=null;
+        dominoViewAway=false;
+        dominoResetTableEffects();
+        hide('dominoTablePanel');
+        hide('dominoMenuPanel');
+        hide('dominoExitConfirmPanel');
+        window.DFC_Z15?.onExit();
+        dominoReleaseLandscape();
+        await Promise.allSettled([dominoStopRealtime(),dominoReleaseWakeLock()]);
+      });
+      return;
+    }
     const hand=state?.hand, closure=state?.last_result;
     if(hand?.board?.length)frame=boardFrame(state);
     const age=(typeof mfDominoNow==='function'?mfDominoNow():Date.now())-Date.parse(closure?.settled_at);

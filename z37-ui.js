@@ -96,6 +96,9 @@
  #dfcTournamentRebuyDialog button{display:block;width:100%;min-height:44px;margin-top:8px;padding:8px;border:1px solid #e2b66a;border-radius:9px;background:#343b68;color:#fff4db;font:inherit}
  #dfcTournamentRebuyDialog button[data-packs]{background:#ffe292;color:#29213d;font-weight:750}
  #dfcTournamentRebuyDialog button:disabled{opacity:.55}
+ #dfcTournamentEliminated{width:min(86vw,420px);margin:auto;padding:22px;border:1px solid #e2b66a;border-radius:16px;color:#fff0d0;background:#161d41;font:15px system-ui}
+ #dfcTournamentEliminated::backdrop{background:#080d22b5}
+ #dfcTournamentEliminated button{min-height:44px;margin:4px 6px 0 0;padding:6px 14px;border:1px solid #e2b66a;border-radius:9px;background:#343b68;color:#fff4db;font:inherit}
  @media (max-width:540px) and (orientation:portrait){#dfcPointsEntry .dfc-entry-grid{grid-template-columns:1fr}}
  .dfc-z37-tile .dfc-z37-btn{display:block;margin-inline:auto}
  @media (orientation:landscape){
@@ -244,7 +247,7 @@
    }
  }
  function tournamentEntry(t){
-   return t.my_registered && ['open','locked','running'].includes(t.state) && t.entry_deadline;
+   return t.my_registered && (t.entry_eliminated_at||(['open','locked','running'].includes(t.state)&&t.entry_deadline));
  }
  function updateTournamentEntry(t){
    const panel=$('#dfc-z37-content [data-tournament-entry]');
@@ -254,11 +257,13 @@
    const now=Date.now()+(t.clockOffset||0);
    const seconds=Math.max(0,Math.ceil((Date.parse(t.entry_deadline)-now)/1000));
    const started=now>=Date.parse(t.starts_at);
-   const inactive=Boolean(t.entry_confirmed_at||t.entry_missed||t.entry_closed_at||t.state==='running');
+   const inactive=Boolean(t.entry_confirmed_at||t.entry_missed||t.entry_closed_at||t.entry_eliminated_at||t.state==='running');
    button.hidden=inactive;
    button.disabled=inactive||!started||seconds===0||entryRequests.has(t.id);
    let message;
-   if(t.entry_missed){
+   if(t.entry_eliminated_at){
+     message='Has perdido. Se liberó tu asiento en el torneo.';
+   }else if(t.entry_missed){
      const terms=signupTerms(t);
      message='No entraste a tiempo. '+(terms.currency==='free'?'Se liberó tu plaza.':'Se devolvieron '+terms.label+' a tu cartera.');
    }else if(t.entry_engine_table_id){
@@ -389,9 +394,34 @@
      host.append(button);
    }
    const left=Number(tournament.rebuys_left)||0;
-   button.textContent=left?'Recomprar · '+left:'Recomprar · 0';
-   button.disabled=!tournament.can_rebuy||left<1;
+   const deadline=Date.parse(tournament.rebuy_deadline);
+   const seconds=Number.isFinite(deadline)
+     ?Math.max(0,Math.ceil((deadline-(typeof mfDominoNow==='function'?mfDominoNow():Date.now()))/1000)):null;
+   button.textContent='Recomprar · '+(seconds===null?left:seconds+' s');
+   button.disabled=!tournament.can_rebuy||left<1||seconds===0;
    button.onclick=()=>openTournamentRebuy(tournament,user,button);
+ }
+ function showTournamentElimination(onClose){
+   if($('#dfcTournamentEliminated'))return;
+   const rebuy=$('#dfcTournamentRebuyDialog');
+   if(rebuy?.open)rebuy.close();
+   const dialog=document.createElement('dialog');
+   dialog.id='dfcTournamentEliminated';
+   dialog.setAttribute('aria-labelledby','dfcTournamentEliminatedTitle');
+   dialog.innerHTML='<h2 id="dfcTournamentEliminatedTitle">Has perdido</h2>'+
+     '<p>Te quedaste sin los diamantes necesarios para continuar. Tu asiento fue liberado.</p>'+
+     '<button type="button" data-confirm>Confirmar</button><button type="button" data-close>Cerrar</button>';
+   let exiting=false;
+   const exit=async()=>{
+     if(exiting)return;
+     exiting=true;
+     dialog.close();
+     try{await onClose();}finally{dialog.remove();}
+   };
+   dialog.querySelectorAll('button').forEach(button=>button.onclick=exit);
+   dialog.addEventListener('cancel',event=>{event.preventDefault();void exit()});
+   document.body.append(dialog);
+   dialog.showModal();
  }
  function openTournamentRebuy(t,user,button){
    if(button.disabled||$('#dfcTournamentRebuyDialog'))return;
@@ -902,5 +932,5 @@
  }
  function boot(){style();buttons();document.addEventListener('click',event=>{const button=event.target.closest?.('#dfc-z37-shortcuts button[data-z37]');if(!button)return;event.preventDefault();event.stopImmediatePropagation();void open(button.dataset.z37)},true);const observer=new MutationObserver(buttons);['#appView','#dominoTablePanel','#leaderPanel','#leaderGatePanel','#mfAdmin16_domino'].forEach(id=>{const panel=$(id);if(panel)observer.observe(panel,{attributes:true,attributeFilter:['class']})});}
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot,{once:true});else boot();
- window.dfcZ37UI=Object.freeze({open,syncSpectator,syncTournamentRebuy,refresh:()=>refresh(state.screen?.dataset.mode,state.screen)});
+ window.dfcZ37UI=Object.freeze({open,syncSpectator,syncTournamentRebuy,showTournamentElimination,refresh:()=>refresh(state.screen?.dataset.mode,state.screen)});
 })();
