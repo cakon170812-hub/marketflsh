@@ -306,11 +306,17 @@
     const [leftRail,rightRail] = rails;
     const flash = button('', () => clickExisting('dfcLabGiftCard018'), 'dfc39-home-card dfc39-home-flash');
     const diamonds = button('', () => clickExisting('dfcDiamondFlashcardHome'), 'dfc39-home-card dfc39-home-diamonds');
-    flash.innerHTML = '<strong><span class="dfc39-home-label-full">Cofres Flash Coin</span><span class="dfc39-home-label-compact" aria-hidden="true">Cofres FC</span></strong><small hidden></small>';
+    flash.innerHTML = '<strong><span class="dfc39-home-label-full">Cofre Flash Coin</span><span class="dfc39-home-label-compact" aria-hidden="true">Cofre FC</span></strong><small hidden></small>';
     diamonds.innerHTML = '<strong><span class="dfc39-home-label-full">Paquetes de diamantes</span><span class="dfc39-home-label-compact" aria-hidden="true">Diamantes</span></strong><small hidden></small>';
     const homeCards = home.querySelector('.dfc39-home-cards');
     const flashGiftTitle = $('dfcLabGiftOverlay008')?.querySelector('.dfc-lab-gift-top strong');
-    if(flashGiftTitle)flashGiftTitle.textContent='COFRES FLASH COIN';
+    if(flashGiftTitle){
+      flashGiftTitle.textContent='Cofre Flash Coin';
+      flashGiftTitle.id='dfc39-flash-gift-title';
+      flashGiftTitle.setAttribute('role','heading');
+      flashGiftTitle.setAttribute('aria-level','2');
+      flashGiftTitle.closest('[role="dialog"]')?.setAttribute('aria-labelledby',flashGiftTitle.id);
+    }
     for (const [id, card] of [['#dfcLabGiftCount020', flash], ['#dfcDiamondFlashcardHome .dfc-diamond-count', diamonds]]) {
       const value = card.querySelector('small');
       const name = card.querySelector('.dfc39-home-label-full').textContent;
@@ -632,7 +638,7 @@
 
   const styles = document.createElement('link');
   styles.rel = 'stylesheet';
-  styles.href = new URL('z39-visual.css?v=electric-21-paneles', entry?.src || location.href).href;
+  styles.href = new URL('z39-visual.css?v=electric-cofres-cuadricula', entry?.src || location.href).href;
   styles.addEventListener('load', () => {
     if(document.readyState === 'loading')document.addEventListener('DOMContentLoaded', mount, {once:true});
     else mount();

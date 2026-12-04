@@ -2,7 +2,7 @@
 (() => {
   const base = document.currentScript?.src || location.href;
   const visual = document.createElement('script');
-  visual.src = new URL('./z39-visual.js?v=electric-21-paneles', base).href;
+  visual.src = new URL('./z39-visual.js?v=electric-cofres-cuadricula', base).href;
   document.head.append(visual);
 })();
 
@@ -2384,14 +2384,23 @@ const dfcRewardPackage=(()=>{
   document.head.append(style);
   const dates = window.dfcZ32GiftDates;
   if (!dates?.render) return;
+  const chestAmount = new Intl.NumberFormat('en-US',{minimumFractionDigits:2,maximumFractionDigits:3});
+  const chestDate = new Intl.DateTimeFormat('es-DO',{
+    timeZone:'America/Santo_Domingo',day:'2-digit',month:'2-digit',year:'numeric',
+    hour:'2-digit',minute:'2-digit',hourCycle:'h23'
+  });
+  function dateOnChest(value){
+    const time = new Date(value || '');
+    return Number.isFinite(time.getTime()) ? chestDate.format(time).replace(/,\s*/g,' ') : '—';
+  }
   function render(gift) {
     const fields=dates.render(gift);
     if(gift?.gift_id)requestAnimationFrame(()=>{
       const parent=fields.issued.parentElement;
       if(!parent?.classList.contains('dfc-z31-gift-choice'))return;
       const amount=parent.querySelector('.dfc-z32-card-amount')?.textContent;
-      if(amount)dfcRewardPackage.flash(parent,gift,amount,[
-        'Emisión: '+fields.issued.textContent,gift.expires_at?'Vence: '+fields.expires.textContent:'Sin vencimiento'
+      if(amount)dfcRewardPackage.flash(parent,gift,'$'+chestAmount.format(gift.amount),[
+        'Em. '+dateOnChest(gift.created_at),gift.expires_at?'Vto. '+dateOnChest(gift.expires_at):'Sin vencimiento'
       ]);
     });
     return fields;
