@@ -300,21 +300,6 @@
      notice.textContent=payload.reserve_prize?'Premio reservado: '+payload.guaranteed_fc.toLocaleString('es-DO')+' FC.':payload.visible?'Torneo visible en el listado.':'Torneo guardado y oculto.';
      await refresh(id);
    });
-   if(table&&(!Number(table.entry_diamonds))&&(Number(table.entry_fc)>0||funded>0)){
-     const publish=e('button',{type:'button'},'Abrir inscripciones');
-     const status=f.querySelector('[data-status]');
-     f.append(publish);
-     publish.onclick=async()=>{
-       if(!window.confirm('¿Abrir las inscripciones con la configuración guardada?'))return;
-       publish.disabled=true;
-       try{
-         await rpc('dfc_z39_admin_open_tournament',{p_tournament:table.id});
-         notice.textContent='Inscripciones abiertas.';
-         await refresh(table.id);
-       }catch(error){status.textContent=error.message;}
-       finally{publish.disabled=false;}
-     };
-   }
    }
    add.onclick=()=>{picker.value='';show(null)};
    picker.onchange=()=>show(tournaments.find(table=>table.id===picker.value)||null);
