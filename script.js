@@ -831,6 +831,7 @@
     const result=previous.apply(this,arguments);
     const tournament=state?.tournament;
     stage.toggleAttribute('data-dfc-tournament-engine',Boolean(tournament));
+    window.dfcZ37UI?.syncTournamentRebuy?.(tournament,state?.me,stage);
     if(tournament){
       stage.setAttribute('data-tournament','');
       const title=document.getElementById('dominoTableTitle');

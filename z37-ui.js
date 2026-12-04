@@ -88,6 +88,14 @@
  #dfcPointsEntry output{color:#ffe292;font-variant-numeric:tabular-nums}
  #dfcPointsEntry .dfc-entry-actions{display:grid;grid-template-columns:2fr 1fr;gap:8px;margin-top:12px}
  #dfcPointsEntry [data-confirm]{background:linear-gradient(#ffebaf,#e9ab2d);border-color:#ffe292;color:#152035}
+ #dfcTournamentRebuy{min-height:34px;padding:5px 9px;border:1px solid #dbae59;border-radius:10px;color:#fff2cd;background:linear-gradient(#504070,#181c42);font:750 clamp(10px,2.5vmin,14px) system-ui;white-space:nowrap}
+ #dfcTournamentRebuy:disabled{opacity:.55}
+ #dfcTournamentRebuyDialog{width:min(88vw,440px);max-height:88dvh;overflow:auto;margin:auto;padding:18px;border:1px solid #e2b66a;border-radius:16px;color:#fff0d0;background:#161d41;font:14px system-ui}
+ #dfcTournamentRebuyDialog::backdrop{background:#080d22a6}
+ #dfcTournamentRebuyDialog h2{margin:0;color:#ffe292;font-size:1.45rem}
+ #dfcTournamentRebuyDialog button{display:block;width:100%;min-height:44px;margin-top:8px;padding:8px;border:1px solid #e2b66a;border-radius:9px;background:#343b68;color:#fff4db;font:inherit}
+ #dfcTournamentRebuyDialog button[data-packs]{background:#ffe292;color:#29213d;font-weight:750}
+ #dfcTournamentRebuyDialog button:disabled{opacity:.55}
  @media (max-width:540px) and (orientation:portrait){#dfcPointsEntry .dfc-entry-grid{grid-template-columns:1fr}}
  .dfc-z37-tile .dfc-z37-btn{display:block;margin-inline:auto}
  @media (orientation:landscape){
@@ -344,7 +352,7 @@
   state.lastInteraction=Date.now();
   state.infoOpen=true;const v=document.createElement('div');v.className='dfc-z37-summary';
   const floor=t.max_negative_diamonds>0?'-'+t.max_negative_diamonds:'0';
-  v.innerHTML='<h3>'+esc(t.name)+'</h3><p>'+esc(t.description)+'</p>'+(t.state==='cancelled'?'<p>'+esc(signupStateNote(t))+'</p>':t.preview?'<p>La fecha, el aporte y los premios aparecerán cuando se publique un torneo.</p>':'<p>Inicio: '+esc(t.starts_at)+'</p><p>Inscripción: '+esc(signupTerms(t).label)+' · Diamantes iniciales: '+esc(t.diamond_initial)+'</p><p>Por pase: '+esc(t.diamond_pass_cost)+' diamantes de torneo · Límite de saldo: '+esc(floor)+'</p><p>Mínimo de diamantes: '+esc(t.diamond_minimum)+'</p><p>Recompra: '+esc(t.rebuy_fc)+' FC / '+esc(t.rebuy_diamonds)+' diamantes · Máximo 2</p><p>Puestos premiados: '+esc(t.paid_places)+'</p>')+'<button class="dfc-z37-btn">Cerrar información</button>';
+  v.innerHTML='<h3>'+esc(t.name)+'</h3><p>'+esc(t.description)+'</p>'+(t.state==='cancelled'?'<p>'+esc(signupStateNote(t))+'</p>':t.preview?'<p>La fecha, el aporte y los premios aparecerán cuando se publique un torneo.</p>':'<p>Inicio: '+esc(t.starts_at)+'</p><p>Inscripción: '+esc(signupTerms(t).label)+' · Diamantes iniciales: '+esc(t.diamond_initial)+'</p><p>Por pase: '+esc(t.diamond_pass_cost)+' diamantes de torneo · Límite de saldo: '+esc(floor)+'</p><p>Mínimo de diamantes: '+esc(t.diamond_minimum)+'</p><p>Paquete de '+esc(t.rebuy_diamonds)+' diamantes por '+esc(t.rebuy_fc)+' FC · Máximo '+esc(t.rebuy_max??2)+' por jugador</p><p>Puestos premiados: '+esc(t.paid_places)+'</p>')+'<button class="dfc-z37-btn">Cerrar información</button>';
   $('#dfc-z37-content').append(v);v.querySelector('button').onclick=()=>{v.remove();state.infoOpen=false;state.lastInteraction=Date.now();if(state.pendingSlide){state.pendingSlide=false;drawSlide()}};
  }
 
@@ -365,6 +373,86 @@
    if(!key)return;
    pendingSeatRequests.delete(key);
    try{sessionStorage.removeItem(key);}catch{}
+ }
+ function syncTournamentRebuy(tournament,user,stage){
+   let button=$('#dfcTournamentRebuy',stage);
+   if(!tournament?.id||!user){
+     button?.remove();
+     return;
+   }
+   const host=$('.domino-live-top-controls',stage);
+   if(!host)return;
+   if(!button){
+     button=document.createElement('button');
+     button.id='dfcTournamentRebuy';
+     button.type='button';
+     host.append(button);
+   }
+   const left=Number(tournament.rebuys_left)||0;
+   button.textContent=left?'Recomprar · '+left:'Recomprar · 0';
+   button.disabled=!tournament.can_rebuy||left<1;
+   button.onclick=()=>openTournamentRebuy(tournament,user,button);
+ }
+ function openTournamentRebuy(t,user,button){
+   if(button.disabled||$('#dfcTournamentRebuyDialog'))return;
+   const dialog=document.createElement('dialog');
+   dialog.id='dfcTournamentRebuyDialog';
+   dialog.setAttribute('aria-labelledby','dfcTournamentRebuyTitle');
+   dialog.innerHTML='<h2 id="dfcTournamentRebuyTitle">Recomprar diamantes de torneo</h2>'+
+     '<p>Paquetes disponibles: '+esc(t.rebuys_left)+'</p><div data-options></div>'+
+     '<p role="status"></p><button type="button" data-close>Volver</button>';
+   const options=$('[data-options]',dialog);
+   const status=$('[role="status"]',dialog);
+   let pending=false;
+   const controls=()=>dialog.querySelectorAll('button');
+   const close=()=>dialog.close();
+   const refreshTable=()=>Promise.resolve().then(()=>window.loadDominoState?.(true,true)).catch(()=>{});
+   $('[data-close]',dialog).onclick=close;
+   dialog.addEventListener('cancel',event=>{if(pending)event.preventDefault()});
+   dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+   for(let packs=1;packs<=Math.min(2,Number(t.rebuys_left));packs++){
+     const buy=document.createElement('button');
+     buy.type='button';
+     buy.dataset.packs=String(packs);
+     buy.textContent=(packs===1?'1 paquete':'2 paquetes')+' · '+
+       signupFormat.format(Number(t.rebuy_diamonds)*packs)+' diamantes · '+signupFormat.format(Number(t.rebuy_fc)*packs)+' FC';
+     buy.onclick=async()=>{
+       if(pending)return;
+       pending=true;
+       for(const control of controls())control.disabled=true;
+       status.textContent='Confirmando recompra…';
+       const key='dfc-tournament-rebuy:'+user+':'+t.id+':'+t.rebuys_used+':'+packs;
+       let stale=false;
+       try{
+         const {data,error}=await rpc('dfc_z39_buy_tournament_rebuy',{
+           p_tournament:t.id,p_packs:packs,p_request:seatRequest(key),
+           p_expected_used:t.rebuys_used,p_unit_fc:t.rebuy_fc,p_unit_diamonds:t.rebuy_diamonds
+         });
+         if(error){
+           stale=error.code==='DF011';
+           throw Error(error.message);
+         }
+         if(!data||Number(data.packs)!==packs)throw Error('No se pudo confirmar la recompra');
+         forgetSeatRequest(key);
+         button.disabled=Number(data.left)===0;
+         button.textContent='Recomprar · '+data.left;
+         button.onclick=()=>openTournamentRebuy({...t,rebuys_used:data.used,rebuys_left:data.left},user,button);
+         close();
+         window.mf19Toast?.('Recibiste '+signupFormat.format(data.diamonds_added)+' diamantes de torneo.','success');
+         await refreshTable();
+         if(typeof loadMe==='function')void loadMe().then(()=>renderMe()).catch(()=>{});
+       }catch(error){
+         status.textContent=error.message||'No se pudo confirmar la recompra';
+         if(stale)void refreshTable();
+       }finally{
+         pending=false;
+         for(const control of controls())control.disabled=stale&&control.hasAttribute('data-packs');
+       }
+     };
+     options.append(buy);
+   }
+   document.body.append(dialog);
+   dialog.showModal();
  }
  function promptPointsFunding(config,quote,confirm){
    const terms=config.terms;
@@ -814,5 +902,5 @@
  }
  function boot(){style();buttons();document.addEventListener('click',event=>{const button=event.target.closest?.('#dfc-z37-shortcuts button[data-z37]');if(!button)return;event.preventDefault();event.stopImmediatePropagation();void open(button.dataset.z37)},true);const observer=new MutationObserver(buttons);['#appView','#dominoTablePanel','#leaderPanel','#leaderGatePanel','#mfAdmin16_domino'].forEach(id=>{const panel=$(id);if(panel)observer.observe(panel,{attributes:true,attributeFilter:['class']})});}
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot,{once:true});else boot();
- window.dfcZ37UI=Object.freeze({open,syncSpectator,refresh:()=>refresh(state.screen?.dataset.mode,state.screen)});
+ window.dfcZ37UI=Object.freeze({open,syncSpectator,syncTournamentRebuy,refresh:()=>refresh(state.screen?.dataset.mode,state.screen)});
 })();

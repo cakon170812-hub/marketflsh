@@ -225,6 +225,7 @@
     field('diamond_minimum','Mínimo de diamantes','number','10','min="0" required')+
     field('rebuy_fc','Precio recompra FC','number','5','min="0" step=".01" required')+
     field('rebuy_diamonds','Diamantes por recompra','number','100','min="0" required')+
+    field('rebuy_max','Máximo de paquetes por jugador','number','2','min="0" max="2" step="1" required')+
     field('card_expiry_days','Vencimiento tarjetas (días)','number','30','min="1" required')+
     sel('paid_places','Puestos premiados',Array.from({length:10},(_,i)=>[String(i+1),String(i+1)]))+
     field('prize_pct','Porcentajes ganadores separados por coma','text','90','required')+
@@ -270,13 +271,15 @@
      if(!Number.isFinite(start.getTime())||!Number.isFinite(end.getTime()))throw Error('Fechas inválidas');
      const negativeLimit=Number(x.max_negative_diamonds);
      if(!Number.isSafeInteger(negativeLimit)||negativeLimit<0)throw Error('Indica un límite de diamantes entero y mayor o igual a cero');
+     const rebuyMax=Number(x.rebuy_max);
+     if(!Number.isInteger(rebuyMax)||rebuyMax<0||rebuyMax>2)throw Error('El máximo de paquetes debe ser 0, 1 o 2');
      return {...x,visible:x.visible==='1',...(table?{id:table.id}:{}),starts_at:start.toISOString(),registration_closes_at:end.toISOString(),prize_pct:p,
        entry_fc:x.entry_currency==='fc'?Number(x.entry_amount):0,
        entry_diamonds:x.entry_currency==='diamonds'?Number(x.entry_amount):0,
        guaranteed_fc:Number(x.guaranteed_fc),reserve_prize:x.reserve_prize==='1',signup_admin_pct:x.entry_currency==='free'?0:Number(x.signup_admin_pct),
        entry_minutes:Number(x.entry_minutes),min_players:Number(x.min_players),diamond_initial:Number(x.diamond_initial),diamond_pass_cost:Number(x.diamond_pass_cost),
        diamond_minimum:Number(x.diamond_minimum),max_negative_diamonds:negativeLimit,
-       rebuy_fc:Number(x.rebuy_fc),rebuy_diamonds:Number(x.rebuy_diamonds),
+       rebuy_fc:Number(x.rebuy_fc),rebuy_diamonds:Number(x.rebuy_diamonds),rebuy_max:rebuyMax,
        paid_places:Number(x.paid_places),card_expiry_days:Number(x.card_expiry_days)};
    },async (id,status,payload)=>{
      notice.textContent=payload.visible?'Torneo visible en el listado.':'Torneo guardado y oculto.';
