@@ -96,6 +96,18 @@
  #dfcTournamentRebuyDialog button{display:block;width:100%;min-height:44px;margin-top:8px;padding:8px;border:1px solid #e2b66a;border-radius:9px;background:#343b68;color:#fff4db;font:inherit}
  #dfcTournamentRebuyDialog button[data-packs]{background:#ffe292;color:#29213d;font-weight:750}
  #dfcTournamentRebuyDialog button:disabled{opacity:.55}
+ #dfcTournamentRanking{box-sizing:border-box;width:min(92vw,460px);max-height:85dvh;margin:auto;padding:14px;overflow:auto;border:1px solid #e2b66a;border-radius:16px;color:#fff0d0;background:#161d41;font:14px system-ui}
+ #dfcTournamentRanking::backdrop{background:#080d22a6}
+ #dfcTournamentRanking header{display:flex;align-items:center;justify-content:space-between;gap:10px}
+ #dfcTournamentRanking h2{margin:0;color:#ffe292;font-size:clamp(17px,4vw,23px)}
+ #dfcTournamentRanking button{min-height:36px;padding:5px 10px;border:1px solid #e2b66a;border-radius:9px;background:#343b68;color:#fff4db;font:inherit}
+ #dfcTournamentRanking [data-rows]{max-height:48dvh;overflow:auto;overscroll-behavior:contain;touch-action:pan-y}
+ #dfcTournamentRanking table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+ #dfcTournamentRanking :is(th,td){padding:7px 5px;border-bottom:1px solid #7782aa66;text-align:left;overflow-wrap:anywhere}
+ #dfcTournamentRanking :is(th,td):last-child{text-align:right}
+ #dfcTournamentRanking tr[data-me]{background:#35416f;color:#ffe292;font-weight:750}
+ #dfcTournamentRanking [role="status"]:empty{display:none}
+ #dfcTournamentRanking [data-position]{font-weight:750;color:#ffe292}
  #dfcTournamentEliminated{width:min(86vw,420px);margin:auto;padding:22px;border:1px solid #e2b66a;border-radius:16px;color:#fff0d0;background:#161d41;font:15px system-ui}
  #dfcTournamentEliminated::backdrop{background:#080d22b5}
  #dfcTournamentEliminated button{min-height:44px;margin:4px 6px 0 0;padding:6px 14px;border:1px solid #e2b66a;border-radius:9px;background:#343b68;color:#fff4db;font:inherit}
@@ -403,6 +415,7 @@
  }
  function showTournamentElimination(onClose){
    if($('#dfcTournamentEliminated'))return;
+   $('#dfcTournamentRanking[open]')?.close();
    const rebuy=$('#dfcTournamentRebuyDialog');
    if(rebuy?.open)rebuy.close();
    const dialog=document.createElement('dialog');
@@ -422,6 +435,82 @@
    dialog.addEventListener('cancel',event=>{event.preventDefault();void exit()});
    document.body.append(dialog);
    dialog.showModal();
+ }
+ function syncTournamentRanking(tournament,stage){
+   let button=$('#dfcTournamentRankingButton',stage);
+   const dialog=$('#dfcTournamentRanking[open]');
+   if(dialog&&dialog.dataset.tournament!==tournament?.id)dialog.close();
+   if(!tournament?.id){
+     button?.remove();
+     return;
+   }
+   const host=$('.domino-live-top-controls',stage);
+   if(!host)return;
+   if(!button){
+     button=document.createElement('button');
+     button.id='dfcTournamentRankingButton';
+     button.type='button';
+     button.className='domino-live-icon';
+     button.setAttribute('aria-label','Ver clasificación del torneo');
+     button.title='Clasificación del torneo';
+     button.textContent='🏆';
+     host.append(button);
+   }
+   button.onclick=()=>openTournamentRanking(tournament.id);
+ }
+ function openTournamentRanking(tournamentId){
+   if($('#dfcTournamentRanking'))return;
+   const dialog=document.createElement('dialog');
+   dialog.id='dfcTournamentRanking';
+   dialog.dataset.tournament=tournamentId;
+   dialog.setAttribute('aria-labelledby','dfcTournamentRankingTitle');
+   dialog.innerHTML=`<header><h2 id="dfcTournamentRankingTitle">Clasificación en vivo</h2>
+     <button type="button" data-close autofocus>Cerrar</button></header>
+     <p role="status">Cargando clasificación…</p><p data-position hidden></p>
+     <div data-rows hidden><table><thead><tr><th scope="col">Puesto</th><th scope="col">Jugador</th>
+     <th scope="col">Diamantes</th></tr></thead><tbody></tbody></table></div>`;
+   const status=$('[role="status"]',dialog),position=$('[data-position]',dialog);
+   const rows=$('[data-rows]',dialog),body=$('tbody',dialog);
+   let timeout,lastRanking;
+   $('[data-close]',dialog).onclick=()=>dialog.close();
+   dialog.addEventListener('close',()=>{
+     clearTimeout(timeout);
+     dialog.remove();
+   },{once:true});
+   async function refreshRanking(){
+     if(!dialog.open)return;
+     let refresh=true;
+     try{
+       if(document.hidden)return;
+       const {data,error}=await rpc('dfc_z39_tournament_leaderboard',{p_id:tournamentId});
+       if(!dialog.open)return;
+       if(error?.code==='42501'){
+         rows.hidden=position.hidden=true;
+         status.textContent='La clasificación en vivo ya no está disponible para este torneo.';
+         refresh=false;
+         return;
+       }
+       if(error||!Array.isArray(data))throw Error(error?.message);
+       status.textContent=data.length?'':'Todavía no hay jugadores en la clasificación.';
+       const snapshot=JSON.stringify(data);
+       if(snapshot===lastRanking)return;
+       lastRanking=snapshot;
+       const player=data.find(row=>row.is_me);
+       position.hidden=!player;
+       position.textContent=player?'Tu puesto: '+signupFormat.format(player.position)+' / '+signupFormat.format(data.length):'';
+       rows.hidden=!data.length;
+       body.innerHTML=data.map(row=>`<tr${row.is_me?' data-me':''}><td>${signupFormat.format(row.position)}.</td>
+         <th scope="row">${esc(row.player_name)}${row.is_me?' (Tú)':''}</th>
+         <td>${signupFormat.format(row.diamonds)}</td></tr>`).join('');
+     }catch{
+       if(dialog.open)status.textContent='No se pudo actualizar la clasificación. Reintentando…';
+     }finally{
+       if(dialog.open&&refresh)timeout=setTimeout(refreshRanking,3000);
+     }
+   }
+   document.body.append(dialog);
+   dialog.showModal();
+   void refreshRanking();
  }
  function openTournamentRebuy(t,user,button){
    if(button.disabled||$('#dfcTournamentRebuyDialog'))return;
@@ -932,5 +1021,5 @@
  }
  function boot(){style();buttons();document.addEventListener('click',event=>{const button=event.target.closest?.('#dfc-z37-shortcuts button[data-z37]');if(!button)return;event.preventDefault();event.stopImmediatePropagation();void open(button.dataset.z37)},true);const observer=new MutationObserver(buttons);['#appView','#dominoTablePanel','#leaderPanel','#leaderGatePanel','#mfAdmin16_domino'].forEach(id=>{const panel=$(id);if(panel)observer.observe(panel,{attributes:true,attributeFilter:['class']})});}
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot,{once:true});else boot();
- window.dfcZ37UI=Object.freeze({open,syncSpectator,syncTournamentRebuy,showTournamentElimination,refresh:()=>refresh(state.screen?.dataset.mode,state.screen)});
+ window.dfcZ37UI=Object.freeze({open,syncSpectator,syncTournamentRebuy,syncTournamentRanking,showTournamentElimination,refresh:()=>refresh(state.screen?.dataset.mode,state.screen)});
 })();
