@@ -1,4 +1,4 @@
-/* Z37 Panel administrativo — SOLO borradores, sin publicación ni cobros.
+/* Z37 Panel administrativo.
  * Permisos validados por Supabase / dfc_z37_is_admin.
  */
 (()=>{'use strict';if(window.dfcZ37Admin)return;
@@ -54,11 +54,15 @@
  const formStyle='width:100%;display:flex;flex-wrap:wrap;gap:10px;border:1px solid #54728e;border-radius:14px;padding:15px';
  function formValues(f){return Object.fromEntries(new FormData(f).entries())}
  function saveHandler(f,rpcName,map,onSaved){
+   let saving=false;
    f.addEventListener('submit',async ev=>{
-    ev.preventDefault();const status=f.querySelector('[data-status]'),button=f.querySelector('[type=submit]');
-    button.disabled=true;status.textContent='Guardando...';
-    try{const payload=map(formValues(f));const id=await rpc(rpcName,{p_input:payload});if(onSaved)await onSaved(id,status,payload);else status.textContent='Borrador guardado correctamente.';}
-    catch(err){status.textContent='No se guardó: '+err.message;}finally{button.disabled=false;}
+    ev.preventDefault();if(saving)return;
+    const status=f.querySelector('[data-status]');
+    const buttons=Array.from(f.querySelectorAll('[type=submit]:not(:disabled)'));
+    saving=true;buttons.forEach(button=>{button.disabled=true});status.textContent='Guardando...';
+    try{const payload=map(formValues(f),ev.submitter);const id=await rpc(rpcName,{p_input:payload});if(onSaved)await onSaved(id,status,payload);else status.textContent='Borrador guardado correctamente.';}
+    catch(err){status.textContent='No se guardó: '+err.message;}
+    finally{saving=false;buttons.forEach(button=>{button.disabled=button.hidden});}
    });
  }
  async function renderPoints(host){
@@ -202,6 +206,7 @@
      if(table&&table.state!=='draft'){
        formHost.textContent=table.state==='cancelled'?'Torneo cancelado por falta de jugadores. Se completaron las devoluciones y se liberó el premio reservado.'
          :table.state==='locked'?'Inscripciones cerradas. Se alcanzó el mínimo de jugadores.'
+         :table.state==='open'?'Inscripciones abiertas.'
          :'Este torneo ya no está en edición.';
        return;
      }
@@ -214,10 +219,10 @@
     field('registration_closes_at','Cierre de inscripción','datetime-local','','required')+
     field('entry_minutes','Tiempo para entrar (minutos)','number','3','min="1" step="1" required')+
     field('min_players','Mínimo de jugadores','number','8','min="2" required')+
-    sel('entry_currency','Inscripción',[['fc','Flash Coin'],['diamonds','Diamantes'],['free','Gratis']])+
-    field('entry_amount','Importe de inscripción','number','10','min=".001" max="1000000" step=".001" required')+
-    field('guaranteed_fc','Premio de Administración (FC)','number','0','min="0" max="1000000" step=".001" required')+
-    '<label style="width:100%"><input type="checkbox" name="reserve_prize" value="1"> Reservar el premio desde mi cartera de Administración al guardar</label>'+
+    sel('entry_currency','Inscripción',[['fc','Flash Coin · Fondo de inscripciones'],['free','Gratis · Premio de Administración']])+
+    field('entry_amount','Importe de inscripción (FC)','number','10','min=".01" max="1000000" step=".01" required')+
+    field('guaranteed_fc','Premio de Administración (FC)','number','0','min="0" max="1000000" step=".01" required')+
+    '<p data-prize-reserve style="width:100%"></p>'+
     field('signup_admin_pct','Administración inscripción %','number','10','min="0" max="100" step=".01" required')+
     field('diamond_initial','Diamantes iniciales','number','100','min="1" required')+
     field('diamond_pass_cost','Costo por pase','number','1','min="1" required')+
@@ -226,11 +231,11 @@
     field('rebuy_fc','Precio recompra FC','number','5','min="0" step=".01" required')+
     field('rebuy_diamonds','Diamantes por recompra','number','100','min="0" required')+
     field('rebuy_max','Máximo de paquetes por jugador','number','2','min="0" max="2" step="1" required')+
-    field('card_expiry_days','Vencimiento tarjetas (días)','number','30','min="1" required')+
+    field('card_expiry_days','Vencimiento de cofres (días)','number','30','min="1" required')+
     sel('paid_places','Puestos premiados',Array.from({length:10},(_,i)=>[String(i+1),String(i+1)]))+
     field('prize_pct','Porcentajes ganadores separados por coma','text','90','required')+
     '<label style="width:100%"><input type="checkbox" role="switch" name="visible" value="1"> Mostrar en Torneos</label>'+
-    '<div style="width:100%"><button type="submit">Guardar cambios</button><p data-status aria-live="polite"></p></div>';
+    '<div style="width:100%"><button type="submit">Guardar cambios</button> <button type="submit" data-reserve>Reservar premio</button><p data-status aria-live="polite"></p></div>';
    if(table){
      for(const control of f.elements){
        const value=table[control.name];
@@ -246,25 +251,31 @@
    const amount = f.elements.entry_amount;
    const guarantee = f.elements.guaranteed_fc;
    const commission = f.elements.signup_admin_pct;
-   const reserve = f.elements.reserve_prize;
-   reserve.checked=Number(table?.funded_fc)>0;
-   currency.value = Number(table?.entry_diamonds)>0 ? 'diamonds' : table && !Number(table.entry_fc) ? 'free' : 'fc';
-   amount.value = table ? Number(table.entry_diamonds || table.entry_fc) || '' : '10';
+   const reserve = f.querySelector('[data-reserve]');
+   const reserveStatus = f.querySelector('[data-prize-reserve]');
+   const funded = Number(table?.funded_fc)||0;
+   const draftId=table?null:crypto.randomUUID();
+   currency.value = table && !Number(table.entry_fc) && !Number(table.entry_diamonds) ? 'free' : 'fc';
+   amount.value = table ? Number(table.entry_fc) || '' : '10';
+   reserveStatus.textContent=funded>0?'Premio reservado: '+funded.toLocaleString('es-DO')+' FC.':'Reserva el premio desde tu cartera de Administración.';
    function syncEntry() {
      const free = currency.value==='free';
      amount.disabled=free;
      amount.closest('label').style.display=free?'none':'flex';
      commission.disabled=free;
      commission.closest('label').style.display=free?'none':'flex';
-     guarantee.min=free && (f.elements.visible.checked || reserve.checked) ? '.001' : '0';
+     guarantee.disabled=!free;
+     guarantee.closest('label').style.display=free?'flex':'none';
+     reserve.hidden=reserveStatus.hidden=!free;
      reserve.disabled=!free;
    }
-   currency.addEventListener('change',syncEntry);
-   f.elements.visible.addEventListener('change',syncEntry);
-   reserve.addEventListener('change',syncEntry);
+   currency.addEventListener('change',()=>{
+     syncEntry();
+     if(Number(f.elements.paid_places.value)===1)f.elements.prize_pct.value=currency.value==='free'?100:100-Number(commission.value);
+   });
    syncEntry();
    formHost.replaceChildren(f);
-   saveHandler(f,'dfc_z37_admin_save_tournament',x=>{
+   saveHandler(f,'dfc_z37_admin_save_tournament',(x,submitter)=>{
      const p=x.prize_pct.split(',').map(v=>Number(v.trim()));
      if(p.length!==Number(x.paid_places)||p.some(v=>!Number.isFinite(v)||v<=0))throw Error('Introduzca un porcentaje válido por puesto premiado');
      const start=new Date(x.starts_at),end=new Date(x.registration_closes_at);
@@ -273,18 +284,37 @@
      if(!Number.isSafeInteger(negativeLimit)||negativeLimit<0)throw Error('Indica un límite de diamantes entero y mayor o igual a cero');
      const rebuyMax=Number(x.rebuy_max);
      if(!Number.isInteger(rebuyMax)||rebuyMax<0||rebuyMax>2)throw Error('El máximo de paquetes debe ser 0, 1 o 2');
-     return {...x,visible:x.visible==='1',...(table?{id:table.id}:{}),starts_at:start.toISOString(),registration_closes_at:end.toISOString(),prize_pct:p,
+     const free=x.entry_currency==='free';
+     const reserving=free && submitter===reserve;
+     const prize=free?Number(x.guaranteed_fc):0;
+     if(reserving&&prize<=0)throw Error('Indica el importe del premio en Flash Coin');
+     return {...x,visible:x.visible==='1',...(table?{id:table.id}:{draft_id:draftId}),starts_at:start.toISOString(),registration_closes_at:end.toISOString(),prize_pct:p,
        entry_fc:x.entry_currency==='fc'?Number(x.entry_amount):0,
-       entry_diamonds:x.entry_currency==='diamonds'?Number(x.entry_amount):0,
-       guaranteed_fc:Number(x.guaranteed_fc),reserve_prize:x.reserve_prize==='1',signup_admin_pct:x.entry_currency==='free'?0:Number(x.signup_admin_pct),
+       entry_diamonds:0,
+       guaranteed_fc:prize,reserve_prize:free?(reserving?true:null):false,signup_admin_pct:free?0:Number(x.signup_admin_pct),
        entry_minutes:Number(x.entry_minutes),min_players:Number(x.min_players),diamond_initial:Number(x.diamond_initial),diamond_pass_cost:Number(x.diamond_pass_cost),
        diamond_minimum:Number(x.diamond_minimum),max_negative_diamonds:negativeLimit,
        rebuy_fc:Number(x.rebuy_fc),rebuy_diamonds:Number(x.rebuy_diamonds),rebuy_max:rebuyMax,
        paid_places:Number(x.paid_places),card_expiry_days:Number(x.card_expiry_days)};
    },async (id,status,payload)=>{
-     notice.textContent=payload.visible?'Torneo visible en el listado.':'Torneo guardado y oculto.';
+     notice.textContent=payload.reserve_prize?'Premio reservado: '+payload.guaranteed_fc.toLocaleString('es-DO')+' FC.':payload.visible?'Torneo visible en el listado.':'Torneo guardado y oculto.';
      await refresh(id);
    });
+   if(table&&(!Number(table.entry_diamonds))&&(Number(table.entry_fc)>0||funded>0)){
+     const publish=e('button',{type:'button'},'Abrir inscripciones');
+     const status=f.querySelector('[data-status]');
+     f.append(publish);
+     publish.onclick=async()=>{
+       if(!window.confirm('¿Abrir las inscripciones con la configuración guardada?'))return;
+       publish.disabled=true;
+       try{
+         await rpc('dfc_z39_admin_open_tournament',{p_tournament:table.id});
+         notice.textContent='Inscripciones abiertas.';
+         await refresh(table.id);
+       }catch(error){status.textContent=error.message;}
+       finally{publish.disabled=false;}
+     };
+   }
    }
    add.onclick=()=>{picker.value='';show(null)};
    picker.onchange=()=>show(tournaments.find(table=>table.id===picker.value)||null);
