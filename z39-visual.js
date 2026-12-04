@@ -306,7 +306,7 @@
     const [leftRail,rightRail] = rails;
     const flash = button('', () => clickExisting('dfcLabGiftCard018'), 'dfc39-home-card dfc39-home-flash');
     const diamonds = button('', () => clickExisting('dfcDiamondFlashcardHome'), 'dfc39-home-card dfc39-home-diamonds');
-    flash.innerHTML = '<strong><span class="dfc39-home-label-full">Paquetes Flash Coin</span><span class="dfc39-home-label-compact" aria-hidden="true">Flash Coin</span></strong><small hidden></small>';
+    flash.innerHTML = '<strong><span class="dfc39-home-label-full">Cofres Flash Coin</span><span class="dfc39-home-label-compact" aria-hidden="true">Cofres FC</span></strong><small hidden></small>';
     diamonds.innerHTML = '<strong><span class="dfc39-home-label-full">Paquetes de diamantes</span><span class="dfc39-home-label-compact" aria-hidden="true">Diamantes</span></strong><small hidden></small>';
     const homeCards = home.querySelector('.dfc39-home-cards');
     const flashGiftTitle = $('dfcLabGiftOverlay008')?.querySelector('.dfc-lab-gift-top strong');
@@ -632,7 +632,7 @@
 
   const styles = document.createElement('link');
   styles.rel = 'stylesheet';
-  styles.href = new URL('z39-visual.css?v=electric-19', entry?.src || location.href).href;
+  styles.href = new URL('z39-visual.css?v=electric-20-cofre', entry?.src || location.href).href;
   styles.addEventListener('load', () => {
     if(document.readyState === 'loading')document.addEventListener('DOMContentLoaded', mount, {once:true});
     else mount();

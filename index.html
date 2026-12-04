@@ -3134,7 +3134,7 @@ html.dfc-android-native #dominoTablePanel{
 </section>
 <div aria-label="Accesos de la aplicación" class="dfc09-tools">
 <div class="dfc-lab-invite-column017" id="dfcLabInviteColumn017" aria-label="Regalos e invitaciones">
-<button id="dfcLabGiftCard018" class="dfc-lab-gift-permanent018" type="button" aria-label="Consultar tarjetas de regalo Flash Coin" title="Tarjetas de regalo Flash Coin"><span aria-hidden="true">🎁</span><small>REGALO FC</small></button>
+<button id="dfcLabGiftCard018" class="dfc-lab-gift-permanent018" type="button" aria-label="Consultar cofres Flash Coin" title="Cofres Flash Coin"><span aria-hidden="true">🎁</span><small>REGALO FC</small></button>
 <button class="icon-btn invite-btn dfc09-tool" id="inviteBtn" type="button"><span aria-hidden="true" class="dfc09-tool-icon purple">🔗</span><span>Invitar</span></button>
 </div>
 <button class="icon-btn info-chip dfc09-tool" id="promotersInfoBtn" type="button"><span aria-hidden="true" class="dfc09-tool-icon sky">♟</span><span>Promotores<br/>Info</span></button>
@@ -6850,7 +6850,7 @@ function renderDominoState(st){
             // Refrescar el saldo de mesa confirmado por Supabase.
             if(dominoCurrentTableId)loadDominoState(false,true).catch(()=>{});
           }else if(data.status==='pending'){
-            $('dominoVictoryText').textContent='¡CAPICÚA! ¡FELICIDADES! '+basic+' Bono especial del 10%: '+mfCash(data.amount)+' FC. Reclama la tarjeta Flash Coin cuando aparezca.';
+            $('dominoVictoryText').textContent='¡CAPICÚA! ¡FELICIDADES! '+basic+' Bono especial del 10%: '+mfCash(data.amount)+' FC. Reclama el cofre Flash Coin cuando aparezca.';
             if(tries<12)setTimeout(()=>pollBonus(tries+1),2500);
           }
         };
@@ -16921,7 +16921,7 @@ body.domino-spectating #dominoTablePanel #dominoSpectatorNext{display:flex!impor
 </script>
 <script id="dfc-z27-html-ready-signal">document.dispatchEvent(new Event("dfc-z27-html-ready"));</script>
 <link rel="stylesheet" href="./style.css?v=0.12Z.31">
-<script src="./script.js?v=0.12Z.39-cofre-pantalla" defer></script>
+<script src="./script.js?v=0.12Z.39-cofre-cartel" defer></script>
 <script src="./native-bridge.js?v=0.12Z.39-pantalla" type="module"></script>
 <style id="dfc-z27-shared-home-lobby-wallpaper">
 #appView.bg.dfc09-view,
@@ -18917,7 +18917,7 @@ body.dfc-lab-visual #appView #dfcLabStage004 .dfc09-tools{transform:none!importa
   const app=$('appView'),tools=app?.querySelector('.dfc09-head-tools');if(!app)return;
   const invite=$('inviteBtn');
   if(!$('dfcLabGiftCard008')){
-   card=document.createElement('button');card.type='button';card.id='dfcLabGiftCard008';card.title='Tarjetas de regalo Flash Coin';
+   card=document.createElement('button');card.type='button';card.id='dfcLabGiftCard008';card.title='Cofres Flash Coin';
    card.innerHTML='<span>🎁</span><small style="font-size:7px">REGALO</small>';card.dataset.pending='0';
    if(invite?.parentElement)invite.insertAdjacentElement('beforebegin',card);
    else if(tools)tools.appendChild(card);
@@ -18937,7 +18937,7 @@ body.dfc-lab-visual #appView #dfcLabStage004 .dfc09-tools{transform:none!importa
   card.tabIndex=-1;
   if(!$('dfcLabGiftOverlay008')){
    const overlay=document.createElement('div');overlay.id='dfcLabGiftOverlay008';overlay.hidden=true;
-   overlay.innerHTML='<div class="dfc-lab-gift-sheet" role="dialog" aria-modal="true" aria-label="Regalo Flash Coin"><div class="dfc-lab-gift-top"><strong>TARJETA FLASHCOIN</strong><button class="dfc-lab-gift-close" type="button" aria-label="Regresar">←</button></div><p id="dfcLabGiftStatus008" class="dfc-lab-gift-muted">Consultando regalos...</p><div id="dfcLabGiftUser008"></div><div id="dfcLabGiftAdmin008" hidden><h3>Administración · Regalo programado</h3><label>ID de usuario <input id="dfcLabGiftRecipient008" placeholder="UUID del usuario" autocomplete="off"></label><label>Cantidad FC <input id="dfcLabGiftAmount008" type="number" min="0.001" step="0.001" placeholder="0.200"></label><label>Disponible desde <input id="dfcLabGiftStart008" type="datetime-local"></label><label>Válido hasta <input id="dfcLabGiftEnd008" type="datetime-local"></label><button class="dfc-lab-gift-action" id="dfcLabGiftIssue008" type="button">Crear tarjeta</button></div></div>';
+   overlay.innerHTML='<div class="dfc-lab-gift-sheet" role="dialog" aria-modal="true" aria-label="Regalo Flash Coin"><div class="dfc-lab-gift-top"><strong>COFRES FLASH COIN</strong><button class="dfc-lab-gift-close" type="button" aria-label="Regresar">←</button></div><p id="dfcLabGiftStatus008" class="dfc-lab-gift-muted">Consultando regalos...</p><div id="dfcLabGiftUser008"></div><div id="dfcLabGiftAdmin008" hidden><h3>Administración · Regalo programado</h3><label>ID de usuario <input id="dfcLabGiftRecipient008" placeholder="UUID del usuario" autocomplete="off"></label><label>Cantidad FC <input id="dfcLabGiftAmount008" type="number" min="0.001" step="0.001" placeholder="0.200"></label><label>Disponible desde <input id="dfcLabGiftStart008" type="datetime-local"></label><label>Válido hasta <input id="dfcLabGiftEnd008" type="datetime-local"></label><button class="dfc-lab-gift-action" id="dfcLabGiftIssue008" type="button">Crear cofre</button></div></div>';
    document.body.append(overlay);
    overlay.querySelector('.dfc-lab-gift-close').onclick=()=>{overlay.hidden=true;current=null};
    overlay.onclick=e=>{if(e.target===overlay){overlay.hidden=true;current=null}};
@@ -18950,16 +18950,16 @@ body.dfc-lab-visual #appView #dfcLabStage004 .dfc09-tools{transform:none!importa
  async function refresh(){
   if(!card)return;
   try{const rows=await rpc('dfc_lab_gift_pending_v008');const list=Array.isArray(rows)?rows:[];
-   current=list.find(x=>x?.gift_id)||null;card.dataset.pending=current?'1':'0';card.setAttribute('aria-label',current?'Tienes una tarjeta de regalo pendiente':'Tarjetas de regalo Flash Coin');
+   current=list.find(x=>x?.gift_id)||null;card.dataset.pending=current?'1':'0';card.setAttribute('aria-label',current?'Tienes un cofre Flash Coin pendiente':'Cofres Flash Coin');
   }catch(_){current=null;card.dataset.pending='0';card.title='Regalos pendientes: requiere SQL LAB 0.08';}
  }
  async function openGift(admin=false){
   makeUI();const ov=$('dfcLabGiftOverlay008');ov.hidden=false;readyToClaim=false;
-  $('dfcLabGiftAdmin008').hidden=!admin;$('dfcLabGiftUser008').replaceChildren();toast(admin?'Solo administradores autorizados pueden crear tarjetas.':'Comprobando tarjeta disponible...');if(!admin){const preview=document.createElement('div');preview.className='dfc-lab-gift-preview019';preview.setAttribute('role','img');preview.setAttribute('aria-label','Tarjeta Flashcoin azul eléctrico');$('dfcLabGiftUser008').appendChild(preview);}
+  $('dfcLabGiftAdmin008').hidden=!admin;$('dfcLabGiftUser008').replaceChildren();toast(admin?'Solo administradores autorizados pueden crear cofres.':'Buscando un cofre disponible…');if(!admin){const preview=document.createElement('div');preview.className='dfc-lab-gift-preview019';preview.setAttribute('role','img');preview.setAttribute('aria-label','Cofre Flash Coin');$('dfcLabGiftUser008').appendChild(preview);}
   if(admin)return;
   await refresh();if(ov.hidden)return;
   if(!current){toast('No tienes una tarjeta disponible o el sistema de regalos aún no está habilitado.');return}
-  const root=$('dfcLabGiftUser008');root.innerHTML='<div class="dfc-lab-gift-preview019" role="img" aria-label="Tarjeta Flashcoin azul eléctrico"></div><div class="dfc-lab-gift-scratch"><div><small>REGALO FLASH COIN</small><div class="dfc-lab-gift-value" id="dfcLabGiftValue008"></div></div><canvas id="dfcLabScratch008" aria-label="Raspa para descubrir el regalo"></canvas></div><button type="button" class="dfc-lab-gift-action" id="dfcLabRedeem008" disabled>Raspa para reclamar</button>';
+  const root=$('dfcLabGiftUser008');root.innerHTML='<div class="dfc-lab-gift-preview019" role="img" aria-label="Cofre Flash Coin"></div><div class="dfc-lab-gift-scratch"><div><small>REGALO FLASH COIN</small><div class="dfc-lab-gift-value" id="dfcLabGiftValue008"></div></div><canvas id="dfcLabScratch008" aria-label="Raspa para descubrir el regalo"></canvas></div><button type="button" class="dfc-lab-gift-action" id="dfcLabRedeem008" disabled>Raspa para reclamar</button>';
   $('dfcLabGiftValue008').textContent=Number(current.amount).toFixed(3)+' FC';
   $('dfcLabRedeem008').onclick=redeem;
   toast('Desliza el dedo sobre la tarjeta plateada para revelar tu regalo.');setupScratch($('dfcLabScratch008'));
@@ -19565,7 +19565,7 @@ body.dfc-lab-visual #appView #dominoLobbyModes > .dfc-lab-expanded006{
     const gift=document.getElementById('dfcLabGiftCard008');
     if(gift){
       gift.hidden=false;
-      gift.title='Tarjetas de regalo Flash Coin';
+      gift.title='Cofres Flash Coin';
     }
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});
@@ -19798,7 +19798,7 @@ body.dfc-lab-visual #appView #dominoLobbyModes>.dfc-lab-expanded006{
    const balance=$('balanceBtn');
    if(gift&&balance){
      gift.hidden=false;gift.removeAttribute('hidden');
-     gift.setAttribute('aria-label',gift.dataset.pending==='1'?'Abrir regalo Flash Coin pendiente':'Consultar tarjetas de regalo Flash Coin');
+     gift.setAttribute('aria-label',gift.dataset.pending==='1'?'Abrir regalo Flash Coin pendiente':'Consultar cofres Flash Coin');
      if(gift.parentElement!==tools||balance.nextElementSibling!==gift)balance.insertAdjacentElement('afterend',gift);
    }
    // Algunos elementos se crean después de cargar la sesión: reubicar sin recrearlos.
@@ -20436,7 +20436,7 @@ body.dfc-lab-visual #appView .dfc09-header .dfc09-head-tools #dfcLabGiftCard008{
      const balance=$('balanceBtn');
      if(gift){
        gift.hidden=false;gift.removeAttribute('hidden');
-       gift.setAttribute('aria-label','Consultar tarjetas de regalo Flash Coin');
+       gift.setAttribute('aria-label','Consultar cofres Flash Coin');
        // LAB 0.17: la tarjeta tiene un único lugar, sobre Invitar; no mover al saldo.
        void balance;
      }
@@ -20551,8 +20551,8 @@ function init(){
     if(!gift)return;
     gift.hidden=false;
     gift.removeAttribute('hidden');
-    gift.setAttribute('aria-label','Abrir tarjetas de regalo Flash Coin');
-    gift.title='Consultar tarjetas de regalo Flash Coin';
+    gift.setAttribute('aria-label','Abrir cofres Flash Coin');
+    gift.title='Consultar cofres Flash Coin';
     // LAB 0.17: anclaje exclusivamente encima de Invitar; no volver a cabecera.
     void balance;
   }
@@ -20691,8 +20691,8 @@ body.dfc-lab-visual #appView #dfcLabInviteColumn017 #inviteBtn{
   if(!invite||!column||!gift)return;
   if(gift.parentElement!==column)column.insertBefore(gift,invite);
   gift.hidden=false;gift.removeAttribute('hidden');
-  gift.setAttribute('aria-label','Consultar tarjetas de regalo Flash Coin');
-  gift.title='Tarjetas de regalo Flash Coin';
+  gift.setAttribute('aria-label','Consultar cofres Flash Coin');
+  gift.title='Cofres Flash Coin';
   // El módulo 0.08 instala el manejador original de apertura del panel.
   if(typeof window.dfcLabEnsureGift008==='function'&&gift.dataset.dfcGiftBound008!=='1'){
    window.dfcLabEnsureGift008();
@@ -20911,8 +20911,8 @@ window.dfcZ32GiftDates = (() => {
  function setCount(count){
    const n=Math.max(0,Math.floor(Number(count)||0));
    badge.hidden=n===0;badge.textContent=n>99?'99+':String(n);
-   visible.setAttribute('aria-label',n?'Tarjeta Flashcoin, '+n+' regalo'+(n===1?'':'s')+' disponible'+(n===1?'':'s'):'Tarjeta Flashcoin, sin regalos pendientes');
-   visible.title=n?n+' tarjeta(s) Flashcoin pendientes':'Tarjeta Flashcoin';
+   visible.setAttribute('aria-label',n?'Cofres Flash Coin, '+n+' regalo'+(n===1?'':'s')+' disponible'+(n===1?'':'s'):'Cofres Flash Coin, sin regalos pendientes');
+   visible.title=n?n+' cofres Flash Coin pendientes':'Cofres Flash Coin';
  }
  async function pending(){
    const client=getSB();if(!client?.rpc)throw Error('Todavía no hay conexión con Supabase');
@@ -20944,7 +20944,7 @@ window.dfcZ32GiftDates = (() => {
      amount.textContent=formatAmount(gift.amount)+' FC';
      const {issued,expires}=window.dfcZ32GiftDates.render(gift);
      card.append(issued,amount,expires);
-     card.setAttribute('aria-label','Canjear tarjeta FlashCoin de '+amount.textContent+'. Emisión: '+issued.textContent+'. Vencimiento: '+expires.textContent);
+     card.setAttribute('aria-label','Canjear cofre Flash Coin de '+amount.textContent+'. Emisión: '+issued.textContent+'. Vencimiento: '+expires.textContent);
      card.addEventListener('click',()=>redeemCard(gift));
      user.appendChild(card);
    }
@@ -20955,15 +20955,15 @@ window.dfcZ32GiftDates = (() => {
  async function openCards(){
    if(busy)return;
    const request=++listRequest;
-   showCards('Buscando tus tarjetas FlashCoin…');
+   showCards('Buscando tus cofres Flash Coin…');
    try{
      const gifts=await pending();
      if(request!==listRequest||$('dfcLabGiftOverlay008').hidden)return;
      setCount(gifts.length);
-     showCards(gifts.length?'Elige la tarjeta que quieres canjear.':'No tienes tarjetas FlashCoin disponibles.',gifts);
+     showCards(gifts.length?'Elige el cofre que quieres canjear.':'No tienes cofres Flash Coin disponibles.',gifts);
    }catch(error){
      if(request===listRequest&&!$('dfcLabGiftOverlay008').hidden)
-       showCards('No se pudieron consultar tus tarjetas. '+error.message);
+       showCards('No se pudieron consultar tus cofres. '+error.message);
    }
  }
  function explode(){
@@ -21001,11 +21001,11 @@ window.dfcZ32GiftDates = (() => {
      const {data,error}=await client.rpc('dfc_lab_gift_redeem_v008',{p_gift_id:gift.gift_id});
      if(error)throw error;
      if(data?.expired===true && String(data.gift_id)===gift.gift_id)
-       throw new Error(data.message||'Esta tarjeta FlashCoin ha vencido.');
+       throw new Error(data.message||'Este cofre Flash Coin ha vencido.');
      if(data?.ok!==true||String(data.gift_id)!==gift.gift_id||!(Number(data.amount)>0))
        throw new Error('El servidor no confirmó la acreditación.');
      explode();
-     message='¡Tarjeta FlashCoin acreditada! '+formatAmount(data.amount)+' FC.';
+     message='¡Cofre Flash Coin acreditado! '+formatAmount(data.amount)+' FC.';
      renderServerBalance(data.balance_after);
    }catch(error){
      message='No se pudo confirmar el canje. '+error.message;
@@ -21291,14 +21291,14 @@ function isShown(e){
 }
 function adminVisible(){try{return typeof me!=='undefined'&&me?.role==='leader';}catch(_){return false;}}
 function make(){const panel=document.querySelector('#leaderPanel > .panel');if(!panel||$('dfcZ31AdminGiftsBtn'))return;
-const launch=node('button','', '🎁 Distribuir tarjetas FlashCoin');launch.id='dfcZ31AdminGiftsBtn';launch.type='button';launch.hidden=true;
+const launch=node('button','', '🎁 Distribuir cofres Flash Coin');launch.id='dfcZ31AdminGiftsBtn';launch.type='button';launch.hidden=true;
 ($('dfcAdminReleaseActions')||panel.querySelector('.mf-admin-grid')||panel).appendChild(launch);
 launch.onclick=()=>{if(isShown($('leaderPanel')))open()};
 const modal=node('div');modal.id='dfcZ31GiftsModal';modal.className='dfc-admin-viewport';modal.hidden=true;
-modal.innerHTML=`<section class="dfc-z31-box" role="dialog" aria-modal="true" aria-label="Distribución de tarjetas FlashCoin">
+modal.innerHTML=`<section class="dfc-z31-box" role="dialog" aria-modal="true" aria-label="Distribución de cofres Flash Coin">
 <div class="dfc-z31-head">
   <div class="dfc-z31-title">
-    <strong>Tarjetas FlashCoin</strong>
+    <strong>Cofres Flash Coin</strong>
     <button type="button" id="dfcZ31Close" class="dfc-z31-action" aria-label="Cerrar">✕</button>
   </div>
   <div class="dfc-z31-modes">

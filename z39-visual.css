@@ -821,6 +821,36 @@ html.dfc39-electric body :is(#dfcZ32GiftFullScreen,#dfcDiamondFlashcardPanel) bu
   font-size:clamp(9px,2.9vmin,12px);
   font-weight:650;
 }
+html.dfc39-electric .dfc-reward-package.dfc-reward-flash {
+  container-type:inline-size;
+}
+html.dfc39-electric .dfc-reward-flash .dfc-reward-label {
+  position:absolute;
+  inset:48% 26% 19% 28%;
+  width:auto;
+  margin:0;
+  padding:0;
+  align-content:center;
+  justify-items:stretch;
+  gap:1px;
+  background:none;
+  border-radius:0;
+  font-size:clamp(9px,3.55cqw,14px);
+  line-height:1.08;
+}
+html.dfc39-electric .dfc-reward-flash .dfc-reward-label > * {
+  display:block;
+  min-width:0;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+html.dfc39-electric .dfc-reward-flash .dfc-reward-amount {
+  font-size:clamp(13px,6cqw,24px);
+}
+html.dfc39-electric .dfc-reward-flash .dfc-reward-label small {
+  font-size:clamp(8px,3.1cqw,12px);
+}
 html.dfc39-electric #dfcLabGiftUser008 button.dfc-z31-gift-choice:not(.dfc-reward-package) > :is(strong,span,small) {
   position:relative;
   z-index:1;

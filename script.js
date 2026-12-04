@@ -2,7 +2,7 @@
 (() => {
   const base = document.currentScript?.src || location.href;
   const visual = document.createElement('script');
-  visual.src = new URL('./z39-visual.js?v=electric-19', base).href;
+  visual.src = new URL('./z39-visual.js?v=electric-20-cofre', base).href;
   document.head.append(visual);
 })();
 
@@ -1008,9 +1008,14 @@ const dfcRewardPackage=(()=>{
     // El contenido visible también proporciona el nombre accesible del botón.
     button.removeAttribute('aria-label');
     button.replaceChildren(label);
+    const syncTitle=()=>{
+      if(kind==='flash')button.title=Array.from(label.children,child=>child.textContent).join(' · ');
+    };
+    syncTitle();
     return (newOrigin,newReason)=>{
       from.textContent='Origen: '+newOrigin;
       why.textContent='Motivo: '+newReason;
+      syncTitle();
     };
   }
   function flashInfo(source){
@@ -1036,7 +1041,7 @@ const dfcRewardPackage=(()=>{
   }
   function flash(button,gift,amount,dates,known){
     const source=known||(gift.origin_name||gift.origin_detail?gift:null);
-    const update=receipt(button,'flash',amount.replace(/ FC$/,' Flash Coin'),...(source?flashInfo(source):['Consultando…','Consultando…']),dates);
+    const update=receipt(button,'flash',amount,...(source?flashInfo(source):['Consultando…','Consultando…']),dates);
     if(!source)void originFor(gift).then(data=>update(...flashInfo(data)));
   }
   return {receipt,flash,originFor};
@@ -1135,18 +1140,18 @@ const dfcRewardPackage=(()=>{
     overlay.id='dfcZ32GiftFullScreen';
     overlay.setAttribute('role','dialog');
     overlay.setAttribute('aria-modal','true');
-    overlay.setAttribute('aria-label','Nuevo paquete Flash Coin de '+money(card.amount));
+    overlay.setAttribute('aria-label','Nuevo cofre Flash Coin de '+money(card.amount));
     overlay.style.cssText='position:fixed;inset:0;z-index:2147483646;display:grid;padding:12px;background:radial-gradient(circle at center,#102548ed,#010712f5);overflow:auto;';
     const content=document.createElement('div');content.className='dfc-z32-card-announcement';
     const btn=document.createElement('button');
     btn.type='button';btn.dataset.sound='card';
     const help=document.createElement('p');
     help.className='dfc-z32-card-announcement-help';
-    help.textContent='Toca el paquete para guardarlo';
+    help.textContent='Toca el cofre para guardarlo';
     const dates=window.dfcZ32GiftDates?.format;
     dfcRewardPackage.flash(btn,card,money(card.amount),[
       card.created_at&&dates?'Emisión: '+dates(card.created_at,'—'):'',
-      card.expires_at&&dates?'Vence: '+dates(card.expires_at,'—'):''
+      card.expires_at&&dates?'Vence: '+dates(card.expires_at,'—'):'Sin vencimiento'
     ],origins.get(String(card.gift_id)));
     content.append(btn,help);overlay.append(content);document.body.append(overlay);
     const previouslyFocused=document.activeElement;
@@ -2382,7 +2387,7 @@ const dfcRewardPackage=(()=>{
       if(!parent?.classList.contains('dfc-z31-gift-choice'))return;
       const amount=parent.querySelector('.dfc-z32-card-amount')?.textContent;
       if(amount)dfcRewardPackage.flash(parent,gift,amount,[
-        'Emisión: '+fields.issued.textContent,'Vence: '+fields.expires.textContent
+        'Emisión: '+fields.issued.textContent,gift.expires_at?'Vence: '+fields.expires.textContent:'Sin vencimiento'
       ]);
     });
     return fields;
