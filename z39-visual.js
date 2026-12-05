@@ -477,7 +477,7 @@
     notices.setAttribute('aria-haspopup','dialog');
     mirrorText('#dfcLabGiftCount020', source => {
       const n = Number(source.textContent.trim());
-      const count = !source.hidden && Number.isSafeInteger(n) && n > 0 ? n : 0;
+      const count = !source.hidden && source.textContent.trim() === '99+' ? '99+' : (!source.hidden && Number.isSafeInteger(n) && n > 0 ? n : 0);
       notices.textContent = count ? '🔔 ' + count : '🔔';
       notices.setAttribute('aria-label', 'Notificaciones de Flash Coin' + (count ? ' · '+count+' cofres pendientes' : ''));
       if (coinNoticeDialog?.open) void refreshCoinNotices();
