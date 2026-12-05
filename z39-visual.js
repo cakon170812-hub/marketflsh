@@ -595,7 +595,7 @@
     }
     for (const [rail,id,label,icon,tone] of [
       [leftRail,'inviteBtn','Invitar','👤⁺','indigo'],
-      [leftRail,'promotersInfoBtn','Contactar promotor',null,'amber'],
+      [leftRail,'promotersInfoBtn','Promotores',null,'amber'],
       [leftRail,'groupBtn','WhatsApp','☎','emerald'],
       [rightRail,'dfcGiftOpen004','Enviar FC','➤','cyan'],
       [rightRail,'copyMyIdBtn','Copiar ID','⧉','purple'],
@@ -607,11 +607,8 @@
         access.classList.add('dfc39-promoter-shortcut');
         const copy = document.createElement('span');
         copy.className = 'dfc39-promoter-copy';
-        const subtitle = document.createElement('small');
-        subtitle.textContent = 'Retiros y ventas';
-        copy.append(access.textContent, subtitle);
+        copy.textContent = access.textContent;
         access.replaceChildren(cashierImage(), copy);
-        access.setAttribute('aria-label', 'Contactar promotor para retiros y ventas de Flash Coin');
       } else {
         const symbol = document.createElement('span');
         symbol.className = 'dfc39-shortcut-icon';
@@ -657,10 +654,10 @@
     prepareAccount();
     const promoterTitle = $('promotersPanel')?.querySelector('.panel > h2');
     if (promoterTitle) {
-      promoterTitle.replaceChildren(cashierImage(), 'Cajero Flash Coin');
+      promoterTitle.replaceChildren(cashierImage(), 'Promotores');
       const instructions = promoterTitle.nextElementSibling;
       if (instructions?.classList.contains('tiny')) {
-        instructions.textContent = 'Contacta a un promotor para retiros y ventas de Flash Coin.';
+        instructions.hidden = true;
       }
     }
     bindRoomDetails();
@@ -706,7 +703,7 @@
 
   const styles = document.createElement('link');
   styles.rel = 'stylesheet';
-  styles.href = new URL('z39-visual.css?v=electric-cajero-promotor', entry?.src || location.href).href;
+  styles.href = new URL('z39-visual.css?v=electric-promotores', entry?.src || location.href).href;
   styles.addEventListener('load', () => {
     const initialize=()=>{mount();unifyBackButtons();};
     if(document.readyState === 'loading')document.addEventListener('DOMContentLoaded', initialize, {once:true});

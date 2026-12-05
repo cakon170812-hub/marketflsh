@@ -983,16 +983,10 @@ html.dfc39-electric #dfc39-app .dfc39-promoter-shortcut {
   filter:saturate(.76);
 }
 .dfc39-promoter-copy {
+  font-size:clamp(10px,1.5vw,13px);
   min-width:0;
   font-weight:800;
   overflow-wrap:normal;
-}
-.dfc39-promoter-copy small {
-  display:block;
-  margin-top:2px;
-  color:#f1dfbe;
-  font-size:.88em;
-  font-weight:600;
 }
 @media (orientation:landscape) and (min-width:570px) and (max-width:940px) {
   html.dfc39-electric #dfc39-app .dfc39-promoter-shortcut {
