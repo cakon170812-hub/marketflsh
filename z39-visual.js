@@ -142,7 +142,7 @@
       walletActions.append(button('＋ Recargar', () => {
         wallet.closest('.overlay').classList.remove('active');
         clickExisting('promotersInfoBtn');
-      }, 'dfc39-primary'), send);
+      }, 'dfc39-primary dfc39-wallet-recharge'), send);
       balanceCard.after(diamondBalance, walletActions);
       const history = $('ledgerList')?.previousElementSibling;
       if (history?.tagName === 'H3') history.textContent = 'Movimientos';
@@ -652,6 +652,10 @@
     setPage('home');
     syncSeat();
     prepareAccount();
+    for (const id of [
+      'promotersPanel', 'promoterPanel', 'promUserPanel', 'promConfirmPanel',
+      'dfcGiftPanel004', 'incomingRequestPanel', 'incomingTransferPanel', 'balancePanel',
+    ]) $(id)?.setAttribute('data-dfc39-cashier', '');
     const promoterTitle = $('promotersPanel')?.querySelector('.panel > h2');
     if (promoterTitle) {
       promoterTitle.replaceChildren(cashierImage(), 'Promotores');
@@ -703,7 +707,7 @@
 
   const styles = document.createElement('link');
   styles.rel = 'stylesheet';
-  styles.href = new URL('z39-visual.css?v=electric-promotores', entry?.src || location.href).href;
+  styles.href = new URL('z39-visual.css?v=electric-caja-casino', entry?.src || location.href).href;
   styles.addEventListener('load', () => {
     const initialize=()=>{mount();unifyBackButtons();};
     if(document.readyState === 'loading')document.addEventListener('DOMContentLoaded', initialize, {once:true});

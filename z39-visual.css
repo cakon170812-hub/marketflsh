@@ -996,31 +996,7 @@ html.dfc39-electric #dfc39-app .dfc39-promoter-shortcut {
   }
   #dfc39-app .dfc39-promoter-shortcut .dfc39-cashier-art {width:28px}
 }
-html.dfc39-electric #promotersPanel {
-  --dfc39-panel-color:#d3b683;
-  --dfc39-panel-image:none;
-}
 #promotersPanel > .panel > h2 .dfc39-cashier-art {width:44px;flex:none}
-html.dfc39-electric #promotersPanel #promotersList > .card {
-  border:1px solid #51657f;
-  border-radius:14px;
-  background:#1b2940;
-}
-html.dfc39-electric body #promotersList :is(.action.wa,.copy-btn) {
-  border-radius:10px !important;
-  box-shadow:inset 0 1px #ffffff23,0 2px 0 #070d1f85 !important;
-}
-html.dfc39-electric body #promotersList .action.wa {
-  min-height:44px;
-  background:linear-gradient(#2f684e,#204736) !important;
-  border-color:#709f89 !important;
-  color:#f0fcf6 !important;
-}
-html.dfc39-electric body #promotersList .copy-btn {
-  background:linear-gradient(#475e7e,#2d405c) !important;
-  border-color:#7389a7 !important;
-  color:#f0f5ff !important;
-}
 
 /* Las acciones quedan inmediatamente debajo del nombre de la mesa. */
 html.dfc39-electric body #dfc39-lobby #dominoLobbyModes > .dfc39-room-card > :is(h3,.dfc28-room-head) {
@@ -1153,13 +1129,10 @@ html.dfc39-electric #dfc-z37-screen .dfc39-trophy {
   background:linear-gradient(180deg,transparent 55%,#0a102744),url('./images2/z37/torneos.webp') center/cover no-repeat;
 }
 /* Encabezados compactos con los acentos de la interfaz eléctrica. */
-html.dfc39-electric :is(#dfcGiftPanel004,#promUserPanel,#promConfirmPanel) {
-  --dfc39-panel-color:#77e1f8; --dfc39-panel-image:var(--dfc-flash-package);
-}
-html.dfc39-electric :is(#balancePanel,#adminWalletPanel,#rouletteWalletPanel,#receiptPanel,#incomingRequestPanel,#incomingTransferPanel) {
+html.dfc39-electric :is(#adminWalletPanel,#rouletteWalletPanel,#receiptPanel) {
   --dfc39-panel-color:#ffdc86; --dfc39-panel-image:var(--dfc-flash-package);
 }
-html.dfc39-electric :is(#promoterPanel,#leaderPanel,#leaderGatePanel,#dfcAdminModerationPanel,#dfcDeletionAdminPanel,#dfc-z37-admin-panel) {
+html.dfc39-electric :is(#leaderPanel,#leaderGatePanel,#dfcAdminModerationPanel,#dfcDeletionAdminPanel,#dfc-z37-admin-panel) {
   --dfc39-panel-color:#d8b5ff; --dfc39-panel-image:url('./images2/administracion-azul-electrico.jpeg');
 }
 html.dfc39-electric :is(#settingsPanel,#editProfilePanel,#dominoProfilePanel,#allUsersPanel,#onlineUsersPanel,#passwordResetPanel,#emailConfirmPanel) {
@@ -1228,7 +1201,6 @@ html.dfc39-electric :is(#dominoMenuPanel,#dominoExitConfirmPanel) :is(#dominoExi
 }
 html.dfc39-electric body :is(#dominoExitConfirmPanel,#dominoMenuPanel,#dominoTablePanel)
   :is(#dominoExitTemporaryBtn,#dominoExitAbandonBtn,#dominoExitBtn,#dominoSurrenderBtn),
-html.dfc39-electric body #dfcGiftPanel004 :is(#dfcGiftFind004,#dfcGiftPrepare004,#dfcGiftSend004,#dfcGiftCancel004),
 html.dfc39-electric body #dfcTournamentRanking nav button {
   background:var(--dfc39-button-fill) !important;
   border-color:var(--dfc39-button-edge) !important;
@@ -1261,7 +1233,6 @@ html.dfc39-electric body #dfcTournamentRanking nav button[aria-pressed="true"] {
   }
 }
 html.dfc39-electric #dfcGiftPanel004 #dfcGiftFind004 { --dfc39-button-fill:linear-gradient(#087b9a,#064362); --dfc39-button-edge:#4ed6fa; }
-html.dfc39-electric #dfcGiftPanel004 :is(#dfcGiftPrepare004,#dfcGiftSend004) { --dfc39-button-fill:linear-gradient(#157253,#094535); --dfc39-button-edge:#5ad9a5; }
 html.dfc39-electric #dfcGiftPanel004 #dfcGiftCancel004 { --dfc39-button-fill:linear-gradient(#544073,#271d43); --dfc39-button-edge:#b49ae8; }
 
 /* Cofres pendientes sobre el fondo del panel, con una sola zona de desplazamiento. */
@@ -1448,3 +1419,137 @@ html.dfc39-electric body #dfc-z37-admin-panel button.dfc39-tournament-remove {
   font-size:20px;
 }
 body:has(#dfc-table-admin-feedback:not([hidden])) #mf19ActionToast {visibility:hidden}
+
+/* Caja del casino en Promotores, envíos de Flash Coin y billetera personal. */
+html.dfc39-electric body .overlay[id][data-dfc39-cashier] {
+  --dfc39-cashier-scene:url('./images2/z39/promotores-caja-casino.webp');
+  --dfc39-panel-color:#ebcca0;
+  --dfc-screen-glass:#111b30ee;
+}
+html.dfc39-electric body .overlay[id][data-dfc39-cashier].active {
+  display:block !important;
+  box-sizing:border-box;
+  overflow-x:hidden !important;
+  overflow-y:auto !important;
+  touch-action:pan-y !important;
+  overscroll-behavior:contain;
+  padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right))
+    max(24px,env(safe-area-inset-bottom)) max(clamp(12px,4vw,64px),env(safe-area-inset-left)) !important;
+  background-color:#10182b !important;
+  --dfc-screen-art:linear-gradient(90deg,#10182be6 0%,#10182b7a 34%,transparent 65%),var(--dfc39-cashier-scene);
+  --dfc-screen-size:cover,auto 100%;
+  --dfc-screen-position:right center;
+}
+html.dfc39-electric body .overlay[id][data-dfc39-cashier] > .panel {
+  position:relative;
+  box-sizing:border-box;
+  width:min(100%,clamp(295px,42vw,510px)) !important;
+  max-width:none !important;
+  max-height:none !important;
+  overflow:visible !important;
+  margin:0 auto 0 0 !important;
+  padding:clamp(12px,2.5vmin,18px) !important;
+  border:1px solid #b69a72 !important;
+  border-radius:18px !important;
+  background:var(--dfc-screen-glass) !important;
+  box-shadow:inset 0 1px #eed6b226,0 11px 26px #02061366 !important;
+  overflow-wrap:anywhere;
+}
+html.dfc39-electric body .overlay[id][data-dfc39-cashier] > .panel > h2:first-of-type {
+  padding-inline-end:46px;
+  min-height:44px;
+  background:linear-gradient(100deg,#28384e,#172438) !important;
+}
+html.dfc39-electric body .overlay[id][data-dfc39-cashier] :is(.card,.stat,#dfcGiftTarget004,.transfer-confirm-card) {
+  background:#223049eb;
+  border:1px solid #5a6d84;
+  border-radius:12px;
+}
+html.dfc39-electric body .overlay[id][data-dfc39-cashier] .field {
+  min-width:0;
+  max-width:100%;
+  box-sizing:border-box;
+  color:#f4f6fa;
+  background:#111d31;
+  border:1px solid #7387a0;
+  border-radius:10px;
+}
+html.dfc39-electric body .overlay[id][data-dfc39-cashier] .field:focus {
+  outline:2px solid #edcd98;
+  outline-offset:1px;
+}
+html.dfc39-electric body .overlay[id][data-dfc39-cashier] :is(.action,.copy-btn,.dfc39-wallet-actions button,.dfc39-wallet-diamonds) {
+  --dfc39-cashier-button-top:#4b6180;
+  --dfc39-cashier-button-base:#2a3c57;
+  --dfc39-cashier-button-border:#8295ad;
+  --dfc-screen-action-fill:linear-gradient(var(--dfc39-cashier-button-top),var(--dfc39-cashier-button-base));
+  --dfc-screen-action-edge:var(--dfc39-cashier-button-border);
+  --dfc-screen-action-ink:#fff9ed;
+  --dfc-screen-action-shadow:inset 0 1px #ffffff24,0 3px 0 #0a1424;
+  min-height:44px !important;
+  max-width:100%;
+  box-sizing:border-box;
+  border:1px solid var(--dfc-screen-action-edge) !important;
+  border-radius:12px !important;
+  background:var(--dfc-screen-action-fill) !important;
+  color:var(--dfc-screen-action-ink) !important;
+  box-shadow:var(--dfc-screen-action-shadow) !important;
+  font-weight:800;
+  white-space:normal;
+}
+html.dfc39-electric body .overlay[id][data-dfc39-cashier] .copy-btn {min-height:32px !important}
+html.dfc39-electric body .overlay[id][data-dfc39-cashier] :is(.action.green,#dfcGiftOpenBalance004) {
+  --dfc39-cashier-button-top:#396751;--dfc39-cashier-button-base:#254536;--dfc39-cashier-button-border:#81a791;
+}
+html.dfc39-electric body .overlay[id][data-dfc39-cashier] .action.wa {
+  --dfc39-cashier-button-top:#326361;--dfc39-cashier-button-base:#204245;--dfc39-cashier-button-border:#78a5a0;
+}
+html.dfc39-electric body .overlay[id][data-dfc39-cashier] :is(#dfcGiftPrepare004,.dfc39-wallet-recharge) {
+  --dfc39-cashier-button-top:#755939;--dfc39-cashier-button-base:#513b2b;--dfc39-cashier-button-border:#bb9c70;
+}
+html.dfc39-electric body .overlay[id][data-dfc39-cashier] :is(#promRequestBtn,.dfc39-wallet-diamonds) {
+  --dfc39-cashier-button-top:#645375;--dfc39-cashier-button-base:#433651;--dfc39-cashier-button-border:#9d89ad;
+}
+html.dfc39-electric body .overlay[id][data-dfc39-cashier] :is(.action.red,#dfcGiftCancel004) {
+  --dfc39-cashier-button-top:#704950;--dfc39-cashier-button-base:#4a3039;--dfc39-cashier-button-border:#ab8188;
+}
+html.dfc39-electric body .overlay[id][data-dfc39-cashier] :is(.action,.copy-btn,.dfc39-wallet-actions button,.dfc39-wallet-diamonds):active:not(:disabled) {
+  --dfc-screen-action-shadow:inset 0 1px #ffffff24,0 1px 0 #0a1424;
+  transform:translateY(2px);
+}
+html.dfc39-electric body :is(#promoterPanel,#dfcGiftPanel004) .row:has(> :is(#promSearchId,#dfcGiftId004)) {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto;
+  align-items:center;
+  gap:5px;
+  margin-block:4px 8px;
+  padding:3px;
+  border:1px solid #76869b;
+  border-radius:13px;
+  background:#111d31;
+}
+html.dfc39-electric body :is(#promSearchId,#dfcGiftId004) {
+  width:100%;
+  min-height:44px;
+  padding-inline:8px;
+  margin:0 !important;
+  border:0;
+  box-shadow:none;
+}
+html.dfc39-electric body :is(#promSearchBtn,#dfcGiftFind004) {
+  margin:0 !important;
+  padding-inline:10px;
+}
+@media (orientation:portrait), (max-width:560px) {
+  html.dfc39-electric body .overlay[id][data-dfc39-cashier].active {
+    padding-block-start:max(clamp(145px,57vw,340px),env(safe-area-inset-top)) !important;
+    padding-inline:max(8px,env(safe-area-inset-left)) max(8px,env(safe-area-inset-right)) !important;
+    --dfc-screen-art:linear-gradient(180deg,transparent,#10182b 96%),var(--dfc39-cashier-scene);
+    --dfc-screen-size:100% min(67vw,500px),100% auto;
+    --dfc-screen-position:center top;
+  }
+  html.dfc39-electric body .overlay[id][data-dfc39-cashier] > .panel {
+    width:min(100%,510px) !important;
+    margin-inline:auto !important;
+  }
+}

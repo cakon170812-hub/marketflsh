@@ -2,7 +2,7 @@
 (() => {
   const base = document.currentScript?.src || location.href;
   const visual = document.createElement('script');
-  visual.src = new URL('./z39-visual.js?v=electric-promotores', base).href;
+  visual.src = new URL('./z39-visual.js?v=electric-caja-casino', base).href;
   document.head.append(visual);
 })();
 
@@ -1994,9 +1994,9 @@ const dfcRewardPackage=(()=>{
       #dfcZ32GiftFullScreen, #dfcZ32ExpiryModal, #dfcZ32RewardModal
     ) {
       background-image: var(--dfc-screen-art) !important;
-      background-position: center !important;
+      background-position: var(--dfc-screen-position,center) !important;
       background-repeat: no-repeat !important;
-      background-size: cover !important;
+      background-size: var(--dfc-screen-size,cover) !important;
       background-color: #08162d !important;
     }
     html body :is(
@@ -2024,18 +2024,18 @@ const dfcRewardPackage=(()=>{
       #dfcLabProfileOverlay016, #dfcZ32GiftFullScreen, #dfcZ32ExpiryModal, #dfcZ32RewardModal
     ) :is(button, a.action, input[type="submit"]):not([role="switch"],.dfc-reward-package),
     html body #appView :is(.dfc09-tool, .dfc13-actions button, .action) {
-      background-image: linear-gradient(150deg,#403023,#151526 75%) !important;
-      border-color: #d9ae686b !important;
-      color: #fff4dd !important;
-      box-shadow: inset 0 1px #ffe2a32b, 0 3px 10px #05030966 !important;
+      background-image: var(--dfc-screen-action-fill,linear-gradient(150deg,#403023,#151526 75%)) !important;
+      border-color: var(--dfc-screen-action-edge,#d9ae686b) !important;
+      color: var(--dfc-screen-action-ink,#fff4dd) !important;
+      box-shadow: var(--dfc-screen-action-shadow,inset 0 1px #ffe2a32b, 0 3px 10px #05030966) !important;
     }
     html body :is(.overlay[id], dialog[open], .dfc-admin-viewport) .action.red {
-      background-image: linear-gradient(145deg,#722f39,#3b1824) !important;
-      border-color: #ef9d936e !important;
+      background-image: var(--dfc-screen-action-fill,linear-gradient(145deg,#722f39,#3b1824)) !important;
+      border-color: var(--dfc-screen-action-edge,#ef9d936e) !important;
     }
     html body :is(.overlay[id], dialog[open], .dfc-admin-viewport) .action.green {
-      background-image: linear-gradient(145deg,#29564a,#152f2c) !important;
-      border-color: #aaebc26e !important;
+      background-image: var(--dfc-screen-action-fill,linear-gradient(145deg,#29564a,#152f2c)) !important;
+      border-color: var(--dfc-screen-action-edge,#aaebc26e) !important;
     }
     html body :is(
       #authView, .overlay[id]:not(#dominoTablePanel), dialog[open], .dfc-admin-viewport,
