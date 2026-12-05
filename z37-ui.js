@@ -321,13 +321,12 @@
      if(!['registered','already_registered'].includes(data?.status))throw Error('El servidor no confirmó la inscripción');
      t.my_registered=true;
      const current=state.items.find(item=>item.id===t.id);
-     if(current)current.my_registered=true;
-     control.textContent='Ya estás inscrito';
-     status.textContent='Inscripción confirmada.';
-     const currentControl=$('#dfc-z37-screen [data-z37-action="join"]');
-     if(currentControl?.dataset.tournamentId===t.id){
-       currentControl.disabled=true;
-       currentControl.textContent='Ya estás inscrito';
+     if(current){
+       current.my_registered=true;
+     }
+     if(current&&state.items[state.slide]===current&&!state.infoOpen){
+       drawSlide();
+       $('#dfc-z37-content .dfc-z37-signup-status').textContent='Inscripción confirmada.';
      }
    }catch(error){
      status.textContent=error.message||'No se pudo confirmar la inscripción';
@@ -471,7 +470,7 @@
    if(t.state==='scheduled'||(t.state==='open'&&!t.can_register&&!t.my_registered)){
      const closes=Date.parse(t.registration_closes_at);
      if(closes<=Date.now()+(t.clockOffset||0))return 'Pasó la hora de cierre de inscripción.';
-     if(t.state==='scheduled')return 'Las inscripciones todavía no se han abierto.';
+     if(t.state==='scheduled')return 'Administración aún no ha abierto las inscripciones.';
    }
    return '';
  }

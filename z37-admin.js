@@ -304,6 +304,8 @@
      if(p.length!==Number(x.paid_places)||p.some(v=>!Number.isFinite(v)||v<=0))throw Error('Introduzca un porcentaje válido por puesto premiado');
      const start=new Date(x.starts_at),end=new Date(x.registration_closes_at);
      if(!Number.isFinite(start.getTime())||!Number.isFinite(end.getTime()))throw Error('Fechas inválidas');
+     if(end>start)throw Error('El cierre de inscripción debe ser antes del inicio o a la misma hora.');
+     if(end.getTime()<=Date.now())throw Error('El cierre de inscripción ya pasó. Elige una fecha y hora futuras.');
      const negativeLimit=Number(x.max_negative_diamonds);
      if(!Number.isSafeInteger(negativeLimit)||negativeLimit<0)throw Error('Indica un límite de diamantes entero y mayor o igual a cero');
      const rebuyMax=Number(x.rebuy_max);
@@ -328,21 +330,43 @@
      notice.textContent=payload.reserve_prize?'Premio reservado: '+payload.guaranteed_fc.toLocaleString('es-DO')+' FC.':payload.visible?'Torneo visible en el listado.':'Torneo guardado y oculto.';
      await refresh(id);
    });
-   if(table&&!Number(table.entry_diamonds)&&(Number(table.entry_fc)>0||funded>0)){
-     const publish=e('button',{type:'button'},'Abrir inscripciones');
-     const status=f.querySelector('[data-status]');
-     f.append(publish);
-     publish.onclick=async()=>{
-       if(!window.confirm('¿Abrir las inscripciones con la configuración guardada?'))return;
-       publish.disabled=true;
-       try{
-         await rpc('dfc_z39_admin_open_tournament',{p_tournament:table.id});
-         notice.textContent='Inscripciones abiertas.';
-         await refresh(table.id);
-       }catch(error){status.textContent=error.message;}
-       finally{publish.disabled=false;}
-     };
+   const publish=e('button',{type:'button'},'Abrir inscripciones');
+   const publishNote=e('p',{'aria-live':'polite'},'');
+   const status=f.querySelector('[data-status]');
+   f.append(publish,publishNote);
+   let changed=false, opening=false;
+   function openingBlock(){
+     if(!table||changed)return 'Guarda la configuración antes de abrir las inscripciones.';
+     if(Math.min(Date.parse(table.registration_closes_at),Date.parse(table.starts_at))<=Date.now())
+       return 'Las fechas guardadas ya pasaron. Actualiza el cierre y el inicio y vuelve a guardar.';
+     if(Number(table.entry_diamonds)>0)return 'Este borrador usa diamantes. Elige Flash Coin o entrada gratis y guarda.';
+     const prize=Number(table.guaranteed_fc)||0;
+     if(Number(table.entry_fc)>0){
+       return funded>0||prize>0?'Guarda el torneo con el fondo de inscripciones antes de abrirlo.':'';
+     }
+     if(prize<=0||funded<prize)return 'Reserva el premio completo desde Administración para abrir el torneo gratis.';
+     return '';
    }
+   function updatePublish(){
+     const block=openingBlock();
+     publish.disabled=opening||Boolean(block);
+     publishNote.textContent=block;
+   }
+   f.addEventListener('input',()=>{changed=true;updatePublish();});
+   f.addEventListener('change',()=>{changed=true;updatePublish();});
+   updatePublish();
+   publish.onclick=async()=>{
+     if(opening||openingBlock()){updatePublish();return;}
+     if(!window.confirm('¿Abrir las inscripciones con la configuración guardada?'))return;
+     opening=true;
+     updatePublish();
+     try{
+       await rpc('dfc_z39_admin_open_tournament',{p_tournament:table.id});
+       notice.textContent='Inscripciones abiertas.';
+       await refresh(table.id);
+     }catch(error){status.textContent=error.message;}
+     finally{opening=false;updatePublish();}
+   };
    }
    async function removeTournament(table){
      if(removing)return;
