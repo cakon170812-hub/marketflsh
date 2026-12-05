@@ -25,32 +25,67 @@
     container.prepend(light);
   }
 
+  function prepareFloatingHeader(id, title, emblemClass, glyph) {
+    const panel = $(id)?.querySelector('.panel');
+    const heading = panel?.querySelector(':scope > h2');
+    const back = panel?.querySelector(':scope > button.close');
+    if (!heading || !back) return;
+
+    const header = document.createElement('header');
+    header.className = 'dfc39-floating-cashier-header';
+    const emblem = document.createElement('span');
+    emblem.className = 'dfc39-floating-emblem ' + emblemClass;
+    emblem.setAttribute('aria-hidden', 'true');
+    emblem.textContent = glyph;
+    const instructions = heading.nextElementSibling;
+    if (id === 'promotersPanel' && instructions?.classList.contains('tiny')) instructions.hidden = true;
+    heading.replaceChildren(emblem, title);
+    back.setAttribute('aria-label', 'Volver');
+    heading.before(header);
+    header.append(heading, back);
+  }
+
+  function promoterName(value) {
+    const name = value.normalize('NFKC').replace(/\p{Variation_Selector}/gu, '').replace(/[^\p{L}\p{M}\p{N}.'’\p{Pd}]+/gu, ' ').trim()
+      .replace(/\s+promotor(?:a|es)?\b.*$/iu, '').trim().replace(/(\p{L}{2})\.+$/u, '$1');
+    if (name === name.toLocaleUpperCase('es-DO')) {
+      return name.replace(/\p{L}{3,}/gu, word => word[0] + word.slice(1).toLocaleLowerCase('es-DO'));
+    }
+    return name;
+  }
+
   function preparePromoterDirectory() {
-    const title = $('promotersPanel')?.querySelector('.panel > h2');
     const directory = $('promotersList');
-    if (!title || !directory) return;
-    title.replaceChildren(cashierImage(), 'Promotores');
-    const instructions = title.nextElementSibling;
-    if (instructions?.classList.contains('tiny')) instructions.hidden = true;
+    if (!directory) return;
+    prepareFloatingHeader('promotersPanel', 'Promotores', 'dfc39-promoter-trophy', '🏆');
 
     directory.setAttribute('role', 'list');
     directory.setAttribute('aria-label', 'Promotores disponibles');
     directory.tabIndex = 0;
     function formatRows() {
-      let position = 0;
       for (const card of directory.children) {
         card.setAttribute('role', 'listitem');
         const label = card.querySelector(':scope > strong');
-        if (!label) continue;
-        position++;
-        card.classList.add('dfc39-promoter-row');
-        label.textContent = 'Promotor';
+        if (!label || card.classList.contains('dfc39-promoter-row')) continue;
+        const name = promoterName(label.textContent);
+        const identity = document.createElement('span');
+        identity.className = 'dfc39-promoter-identity';
+        const initials = document.createElement('span');
+        initials.className = 'dfc39-promoter-initials';
+        initials.textContent = name.split(/\s+/u).slice(0, 2).map(word => Array.from(word)[0] || '').join('').toUpperCase() || 'P';
+        initials.setAttribute('aria-hidden', 'true');
+        const role = document.createElement('small');
+        role.textContent = 'Promotor';
         const details = label.nextElementSibling;
         if (details?.matches('span.tiny')) details.hidden = true;
+        label.textContent = name || 'Promotor';
+        label.before(identity);
+        identity.append(initials, label, role);
+        card.classList.add('dfc39-promoter-row');
         const contact = card.querySelector('.action.wa');
         if (!contact) continue;
         contact.textContent = 'WhatsApp';
-        contact.setAttribute('aria-label', 'Contactar a promotor ' + position + ' por WhatsApp');
+        contact.setAttribute('aria-label', name ? 'Contactar a ' + name + ' por WhatsApp' : 'Contactar al promotor por WhatsApp');
       }
     }
     new MutationObserver(formatRows).observe(directory, {childList:true});
@@ -164,14 +199,10 @@
       wallet.querySelector('h2').textContent = 'Cartera';
       const balanceCard = walletBalance.closest('.card');
       balanceCard.classList.add('dfc39-wallet-card');
-      const balanceArt = document.createElement('span');
-      balanceArt.className = 'dfc39-art dfc39-wallet-emblem';
-      balanceArt.setAttribute('aria-hidden', 'true');
-      balanceCard.prepend(balanceArt);
       const walletActions = document.createElement('div');
       walletActions.className = 'dfc39-wallet-actions';
       const send = $('dfcGiftOpenBalance004');
-      send.textContent = '➤ Enviar';
+      send.textContent = '➤ Enviar Flash Coin';
       const diamondBalance = button('', () => clickExisting('dfc-z9-open'));
       diamondBalance.classList.add('dfc39-wallet-diamonds');
       const actualDiamonds = $('dfc-z9-total');
@@ -700,6 +731,7 @@
     ]) addCashierScene($(id), 'data-dfc39-cashier');
     addCashierScene($('leaderTransferId')?.closest('.section'), 'data-dfc39-transfer-section');
     preparePromoterDirectory();
+    prepareFloatingHeader('balancePanel', 'Cartera', 'fc-coin', '');
     bindRoomDetails();
     root.classList.add('dfc39-electric');
   }
@@ -743,7 +775,7 @@
 
   const styles = document.createElement('link');
   styles.rel = 'stylesheet';
-  styles.href = new URL('z39-visual.css?v=electric-lista-promotores', entry?.src || location.href).href;
+  styles.href = new URL('z39-visual.css?v=electric-medallones-dorados', entry?.src || location.href).href;
   styles.addEventListener('load', () => {
     const initialize=()=>{mount();unifyBackButtons();};
     if(document.readyState === 'loading')document.addEventListener('DOMContentLoaded', initialize, {once:true});

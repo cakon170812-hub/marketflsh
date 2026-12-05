@@ -27,7 +27,6 @@ html.dfc39-electric {
 [data-art="flashcoin"] > .dfc39-art { background-size:594.26% auto; background-position:32.17% 12.06%; }
 [data-art="points"] > .dfc39-art { background:center/cover no-repeat url('./images2/z37/pool.webp'); }
 .dfc39-slide[data-art="trophy"] .dfc39-art,.dfc39-trophy { background-size:444.79% auto; background-position:98.31% 11.45%; }
-.dfc39-wallet-emblem { aspect-ratio:92/108; width:76px; background-size:1576.09% auto; background-position:18.26% 67.11%; }
 .dfc39-packets-photo { aspect-ratio:2/1; width:100%; background-size:439.39% auto; background-position:33.75% 69.96%; }
 
 html.dfc39-electric #appView {
@@ -235,7 +234,6 @@ html.dfc39-electric #balancePanel .dfc39-wallet-card {
   border:1px solid #f6c85c !important;
   border-radius:13px;
 }
-#balancePanel .dfc39-wallet-emblem { position:absolute; top:50%; right:7px; transform:translateY(-50%); border-radius:10px; }
 html.dfc39-electric #balancePanel #balancePanelValue { color:#fff !important; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
 #balancePanel .dfc39-wallet-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:stretch; gap:7px; margin:8px 0; }
 #balancePanel .dfc39-wallet-diamonds { width:100%; margin-top:8px; text-align:left; }
@@ -1586,11 +1584,6 @@ html.dfc39-electric body #promotersPanel[data-dfc39-cashier] > .panel {
   gap:var(--dfc39-cashier-image-gap,8px);
   height:100%;
 }
-html.dfc39-electric body #promotersPanel[data-dfc39-cashier] > .panel > h2:first-of-type {
-  position:static;
-  margin:0 !important;
-}
-#promotersPanel > .panel > h2 .dfc39-cashier-art {width:43px;flex:none}
 html.dfc39-electric body #promotersList {
   display:grid;
   align-content:start;
@@ -1618,11 +1611,6 @@ html.dfc39-electric body #promotersList > .dfc39-promoter-row {
   align-items:center;
   gap:7px;
   min-height:53px;
-}
-#promotersList > .dfc39-promoter-row > strong {
-  color:#fff2da;
-  font-size:clamp(14px,3.35vmin,17px);
-  text-shadow:0 1px 4px #070c19;
 }
 html.dfc39-electric body #promotersList > .dfc39-promoter-row > [hidden] {display:none !important}
 html.dfc39-electric body #promotersList .action.wa {
@@ -1679,4 +1667,141 @@ html.dfc39-electric body #leaderPanel [data-dfc39-transfer-section] :is(.action,
 @keyframes dfc39-cashier-light {
   from {opacity:.12;transform:translateX(-2%)}
   to {opacity:.48;transform:translateX(3%)}
+}
+
+/* Emblemas compactos sobre la zona oscura de la escena. */
+@media (orientation:landscape) and (min-width:561px) {
+  html.dfc39-electric body :is(#promotersPanel,#balancePanel).overlay.active {
+    --dfc39-cashier-content:min(100%,clamp(275px,39vw,420px));
+  }
+}
+html.dfc39-electric body :is(#promotersPanel,#balancePanel) .dfc39-floating-cashier-header {
+  position:sticky;
+  top:max(8px,env(safe-area-inset-top));
+  z-index:3;
+  display:flex;
+  align-items:center;
+  gap:8px;
+  width:max-content;
+  max-inline-size:100%;
+  min-height:52px;
+  margin:0 0 8px;
+}
+html.dfc39-electric body #promotersPanel .dfc39-floating-cashier-header {position:static;margin:0}
+html.dfc39-electric body :is(#promotersPanel,#balancePanel) .dfc39-floating-cashier-header h2 {
+  display:flex;
+  align-items:center;
+  gap:9px;
+  margin:0 !important;
+  padding:0 !important;
+  border:0 !important;
+  background:none !important;
+  color:#ffe09d !important;
+  font:700 clamp(20px,4.6vmin,29px)/1.12 Georgia,serif;
+  text-shadow:0 2px 5px #080e1d;
+}
+html.dfc39-electric body .dfc39-floating-cashier-header > button.close[data-dfc39-back] {
+  position:static !important;
+  margin:0 !important;
+}
+.dfc39-floating-emblem {
+  position:relative;
+  flex:none;
+  display:grid;
+  place-items:center;
+  width:44px;
+  height:44px;
+  border-radius:50%;
+  border:1px solid #f7cf82;
+  font:25px/1 system-ui,sans-serif;
+  box-shadow:inset 0 1px #fff2bd85,0 0 9px #e8a54e55;
+}
+html.dfc39-electric body #balancePanel .dfc39-floating-emblem.fc-coin {
+  width:44px !important;
+  height:44px !important;
+  background-size:cover !important;
+}
+.dfc39-promoter-trophy {
+  background:radial-gradient(circle at 30% 20%,#a77138,#59442c 60%,#2b2631);
+}
+.dfc39-promoter-identity {
+  display:grid;
+  grid-template-columns:30px minmax(0,1fr);
+  gap:2px 7px;
+  align-content:center;
+  min-width:0;
+  color:#fff2da;
+  text-shadow:0 1px 4px #070c19;
+}
+.dfc39-promoter-identity strong {font-size:clamp(14px,3.35vmin,17px);line-height:1.15}
+.dfc39-promoter-identity small {color:#cfdaea;font-size:11px}
+.dfc39-promoter-initials {
+  grid-row:span 2;
+  align-self:center;
+  display:grid;
+  place-items:center;
+  width:30px;
+  height:30px;
+  border-radius:50%;
+  border:1px solid #b99d69;
+  background:#5b4a34;
+  font-size:11px;
+  font-weight:850;
+}
+html.dfc39-electric body :is(#promotersList .action.wa,#balancePanel #dfcGiftOpenBalance004) {
+  --dfc-screen-action-fill:linear-gradient(#78f1aa,#26ce69);
+  --dfc-screen-action-edge:#b7ffd0;
+  --dfc-screen-action-ink:#082a18;
+  --dfc-screen-action-shadow:inset 0 1px #d1ffdfc0,0 3px #12623b;
+  --dfc39-touch-glow:#53f79690;
+}
+html.dfc39-electric body #balancePanel .dfc39-wallet-recharge {
+  --dfc-screen-action-fill:linear-gradient(#f7ce7a,#d99c41);
+  --dfc-screen-action-edge:#ffe2a1;
+  --dfc-screen-action-ink:#3b240a;
+  --dfc-screen-action-shadow:inset 0 1px #fff0c49c,0 3px #775322;
+  --dfc39-touch-glow:#ffcf8390;
+}
+html.dfc39-electric body #balancePanel .dfc39-wallet-card {padding-inline-end:15px}
+html.dfc39-electric body #balancePanel #balancePanelValue {
+  color:#ffe09d !important;
+  font-size:clamp(24px,5.4vmin,34px) !important;
+}
+html.dfc39-electric body :is(#promotersList .action.wa,#balancePanel .dfc39-wallet-actions button):active:not(:disabled) {
+  transform:translateY(2px) scale(.98);
+  filter:brightness(1.13);
+  --dfc-screen-action-shadow:inset 0 1px #fff4,0 1px #122231;
+}
+@media (orientation:portrait), (max-width:560px) {
+  html.dfc39-electric body #balancePanel .dfc39-floating-cashier-header {
+    margin-block-end:var(--dfc39-cashier-image-gap);
+  }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .dfc39-floating-emblem {
+    --dfc39-touch-glow:#e9b86299;
+  }
+  html.dfc39-electric body :is(.dfc39-floating-emblem,#promotersList .action.wa,#balancePanel .dfc39-wallet-actions button) {
+    position:relative;
+  }
+  html.dfc39-electric body :is(.dfc39-floating-emblem,#promotersList .action.wa,#balancePanel .dfc39-wallet-actions button):not(:disabled)::after {
+    content:'';
+    position:absolute;
+    inset:0;
+    border-radius:inherit;
+    box-shadow:0 0 11px var(--dfc39-touch-glow);
+    pointer-events:none;
+    animation:dfc39-medallion-pulse 3.6s ease-in-out infinite;
+  }
+  html.dfc39-electric body :is(#promotersList .action.wa,#balancePanel .dfc39-wallet-actions button) {
+    transition:transform .14s ease,filter .14s ease;
+  }
+}
+@keyframes dfc39-medallion-pulse {
+  0%,100% {opacity:.12}
+  50% {opacity:.9}
+}
+
+@media (prefers-reduced-motion:reduce) {
+  html.dfc39-electric body :is(#promotersList .action.wa,#balancePanel .dfc39-wallet-actions button):active:not(:disabled) {transform:none}
 }
