@@ -1263,7 +1263,7 @@ html.dfc39-electric #dfcLabGiftOverlay008 .dfc-lab-gift-sheet:has(> #dfcLabGiftA
 }
 html.dfc39-electric body #dfcLabGiftOverlay008 #dfcLabGiftUser008:has(> button.dfc-z31-gift-choice) {
   display:grid;
-  grid-template-columns:repeat(4,minmax(0,1fr));
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr));
   align-items:start;
   gap:clamp(8px,1.4vw,16px);
   width:min(calc(100% - 32px),1040px);
@@ -1275,36 +1275,42 @@ html.dfc39-electric body #dfcLabGiftOverlay008 #dfcLabGiftUser008 > button.dfc-z
   box-shadow:none !important;
   background-color:transparent !important;
 }
-@media(max-width:860px){
-  html.dfc39-electric body #dfcLabGiftOverlay008 #dfcLabGiftUser008:has(> button.dfc-z31-gift-choice) {
-    grid-template-columns:repeat(3,minmax(0,1fr));
-  }
+html.dfc39-electric body #dfcLabGiftOverlay008 #dfcLabGiftUser008 > button.dfc-z31-gift-choice.dfc-reward-flash {
+  /* The plate and the background use the same 3:2 rectangle. */
+  display:block !important;
+  aspect-ratio:3/2 !important;
+  background-size:100% 100% !important;
+}
+html.dfc39-electric body #dfcLabGiftOverlay008 #dfcLabGiftUser008 > button.dfc-z31-gift-choice.dfc-reward-flash::before {
+  content:none;
 }
 @media(max-width:570px){
   html.dfc39-electric body #dfcLabGiftOverlay008 #dfcLabGiftUser008:has(> button.dfc-z31-gift-choice) {
-    grid-template-columns:repeat(2,minmax(0,1fr));
+    grid-template-columns:repeat(auto-fit,minmax(min(100%,174px),1fr));
     width:calc(100% - 20px);
   }
 }
 html.dfc39-electric #dfcLabGiftOverlay008 #dfcLabGiftUser008 .dfc-reward-flash .dfc-reward-label {
-  inset:44% 24% 16% 26%;
+  inset:47% 25% 18% 27%;
+  grid-area:auto;
+  align-self:auto;
+  align-content:center;
   gap:0;
-  background:none;
+  background:transparent;
   color:#27334e;
-  font-size:clamp(7px,3.55cqw,12px);
+  font-size:clamp(8px,3.6cqw,13px);
   line-height:1.06;
 }
 html.dfc39-electric #dfcLabGiftOverlay008 #dfcLabGiftUser008 .dfc-reward-flash .dfc-reward-amount {
-  display:block;
-  color:#111d38;
-  font:900 clamp(12px,7.8cqw,29px)/1.02 system-ui,sans-serif;
+  color:#101a34;
+  font:900 clamp(13px,7.65cqw,29px)/1.02 system-ui,sans-serif;
   font-variant-numeric:tabular-nums;
   letter-spacing:-.035em;
   text-align:center;
 }
 html.dfc39-electric #dfcLabGiftOverlay008 #dfcLabGiftUser008 .dfc-reward-flash .dfc-reward-label small {
-  font-size:clamp(7px,3.35cqw,11px);
-  letter-spacing:-.015em;
+  font-size:clamp(8px,3.55cqw,12px);
+  letter-spacing:-.02em;
 }
 
 /* Un solo tratamiento visual para el regreso entre pantallas. */

@@ -2,7 +2,7 @@
 (() => {
   const base = document.currentScript?.src || location.href;
   const visual = document.createElement('script');
-  visual.src = new URL('./z39-visual.js?v=electric-confirmacion-mesas', base).href;
+  visual.src = new URL('./z39-visual.js?v=electric-cofre-legible', base).href;
   document.head.append(visual);
 })();
 
@@ -2062,18 +2062,57 @@ const dfcRewardPackage=(()=>{
 /* Mostrar la hora en las tarjetas pendientes con la zona horaria del juego. */
 (function dfcShowGiftCardTimes() {
   'use strict';
-  const dates = window.dfcZ32GiftDates;
-  if (!dates || typeof dates.render !== 'function') return;
-
-  window.dfcZ32GiftDates = Object.freeze({
-    ...dates,
-    render(gift) {
-      const fields = dates.render(gift);
-      fields.issued.textContent = dates.format(gift.created_at, '—');
-      fields.expires.textContent = dates.format(gift.expires_at, '—');
-      return fields;
-    }
+  const giftByDate = new WeakMap();
+  const chestAmount = new Intl.NumberFormat('en-US',{minimumFractionDigits:2,maximumFractionDigits:3});
+  const chestDate = new Intl.DateTimeFormat('es-DO',{
+    timeZone:'America/Santo_Domingo',day:'2-digit',month:'2-digit',year:'numeric',
+    hour:'2-digit',minute:'2-digit',hourCycle:'h23'
   });
+  function dateOnChest(value){
+    const time = new Date(value || '');
+    return Number.isFinite(time.getTime()) ? chestDate.format(time).replace(/,\s*/g,' ') : '—';
+  }
+  let trackedDates;
+  function trackGiftDates(){
+    const dates=window.dfcZ32GiftDates;
+    if(!dates?.render||dates===trackedDates)return;
+    trackedDates=Object.freeze({...dates,render(gift){
+      const fields=dates.render(gift);
+      giftByDate.set(fields.issued,gift);
+      return fields;
+    }});
+    window.dfcZ32GiftDates=trackedDates;
+  }
+  function labelChest(card){
+    if(card.classList.contains('dfc-reward-package'))return;
+    const amount=card.querySelector('.dfc-z32-card-amount');
+    if(!amount)return;
+    const [issued,expires]=card.querySelectorAll('.dfc-z32-card-date');
+    const recorded=giftByDate.get(issued);
+    const existing=amount.textContent.trim().replace(/^\$|\s*FC$/gi,'');
+    const numeric=Number(recorded?.amount??existing.replace(/,/g,''));
+    const gift=recorded||{created_at:issued?.dateTime,expires_at:expires?.dateTime};
+    const formatted=Number.isFinite(numeric)&&numeric>0?'$'+chestAmount.format(numeric):amount.textContent;
+    dfcRewardPackage.flash(card,gift,formatted,[
+      'Em. '+dateOnChest(gift.created_at),gift.expires_at?'Vto. '+dateOnChest(gift.expires_at):'Sin vencimiento'
+    ]);
+  }
+  function connect(){
+    trackGiftDates();
+    const cards=document.getElementById('dfcLabGiftUser008');
+    if(!cards)return false;
+    const labelCards=()=>{
+      trackGiftDates();
+      cards.querySelectorAll(':scope > button.dfc-z31-gift-choice').forEach(labelChest);
+    };
+    new MutationObserver(labelCards).observe(cards,{childList:true});
+    labelCards();
+    return true;
+  }
+  if(!connect()){
+    const observer=new MutationObserver(()=>{if(connect())observer.disconnect();});
+    observer.observe(document.body,{childList:true});
+  }
 })();
 
 
