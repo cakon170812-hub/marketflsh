@@ -21,7 +21,7 @@
 
 'use strict';
 
-const DFC_SW_REVISION = '0.12Z.39-torneo-entrada-3';
+const DFC_SW_REVISION = '0.12Z.39-push-receptor-1';
 
 // Solicita los recursos de interfaz actualizados aunque el HTML mantenga su versión.
 const DFC_WEB_REVALIDATE = new Set(['script.js', 'z37-ui.js', 'z37-admin.js', 'z39-visual.js', 'z39-visual.css', 'domino-table-styles.css', 'domino-table-styles.js', 'domino-table-chat.js'].map(path=>new URL(path,self.registration.scope).pathname));
@@ -184,3 +184,40 @@ console.info(
  DOMINÓ FLASH COIN 0.12Z.30
 =========================================================
 */
+
+
+/* Z39: receptor Web Push. Requiere un servidor de envío y dispositivos
+   suscritos. No modifica saldos ni reclama cofres. */
+self.addEventListener('push', event => {
+  event.waitUntil((async () => {
+    let payload;
+    try { payload = event.data?.json(); } catch (_) { return; }
+    if (!payload || !['flash_coin_chest', 'flash_coin_received'].includes(payload.type)) return;
+    const id = typeof payload.event_id === 'string' && /^[a-zA-Z0-9_-]{1,100}$/.test(payload.event_id)
+      ? payload.event_id : null;
+    if (!id) return;
+    const body = payload.type === 'flash_coin_chest'
+      ? 'Tienes un nuevo cofre Flash Coin. Abre la aplicación para consultar tus avisos.'
+      : 'Has recibido Flash Coin. Abre la aplicación para consultar tus avisos.';
+    await self.registration.showNotification('Dominó Flash Coin', {
+      body, tag: 'dfc39-' + id, renotify: false,
+      data: { source: 'dfc39-notice' }
+    });
+  })());
+});
+self.addEventListener('notificationclick', event => {
+  if (event.notification.data?.source !== 'dfc39-notice') return;
+  event.notification.close();
+  event.waitUntil((async () => {
+    const scope = new URL(self.registration.scope);
+    const windows = await self.clients.matchAll({type: 'window', includeUncontrolled: true});
+    const existing = windows.find(client => {
+      const url = new URL(client.url);
+      return url.origin === scope.origin && url.pathname.startsWith(scope.pathname);
+    });
+    if (existing && typeof existing.focus === 'function') {
+      try { await existing.focus(); return; } catch (_) {}
+    }
+    await self.clients.openWindow(scope.href);
+  })());
+});
