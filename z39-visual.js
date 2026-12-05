@@ -16,6 +16,47 @@
     return image;
   }
 
+  function addCashierScene(container, attribute) {
+    if (!container) return;
+    container.setAttribute(attribute, '');
+    const light = document.createElement('span');
+    light.className = 'dfc39-cashier-light';
+    light.setAttribute('aria-hidden', 'true');
+    container.prepend(light);
+  }
+
+  function preparePromoterDirectory() {
+    const title = $('promotersPanel')?.querySelector('.panel > h2');
+    const directory = $('promotersList');
+    if (!title || !directory) return;
+    title.replaceChildren(cashierImage(), 'Promotores');
+    const instructions = title.nextElementSibling;
+    if (instructions?.classList.contains('tiny')) instructions.hidden = true;
+
+    directory.setAttribute('role', 'list');
+    directory.setAttribute('aria-label', 'Promotores disponibles');
+    directory.tabIndex = 0;
+    function formatRows() {
+      let position = 0;
+      for (const card of directory.children) {
+        card.setAttribute('role', 'listitem');
+        const label = card.querySelector(':scope > strong');
+        if (!label) continue;
+        position++;
+        card.classList.add('dfc39-promoter-row');
+        label.textContent = 'Promotor';
+        const details = label.nextElementSibling;
+        if (details?.matches('span.tiny')) details.hidden = true;
+        const contact = card.querySelector('.action.wa');
+        if (!contact) continue;
+        contact.textContent = 'WhatsApp';
+        contact.setAttribute('aria-label', 'Contactar a promotor ' + position + ' por WhatsApp');
+      }
+    }
+    new MutationObserver(formatRows).observe(directory, {childList:true});
+    formatRows();
+  }
+
   const modes = [
     ['gane', 'Por gane', 'flashcoin'],
     ['points', 'Por puntos', 'points'],
@@ -655,15 +696,10 @@
     for (const id of [
       'promotersPanel', 'promoterPanel', 'promUserPanel', 'promConfirmPanel',
       'dfcGiftPanel004', 'incomingRequestPanel', 'incomingTransferPanel', 'balancePanel',
-    ]) $(id)?.setAttribute('data-dfc39-cashier', '');
-    const promoterTitle = $('promotersPanel')?.querySelector('.panel > h2');
-    if (promoterTitle) {
-      promoterTitle.replaceChildren(cashierImage(), 'Promotores');
-      const instructions = promoterTitle.nextElementSibling;
-      if (instructions?.classList.contains('tiny')) {
-        instructions.hidden = true;
-      }
-    }
+      'adminWalletPanel', 'rouletteWalletPanel', 'receiptPanel', 'allUsersPanel',
+    ]) addCashierScene($(id), 'data-dfc39-cashier');
+    addCashierScene($('leaderTransferId')?.closest('.section'), 'data-dfc39-transfer-section');
+    preparePromoterDirectory();
     bindRoomDetails();
     root.classList.add('dfc39-electric');
   }
@@ -707,7 +743,7 @@
 
   const styles = document.createElement('link');
   styles.rel = 'stylesheet';
-  styles.href = new URL('z39-visual.css?v=electric-caja-casino', entry?.src || location.href).href;
+  styles.href = new URL('z39-visual.css?v=electric-lista-promotores', entry?.src || location.href).href;
   styles.addEventListener('load', () => {
     const initialize=()=>{mount();unifyBackButtons();};
     if(document.readyState === 'loading')document.addEventListener('DOMContentLoaded', initialize, {once:true});

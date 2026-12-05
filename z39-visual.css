@@ -996,8 +996,6 @@ html.dfc39-electric #dfc39-app .dfc39-promoter-shortcut {
   }
   #dfc39-app .dfc39-promoter-shortcut .dfc39-cashier-art {width:28px}
 }
-#promotersPanel > .panel > h2 .dfc39-cashier-art {width:44px;flex:none}
-
 /* Las acciones quedan inmediatamente debajo del nombre de la mesa. */
 html.dfc39-electric body #dfc39-lobby #dominoLobbyModes > .dfc39-room-card > :is(h3,.dfc28-room-head) {
   order:-2 !important;
@@ -1129,9 +1127,6 @@ html.dfc39-electric #dfc-z37-screen .dfc39-trophy {
   background:linear-gradient(180deg,transparent 55%,#0a102744),url('./images2/z37/torneos.webp') center/cover no-repeat;
 }
 /* Encabezados compactos con los acentos de la interfaz eléctrica. */
-html.dfc39-electric :is(#adminWalletPanel,#rouletteWalletPanel,#receiptPanel) {
-  --dfc39-panel-color:#ffdc86; --dfc39-panel-image:var(--dfc-flash-package);
-}
 html.dfc39-electric :is(#leaderPanel,#leaderGatePanel,#dfcAdminModerationPanel,#dfcDeletionAdminPanel,#dfc-z37-admin-panel) {
   --dfc39-panel-color:#d8b5ff; --dfc39-panel-image:url('./images2/administracion-azul-electrico.jpeg');
 }
@@ -1421,51 +1416,79 @@ html.dfc39-electric body #dfc-z37-admin-panel button.dfc39-tournament-remove {
 body:has(#dfc-table-admin-feedback:not([hidden])) #mf19ActionToast {visibility:hidden}
 
 /* Caja del casino en Promotores, envíos de Flash Coin y billetera personal. */
-html.dfc39-electric body .overlay[id][data-dfc39-cashier] {
+html.dfc39-electric body :is(.overlay[id][data-dfc39-cashier],#adminWalletPanel[data-dfc39-cashier],[data-dfc39-transfer-section]) {
   --dfc39-cashier-scene:url('./images2/z39/promotores-caja-casino.webp');
   --dfc39-panel-color:#ebcca0;
-  --dfc-screen-glass:#111b30ee;
+  --dfc-screen-glass:transparent;
+  --dfc39-cashier-gutter:clamp(10px,3vw,38px);
+  --dfc39-cashier-content:min(100%,clamp(275px,42vw,510px));
 }
-html.dfc39-electric body .overlay[id][data-dfc39-cashier].active {
+html.dfc39-electric body :is(.overlay[id][data-dfc39-cashier],#adminWalletPanel[data-dfc39-cashier]).active {
   display:block !important;
   box-sizing:border-box;
   overflow-x:hidden !important;
   overflow-y:auto !important;
   touch-action:pan-y !important;
   overscroll-behavior:contain;
-  padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right))
-    max(24px,env(safe-area-inset-bottom)) max(clamp(12px,4vw,64px),env(safe-area-inset-left)) !important;
+  padding:max(8px,env(safe-area-inset-top)) max(var(--dfc39-cashier-gutter),env(safe-area-inset-right))
+    max(12px,env(safe-area-inset-bottom)) max(var(--dfc39-cashier-gutter),env(safe-area-inset-left)) !important;
   background-color:#10182b !important;
-  --dfc-screen-art:linear-gradient(90deg,#10182be6 0%,#10182b7a 34%,transparent 65%),var(--dfc39-cashier-scene);
+  --dfc-screen-art:linear-gradient(90deg,#10182bef 0%,#10182bbb 38%,transparent 65%),var(--dfc39-cashier-scene);
   --dfc-screen-size:cover,auto 100%;
   --dfc-screen-position:right center;
 }
-html.dfc39-electric body .overlay[id][data-dfc39-cashier] > .panel {
+html.dfc39-electric body :is(.overlay[id][data-dfc39-cashier],#adminWalletPanel[data-dfc39-cashier]) > .panel {
   position:relative;
   box-sizing:border-box;
-  width:min(100%,clamp(295px,42vw,510px)) !important;
+  width:100% !important;
   max-width:none !important;
   max-height:none !important;
   overflow:visible !important;
-  margin:0 auto 0 0 !important;
-  padding:clamp(12px,2.5vmin,18px) !important;
-  border:1px solid #b69a72 !important;
-  border-radius:18px !important;
+  margin:0 !important;
+  padding:0 !important;
+  border:0 !important;
+  border-radius:0 !important;
   background:var(--dfc-screen-glass) !important;
-  box-shadow:inset 0 1px #eed6b226,0 11px 26px #02061366 !important;
+  box-shadow:none !important;
   overflow-wrap:anywhere;
 }
-html.dfc39-electric body .overlay[id][data-dfc39-cashier] > .panel > h2:first-of-type {
-  padding-inline-end:46px;
-  min-height:44px;
-  background:linear-gradient(100deg,#28384e,#172438) !important;
+html.dfc39-electric body #adminWalletPanel > .panel {
+  padding:0 !important;
+  padding-top:0 !important;
+  margin:0 !important;
 }
-html.dfc39-electric body .overlay[id][data-dfc39-cashier] :is(.card,.stat,#dfcGiftTarget004,.transfer-confirm-card) {
-  background:#223049eb;
-  border:1px solid #5a6d84;
-  border-radius:12px;
+html.dfc39-electric body :is(.overlay[id][data-dfc39-cashier],#adminWalletPanel[data-dfc39-cashier]) > .panel > :not(h2:first-of-type,.close) {
+  max-inline-size:var(--dfc39-cashier-content);
+  box-sizing:border-box;
 }
-html.dfc39-electric body .overlay[id][data-dfc39-cashier] .field {
+html.dfc39-electric body :is(.overlay[id][data-dfc39-cashier],#adminWalletPanel[data-dfc39-cashier]) > .panel > h2:first-of-type {
+  position:sticky;
+  top:max(8px,env(safe-area-inset-top));
+  z-index:2;
+  min-height:54px;
+  margin:0 0 10px;
+  padding:3px 54px 3px 12px;
+  border:1px solid #b69a72;
+  border-radius:14px;
+  background:linear-gradient(100deg,#28384e,#172438f5) !important;
+  font-size:clamp(17px,3.2vmin,26px);
+}
+html.dfc39-electric body :is(.overlay[id][data-dfc39-cashier],#adminWalletPanel[data-dfc39-cashier]) > .panel > button.close {
+  position:fixed !important;
+  top:calc(max(8px,env(safe-area-inset-top)) + 5px) !important;
+  right:calc(max(var(--dfc39-cashier-gutter),env(safe-area-inset-right)) + 6px) !important;
+  min-height:44px !important;
+  min-width:44px !important;
+  z-index:3;
+}
+html.dfc39-electric body :is(.overlay[id][data-dfc39-cashier],#adminWalletPanel[data-dfc39-cashier],[data-dfc39-transfer-section]) :is(.card,.stat,#dfcGiftTarget004,.transfer-confirm-card) {
+  background:transparent !important;
+  border:0 !important;
+  border-bottom:1px solid #d3c4ac46 !important;
+  border-radius:0;
+  box-shadow:none !important;
+}
+html.dfc39-electric body :is(.overlay[id][data-dfc39-cashier],#adminWalletPanel[data-dfc39-cashier],[data-dfc39-transfer-section]) .field {
   min-width:0;
   max-width:100%;
   box-sizing:border-box;
@@ -1474,11 +1497,11 @@ html.dfc39-electric body .overlay[id][data-dfc39-cashier] .field {
   border:1px solid #7387a0;
   border-radius:10px;
 }
-html.dfc39-electric body .overlay[id][data-dfc39-cashier] .field:focus {
+html.dfc39-electric body :is(.overlay[id][data-dfc39-cashier],#adminWalletPanel[data-dfc39-cashier],[data-dfc39-transfer-section]) .field:focus {
   outline:2px solid #edcd98;
   outline-offset:1px;
 }
-html.dfc39-electric body .overlay[id][data-dfc39-cashier] :is(.action,.copy-btn,.dfc39-wallet-actions button,.dfc39-wallet-diamonds) {
+html.dfc39-electric body :is(.overlay[id][data-dfc39-cashier],#adminWalletPanel[data-dfc39-cashier],[data-dfc39-transfer-section]) :is(.action,.copy-btn,.search-mini,.dfc39-wallet-actions button,.dfc39-wallet-diamonds) {
   --dfc39-cashier-button-top:#4b6180;
   --dfc39-cashier-button-base:#2a3c57;
   --dfc39-cashier-button-border:#8295ad;
@@ -1497,27 +1520,27 @@ html.dfc39-electric body .overlay[id][data-dfc39-cashier] :is(.action,.copy-btn,
   font-weight:800;
   white-space:normal;
 }
-html.dfc39-electric body .overlay[id][data-dfc39-cashier] .copy-btn {min-height:32px !important}
-html.dfc39-electric body .overlay[id][data-dfc39-cashier] :is(.action.green,#dfcGiftOpenBalance004) {
+html.dfc39-electric body :is(.overlay[id][data-dfc39-cashier],#adminWalletPanel[data-dfc39-cashier],[data-dfc39-transfer-section]) .copy-btn {min-height:32px !important}
+html.dfc39-electric body :is(.overlay[id][data-dfc39-cashier],#adminWalletPanel[data-dfc39-cashier],[data-dfc39-transfer-section]) :is(.action.green,#dfcGiftOpenBalance004) {
   --dfc39-cashier-button-top:#396751;--dfc39-cashier-button-base:#254536;--dfc39-cashier-button-border:#81a791;
 }
-html.dfc39-electric body .overlay[id][data-dfc39-cashier] .action.wa {
+html.dfc39-electric body :is(.overlay[id][data-dfc39-cashier],#adminWalletPanel[data-dfc39-cashier]) .action.wa {
   --dfc39-cashier-button-top:#326361;--dfc39-cashier-button-base:#204245;--dfc39-cashier-button-border:#78a5a0;
 }
-html.dfc39-electric body .overlay[id][data-dfc39-cashier] :is(#dfcGiftPrepare004,.dfc39-wallet-recharge) {
+html.dfc39-electric body :is(.overlay[id][data-dfc39-cashier],#adminWalletPanel[data-dfc39-cashier]) :is(#dfcGiftPrepare004,.dfc39-wallet-recharge) {
   --dfc39-cashier-button-top:#755939;--dfc39-cashier-button-base:#513b2b;--dfc39-cashier-button-border:#bb9c70;
 }
-html.dfc39-electric body .overlay[id][data-dfc39-cashier] :is(#promRequestBtn,.dfc39-wallet-diamonds) {
+html.dfc39-electric body :is(.overlay[id][data-dfc39-cashier],#adminWalletPanel[data-dfc39-cashier],[data-dfc39-transfer-section]) :is(#promRequestBtn,#adminWalletRequestBtn,#leaderRequestFcBtn,#leaderUsersRequestBtn,.dfc39-wallet-diamonds) {
   --dfc39-cashier-button-top:#645375;--dfc39-cashier-button-base:#433651;--dfc39-cashier-button-border:#9d89ad;
 }
-html.dfc39-electric body .overlay[id][data-dfc39-cashier] :is(.action.red,#dfcGiftCancel004) {
+html.dfc39-electric body :is(.overlay[id][data-dfc39-cashier],#adminWalletPanel[data-dfc39-cashier],[data-dfc39-transfer-section]) :is(.action.red,#dfcGiftCancel004) {
   --dfc39-cashier-button-top:#704950;--dfc39-cashier-button-base:#4a3039;--dfc39-cashier-button-border:#ab8188;
 }
-html.dfc39-electric body .overlay[id][data-dfc39-cashier] :is(.action,.copy-btn,.dfc39-wallet-actions button,.dfc39-wallet-diamonds):active:not(:disabled) {
+html.dfc39-electric body :is(.overlay[id][data-dfc39-cashier],#adminWalletPanel[data-dfc39-cashier],[data-dfc39-transfer-section]) :is(.action,.copy-btn,.search-mini,.dfc39-wallet-actions button,.dfc39-wallet-diamonds):active:not(:disabled) {
   --dfc-screen-action-shadow:inset 0 1px #ffffff24,0 1px 0 #0a1424;
   transform:translateY(2px);
 }
-html.dfc39-electric body :is(#promoterPanel,#dfcGiftPanel004) .row:has(> :is(#promSearchId,#dfcGiftId004)) {
+html.dfc39-electric body :is(#promoterPanel,#dfcGiftPanel004,#adminWalletPanel,#allUsersPanel,[data-dfc39-transfer-section]) .row:has(> :is(#promSearchId,#dfcGiftId004,#adminWalletUserId,#leaderTransferId,#leaderUsersSearch)) {
   display:grid;
   grid-template-columns:minmax(0,1fr) auto;
   align-items:center;
@@ -1528,28 +1551,132 @@ html.dfc39-electric body :is(#promoterPanel,#dfcGiftPanel004) .row:has(> :is(#pr
   border-radius:13px;
   background:#111d31;
 }
-html.dfc39-electric body :is(#promSearchId,#dfcGiftId004) {
+html.dfc39-electric body :is(#promSearchId,#dfcGiftId004,#adminWalletUserId,#leaderTransferId,#leaderUsersSearch) {
   width:100%;
-  min-height:44px;
+  min-height:44px !important;
   padding-inline:8px;
   margin:0 !important;
   border:0;
   box-shadow:none;
 }
-html.dfc39-electric body :is(#promSearchBtn,#dfcGiftFind004) {
+html.dfc39-electric body :is(#promSearchBtn,#dfcGiftFind004,#adminWalletFindBtn,#leaderFindTransferBtn,#leaderUsersSearchBtn) {
   margin:0 !important;
   padding-inline:10px;
 }
 @media (orientation:portrait), (max-width:560px) {
-  html.dfc39-electric body .overlay[id][data-dfc39-cashier].active {
-    padding-block-start:max(clamp(145px,57vw,340px),env(safe-area-inset-top)) !important;
-    padding-inline:max(8px,env(safe-area-inset-left)) max(8px,env(safe-area-inset-right)) !important;
+  html.dfc39-electric body :is(.overlay[id][data-dfc39-cashier],#adminWalletPanel[data-dfc39-cashier]).active {
+    --dfc39-cashier-content:100%;
+    --dfc39-cashier-image-gap:clamp(55px,36vw,185px);
     --dfc-screen-art:linear-gradient(180deg,transparent,#10182b 96%),var(--dfc39-cashier-scene);
     --dfc-screen-size:100% min(67vw,500px),100% auto;
     --dfc-screen-position:center top;
   }
-  html.dfc39-electric body .overlay[id][data-dfc39-cashier] > .panel {
-    width:min(100%,510px) !important;
-    margin-inline:auto !important;
+  html.dfc39-electric body :is(.overlay[id][data-dfc39-cashier],#adminWalletPanel[data-dfc39-cashier]) > .panel > h2:first-of-type {
+    margin-block-end:var(--dfc39-cashier-image-gap) !important;
   }
+}
+
+/* La lista responde al desplazamiento y el encabezado queda en su sitio. */
+html.dfc39-electric body #promotersPanel.overlay.active {
+  overflow:hidden !important;
+}
+html.dfc39-electric body #promotersPanel[data-dfc39-cashier] > .panel {
+  display:grid;
+  grid-template-rows:auto minmax(0,1fr);
+  gap:var(--dfc39-cashier-image-gap,8px);
+  height:100%;
+}
+html.dfc39-electric body #promotersPanel[data-dfc39-cashier] > .panel > h2:first-of-type {
+  position:static;
+  margin:0 !important;
+}
+#promotersPanel > .panel > h2 .dfc39-cashier-art {width:43px;flex:none}
+html.dfc39-electric body #promotersList {
+  display:grid;
+  align-content:start;
+  gap:7px;
+  width:var(--dfc39-cashier-content);
+  min-height:0;
+  box-sizing:border-box;
+  overflow-x:hidden;
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  touch-action:pan-y;
+  scrollbar-width:thin;
+  padding:2px 5px 6px 2px;
+}
+#promotersList:focus-visible {outline:2px solid #edcd98;outline-offset:-3px;border-radius:12px}
+html.dfc39-electric body #promotersList > .card {
+  box-sizing:border-box;
+  margin:0;
+  padding:4px 8px;
+  min-width:0;
+}
+html.dfc39-electric body #promotersList > .dfc39-promoter-row {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(0,auto);
+  align-items:center;
+  gap:7px;
+  min-height:53px;
+}
+#promotersList > .dfc39-promoter-row > strong {
+  color:#fff2da;
+  font-size:clamp(14px,3.35vmin,17px);
+  text-shadow:0 1px 4px #070c19;
+}
+html.dfc39-electric body #promotersList > .dfc39-promoter-row > [hidden] {display:none !important}
+html.dfc39-electric body #promotersList .action.wa {
+  width:auto;
+  min-width:min(100%,100px);
+  margin:0;
+  padding:4px 10px;
+  font-size:13px;
+}
+
+html.dfc39-electric body #leaderPanel.overlay > .panel > .section[data-dfc39-transfer-section] {
+  border:0 !important;
+  border-radius:0 !important;
+  box-shadow:none !important;
+  padding:10px 8px !important;
+  background-image:linear-gradient(90deg,#10182bf2 15%,#10182bac 54%,#10182b2b),var(--dfc39-cashier-scene) !important;
+  background-position:right center !important;
+  background-size:cover !important;
+  background-repeat:no-repeat !important;
+}
+html.dfc39-electric body #leaderPanel [data-dfc39-transfer-section] > :not(.dfc39-cashier-light) {
+  max-inline-size:min(100%,480px);
+}
+
+html.dfc39-electric body #leaderPanel [data-dfc39-transfer-section] :is(.action,.search-mini,.copy-btn) {
+  background:var(--dfc-screen-action-fill) !important;
+  border-color:var(--dfc-screen-action-edge) !important;
+  color:var(--dfc-screen-action-ink) !important;
+  box-shadow:var(--dfc-screen-action-shadow) !important;
+}
+
+.dfc39-cashier-light {
+  display:none;
+}
+@media (prefers-reduced-motion:no-preference) {
+  html.dfc39-electric [data-dfc39-cashier].active,
+  html.dfc39-electric [data-dfc39-transfer-section] {
+    isolation:isolate;
+  }
+  html.dfc39-electric [data-dfc39-transfer-section] {position:relative}
+  html.dfc39-electric [data-dfc39-cashier].active > .dfc39-cashier-light,
+  html.dfc39-electric [data-dfc39-transfer-section] > .dfc39-cashier-light {
+    display:block;
+    position:absolute;
+    inset:0;
+    z-index:-1;
+    pointer-events:none;
+    background:radial-gradient(ellipse at 80% 23%,#ffca8260,transparent 36%),
+      radial-gradient(ellipse at 62% 63%,#6b9fb735,transparent 34%);
+    animation:dfc39-cashier-light 10s ease-in-out infinite alternate;
+  }
+  html.dfc39-electric [data-dfc39-cashier].active > .dfc39-cashier-light {position:fixed}
+}
+@keyframes dfc39-cashier-light {
+  from {opacity:.12;transform:translateX(-2%)}
+  to {opacity:.48;transform:translateX(3%)}
 }
