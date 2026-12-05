@@ -4,6 +4,18 @@
   const $ = id => document.getElementById(id);
   const root = document.documentElement;
   const entry = document.currentScript;
+  const cashierArt = new URL('./images2/z39/cajero-promotor.webp', entry?.src || location.href).href;
+
+  function cashierImage() {
+    const image = document.createElement('img');
+    image.className = 'dfc39-cashier-art';
+    image.src = cashierArt;
+    image.alt = '';
+    image.width = 48;
+    image.height = 48;
+    return image;
+  }
+
   const modes = [
     ['gane', 'Por gane', 'flashcoin'],
     ['points', 'Por puntos', 'points'],
@@ -583,7 +595,7 @@
     }
     for (const [rail,id,label,icon,tone] of [
       [leftRail,'inviteBtn','Invitar','👤⁺','indigo'],
-      [leftRail,'promotersInfoBtn','Promotores','👨‍💼','amber'],
+      [leftRail,'promotersInfoBtn','Contactar promotor',null,'amber'],
       [leftRail,'groupBtn','WhatsApp','☎','emerald'],
       [rightRail,'dfcGiftOpen004','Enviar FC','➤','cyan'],
       [rightRail,'copyMyIdBtn','Copiar ID','⧉','purple'],
@@ -591,11 +603,22 @@
     ]) {
       const access = button(label, () => clickExisting(id),'dfc39-secondary dfc39-shortcut');
       access.dataset.tone = tone;
-      const symbol = document.createElement('span');
-      symbol.className = 'dfc39-shortcut-icon';
-      symbol.setAttribute('aria-hidden','true');
-      symbol.textContent = icon;
-      access.prepend(symbol);
+      if (id === 'promotersInfoBtn') {
+        access.classList.add('dfc39-promoter-shortcut');
+        const copy = document.createElement('span');
+        copy.className = 'dfc39-promoter-copy';
+        const subtitle = document.createElement('small');
+        subtitle.textContent = 'Retiros y ventas';
+        copy.append(access.textContent, subtitle);
+        access.replaceChildren(cashierImage(), copy);
+        access.setAttribute('aria-label', 'Contactar promotor para retiros y ventas de Flash Coin');
+      } else {
+        const symbol = document.createElement('span');
+        symbol.className = 'dfc39-shortcut-icon';
+        symbol.setAttribute('aria-hidden','true');
+        symbol.textContent = icon;
+        access.prepend(symbol);
+      }
       if (id === 'dfcGiftOpen004') access.setAttribute('aria-label','Enviar Flash Coin');
       if (id === 'dfc-z9-open') access.setAttribute('aria-label','Tarro de diamantes');
       if (id === 'copyMyIdBtn') mirrorText('#myPublicId', source => {
@@ -632,6 +655,14 @@
     setPage('home');
     syncSeat();
     prepareAccount();
+    const promoterTitle = $('promotersPanel')?.querySelector('.panel > h2');
+    if (promoterTitle) {
+      promoterTitle.replaceChildren(cashierImage(), 'Cajero Flash Coin');
+      const instructions = promoterTitle.nextElementSibling;
+      if (instructions?.classList.contains('tiny')) {
+        instructions.textContent = 'Contacta a un promotor para retiros y ventas de Flash Coin.';
+      }
+    }
     bindRoomDetails();
     root.classList.add('dfc39-electric');
   }
@@ -675,7 +706,7 @@
 
   const styles = document.createElement('link');
   styles.rel = 'stylesheet';
-  styles.href = new URL('z39-visual.css?v=electric-cofre-legible', entry?.src || location.href).href;
+  styles.href = new URL('z39-visual.css?v=electric-cajero-promotor', entry?.src || location.href).href;
   styles.addEventListener('load', () => {
     const initialize=()=>{mount();unifyBackButtons();};
     if(document.readyState === 'loading')document.addEventListener('DOMContentLoaded', initialize, {once:true});

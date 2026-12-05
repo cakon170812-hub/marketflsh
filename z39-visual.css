@@ -936,6 +936,8 @@ html.dfc39-electric #dfc39-app .dfc39-shortcut {
   align-items:center;
   gap:4px;
   text-align:center;
+  border-radius:12px !important;
+  box-shadow:inset 0 1px #ffffff21,0 2px 0 #070d1f85 !important;
   --dfc39-button-fill:linear-gradient(180deg,var(--dfc39-tone-light),var(--dfc39-tone-dark));
 }
 #dfc39-app .dfc39-shortcut-icon {
@@ -945,12 +947,12 @@ html.dfc39-electric #dfc39-app .dfc39-shortcut {
   font-size:1.25em;
   line-height:1;
 }
-#dfc39-app .dfc39-shortcut[data-tone="indigo"] { --dfc39-tone-light:#6656d8; --dfc39-tone-dark:#28206f; --dfc39-button-edge:#a29aff; }
-#dfc39-app .dfc39-shortcut[data-tone="amber"] { --dfc39-tone-light:#ad5508; --dfc39-tone-dark:#703005; --dfc39-button-edge:#ffb550; }
-#dfc39-app .dfc39-shortcut[data-tone="emerald"] { --dfc39-tone-light:#16813b; --dfc39-tone-dark:#074b23; --dfc39-button-edge:#56da7e; }
-#dfc39-app .dfc39-shortcut[data-tone="cyan"] { --dfc39-tone-light:#097e9e; --dfc39-tone-dark:#04445f; --dfc39-button-edge:#4ed6fa; }
-#dfc39-app .dfc39-shortcut[data-tone="purple"] { --dfc39-tone-light:#9145ce; --dfc39-tone-dark:#47246b; --dfc39-button-edge:#c888ff; }
-#dfc39-app .dfc39-shortcut[data-tone="sapphire"] { --dfc39-tone-light:#1469e7; --dfc39-tone-dark:#082a69; --dfc39-button-edge:#62adff; }
+#dfc39-app .dfc39-shortcut[data-tone="indigo"] { --dfc39-tone-light:#494278; --dfc39-tone-dark:#30294f; --dfc39-button-edge:#8176af; }
+#dfc39-app .dfc39-shortcut[data-tone="amber"] { --dfc39-tone-light:#665034; --dfc39-tone-dark:#403027; --dfc39-button-edge:#a68760; }
+#dfc39-app .dfc39-shortcut[data-tone="emerald"] { --dfc39-tone-light:#2c654c; --dfc39-tone-dark:#1d4437; --dfc39-button-edge:#669984; }
+#dfc39-app .dfc39-shortcut[data-tone="cyan"] { --dfc39-tone-light:#2b6072; --dfc39-tone-dark:#193b52; --dfc39-button-edge:#639db0; }
+#dfc39-app .dfc39-shortcut[data-tone="purple"] { --dfc39-tone-light:#62477d; --dfc39-tone-dark:#402f58; --dfc39-button-edge:#987bab; }
+#dfc39-app .dfc39-shortcut[data-tone="sapphire"] { --dfc39-tone-light:#37598a; --dfc39-tone-dark:#223859; --dfc39-button-edge:#698cb8; }
 #dfc39-app .dfc39-shortcut[data-tone="sapphire"] .dfc39-shortcut-icon::after {
   content:'💎';
   position:absolute;
@@ -964,6 +966,66 @@ html.dfc39-electric #dfc39-app .dfc39-shortcut {
     justify-items:center;
     padding:3px 4px;
   }
+}
+
+html.dfc39-electric #dfc39-app .dfc39-promoter-shortcut {
+  grid-template-columns:clamp(29px,5vw,38px) minmax(0,1fr);
+  min-height:48px;
+  padding-inline:5px !important;
+  line-height:1.12;
+}
+.dfc39-cashier-art {
+  display:block;
+  width:100%;
+  height:auto;
+  aspect-ratio:1;
+  object-fit:contain;
+  filter:saturate(.76);
+}
+.dfc39-promoter-copy {
+  min-width:0;
+  font-weight:800;
+  overflow-wrap:normal;
+}
+.dfc39-promoter-copy small {
+  display:block;
+  margin-top:2px;
+  color:#f1dfbe;
+  font-size:.88em;
+  font-weight:600;
+}
+@media (orientation:landscape) and (min-width:570px) and (max-width:940px) {
+  html.dfc39-electric #dfc39-app .dfc39-promoter-shortcut {
+    grid-template-columns:minmax(0,1fr);
+    justify-items:center;
+    gap:2px;
+  }
+  #dfc39-app .dfc39-promoter-shortcut .dfc39-cashier-art {width:28px}
+}
+html.dfc39-electric #promotersPanel {
+  --dfc39-panel-color:#d3b683;
+  --dfc39-panel-image:none;
+}
+#promotersPanel > .panel > h2 .dfc39-cashier-art {width:44px;flex:none}
+html.dfc39-electric #promotersPanel #promotersList > .card {
+  border:1px solid #51657f;
+  border-radius:14px;
+  background:#1b2940;
+}
+html.dfc39-electric body #promotersList :is(.action.wa,.copy-btn) {
+  border-radius:10px !important;
+  box-shadow:inset 0 1px #ffffff23,0 2px 0 #070d1f85 !important;
+}
+html.dfc39-electric body #promotersList .action.wa {
+  min-height:44px;
+  background:linear-gradient(#2f684e,#204736) !important;
+  border-color:#709f89 !important;
+  color:#f0fcf6 !important;
+}
+html.dfc39-electric body #promotersList .copy-btn {
+  background:linear-gradient(#475e7e,#2d405c) !important;
+  border-color:#7389a7 !important;
+  color:#f0f5ff !important;
 }
 
 /* Las acciones quedan inmediatamente debajo del nombre de la mesa. */
@@ -1103,7 +1165,7 @@ html.dfc39-electric :is(#dfcGiftPanel004,#promUserPanel,#promConfirmPanel) {
 html.dfc39-electric :is(#balancePanel,#adminWalletPanel,#rouletteWalletPanel,#receiptPanel,#incomingRequestPanel,#incomingTransferPanel) {
   --dfc39-panel-color:#ffdc86; --dfc39-panel-image:var(--dfc-flash-package);
 }
-html.dfc39-electric :is(#promoterPanel,#promotersPanel,#leaderPanel,#leaderGatePanel,#dfcAdminModerationPanel,#dfcDeletionAdminPanel,#dfc-z37-admin-panel) {
+html.dfc39-electric :is(#promoterPanel,#leaderPanel,#leaderGatePanel,#dfcAdminModerationPanel,#dfcDeletionAdminPanel,#dfc-z37-admin-panel) {
   --dfc39-panel-color:#d8b5ff; --dfc39-panel-image:url('./images2/administracion-azul-electrico.jpeg');
 }
 html.dfc39-electric :is(#settingsPanel,#editProfilePanel,#dominoProfilePanel,#allUsersPanel,#onlineUsersPanel,#passwordResetPanel,#emailConfirmPanel) {

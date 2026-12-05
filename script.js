@@ -2,7 +2,7 @@
 (() => {
   const base = document.currentScript?.src || location.href;
   const visual = document.createElement('script');
-  visual.src = new URL('./z39-visual.js?v=electric-cofre-legible', base).href;
+  visual.src = new URL('./z39-visual.js?v=electric-cajero-promotor', base).href;
   document.head.append(visual);
 })();
 
