@@ -775,7 +775,7 @@
 
   const styles = document.createElement('link');
   styles.rel = 'stylesheet';
-  styles.href = new URL('z39-visual.css?v=electric-medallones-dorados', entry?.src || location.href).href;
+  styles.href = new URL('z39-visual.css?v=electric-carruseles-alineados', entry?.src || location.href).href;
   styles.addEventListener('load', () => {
     const initialize=()=>{mount();unifyBackButtons();};
     if(document.readyState === 'loading')document.addEventListener('DOMContentLoaded', initialize, {once:true});

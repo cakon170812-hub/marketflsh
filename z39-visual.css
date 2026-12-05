@@ -82,7 +82,14 @@ html.dfc39-electric #dfc39-app {
   touch-action:pan-x pan-y;
   padding:1px 0;
 }
-#dfc39-app .dfc39-carousel::after { content:''; flex:0 0 max(0px,calc(100% - var(--dfc39-slide-width) - var(--dfc39-slide-gap))); }
+/* Give the last card the same start alignment as the preceding cards. */
+#dfc39-app .dfc39-carousel::after,
+html.dfc39-electric #dfc39-lobby #dominoLobbyModes:has(> .dfc39-room-card:not([data-dfc39-filtered]) ~ .dfc39-room-card:not([data-dfc39-filtered]))::after,
+html.dfc39-electric #dfc-z37-screen .dfc-z37-points-carousel:has(> .dfc39-card-size ~ .dfc39-card-size)::after {
+  content:'';
+  flex:0 0 max(0px,calc(100% - var(--dfc39-slide-width) - var(--dfc39-slide-gap)));
+  pointer-events:none;
+}
 .dfc39-card-carousel > .dfc39-card-size {
   box-sizing:border-box;
   flex:0 0 var(--dfc39-slide-width);
