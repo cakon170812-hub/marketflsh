@@ -121,6 +121,64 @@
     wallet.click();
   }
 
+  // Z39: centro de avisos de cofres. Solo consulta; nunca reclama ni altera saldos.
+  let coinNoticeDialog, coinNoticeStatus, coinNoticeList, coinNoticeRequest = 0;
+  async function refreshCoinNotices() {
+    if (!coinNoticeDialog?.open) return;
+    const request = ++coinNoticeRequest;
+    coinNoticeStatus.textContent = 'Consultando avisos…';
+    coinNoticeList.replaceChildren();
+    try {
+      const db = ['sb','dfcSupabase','supabaseClient','rfSupabase'].map(k=>window[k])
+        .find(s=>typeof s?.rpc==='function' && typeof s?.auth?.getSession==='function');
+      if (!db) throw Error('Sin conexión');
+      const session = await db.auth.getSession();
+      const uid = session?.data?.session?.user?.id;
+      if (!uid) throw Error('Inicia sesión para consultar tus avisos.');
+      const {data,error} = await db.rpc('dfc_z32_gift_pending_dates');
+      if (error || !Array.isArray(data)) throw Error('No se pudieron consultar los avisos.');
+      const current = await db.auth.getSession();
+      if (request !== coinNoticeRequest || !coinNoticeDialog.open) return;
+      if (current?.data?.session?.user?.id !== uid) throw Error('La sesión ha cambiado.');
+      const unique = new Map(data.filter(x=>x?.gift_id && Number.isFinite(Number(x.amount)) && Number(x.amount)>0)
+        .map(x=>[String(x.gift_id),x]));
+      const cards = [...unique.values()].sort((a,b)=>(Date.parse(b.created_at)||0)-(Date.parse(a.created_at)||0));
+      const amount = new Intl.NumberFormat('es-DO',{minimumFractionDigits:2,maximumFractionDigits:3});
+      for (const card of cards) {
+        const li=document.createElement('li');
+        li.style.cssText='list-style:none;margin:0 0 8px;padding:12px;border:1px solid #3e70ab;border-radius:12px;background:#10264a;overflow-wrap:anywhere';
+        const label=document.createElement('strong');
+        label.textContent='Cofre Flash Coin · '+amount.format(Number(card.amount))+' FC';
+        const date=document.createElement('small');
+        date.style.display='block';
+        if (Number.isFinite(Date.parse(card.created_at))) date.textContent=new Date(card.created_at).toLocaleString('es-DO');
+        li.append(label,date);coinNoticeList.append(li);
+      }
+      coinNoticeStatus.textContent=cards.length ? cards.length+' '+(cards.length===1?'cofre pendiente':'cofres pendientes') : 'No tienes cofres pendientes.';
+    } catch(e) {
+      if (request===coinNoticeRequest && coinNoticeDialog.open) coinNoticeStatus.textContent=e.message || 'No se pudieron consultar los avisos.';
+    }
+  }
+  function openCoinNotices() {
+    if (!coinNoticeDialog) {
+      const dialog=document.createElement('dialog');
+      dialog.id='dfc39-coin-notices';
+      dialog.setAttribute('aria-labelledby','dfc39-coin-notices-title');
+      dialog.style.cssText='box-sizing:border-box;width:min(440px,calc(100% - 24px));max-height:85vh;padding:16px;overflow:auto;background:#081c39;color:#fff;border:1px solid #638dc6;border-radius:16px;z-index:10000;';
+      const title=document.createElement('h2');
+      title.id='dfc39-coin-notices-title';title.textContent='Notificaciones Flash Coin';
+      coinNoticeStatus=document.createElement('p');coinNoticeStatus.setAttribute('role','status');
+      coinNoticeList=document.createElement('ul');coinNoticeList.style.padding='0';
+      const actions=document.createElement('div');actions.style.cssText='display:flex;gap:8px;flex-wrap:wrap;';
+      actions.append(button('Ver cofres',()=>{dialog.close();clickExisting('dfcLabGiftCard018');},'dfc39-primary'),button('Cerrar',()=>dialog.close()));
+      dialog.append(title,coinNoticeStatus,coinNoticeList,actions);
+      dialog.addEventListener('close',()=>{++coinNoticeRequest;coinNoticeList.replaceChildren();coinNoticeStatus.textContent='';});
+      document.body.append(dialog);coinNoticeDialog=dialog;
+    }
+    if (!coinNoticeDialog.open) coinNoticeDialog.showModal();
+    void refreshCoinNotices();
+  }
+
   function mirrorText(selector, update) {
     const observer = new MutationObserver(bind);
     function bind() {
@@ -254,9 +312,9 @@
     ));
     const nativeSound = $('dominoSoundBtn');
     if (nativeSound) new MutationObserver(syncSound).observe(nativeSound, {attributes:true,attributeFilter:['aria-pressed']});
-    const notifications = button('♧ Solicitudes y avisos', () => {
+    const notifications = button('🔔 Notificaciones', () => {
       profile.closest('.overlay').classList.remove('active');
-      openWallet();
+      openCoinNotices();
     }, 'dfc39-profile-action');
     title.after(identity, history, sound, notifications);
     const syncProfile = () => {
@@ -414,8 +472,16 @@
     }
     const filters = rooms.querySelector('.dfc39-filters'), lobbyStatus = rooms.querySelector('.dfc39-lobby-status');
     const headerActions = view.querySelector('.dfc39-header-actions');
-    const notices = button('🔔', () => openWallet());
-    notices.setAttribute('aria-label', 'Ver solicitudes de FlashCoin');
+    const notices = button('🔔', openCoinNotices);
+    notices.setAttribute('aria-label', 'Notificaciones de Flash Coin');
+    notices.setAttribute('aria-haspopup','dialog');
+    mirrorText('#dfcLabGiftCount020', source => {
+      const n = Number(source.textContent.trim());
+      const count = !source.hidden && source.textContent.trim() === '99+' ? '99+' : (!source.hidden && Number.isSafeInteger(n) && n > 0 ? n : 0);
+      notices.textContent = count ? '🔔 ' + count : '🔔';
+      notices.setAttribute('aria-label', 'Notificaciones de Flash Coin' + (count ? ' · '+count+' cofres pendientes' : ''));
+      if (coinNoticeDialog?.open) void refreshCoinNotices();
+    });
     headerActions.append(button('⚡ Cartera', () => openWallet()), notices);
     const online = $('onlineUsersBtn');
     if (online) headerActions.append(online);
