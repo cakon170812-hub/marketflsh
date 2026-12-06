@@ -149,7 +149,7 @@
     : 'No informada';
   let coinNoticeOwner = null;
   let coinNoticeBadge=null, badgeRequest=0;
-  function paintNoticeCount(n){if(!coinNoticeBadge)return;const count=n>99?'99+':n;coinNoticeBadge.textContent=count?'🔔 '+count:'🔔';coinNoticeBadge.setAttribute('aria-label','Notificaciones de Flash Coin'+(count?' · '+count+' avisos pendientes':''));}
+  function paintNoticeCount(n,partial=false){if(!coinNoticeBadge)return;const count=n>99?'99+':partial&&n>0?n+'+':n;coinNoticeBadge.textContent=count?'🔔 '+count:'🔔';coinNoticeBadge.setAttribute('aria-label','Notificaciones de Flash Coin'+(count?' · '+count+' avisos pendientes':''));}
   // Las transferencias ya acreditadas solo se marcan leídas.
   function openCoinNoticeDetail(card, trigger) {
     if (!coinNoticeDialog?.open || !coinNoticeOwner) return;
@@ -301,11 +301,31 @@
       if(result.error||!Array.isArray(result.data))throw Error(name);
       return result.data;
     }
+    async function transfers(){
+      const all=[];let after='0';
+      for(let page=0;page<100;page++){
+        const result=await db.rpc('rf_z39_unread_fc_transfers',{p_after_id:after});
+        if(result.error){
+          if(page===0&&['PGRST202','42883'].includes(result.error.code)){
+            const legacy=await rows('rf_get_unread_fc_transfers','rf_get_unread_promoter_transfers');
+            legacy.partial=legacy.length>=20;return legacy;
+          }
+          throw result.error;
+        }
+        if(!Array.isArray(result.data))throw Error('Consulta de transferencias incompleta.');
+        all.push(...result.data);
+        if(result.data.length<100)return all;
+        const next=String(result.data.at(-1)?.notification_id||'');
+        if(!/^[1-9][0-9]*$/.test(next)||BigInt(next)<=BigInt(after))throw Error('Paginación no válida.');
+        after=next;
+      }
+      all.partial=true;return all;
+    }
     return Promise.allSettled([
       rows('dfc_z32_gift_pending_dates'),
       rows('dfc_diamond_flashcards_pending_v1'),
       rows('dfc_z37_diamond_prizes_pending'),
-      rows('rf_get_unread_fc_transfers','rf_get_unread_promoter_transfers')
+      transfers()
     ]);
   }
   function collectNoticeCards(sources){
@@ -332,7 +352,7 @@
       const sources=await readNoticeSources(db);
       const after=await db.auth.getSession();
       if(request!==badgeRequest||after?.data?.session?.user?.id!==uid)return;
-      if(sources.every(s=>s.status==='fulfilled'))paintNoticeCount(collectNoticeCards(sources).length);
+      if(sources.every(s=>s.status==='fulfilled'))paintNoticeCount(collectNoticeCards(sources).length,!!sources[3].value.partial);
     }catch(_){}
   }
   async function refreshCoinNotices() {
@@ -356,7 +376,7 @@
         coinNoticeList.replaceChildren(); coinNoticeOwner=null; throw Error('La sesión ha cambiado.');
       }
       const cards=collectNoticeCards(sources);
-      if(sources.every(s=>s.status==='fulfilled'))paintNoticeCount(cards.length);
+      if(sources.every(s=>s.status==='fulfilled'))paintNoticeCount(cards.length,!!sources[3].value.partial);
       const fragment=document.createDocumentFragment();
       const amount = new Intl.NumberFormat('es-DO',{minimumFractionDigits:2,maximumFractionDigits:3});
       for (const card of cards) {
@@ -393,7 +413,7 @@
       const scrollPosition=coinNoticeList.scrollTop;
       coinNoticeList.replaceChildren(fragment);
       coinNoticeList.scrollTop=scrollPosition;
-      const incomplete=sources.some(s=>s.status==='rejected');
+      const incomplete=sources.some(s=>s.status==='rejected'||s.value?.partial);
       coinNoticeStatus.textContent=(cards.length?cards.length+' '+(cards.length===1?'aviso disponible':'avisos disponibles'):incomplete?'Sin resultados confirmados.':'No tienes avisos pendientes.')+(incomplete?' · Consulta parcial; vuelve a abrir para reintentar.':'');
     } catch(e) {
       if (request===coinNoticeRequest && coinNoticeDialog.open) { coinNoticeList.replaceChildren(); coinNoticeOwner=null; coinNoticeStatus.textContent=e.message || 'No se pudieron consultar los avisos.'; }
