@@ -190,7 +190,7 @@
       const {data,error}=await db.rpc(method,args);
       if(error)throw error;
       const confirmed=card.kind==='flash'?data?.ok===true&&String(data.gift_id)===String(card.gift_id)&&Number(data.amount)>0:data?.redeemed===true&&Number(data.amount)>0;
-      const already=card.kind==='flash'?data?.already_redeemed===true&&String(data.gift_id)===String(card.gift_id):data?.redeemed===false;
+      const already=card.kind==='flash'?data?.already_redeemed===true&&String(data.gift_id)===String(card.gift_id):!card.prize_id&&data?.redeemed===false;
       if(!confirmed&&!already)throw Error(data?.message||'El servidor no confirmó la acreditación.');
       const current=await db.auth.getSession();
       if(current?.data?.session?.user?.id!==owner)throw Error('La sesión ha cambiado. Consulta el saldo de tu cuenta.');
@@ -246,6 +246,7 @@
   });
   window.addEventListener('focus',()=>{if(incomingReward)void openIncomingReward();else if(coinNoticeDialog?.open)void refreshCoinNotices();});
   setInterval(()=>{if(incomingReward&&!coinNoticeDialog?.open)void openIncomingReward();},2000);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&coinNoticeDialog?.open)void refreshCoinNotices();});
   // Detalle: conserva la presentación existente y exige confirmación del servidor.
   function openCoinNoticeDetail(card, trigger) {
     if (!coinNoticeDialog?.open || !coinNoticeOwner) return;
