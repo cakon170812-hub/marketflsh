@@ -121,7 +121,7 @@
     wallet.click();
   }
 
-  // Z39: centro de avisos. Solo consulta; nunca reclama ni altera saldos.
+  // Z39: centro de avisos; reutiliza los canjes existentes.
   let coinNoticeDialog, coinNoticeStatus, coinNoticeList, coinNoticeRequest = 0;
   let coinPermissionStatus, coinPermissionButton, coinPermissionPending = false;
   function syncCoinPermission() {
@@ -148,7 +148,7 @@
     ? new Date(value).toLocaleString('es-DO',{timeZone:'America/Santo_Domingo',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'})
     : 'No informada';
   let coinNoticeOwner = null;
-  // Detalle informativo: reutiliza el recibo original sin ejecutar operaciones de canje.
+  // Las transferencias ya acreditadas solo se marcan leídas.
   function openCoinNoticeDetail(card, trigger) {
     if (!coinNoticeDialog?.open || !coinNoticeOwner) return;
     const detail=document.createElement('dialog');
@@ -160,7 +160,8 @@
     const dates=['Recibido: '+coinNoticeDate(card.created_at)];
     if(card.kind!=='transfer')dates.push(card.expires_at===null?'Sin vencimiento':'Caducidad: '+coinNoticeDate(card.expires_at));
     const receipt=document.createElement('div');
-    const status=document.createElement('p');
+    const status=document.createElement('p');status.setAttribute('role','status');
+    const owner=coinNoticeOwner;
     if(card.kind==='transfer'){
       receipt.className='transfer-confirm-card';
       const coin=document.createElement('div');coin.className='receipt-coin';
@@ -169,7 +170,7 @@
       receipt.append(coin,value);
       const fields=[['Origen',card.sender_role==='admin_wallet'?'Cartera Administrativa':card.sender_role==='leader'?'Administrador Líder':card.sender_role==='promoter'?'Promotor':card.sender_role],['Nombre',card.sender_name||card.promoter_name],['ID origen',card.sender_public_id||card.promoter_public_id],['Comprobante',card.receipt_id==null?null:'FC'+String(card.receipt_id).padStart(10,'0')],['Fecha',coinNoticeDate(card.created_at)],['Saldo resultante',card.balance_after==null?null:String(card.balance_after)+' FC']];
       for(const [name,value] of fields){if(value==null||value==='')continue;const line=document.createElement('div');line.className='transfer-line';const label=document.createElement('span');label.textContent=name;const data=document.createElement('b');data.textContent=String(value);line.append(label,data);receipt.append(line);}
-      status.textContent='Transferencia recibida · Solo consulta';
+      status.textContent='Transferencia ya acreditada · Abrir para marcar como leída';
     }else{
       const kind=card.kind==='flash'?'flash':'diamonds';
       const formatted=amount+(kind==='flash'?' FC':' diamantes');
@@ -185,9 +186,83 @@
         const value=document.createElement('strong');value.className='dfc-reward-amount';value.textContent=formatted;
         label.append(value);for(const date of dates){const line=document.createElement('small');line.textContent=date;label.append(line);}receipt.append(label);
       }
-      status.textContent=Number.isFinite(Date.parse(card.expires_at))&&Date.parse(card.expires_at)<=Date.now()?'Vencido · Solo consulta':'Pendiente según la última consulta · Solo consulta';
+      status.textContent=Number.isFinite(Date.parse(card.expires_at))&&Date.parse(card.expires_at)<=Date.now()?'Vencido · Solo consulta':'Pendiente de abrir';
     }
-    detail.append(title,receipt,status,button('Cerrar',()=>detail.close()));
+    const expired=card.kind!=='transfer'&&Number.isFinite(Date.parse(card.expires_at))&&Date.parse(card.expires_at)<=Date.now();
+    const actions=document.createElement('div');actions.className='dfc39-open-actions';
+    const close=button('Cerrar',()=>{if(!busy)detail.close();});
+    const open=button('Abrir importe',()=>void redeem(),'dfc39-primary');
+    let busy=false,finished=false;
+    if(card.kind==='flash'&&!expired)receipt.dataset.dfc39Closed='';
+    async function burst(){
+      delete receipt.dataset.dfc39Closed;
+      receipt.dataset.dfc39Opened='';
+      if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+      const layer=document.createElement('div');layer.className='dfc39-reward-burst';layer.setAttribute('aria-hidden','true');receipt.append(layer);
+      for(let i=0;i<32;i++){
+        const coin=document.createElement('span');coin.textContent=card.kind==='diamond'?'💎':'🪙';
+        const angle=2*Math.PI*i/32,radius=65+(i%5)*27;
+        coin.style.setProperty('--x',Math.round(Math.cos(angle)*radius)+'px');
+        coin.style.setProperty('--y',Math.round(Math.sin(angle)*radius-35)+'px');
+        coin.style.animationDelay=(i%5)*35+'ms';layer.append(coin);
+      }
+      try{window.dfcZ32Audio?.play('flashcoin');}catch(_){}
+      await new Promise(resolve=>setTimeout(resolve,1250));layer.remove();
+    }
+    async function redeem(){
+      if(busy||finished||expired||!detail.open||coinNoticeOwner!==owner)return;
+      busy=true;open.disabled=true;close.disabled=true;receipt.setAttribute('aria-disabled','true');
+      status.textContent=card.kind==='transfer'?'Marcando como leída…':'Confirmando importe…';
+      try{
+        const db=['sb','dfcSupabase','supabaseClient','rfSupabase'].map(k=>window[k]).find(s=>typeof s?.rpc==='function'&&typeof s?.auth?.getSession==='function');
+        if(!db)throw Error('Sin conexión');
+        const session=await db.auth.getSession();
+        if(session?.data?.session?.user?.id!==owner)throw Error('La sesión ha cambiado.');
+        let result;
+        if(card.kind==='flash'){
+          if(card.gift_id==null)throw Error('Cofre sin identificador.');
+          result=await db.rpc('dfc_lab_gift_redeem_v008',{p_gift_id:card.gift_id});
+          if(result.error)throw result.error;
+          const data=result.data;
+          if(data?.expired===true)throw Error(data.message||'Este cofre ha vencido.');
+          if(data?.ok!==true||String(data.gift_id)!==String(card.gift_id)||!(Number(data.amount)>0))throw Error('El servidor no confirmó la acreditación.');
+          if(data.balance_after!=null&&Number.isFinite(Number(data.balance_after))){
+            document.dispatchEvent(new CustomEvent('dfc:giftRedeemed',{detail:{balance:Number(data.balance_after)}}));
+          }
+        }else if(card.kind==='diamond'){
+          if(card.prize_id==null&&!card.created_on)throw Error('Paquete sin identificador.');
+          result=card.prize_id!=null?await db.rpc('dfc_z37_diamond_prize_redeem',{p_prize_id:card.prize_id}):await db.rpc('dfc_diamond_flashcard_claim_v1',{p_created_on:card.created_on});
+          if(result.error)throw result.error;
+          if(result.data?.redeemed!==true)throw Error('El servidor no confirmó el canje; actualiza tus avisos.');
+          try{void window.dfcZ9Refresh?.();}catch(_){}
+        }else{
+          const id=Number(card.notification_id);
+          if(!Number.isSafeInteger(id)||id<=0)throw Error('Aviso sin identificador.');
+          result=await db.rpc('rf_mark_promoter_transfer_read',{p_notification_id:id});
+          if(result.error||result.data===false)throw result.error||Error('No se confirmó la lectura.');
+        }
+        finished=true;
+        status.textContent=card.kind==='transfer'?'Transferencia leída':'Importe acreditado';
+        if(card.kind!=='transfer')await burst();
+        if(coinNoticeOwner===owner&&coinNoticeDialog?.open){
+          const position=coinNoticeList.scrollTop;
+          trigger.closest('li')?.remove();
+          detail.close();
+          coinNoticeList.scrollTop=position;
+          void refreshCoinNotices();
+        }else if(detail.open)detail.close();
+      }catch(e){status.textContent=e?.message||'No se pudo confirmar. Vuelve a consultar antes de reintentar.';}
+      finally{busy=false;if(!finished){open.disabled=false;close.disabled=false;receipt.removeAttribute('aria-disabled');}}
+    }
+    if(!expired){
+      receipt.tabIndex=0;receipt.setAttribute('role','button');receipt.setAttribute('aria-label','Abrir importe');
+      receipt.addEventListener('click',()=>void redeem());
+      receipt.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();void redeem();}});
+      actions.append(open);
+    }
+    actions.append(close);
+    detail.addEventListener('cancel',e=>{if(busy)e.preventDefault();});
+    detail.append(title,receipt,status,actions);
     detail.addEventListener('touchmove',e=>e.stopPropagation(),{passive:true});
     detail.addEventListener('close',()=>{detail.remove();if(trigger.isConnected)trigger.focus({preventScroll:true});},{once:true});
     document.body.append(detail);detail.showModal();
@@ -1072,7 +1147,7 @@ html.dfc39-electric body #dfc39-coin-notices button[data-dfc39-personality="conf
       ['send',/^(enviar fc|enviar flash coin|enviar diamantes)$/i,'#25afcf','#075671','#a2f3ff','#fff','➤'],
       ['notifications',/^(notificaciones|notificaciones de flash coin)(?: · .*)?$/i,'#d7a13e','#79521a','#fff1b4','#fff','🔔'],
       ['close',/^(cerrar)$/i,'#e74957','#850918','#ff9199','#fff','×'],
-      ['confirm',/^(confirmar|aceptar|permitir notificaciones)$/i,'#159f59','#07552d','#64e9a0','#fff','✓'],
+      ['confirm',/^(confirmar|aceptar|permitir notificaciones|abrir importe)$/i,'#159f59','#07552d','#64e9a0','#fff','✓'],
       ['chests',/^(ver cofres)$/i,'#ffe899','#a76307','#fff0ab','#332004','▣'],
       ['settings',/^(ajustes|configuración)$/i,'#647eae','#243960','#adc9fa','#fff','⚙'],
       ['play',/^(jugar)$/i,'#2684e9','#0d3c9c','#75c9ff','#fff','▶'],
@@ -1124,6 +1199,35 @@ html.dfc39-electric body .dfc39-notice-detail{width:min(94vw,460px);max-height:c
 .dfc39-notice-detail .dfc-reward-label > :not(.dfc-reward-amount){display:block;white-space:normal;overflow-wrap:anywhere;}
 .dfc39-notice-detail button{min-height:38px;padding:8px 24px;border-radius:12px;}
 @media(orientation:landscape) and (max-height:480px){html.dfc39-electric body .dfc39-notice-detail .dfc-reward-package{max-width:230px!important;flex:none}.dfc39-notice-detail{gap:5px}}
+`;
+    css.textContent+=`
+.dfc39-open-actions{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.dfc39-notice-detail [role="button"]{cursor:pointer;position:relative}
+.dfc39-notice-detail [aria-disabled="true"]{cursor:wait}
+.dfc39-notice-detail [role="button"]:focus-visible{outline:2px solid #ffe08b;outline-offset:3px}
+html.dfc39-electric body .dfc39-notice-detail .dfc-reward-flash,
+html.dfc39-electric body #dfcLabGiftOverlay008 #dfcLabGiftUser008 > button.dfc-z31-gift-choice.dfc-reward-flash,
+html.dfc39-electric body #dfcZ32GiftFullScreen button.dfc-reward-flash{
+grid-template-rows:1fr!important;aspect-ratio:3/2!important;max-width:280px!important;overflow:hidden!important}
+html.dfc39-electric body .dfc39-notice-detail .dfc-reward-flash::before,
+html.dfc39-electric body #dfcLabGiftOverlay008 #dfcLabGiftUser008 > button.dfc-z31-gift-choice.dfc-reward-flash::before,
+html.dfc39-electric body #dfcZ32GiftFullScreen button.dfc-reward-flash::before{grid-area:1/1!important}
+html.dfc39-electric body :is(.dfc39-notice-detail,#dfcLabGiftUser008,#dfcZ32GiftFullScreen) .dfc-reward-flash .dfc-reward-label{
+grid-area:1/1!important;position:absolute!important;top:39%!important;left:23%!important;right:23%!important;
+bottom:12%!important;width:auto!important;margin:0!important;padding:2px 3px!important;gap:0!important;display:flex!important;
+flex-direction:column;justify-content:center;overflow:auto;line-height:1.1!important;font-size:clamp(7px,3.5cqw,11px)!important;z-index:2}
+html.dfc39-electric body :is(.dfc39-notice-detail,#dfcLabGiftUser008,#dfcZ32GiftFullScreen) .dfc-reward-flash .dfc-reward-label > *{
+font-size:inherit!important;line-height:1.1!important;padding:0!important;overflow-wrap:anywhere}
+html.dfc39-electric body :is(.dfc39-notice-detail,#dfcLabGiftUser008,#dfcZ32GiftFullScreen) .dfc-reward-flash .dfc-reward-label > .dfc-reward-amount{
+position:static!important;width:auto!important;font-size:clamp(10px,5cqw,17px)!important;padding:1px 2px!important;flex:none}
+.dfc39-notice-detail [data-dfc39-closed]::after{
+content:'';position:absolute;left:14%;right:14%;top:7%;height:31%;border:3px solid #efb949;border-radius:40% 40% 8% 8%/65% 65% 8% 8%;
+background:linear-gradient(90deg,transparent 16%,#efc361 17% 21%,transparent 22% 78%,#efc361 79% 83%,transparent 84%),linear-gradient(#4c78c9,#102b83 47%,#081b59);
+box-shadow:inset 0 4px #fff5,0 3px 6px #0009;pointer-events:none;z-index:1}
+.dfc39-reward-burst{position:absolute;inset:0;pointer-events:none;z-index:5;overflow:visible}
+.dfc39-reward-burst span{position:absolute;top:30%;left:50%;font-size:clamp(16px,5vmin,32px);animation:dfc39-coins-out 1s ease-out both;filter:drop-shadow(0 0 5px #f9c646)}
+@keyframes dfc39-coins-out{0%{transform:translate(-50%,0) scale(.2);opacity:0}15%{opacity:1}75%{opacity:1}100%{transform:translate(var(--x),var(--y)) rotate(230deg) scale(.8);opacity:0}}
+html.dfc39-electric body .dfc39-notice-detail .dfc-reward-flash[data-dfc39-opened]{overflow:visible!important}
 `;
     document.head.append(css);
     const clean=value=>(value||'').normalize('NFC').trim().replace(/^[^\p{L}\p{N}]+/u,'').replace(/\s+/g,' ').trim();
