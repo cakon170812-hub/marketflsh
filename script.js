@@ -2,7 +2,7 @@
 (() => {
   const base = document.currentScript?.src || location.href;
   const visual = document.createElement('script');
-  visual.src = new URL('./z39-visual.js?v=electric-carruseles-alineados', base).href;
+  visual.src = new URL('./z39-visual.js?v=z39-cofre-compartido-review', base).href;
   document.head.append(visual);
 })();
 
@@ -4462,6 +4462,7 @@ document.addEventListener('dfc:giftRedeemed', event => {
     finally{busy=false;if(again){again=false;void refresh();}}
   }
   document.addEventListener('dfc:giftRedeemed',()=>void refresh());
+  document.addEventListener('dfc:giftStateChanged',()=>void refresh());
   document.addEventListener('visibilitychange',()=>void refresh());
   document.addEventListener('click',e=>{if(e.target.closest?.('#dfcLabGiftCard018,.dfc39-home-flash'))setTimeout(()=>void refresh(),100);});
   setInterval(()=>void refresh(),5000);
