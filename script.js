@@ -2710,15 +2710,17 @@ const dfcRewardPackage=(()=>{
     if(historyOwner!==uid){historyOwner=uid;historyLimit=50;list.replaceChildren();}
     if(!announce&&!silent){status.textContent='Consultando paquetes…';}
     try{
-      const [daily,prizes,history]=await Promise.all([
+      const [daily,prizes,wallet,history]=await Promise.all([
         rpc('dfc_diamond_flashcards_pending_v1'),
         rpc('dfc_z37_diamond_prizes_pending'),
+        rpc('dfc_z9_status').catch(()=>null),
         announce?Promise.resolve(null):rpc('dfc_z39_opened_diamonds',{p_limit:historyLimit}).catch(()=>null)
       ]);
       if(id!==request||uid!==account())return;
       const cards=[...daily,...prizes];
-      showCount(daily.length+prizes.length);
+      showCount((wallet?.cards_pending??daily.length)+prizes.length);
       if(announce){
+        if(silent)return;
         const card=cards.at(-1);
         if(!card||dialog.open||document.getElementById('dfcZ32GiftFullScreen'))return;
         const key='dfc-diamond-arrival:'+uid;
@@ -2741,7 +2743,7 @@ const dfcRewardPackage=(()=>{
         more.onclick=()=>{historyLimit=Math.min(500,historyLimit+50);void refresh();};list.append(more);
       }
       all.hidden=daily.length<2;
-      all.textContent=prizes.length?'Reclamar todas las diarias':'Reclamar todas';
+      all.textContent=Number(wallet?.cards_pending)>daily.length?'Reclamar diarias disponibles':prizes.length?'Reclamar todas las diarias':'Reclamar todas';
       status.textContent=(pendingCards.length?'Toca un paquete para reclamar sus diamantes.':'No tienes paquetes pendientes.')+(history===null?' Historial no disponible.':'');
     }catch(e){if(id===request&&!announce)status.textContent=e.message}
   }
@@ -2809,7 +2811,10 @@ const dfcRewardPackage=(()=>{
   document.addEventListener('dfc:diamondStateChanged',syncDiamond);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden){update();syncDiamond();}});
   window.addEventListener('online',syncDiamond);
-  setInterval(()=>{if(!home.classList.contains('hidden'))syncDiamond();},20000);
+  setInterval(()=>{
+    if(home.classList.contains('hidden')||!account()||document.hidden||busy)return;
+    if(dialog.open)syncDiamond();else void refresh(true);
+  },20000);
   update();
 })();
 
