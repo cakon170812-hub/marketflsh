@@ -231,6 +231,36 @@ html.dfc39-electric body #dfc39-coin-notices .dfc39-notice-actions .dfc39-primar
 @media (max-width:350px){#dfc39-coin-notices .dfc39-notice-copy{grid-template-columns:minmax(0,1fr);}#dfc39-coin-notices .dfc39-notice-amount{text-align:left;}#dfc39-coin-notices .dfc39-notice-art{flex-basis:48px;width:48px;}}
 @media (orientation:landscape) and (max-height:480px){#dfc39-coin-notices{padding:8px 12px;gap:5px;}#dfc39-coin-notices .dfc39-notice-card{padding:6px 9px;}#dfc39-coin-notices .dfc39-notice-art{height:46px;}#dfc39-coin-notices .dfc39-notice-permission{padding:4px 6px;}}
       `;
+      style.textContent+=`
+/* Z39: diseño A, azul profundo, violeta y oro. */
+html.dfc39-electric body #dfc39-coin-notices {
+ width:min(1000px,calc(100% - 20px));height:min(740px,calc(100dvh - 20px));max-height:calc(100% - 20px);
+ padding:clamp(10px,2.3vmin,22px);border:2px solid #f7d778;border-radius:24px;
+ background:radial-gradient(ellipse at 90% 0%,#3f2388aa,transparent 49%),radial-gradient(ellipse at 5% 18%,#235bd68c,transparent 52%),linear-gradient(145deg,#101b58,#080d2d 55%,#24134b)!important;
+ box-shadow:0 0 18px #315fffb0,0 0 5px #ffde84,inset 0 0 22px #8360ff66,0 20px 70px #000d!important;
+}
+#dfc39-coin-notices .dfc39-notice-header{padding:4px 8px 6px;border-bottom:1px solid #dab66d80;background:linear-gradient(110deg,#122a76a0,transparent 85%);border-radius:12px;gap:12px}
+#dfc39-coin-notices .dfc39-notice-header::after{content:'⚄ ϟ';margin-left:auto;color:#f6d47c;font:800 clamp(24px,8vmin,58px)/1 system-ui;text-shadow:0 0 16px #f0b85866;pointer-events:none}
+#dfc39-coin-notices .dfc39-notice-bell{font-size:clamp(28px,7vmin,52px);filter:drop-shadow(0 0 8px #e9bc65)}
+#dfc39-coin-notices h2{font-size:clamp(20px,5.5vmin,38px);color:#ffdfa0;text-shadow:0 2px 2px #1c1346,0 0 10px #bc7d3560}
+#dfc39-coin-notices .dfc39-notice-subtitle{color:#e3e8ff;font-size:clamp(11px,2.7vmin,16px)}
+#dfc39-coin-notices .dfc39-notice-permission{background:linear-gradient(100deg,#203d85,#33216a);border-color:#91b5ff90;box-shadow:inset 0 1px #fff4}
+#dfc39-coin-notices .dfc39-notice-status{padding:6px 10px;border:1px solid #b9a4ff70;border-radius:10px;background:linear-gradient(100deg,#293b82,#45256c);color:#ffe5a5;font-size:clamp(13px,3vmin,19px)}
+#dfc39-coin-notices .dfc39-notice-list{padding:6px 8px;border:1px solid #77b8ffb0;border-radius:15px;background:#070d2c95;scrollbar-color:#f2ca68 #17204b;box-shadow:inset 0 0 14px #1845b144}
+#dfc39-coin-notices .dfc39-notice-list::-webkit-scrollbar{width:7px}
+#dfc39-coin-notices .dfc39-notice-list::-webkit-scrollbar-thumb{background:linear-gradient(#fff0ae,#be8020);border-radius:10px}
+#dfc39-coin-notices .dfc39-notice-card{background:linear-gradient(125deg,#173f87,#151e54 52%,#482571);border-color:#8daaffb5;box-shadow:inset 0 1px #d2d8ff88,inset 0 -1px #8a52ee77,0 3px 9px #0008;padding:clamp(7px,1.7vmin,14px);gap:clamp(7px,2vmin,16px)}
+#dfc39-coin-notices .dfc39-notice-art{flex-basis:clamp(48px,15vmin,112px);width:clamp(48px,15vmin,112px);height:clamp(42px,13vmin,88px);background-color:transparent;box-shadow:none;filter:drop-shadow(0 0 6px #b5812f77)}
+#dfc39-coin-notices .dfc39-notice-copy{grid-template-columns:minmax(0,1fr) auto;gap:3px 10px}
+#dfc39-coin-notices .dfc39-notice-copy strong{font-size:clamp(13px,3.5vmin,22px)}
+#dfc39-coin-notices .dfc39-notice-copy small{grid-column:1;font-size:clamp(10px,2.6vmin,15px)}
+#dfc39-coin-notices .dfc39-notice-amount{grid-column:2;grid-row:1 / span 3;align-self:center;padding:5px 10px;border:1px solid #edc96d;border-radius:12px;background:linear-gradient(145deg,#49304d,#171633);box-shadow:inset 0 1px #ffdc844d,0 0 10px #f8c05238;color:#ffe08b;font-size:clamp(13px,4vmin,25px);white-space:nowrap}
+#dfc39-coin-notices .dfc39-notice-actions{justify-content:center;gap:clamp(5px,2vmin,16px);padding-top:3px}
+html.dfc39-electric body #dfc39-coin-notices .dfc39-notice-actions button{flex:1 1 0;max-width:260px;min-width:0;min-height:40px;padding:6px 9px;font-size:clamp(12px,3vmin,19px);font-weight:800;border-radius:16px!important;white-space:normal}
+html.dfc39-electric body #dfc39-coin-notices .dfc39-notice-actions .dfc39-primary[data-dfc39-personality="chests"]{background:linear-gradient(#ffe899,#eab33f 45%,#a76307)!important;border-color:#fff0ab!important;color:#332004!important}
+@media(max-width:420px){#dfc39-coin-notices .dfc39-notice-header::after{display:none}#dfc39-coin-notices .dfc39-notice-card{gap:6px}#dfc39-coin-notices .dfc39-notice-amount{grid-column:1;grid-row:auto;justify-self:start;text-align:left;padding:2px 6px}#dfc39-coin-notices .dfc39-notice-copy{grid-template-columns:minmax(0,1fr)}}
+@media(orientation:landscape) and (max-height:480px){html.dfc39-electric body #dfc39-coin-notices{padding:7px 12px;gap:4px}#dfc39-coin-notices .dfc39-notice-header{padding:0 5px 3px}#dfc39-coin-notices .dfc39-notice-status{padding:3px 8px}#dfc39-coin-notices .dfc39-notice-card{padding:5px 8px;margin-bottom:5px}#dfc39-coin-notices .dfc39-notice-actions button{min-height:34px!important}#dfc39-coin-notices .dfc39-notice-list{padding:4px 6px}}
+`;
       document.head.append(style);
       const title=document.createElement('h2');
       title.id='dfc39-coin-notices-title';title.textContent='Notificaciones';
@@ -242,6 +272,7 @@ html.dfc39-electric body #dfc39-coin-notices .dfc39-notice-actions .dfc39-primar
       coinNoticeStatus=document.createElement('p');coinNoticeStatus.className='dfc39-notice-status';coinNoticeStatus.setAttribute('role','status');
       coinNoticeList=document.createElement('ul');coinNoticeList.className='dfc39-notice-list';coinNoticeList.tabIndex=0;coinNoticeList.setAttribute('aria-label','Cofres pendientes, desliza para ver más');
       const actions=document.createElement('div');actions.className='dfc39-notice-actions';
+      if ($('settingsBtn')) actions.append(button('Ajustes',()=>{dialog.close();clickExisting('settingsBtn');}));
       actions.append(button('Ver cofres',()=>{dialog.close();clickExisting('dfcLabGiftCard018');},'dfc39-primary'),button('Cerrar',()=>dialog.close()));
       coinPermissionStatus=document.createElement('p');
       coinPermissionStatus.setAttribute('role','status');
@@ -918,11 +949,49 @@ html.dfc39-electric body #dfc39-coin-notices .dfc39-notice-actions .dfc39-primar
     }).observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['title','aria-label','data-lab-back005']});
   }
 
+  // Identidad visual compartida sin sustituir controles ni sus eventos.
+  function unifyButtonPersonalities(){
+    const variants=[
+      ['close',/^(cerrar)$/i,'#e74957','#850918','#ff9199','#fff','×'],
+      ['confirm',/^(confirmar|aceptar|permitir notificaciones)$/i,'#159f59','#07552d','#64e9a0','#fff','✓'],
+      ['chests',/^(ver cofres)$/i,'#ffe899','#a76307','#fff0ab','#332004','▣'],
+      ['settings',/^(ajustes|configuración)$/i,'#647eae','#243960','#adc9fa','#fff','⚙'],
+      ['play',/^(jugar)$/i,'#2684e9','#0d3c9c','#75c9ff','#fff','▶'],
+      ['diamonds',/^(diamantes|paquetes de diamantes)$/i,'#18a9c1','#075569','#87efff','#fff','◇'],
+      ['tournament',/^(torneo|torneos)$/i,'#a650e5','#4e157f','#d7a0ff','#fff','♜'],
+      ['update',/^(actualizar|actualizar mesas|actualizar versión)$/i,'#e98c35','#94370b','#ffbd75','#fff','↻']
+    ];
+    const selector='button,a[role="button"],input[type="button"],input[type="submit"]';
+    const css=document.createElement('style');css.id='dfc39-button-personalities';
+    css.textContent=variants.map(([key,,top,bottom,edge,ink,icon])=>{
+      const target='html.dfc39-electric body [data-dfc39-personality="'+key+'"]';
+      return target+'{--dfc39-button-fill:linear-gradient(180deg,'+top+','+bottom+');--dfc39-button-edge:'+edge+';--dfc39-button-ink:'+ink+';background:linear-gradient(180deg,'+top+','+bottom+')!important;border-color:'+edge+'!important;color:'+ink+'!important;box-shadow:inset 0 1px #ffffff75,inset 0 -2px #0005,0 2px 6px #0006!important;text-shadow:0 1px #0004!important;}'
+        +target+'[data-dfc39-personality-icon]::before{content:"'+icon+'";display:inline-block;margin-inline-end:.4em;font-weight:800;pointer-events:none;}';
+    }).join('')+'html.dfc39-electric body [data-dfc39-personality]:not(:disabled):active{filter:brightness(1.16)}html.dfc39-electric body [data-dfc39-personality]:disabled{opacity:.55}';
+    document.head.append(css);
+    const clean=value=>(value||'').normalize('NFC').trim().replace(/^[^\p{L}\p{N}]+/u,'').replace(/\s+/g,' ').trim();
+    function mark(control){
+      if(control.hasAttribute('data-dfc39-back')){control.removeAttribute('data-dfc39-personality');control.removeAttribute('data-dfc39-personality-icon');return;}
+      const visible=control.tagName==='INPUT'?control.value:control.textContent;
+      const match=variants.find(v=>[visible,control.getAttribute('aria-label')].some(t=>v[1].test(clean(t))));
+      if(!match){control.removeAttribute('data-dfc39-personality');control.removeAttribute('data-dfc39-personality-icon');return;}
+      control.setAttribute('data-dfc39-personality',match[0]);
+      control.toggleAttribute('data-dfc39-personality-icon',control.tagName!=='INPUT'&&!control.children.length&&match[1].test((visible||'').trim()));
+    }
+    function scan(node){if(node.nodeType!==1)return;if(node.matches(selector))mark(node);node.querySelectorAll(selector).forEach(mark);}
+    scan(document.body);
+    new MutationObserver(records=>{for(const record of records){
+      const node=record.target.nodeType===1?record.target:record.target.parentElement;
+      const control=node?.closest(selector);if(control)mark(control);
+      if(record.type==='childList')record.addedNodes.forEach(scan);
+    }}).observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['aria-label','value','data-dfc39-back']});
+  }
+
   const styles = document.createElement('link');
   styles.rel = 'stylesheet';
   styles.href = new URL('z39-visual.css?v=electric-carruseles-alineados', entry?.src || location.href).href;
   styles.addEventListener('load', () => {
-    const initialize=()=>{mount();unifyBackButtons();};
+    const initialize=()=>{mount();unifyBackButtons();unifyButtonPersonalities();};
     if(document.readyState === 'loading')document.addEventListener('DOMContentLoaded', initialize, {once:true});
     else initialize();
   }, { once: true });
