@@ -169,8 +169,10 @@
       const coin=document.createElement('div');coin.className='receipt-coin';
       const symbol=document.createElement('span');symbol.className='fc-coin';coin.append(symbol);
       const value=document.createElement('div');value.className='transfer-amount';value.textContent='+'+amount+' FC';
-      receipt.append(coin,value);
-      const fields=[['Origen',card.sender_role==='admin_wallet'?'Cartera Administrativa':card.sender_role==='leader'?'Administrador Líder':card.sender_role==='promoter'?'Promotor':card.sender_role],['Nombre',card.sender_name||card.promoter_name],['ID origen',card.sender_public_id||card.promoter_public_id],['Comprobante',card.receipt_id==null?null:'FC'+String(card.receipt_id).padStart(10,'0')],['Fecha',coinNoticeDate(card.created_at)],['Saldo resultante',card.balance_after==null?null:String(card.balance_after)+' FC']];
+      const heading=document.createElement('h3');heading.textContent='Transferencia confirmada';
+      const description=document.createElement('p');description.className='tiny';description.textContent='Las Flash Coin ya están acreditadas en tu saldo.';
+      receipt.append(coin,heading,description,value);
+      const fields=[['Origen',card.sender_role==='admin_wallet'?'Cartera Administrativa':card.sender_role==='leader'?'Administrador Líder':card.sender_role==='promoter'?'Promotor':card.sender_role||'Promotor'],['Nombre',card.sender_name||card.promoter_name],['ID origen',card.sender_public_id||card.promoter_public_id],['Comprobante',card.receipt_id==null?null:'FC'+String(card.receipt_id).padStart(10,'0')],['Fecha',coinNoticeDate(card.created_at)],['Saldo resultante',card.balance_after==null?null:String(card.balance_after)+' FC']];
       for(const [name,value] of fields){if(value==null||value==='')continue;const line=document.createElement('div');line.className='transfer-line';const label=document.createElement('span');label.textContent=name;const data=document.createElement('b');data.textContent=String(value);line.append(label,data);receipt.append(line);}
       status.textContent='Transferencia ya acreditada · Abrir para marcar como leída';
     }else{
@@ -252,15 +254,16 @@
           try{void window.dfcZ9Refresh?.();}catch(_){}
           document.dispatchEvent(new CustomEvent('dfc:diamondStateChanged'));
         }else{
-          const id=Number(card.notification_id);
-          if(!Number.isSafeInteger(id)||id<=0)throw Error('Aviso sin identificador.');
+          const id=String(card.notification_id);
+          if(!/^[1-9][0-9]*$/.test(id))throw Error('Aviso sin identificador.');
           result=await db.rpc('rf_mark_promoter_transfer_read',{p_notification_id:id});
-          if(result.error||result.data===false)throw result.error||Error('No se confirmó la lectura.');
+          if(result.error)throw result.error;
+          document.dispatchEvent(new CustomEvent('dfc:transferNoticeRead',{detail:{id,owner}}));
         }
         finished=true;
         status.textContent=card.kind==='transfer'?'Transferencia leída':'Importe acreditado';
         if(card.kind!=='transfer')await burst();
-        document.dispatchEvent(new CustomEvent('dfc:giftStateChanged',{detail:{gift_id:card.gift_id??null}}));
+        if(card.kind==='flash')document.dispatchEvent(new CustomEvent('dfc:giftStateChanged',{detail:{gift_id:card.gift_id??null}}));
         void refreshNoticeBadge();
         if(coinNoticeOwner===owner&&coinNoticeDialog?.open){
           const position=coinNoticeList.scrollTop;
@@ -818,6 +821,7 @@ html.dfc39-electric body #dfc39-coin-notices button[data-dfc39-personality="conf
     document.addEventListener('dfc:giftRedeemed',syncNotices);
     document.addEventListener('dfc:giftStateChanged',syncNotices);
     document.addEventListener('dfc:diamondStateChanged',syncNotices);
+    document.addEventListener('dfc:transferNoticeRead',syncNotices);
     window.addEventListener('online',syncNotices);
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncNotices();});
     setInterval(()=>{if(!document.hidden)syncNotices();},15000);
