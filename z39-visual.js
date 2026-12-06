@@ -148,6 +148,8 @@
     ? new Date(value).toLocaleString('es-DO',{timeZone:'America/Santo_Domingo',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'})
     : 'No informada';
   let coinNoticeOwner = null;
+  let coinNoticeBadge=null, badgeRequest=0;
+  function paintNoticeCount(n){if(!coinNoticeBadge)return;const count=n>99?'99+':n;coinNoticeBadge.textContent=count?'🔔 '+count:'🔔';coinNoticeBadge.setAttribute('aria-label','Notificaciones de Flash Coin'+(count?' · '+count+' avisos pendientes':''));}
   // Las transferencias ya acreditadas solo se marcan leídas.
   function openCoinNoticeDetail(card, trigger) {
     if (!coinNoticeDialog?.open || !coinNoticeOwner) return;
@@ -224,10 +226,15 @@
           result=await db.rpc('dfc_lab_gift_redeem_v008',{p_gift_id:card.gift_id});
           if(result.error)throw result.error;
           const data=result.data;
-          if(data?.expired===true)throw Error(data.message||'Este cofre ha vencido.');
+          if(data?.expired===true||data?.already_redeemed===true){
+            finished=true;status.textContent=data.already_redeemed?'Este cofre ya fue cobrado.':(data.message||'Este cofre ha vencido.');
+            trigger.closest('li')?.remove();detail.close();
+            document.dispatchEvent(new CustomEvent('dfc:giftStateChanged',{detail:{gift_id:card.gift_id}}));
+            void refreshCoinNotices();void refreshNoticeBadge();return;
+          }
           if(data?.ok!==true||String(data.gift_id)!==String(card.gift_id)||!(Number(data.amount)>0))throw Error('El servidor no confirmó la acreditación.');
           if(data.balance_after!=null&&Number.isFinite(Number(data.balance_after))){
-            document.dispatchEvent(new CustomEvent('dfc:giftRedeemed',{detail:{balance:Number(data.balance_after)}}));
+            document.dispatchEvent(new CustomEvent('dfc:giftRedeemed',{detail:{balance:Number(data.balance_after),gift_id:card.gift_id}}));
           }
         }else if(card.kind==='diamond'){
           if(card.prize_id==null&&!card.created_on)throw Error('Paquete sin identificador.');
@@ -244,6 +251,8 @@
         finished=true;
         status.textContent=card.kind==='transfer'?'Transferencia leída':'Importe acreditado';
         if(card.kind!=='transfer')await burst();
+        document.dispatchEvent(new CustomEvent('dfc:giftStateChanged',{detail:{gift_id:card.gift_id??null}}));
+        void refreshNoticeBadge();
         if(coinNoticeOwner===owner&&coinNoticeDialog?.open){
           const position=coinNoticeList.scrollTop;
           trigger.closest('li')?.remove();
@@ -267,6 +276,47 @@
     detail.addEventListener('close',()=>{detail.remove();if(trigger.isConnected)trigger.focus({preventScroll:true});},{once:true});
     document.body.append(detail);detail.showModal();
   }
+  async function readNoticeSources(db){
+    async function rows(name,fallback){
+      let result=await db.rpc(name);
+      if(result.error&&fallback)result=await db.rpc(fallback);
+      if(result.error||!Array.isArray(result.data))throw Error(name);
+      return result.data;
+    }
+    return Promise.allSettled([
+      rows('dfc_z32_gift_pending_dates'),
+      rows('dfc_diamond_flashcards_pending_v1'),
+      rows('dfc_z37_diamond_prizes_pending'),
+      rows('rf_get_unread_fc_transfers','rf_get_unread_promoter_transfers')
+    ]);
+  }
+  function collectNoticeCards(sources){
+    const unique=new Map();
+    sources.forEach((source,i)=>{
+      if(source.status!=='fulfilled')return;
+      source.value.filter(x=>x&&Number.isFinite(Number(x.amount))&&Number(x.amount)>0).forEach(x=>{
+        const id=i===0?x.gift_id:i===1?(x.card_id??x.created_on):i===2?x.prize_id:x.notification_id;
+        if(id==null)return;
+        const kind=i===0?'flash':i===3?'transfer':'diamond';
+        unique.set(i+':'+id,{...x,kind,created_at:i===1||i===2?x.created_on??x.created_at:x.created_at});
+      });
+    });
+    return [...unique.values()].sort((a,b)=>(Date.parse(b.created_at)||0)-(Date.parse(a.created_at)||0));
+  }
+  async function refreshNoticeBadge(){
+    if(!coinNoticeBadge||document.hidden)return;
+    const request=++badgeRequest;
+    try{
+      const db=['sb','dfcSupabase','supabaseClient','rfSupabase'].map(k=>window[k]).find(s=>typeof s?.rpc==='function'&&typeof s?.auth?.getSession==='function');
+      if(!db)return;
+      const before=await db.auth.getSession(),uid=before?.data?.session?.user?.id;
+      if(!uid){if(request===badgeRequest)paintNoticeCount(0);return;}
+      const sources=await readNoticeSources(db);
+      const after=await db.auth.getSession();
+      if(request!==badgeRequest||after?.data?.session?.user?.id!==uid)return;
+      if(sources.every(s=>s.status==='fulfilled'))paintNoticeCount(collectNoticeCards(sources).length);
+    }catch(_){}
+  }
   async function refreshCoinNotices() {
     if (!coinNoticeDialog?.open) return;
     const request = ++coinNoticeRequest;
@@ -281,35 +331,14 @@
       if (!uid) throw Error('Inicia sesión para consultar tus avisos.');
       if (request !== coinNoticeRequest || !coinNoticeDialog.open) return;
       if (coinNoticeOwner !== uid) { coinNoticeList.replaceChildren(); coinNoticeOwner=uid; }
-      async function rows(name, fallback) {
-        let result=await db.rpc(name);
-        if (result.error && fallback) result=await db.rpc(fallback);
-        if (result.error || !Array.isArray(result.data)) throw Error(name);
-        return result.data;
-      }
-      const sources=await Promise.allSettled([
-        rows('dfc_z32_gift_pending_dates'),
-        rows('dfc_diamond_flashcards_pending_v1'),
-        rows('dfc_z37_diamond_prizes_pending'),
-        rows('rf_get_unread_fc_transfers','rf_get_unread_promoter_transfers')
-      ]);
+      const sources=await readNoticeSources(db);
       const current = await db.auth.getSession();
       if (request !== coinNoticeRequest || !coinNoticeDialog.open) return;
       if (current?.data?.session?.user?.id !== uid) {
         coinNoticeList.replaceChildren(); coinNoticeOwner=null; throw Error('La sesión ha cambiado.');
       }
-      const unique=new Map();
-      const valid=x=>x && Number.isFinite(Number(x.amount)) && Number(x.amount)>0;
-      sources.forEach((source,i)=>{
-        if (source.status!=='fulfilled') return;
-        source.value.filter(valid).forEach((x,index)=>{
-          const id=i===0?x.gift_id:i===1?(x.card_id??x.created_on??index):i===2?x.prize_id:x.notification_id;
-          if (id==null) return;
-          const kind=i===0?'flash':i===3?'transfer':'diamond';
-          unique.set(i+':'+id,{...x,kind,created_at:i===1||i===2?x.created_on??x.created_at:x.created_at});
-        });
-      });
-      const cards=[...unique.values()].sort((a,b)=>(Date.parse(b.created_at)||0)-(Date.parse(a.created_at)||0));
+      const cards=collectNoticeCards(sources);
+      if(sources.every(s=>s.status==='fulfilled'))paintNoticeCount(cards.length);
       const fragment=document.createDocumentFragment();
       const amount = new Intl.NumberFormat('es-DO',{minimumFractionDigits:2,maximumFractionDigits:3});
       for (const card of cards) {
@@ -765,20 +794,16 @@ html.dfc39-electric body #dfc39-coin-notices button[data-dfc39-personality="conf
     const notices = button('🔔', openCoinNotices);
     notices.setAttribute('aria-label', 'Notificaciones de Flash Coin');
     notices.setAttribute('aria-haspopup','dialog');
-    const pendingCounts={flash:0,diamond:0};
-    function noticeCount(kind,source){
-      const raw=source.textContent.trim(),n=Number(raw);
-      const next=source.hidden?0:raw==='99+'?100:Number.isSafeInteger(n)&&n>0?n:0;
-      const changed=pendingCounts[kind]!==next;
-      pendingCounts[kind]=next;
-      const total=pendingCounts.flash+pendingCounts.diamond;
-      const count=total>99?'99+':total;
-      notices.textContent=count?'🔔 '+count:'🔔';
-      notices.setAttribute('aria-label','Notificaciones de Flash Coin'+(count?' · '+count+' recompensas pendientes':''));
-      if(changed&&coinNoticeDialog?.open) void refreshCoinNotices();
-    }
-    mirrorText('#dfcLabGiftCount020',source=>noticeCount('flash',source));
-    mirrorText('#dfcDiamondFlashcardHome .dfc-diamond-count',source=>noticeCount('diamond',source));
+    coinNoticeBadge=notices;
+    void refreshNoticeBadge();
+    const syncNotices=()=>{
+      void refreshNoticeBadge();
+      if(coinNoticeDialog?.open&&!document.querySelector('.dfc39-notice-detail[open]'))void refreshCoinNotices();
+    };
+    document.addEventListener('dfc:giftRedeemed',syncNotices);
+    document.addEventListener('dfc:giftStateChanged',syncNotices);
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncNotices();});
+    setInterval(()=>{if(!document.hidden)syncNotices();},15000);
     headerActions.append(button('⚡ Cartera', () => openWallet()), notices);
     const online = $('onlineUsersBtn');
     if (online) headerActions.append(online);
@@ -1205,23 +1230,18 @@ html.dfc39-electric body .dfc39-notice-detail{width:min(94vw,460px);max-height:c
 .dfc39-notice-detail [role="button"]{cursor:pointer;position:relative}
 .dfc39-notice-detail [aria-disabled="true"]{cursor:wait}
 .dfc39-notice-detail [role="button"]:focus-visible{outline:2px solid #ffe08b;outline-offset:3px}
-html.dfc39-electric body .dfc39-notice-detail .dfc-reward-flash,
-html.dfc39-electric body #dfcLabGiftOverlay008 #dfcLabGiftUser008 > button.dfc-z31-gift-choice.dfc-reward-flash,
-html.dfc39-electric body #dfcZ32GiftFullScreen button.dfc-reward-flash{
-grid-template-rows:1fr!important;aspect-ratio:3/2!important;max-width:280px!important;overflow:hidden!important}
-html.dfc39-electric body .dfc39-notice-detail .dfc-reward-flash::before,
-html.dfc39-electric body #dfcLabGiftOverlay008 #dfcLabGiftUser008 > button.dfc-z31-gift-choice.dfc-reward-flash::before,
-html.dfc39-electric body #dfcZ32GiftFullScreen button.dfc-reward-flash::before{grid-area:1/1!important}
+/* Only the amount belongs on the gold plaque; keep origin and dates below. */
+html.dfc39-electric body :is(.dfc39-notice-detail,#dfcLabGiftUser008,#dfcZ32GiftFullScreen) .dfc-reward-flash{
+ grid-template-rows:auto auto!important;aspect-ratio:auto!important;max-width:280px!important;overflow:visible!important}
+html.dfc39-electric body :is(.dfc39-notice-detail,#dfcLabGiftUser008,#dfcZ32GiftFullScreen) .dfc-reward-flash::before{
+ content:'';grid-area:1/1!important;display:block;width:100%;aspect-ratio:3/2}
 html.dfc39-electric body :is(.dfc39-notice-detail,#dfcLabGiftUser008,#dfcZ32GiftFullScreen) .dfc-reward-flash .dfc-reward-label{
-grid-area:1/1!important;position:absolute!important;top:39%!important;left:23%!important;right:23%!important;
-bottom:12%!important;width:auto!important;margin:0!important;padding:2px 3px!important;gap:0!important;display:flex!important;
-flex-direction:column;justify-content:center;overflow:auto;line-height:1.1!important;font-size:clamp(7px,3.5cqw,11px)!important;z-index:2}
-html.dfc39-electric body :is(.dfc39-notice-detail,#dfcLabGiftUser008,#dfcZ32GiftFullScreen) .dfc-reward-flash .dfc-reward-label > *{
-font-size:inherit!important;line-height:1.1!important;padding:0!important;overflow-wrap:anywhere}
-html.dfc39-electric body :is(.dfc39-notice-detail,#dfcLabGiftUser008,#dfcZ32GiftFullScreen) .dfc-reward-flash .dfc-reward-label > .dfc-reward-amount{
-position:static!important;width:auto!important;font-size:clamp(10px,5cqw,17px)!important;padding:1px 2px!important;flex:none}
+ grid-area:2/1!important;position:static!important;overflow:visible!important}
+html.dfc39-electric body :is(.dfc39-notice-detail,#dfcLabGiftUser008,#dfcZ32GiftFullScreen) .dfc-reward-flash .dfc-reward-label>.dfc-reward-amount{
+ position:absolute!important;top:35cqw!important;left:23%!important;right:23%!important;margin:0!important;
+ font:950 clamp(10px,5.6cqw,21px)/1.1 system-ui,sans-serif!important;padding:2px!important;z-index:3}
 .dfc39-notice-detail [data-dfc39-closed]::after{
-content:'';position:absolute;left:14%;right:14%;top:7%;height:31%;border:3px solid #efb949;border-radius:40% 40% 8% 8%/65% 65% 8% 8%;
+content:'';position:absolute;left:14%;right:14%;top:5cqw;height:21cqw;border:3px solid #efb949;border-radius:40% 40% 8% 8%/65% 65% 8% 8%;
 background:linear-gradient(90deg,transparent 16%,#efc361 17% 21%,transparent 22% 78%,#efc361 79% 83%,transparent 84%),linear-gradient(#4c78c9,#102b83 47%,#081b59);
 box-shadow:inset 0 4px #fff5,0 3px 6px #0009;pointer-events:none;z-index:1}
 .dfc39-reward-burst{position:absolute;inset:0;pointer-events:none;z-index:5;overflow:visible}
