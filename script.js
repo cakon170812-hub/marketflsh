@@ -2701,12 +2701,14 @@ const dfcRewardPackage=(()=>{
   async function claim(element,card){
     if(busy)return;
     busy=true;element.disabled=true;
+    const owner=account();
     const r=element.getBoundingClientRect();
     const jar=document.querySelector('#dfc-z9-home .dfc-z9-jar')?.getBoundingClientRect();
     try{
       const result=card.prize_id?await rpc('dfc_z37_diamond_prize_redeem',{p_prize_id:card.prize_id}):
         await rpc('dfc_diamond_flashcard_claim_v1',{p_created_on:card.created_on});
-      if(result.redeemed){
+      if(result.redeemed&&owner===account()){
+        document.dispatchEvent(new CustomEvent('dfc:reward-settled',{detail:{owner,key:card.prize_id?'prize:'+card.prize_id:'daily:'+card.created_on,source:'diamond-panel'}}));
         if(jar&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
           const layer=document.createElement('div');
           layer.style.cssText='position:fixed;inset:0;pointer-events:none;z-index:2147483647';
@@ -2749,6 +2751,11 @@ const dfcRewardPackage=(()=>{
   new MutationObserver(update).observe(flashcoin,{attributes:true,attributeFilter:['hidden','style']});
   new MutationObserver(update).observe(home,{attributes:true,attributeFilter:['class']});
   addEventListener('resize',place);
+  document.addEventListener('dfc:reward-settled',event=>{
+    const {owner,key,source}=event.detail||{};
+    if(owner!==account()||source==='diamond-panel'||!(/^(daily|prize):/.test(key||'')))return;
+    if(!busy)void refresh();
+  });
   document.addEventListener('visibilitychange',()=>{if(!document.hidden){update();if(account())void refresh(true);}});
   setInterval(()=>{if(account()&&!home.classList.contains('hidden'))void refresh(true);},20000);
   update();

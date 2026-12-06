@@ -20978,12 +20978,12 @@ window.dfcZ32GiftDates = (() => {
    }
    setTimeout(()=>layer.remove(),1900);
  }
- function renderServerBalance(balance){
+ function renderServerBalance(balance,giftId,owner){
    if(balance==null||!Number.isFinite(Number(balance)))return;
    const amount=Number(balance);
    const label='$'+new Intl.NumberFormat('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}).format(amount);
    for(const id of ['balanceTop','balancePanelValue']){const el=$(id);if(el)el.textContent=label;}
-   document.dispatchEvent(new CustomEvent('dfc:giftRedeemed',{detail:{balance:amount}}));
+   document.dispatchEvent(new CustomEvent('dfc:giftRedeemed',{detail:{balance:amount,giftId,owner}}));
  }
  async function redeemCard(gift){
    if(busy)return;
@@ -20998,6 +20998,8 @@ window.dfcZ32GiftDates = (() => {
    let message;
    try{
      const client=getSB();
+     const owner=(await client.auth.getSession())?.data?.session?.user?.id;
+     if(!owner)throw Error('Debes iniciar sesión');
      const {data,error}=await client.rpc('dfc_lab_gift_redeem_v008',{p_gift_id:gift.gift_id});
      if(error)throw error;
      if(data?.expired===true && String(data.gift_id)===gift.gift_id)
@@ -21006,7 +21008,10 @@ window.dfcZ32GiftDates = (() => {
        throw new Error('El servidor no confirmó la acreditación.');
      explode();
      message='¡Cofre Flash Coin acreditado! '+formatAmount(data.amount)+' FC.';
-     renderServerBalance(data.balance_after);
+     if((await client.auth.getSession())?.data?.session?.user?.id===owner){
+       renderServerBalance(data.balance_after,gift.gift_id,owner);
+       document.dispatchEvent(new CustomEvent('dfc:reward-settled',{detail:{owner,key:'flash:'+gift.gift_id,source:'flash-panel'}}));
+     }
    }catch(error){
      message='No se pudo confirmar el canje. '+error.message;
    }
@@ -21023,6 +21028,15 @@ window.dfcZ32GiftDates = (() => {
    }
  }
  visible.addEventListener('click',openCards);
+ document.addEventListener('dfc:reward-settled',async event=>{
+   const {owner,key,source}=event.detail||{};
+   if(busy||source==='flash-panel'||!String(key||'').startsWith('flash:'))return;
+   try{
+     if((await getSB()?.auth.getSession())?.data?.session?.user?.id!==owner)return;
+     const overlay=$('dfcLabGiftOverlay008');
+     if(overlay&&!overlay.hidden)await openCards();else await update();
+   }catch(_){}
+ });
  // Anclar justo encima de Invitar: no depende del saldo ni de antiguos módulos.
  function locate(){
    const invite=$('inviteBtn'),app=$('appView');
