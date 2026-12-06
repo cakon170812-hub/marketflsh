@@ -1812,3 +1812,71 @@ html.dfc39-electric body :is(#promotersList .action.wa,#balancePanel .dfc39-wall
 @media (prefers-reduced-motion:reduce) {
   html.dfc39-electric body :is(#promotersList .action.wa,#balancePanel .dfc39-wallet-actions button):active:not(:disabled) {transform:none}
 }
+
+
+/* Z39: avisos y datos de recompensas legibles, sin sustituir el arte original. */
+html.dfc39-electric .dfc39-header-actions .dfc39-notice-bell{
+  position:relative!important;overflow:visible!important;display:inline-grid!important;place-items:center;
+  color:#fff3bd!important;border:1px solid #e4b85d!important;background:linear-gradient(145deg,#775524,#172d58 70%)!important;
+  box-shadow:inset 0 1px 1px #fff5,0 3px 9px #0007!important;border-radius:12px!important;min-width:38px;min-height:36px;
+}
+.dfc39-notice-bell-icon{display:block;font-size:clamp(17px,4vmin,25px);filter:drop-shadow(0 2px 2px #0009);transform-origin:50% 10%}
+.dfc39-notice-bell-count{position:absolute;top:-6px;right:-6px;border:1px solid #ffb5a5;background:linear-gradient(#ff645d,#a61e31);color:white;border-radius:99px;padding:3px;min-width:16px;box-sizing:border-box;text-align:center;font:850 10px/1 system-ui;z-index:1}
+.dfc39-notice-bell-count[hidden],#dfc39-coin-notices [hidden],.dfc39-notice-intro[hidden]{display:none!important}
+@keyframes dfc39-bell-ring{0%,100%{transform:rotate(0)}20%,60%{transform:rotate(16deg)}40%,80%{transform:rotate(-16deg)}}
+@media(prefers-reduced-motion:no-preference){.dfc39-notice-ring{animation:dfc39-bell-ring .65s ease-out}}
+html.dfc39-electric .dfc39-notice-intro{font-size:10px!important;max-width:100%;white-space:normal!important}
+#dfc39-coin-notices{
+ box-sizing:border-box;width:min(94vw,490px);max-height:85vh;max-height:85dvh;margin:auto;padding:14px;overflow:hidden;
+ background:radial-gradient(ellipse at 12% 5%,#516b9c55,transparent 35%),radial-gradient(ellipse at 100% 10%,#cba45b33,transparent 35%),linear-gradient(150deg,#152f59,#071224 70%);
+ color:#fff0cd;border:1px solid #dfbc73;border-radius:20px;box-shadow:inset 0 0 0 3px #16223d,0 12px 48px #000b;
+}
+#dfc39-coin-notices[open]{display:flex;flex-direction:column;gap:9px}
+#dfc39-coin-notices::backdrop{background:#030915d9}
+#dfc39-coin-notices .dfc39-notice-header{display:flex;justify-content:space-between;align-items:center;gap:8px;flex:none}
+#dfc39-coin-notices h2{font:850 clamp(18px,5vmin,26px)/1.15 system-ui;margin:0;color:#ffe4a4;text-shadow:0 2px 5px #0008}
+#dfc39-coin-notices [role=status]{flex:none;margin:0;color:#dce7ff;font-size:12px}
+#dfc39-coin-notices .dfc39-notice-list{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior-y:contain;touch-action:pan-y;-webkit-overflow-scrolling:touch;margin:0;padding:2px;list-style:none}
+#dfc39-coin-notices .dfc39-notice-card{margin:0 0 7px;list-style:none}
+#dfc39-coin-notices .dfc39-notice-entry{
+ box-sizing:border-box;position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 8px;text-align:left;
+ width:100%;min-height:76px;padding:9px 10px 9px 54px;border-radius:12px;border:1px solid #b39358!important;
+ background:radial-gradient(circle at 12% 45%,#bd95534d,transparent 34%),linear-gradient(145deg,#243c62,#101e36)!important;
+ color:#fff0c8!important;box-shadow:inset 0 1px #fff2,0 3px 5px #0005;
+ overflow-wrap:anywhere;white-space:normal!important;align-items:center;
+}
+#dfc39-coin-notices .dfc39-notice-entry::before{content:'🎁';position:absolute;left:10px;top:50%;transform:translateY(-50%);font-size:30px;filter:drop-shadow(0 2px 3px #0008)}
+#dfc39-coin-notices .dfc39-notice-entry strong{color:#ffde86;font-size:15px;font-variant-numeric:tabular-nums}
+#dfc39-coin-notices .dfc39-notice-entry small{grid-column:1/-1;color:#dbe8ff;font-size:11px}
+#dfc39-coin-notices .dfc39-notice-actions{display:flex;justify-content:center;flex:none}
+#dfc39-coin-notices [data-dfc39-notice-permission]{font-size:12px;white-space:normal;flex:none}
+@media(max-width:360px){#dfc39-coin-notices .dfc39-notice-entry{grid-template-columns:minmax(0,1fr)}}
+
+/* Mantener el arte arriba, los datos debajo sin recorte ni elipsis. */
+html.dfc39-electric body :is(#dfcLabGiftUser008,#dfcZ32GiftFullScreen,#dfcDiamondFlashcardPanel) button.dfc-reward-package{
+ display:flex!important;flex-direction:column!important;align-items:stretch!important;justify-content:flex-start!important;
+ height:auto!important;max-height:none!important;min-height:0!important;aspect-ratio:auto!important;
+ overflow:visible!important;padding:5px!important;gap:4px!important;
+ background-image:none!important;background-color:#0b1b36!important;
+}
+html.dfc39-electric body :is(#dfcLabGiftUser008,#dfcZ32GiftFullScreen,#dfcDiamondFlashcardPanel) button.dfc-reward-package::before{
+ position:relative!important;display:block!important;inset:auto!important;width:100%!important;height:auto!important;aspect-ratio:5/3;
+ background:var(--dfc-reward-art) center/contain no-repeat!important;flex:none!important;transform:none!important;
+}
+html.dfc39-electric body :is(#dfcLabGiftUser008,#dfcZ32GiftFullScreen,#dfcDiamondFlashcardPanel) button.dfc-reward-package .dfc-reward-label{
+ position:relative!important;inset:auto!important;width:100%!important;height:auto!important;margin:0!important;
+ padding:6px!important;display:grid!important;gap:3px!important;align-content:start!important;background:#0b1b36!important;
+ border:1px solid #8a7147;border-radius:8px!important;color:#fff0cf!important;
+ font:650 clamp(10px,2.7vmin,14px)/1.2 system-ui!important;box-sizing:border-box;
+}
+html.dfc39-electric body :is(#dfcLabGiftUser008,#dfcZ32GiftFullScreen,#dfcDiamondFlashcardPanel) button.dfc-reward-package .dfc-reward-label > *{
+ position:static!important;display:block!important;white-space:normal!important;overflow:visible!important;text-overflow:clip!important;overflow-wrap:anywhere;
+ transform:none!important;max-width:none!important;color:#e8efff!important;text-shadow:none!important;
+}
+html.dfc39-electric body :is(#dfcLabGiftUser008,#dfcZ32GiftFullScreen,#dfcDiamondFlashcardPanel) button.dfc-reward-package .dfc-reward-label .dfc-reward-amount{
+ color:#ffe29a!important;font:900 clamp(16px,4.5vmin,27px)/1.1 system-ui!important;
+}
+html.dfc39-electric body :is(#dfcLabGiftUser008,#dfcZ32GiftFullScreen,#dfcDiamondFlashcardPanel) button.dfc-reward-package .dfc-reward-label small{
+ font:650 clamp(10px,2.6vmin,13px)/1.2 system-ui!important;
+}
+#dfcZ32GiftFullScreen .dfc-z32-card-announcement{max-height:100%;overflow-y:auto;overscroll-behavior-y:contain;min-height:0}

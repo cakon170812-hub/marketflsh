@@ -123,6 +123,24 @@
 
   // Z39: centro de avisos de cofres. Solo consulta; nunca reclama ni altera saldos.
   let coinNoticeDialog, coinNoticeStatus, coinNoticeList, coinNoticeRequest = 0;
+  const noticeDate=value=>Number.isFinite(Date.parse(value))?new Date(value).toLocaleString('es-DO',{timeZone:'America/Santo_Domingo'}):'No informada';
+  function notificationPermission(){
+    try{return typeof Notification==='undefined'?'unsupported':Notification.permission;}catch{return 'unsupported';}
+  }
+  function renderPermission(control){
+    const permission=notificationPermission();
+    control.hidden=permission==='granted';
+    control.disabled=permission==='unsupported'||permission==='denied';
+    control.textContent=permission==='denied'?'Notificaciones bloqueadas: habilítalas en Ajustes':
+      permission==='unsupported'?'Permiso no disponible en este entorno':'Permitir notificaciones';
+  }
+  async function requestNoticePermission(control){
+    if(notificationPermission()==='default'){
+      try{await Notification.requestPermission();}catch{}
+    }
+    if(control)renderPermission(control);
+    document.querySelectorAll('[data-dfc39-notice-permission]').forEach(renderPermission);
+  }
   async function refreshCoinNotices() {
     if (!coinNoticeDialog?.open) return;
     const request = ++coinNoticeRequest;
@@ -146,13 +164,16 @@
       const amount = new Intl.NumberFormat('es-DO',{minimumFractionDigits:2,maximumFractionDigits:3});
       for (const card of cards) {
         const li=document.createElement('li');
-        li.style.cssText='list-style:none;margin:0 0 8px;padding:12px;border:1px solid #3e70ab;border-radius:12px;background:#10264a;overflow-wrap:anywhere';
+        li.className='dfc39-notice-card';
         const label=document.createElement('strong');
-        label.textContent='Cofre Flash Coin · '+amount.format(Number(card.amount))+' FC';
-        const date=document.createElement('small');
-        date.style.display='block';
-        if (Number.isFinite(Date.parse(card.created_at))) date.textContent=new Date(card.created_at).toLocaleString('es-DO');
-        li.append(label,date);coinNoticeList.append(li);
+        label.textContent='+'+amount.format(Number(card.amount))+' FC';
+        const heading=document.createElement('span');heading.textContent=card.origin_name||'Cofre Flash Coin';
+        const date=document.createElement('small');date.textContent='Recibido: '+noticeDate(card.created_at);
+        const expiry=document.createElement('small');expiry.textContent=card.expires_at?'Caduca: '+noticeDate(card.expires_at):'Sin caducidad';
+        const open=button('',()=>{},'dfc39-notice-entry');
+        // Abre el listado original; no reclama el cofre ni altera el saldo.
+        open.addEventListener('click',()=>{coinNoticeDialog.close();clickExisting('dfcLabGiftCard018');});
+        open.append(heading,label,date,expiry);li.append(open);coinNoticeList.append(li);
       }
       coinNoticeStatus.textContent=cards.length ? cards.length+' '+(cards.length===1?'cofre pendiente':'cofres pendientes') : 'No tienes cofres pendientes.';
     } catch(e) {
@@ -160,18 +181,23 @@
     }
   }
   function openCoinNotices() {
+    void requestNoticePermission();
     if (!coinNoticeDialog) {
       const dialog=document.createElement('dialog');
       dialog.id='dfc39-coin-notices';
       dialog.setAttribute('aria-labelledby','dfc39-coin-notices-title');
-      dialog.style.cssText='box-sizing:border-box;width:min(440px,calc(100% - 24px));max-height:85vh;padding:16px;overflow:auto;background:#081c39;color:#fff;border:1px solid #638dc6;border-radius:16px;z-index:10000;';
+      dialog.className='dfc39-notice-panel';
       const title=document.createElement('h2');
-      title.id='dfc39-coin-notices-title';title.textContent='Notificaciones Flash Coin';
+      title.id='dfc39-coin-notices-title';title.textContent='🔔 Notificaciones';
+      const header=document.createElement('header');header.className='dfc39-notice-header';
+      const back=button('Atrás',()=>dialog.close());back.setAttribute('data-dfc39-back','');back.setAttribute('aria-label','Atrás');header.append(title,back);
+      const permission=button('Permitir notificaciones',()=>void requestNoticePermission(permission));
+      permission.setAttribute('data-dfc39-notice-permission','');renderPermission(permission);
       coinNoticeStatus=document.createElement('p');coinNoticeStatus.setAttribute('role','status');
-      coinNoticeList=document.createElement('ul');coinNoticeList.style.padding='0';
-      const actions=document.createElement('div');actions.style.cssText='display:flex;gap:8px;flex-wrap:wrap;';
-      actions.append(button('Ver cofres',()=>{dialog.close();clickExisting('dfcLabGiftCard018');},'dfc39-primary'),button('Cerrar',()=>dialog.close()));
-      dialog.append(title,coinNoticeStatus,coinNoticeList,actions);
+      coinNoticeList=document.createElement('ul');coinNoticeList.className='dfc39-notice-list';coinNoticeList.tabIndex=0;coinNoticeList.setAttribute('aria-label','Cofres pendientes');
+      const actions=document.createElement('div');actions.className='dfc39-notice-actions';
+      actions.append(button('Ver cofres',()=>{dialog.close();clickExisting('dfcLabGiftCard018');},'dfc39-primary'));
+      dialog.append(header,permission,coinNoticeStatus,coinNoticeList,actions);
       dialog.addEventListener('close',()=>{++coinNoticeRequest;coinNoticeList.replaceChildren();coinNoticeStatus.textContent='';});
       document.body.append(dialog);coinNoticeDialog=dialog;
     }
@@ -472,17 +498,25 @@
     }
     const filters = rooms.querySelector('.dfc39-filters'), lobbyStatus = rooms.querySelector('.dfc39-lobby-status');
     const headerActions = view.querySelector('.dfc39-header-actions');
-    const notices = button('🔔', openCoinNotices);
+    const notices = button('', openCoinNotices);
+    notices.classList.add('dfc39-notice-bell');
+    const bell=document.createElement('span');bell.className='dfc39-notice-bell-icon';bell.textContent='🔔';bell.setAttribute('aria-hidden','true');
+    const bellCount=document.createElement('span');bellCount.className='dfc39-notice-bell-count';bellCount.hidden=true;notices.append(bell,bellCount);
+    const permissionIntro=button('Permitir avisos',()=>void requestNoticePermission(permissionIntro));
+    permissionIntro.setAttribute('data-dfc39-notice-permission','');permissionIntro.classList.add('dfc39-notice-intro');
+    renderPermission(permissionIntro);
+    if(notificationPermission()!=='default')permissionIntro.hidden=true;
     notices.setAttribute('aria-label', 'Notificaciones de Flash Coin');
     notices.setAttribute('aria-haspopup','dialog');
     mirrorText('#dfcLabGiftCount020', source => {
       const n = Number(source.textContent.trim());
       const count = !source.hidden && source.textContent.trim() === '99+' ? '99+' : (!source.hidden && Number.isSafeInteger(n) && n > 0 ? n : 0);
-      notices.textContent = count ? '🔔 ' + count : '🔔';
+      const previous=bellCount.textContent;bellCount.textContent=count?String(count):'';bellCount.hidden=!count;
+      if(count&&String(count)!==previous){bell.classList.remove('dfc39-notice-ring');void bell.offsetWidth;bell.classList.add('dfc39-notice-ring');}
       notices.setAttribute('aria-label', 'Notificaciones de Flash Coin' + (count ? ' · '+count+' cofres pendientes' : ''));
       if (coinNoticeDialog?.open) void refreshCoinNotices();
     });
-    headerActions.append(button('⚡ Cartera', () => openWallet()), notices);
+    headerActions.append(button('⚡ Cartera', () => openWallet()), notices, permissionIntro);
     const online = $('onlineUsersBtn');
     if (online) headerActions.append(online);
     lobby.setAttribute('aria-label', 'Mesas disponibles');
@@ -841,7 +875,7 @@
 
   const styles = document.createElement('link');
   styles.rel = 'stylesheet';
-  styles.href = new URL('z39-visual.css?v=electric-carruseles-alineados', entry?.src || location.href).href;
+  styles.href = new URL('z39-visual.css?v=z39-notificaciones-cofres-tranques', entry?.src || location.href).href;
   styles.addEventListener('load', () => {
     const initialize=()=>{mount();unifyBackButtons();};
     if(document.readyState === 'loading')document.addEventListener('DOMContentLoaded', initialize, {once:true});
