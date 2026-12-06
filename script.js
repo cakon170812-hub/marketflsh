@@ -1100,6 +1100,7 @@ const dfcRewardPackage=(()=>{
     return sources.get(id);
   }
   function flash(button,gift,amount,dates,known){
+    if(gift?.gift_id)button.dataset.dfcGiftId=String(gift.gift_id);
     const source=known||(gift.origin_name||gift.origin_detail?gift:null);
     const update=receipt(button,'flash',amount,...(source?flashInfo(source):['Consultando…','Consultando…']),dates);
     if(!source)void originFor(gift).then(data=>update(...flashInfo(data)));
@@ -4377,3 +4378,92 @@ document.addEventListener('dfc:giftRedeemed', event => {
 
 /* Cargar el módulo de mensajes de mesa en la revisión web. */
 (function(){if(document.getElementById('dominoVoiceBtn')||document.querySelector('script[data-dfc-table-chat]'))return;const script=document.createElement('script');script.dataset.dfcTableChat='';script.src='./domino-table-chat.js?v=z39-voz-7dias';script.async=false;document.head.append(script);})();
+
+/* Z39 REVIEW: persistent read-only opened chests. The existing server canje is authoritative. */
+(function dfcZ39OpenedGiftHistory(){
+  'use strict';
+  const db=()=>window.dfcSupabase||window.sb;
+  let owner='', rows=[], limit=50, busy=false, again=false, observed=null, section=null, signature='', hasMore=false;
+  const money=new Intl.NumberFormat('en-US',{minimumFractionDigits:2,maximumFractionDigits:3});
+  const dates=new Intl.DateTimeFormat('es-DO',{timeZone:'America/Santo_Domingo',dateStyle:'short',timeStyle:'short'});
+  const style=document.createElement('style');
+  style.textContent=`
+    #dfcLabGiftUser008:has(.dfc39-opened-gift){display:grid!important;grid-template-columns:repeat(auto-fill,minmax(min(100%,155px),178px));justify-content:center;gap:10px}
+    #dfcLabGiftUser008 .dfc39-opened-history{display:contents}
+    #dfcLabGiftUser008 .dfc39-opened-gift{box-sizing:border-box;min-width:0;border:1px solid #b59446;border-radius:13px;background:#08133b;color:#ffe5a4;text-align:center;padding:6px;overflow:hidden}
+    #dfcLabGiftUser008 .dfc39-opened-gift svg{display:block;width:100%;height:auto;aspect-ratio:3/2}
+    #dfcLabGiftUser008 .dfc39-opened-gift strong,#dfcLabGiftUser008 .dfc39-opened-gift small{display:block;overflow-wrap:anywhere}
+    #dfcLabGiftUser008 .dfc39-opened-gift small{font-size:11px;color:#e9e4d6}
+    #dfcLabGiftUser008 .dfc39-opened-more{grid-column:1/-1;justify-self:center}
+  `;
+  document.head.append(style);
+  function activeRoot(){
+    const overlay=document.getElementById('dfcLabGiftOverlay008');
+    const root=document.getElementById('dfcLabGiftUser008');
+    const admin=document.getElementById('dfcLabGiftAdmin008');
+    return overlay&&!overlay.hidden&&root&&(!admin||admin.hidden)?root:null;
+  }
+  function clear(){
+    section?.remove();section=null;signature='';rows=[];owner='';limit=50;hasMore=false;
+  }
+  function render(root){
+    if(!root||root!==activeRoot())return;
+    const ids=new Set(rows.map(x=>String(x.gift_id)));
+    for(const card of root.querySelectorAll(':scope > button[data-dfc-gift-id]')){
+      if(ids.has(card.dataset.dfcGiftId))card.remove();
+    }
+    const next=rows.map(r=>r.gift_id+':'+r.redeemed_at).join('|')+':'+hasMore;
+    if(section?.parentNode===root&&signature===next)return;
+    section?.remove();signature=next;
+    if(!rows.length&&!hasMore)return;
+    section=document.createElement('section');section.className='dfc39-opened-history';section.setAttribute('aria-label','Cofres abiertos');
+    for(const row of rows){
+      const article=document.createElement('article');article.className='dfc39-opened-gift';article.dataset.dfcGiftId=row.gift_id;
+      article.setAttribute('aria-label','Cofre Flash Coin abierto y cobrado');
+      // Provisional empty-chest vector for staging, no coins inside.
+      article.innerHTML='<svg viewBox="0 0 180 120" role="img" aria-label="Cofre abierto y vacío" xmlns="http://www.w3.org/2000/svg"><g stroke="#e8bd50" stroke-width="3" stroke-linejoin="round"><path fill="#162e78" d="M18 45 33 11 148 11 163 45 150 55 30 55Z"/><path fill="#070e28" d="M29 42 38 20 143 20 153 42Z"/><path fill="#101d47" d="M14 53 166 53 151 76 29 76Z"/><path fill="#050a1c" d="M27 57 153 57 143 69 37 69Z"/><path fill="#17377c" d="M21 70 159 70 153 110 27 110Z"/><path fill="#f7da80" d="M80 67 100 67 100 82 90 91 80 82Z"/><path fill="none" d="M36 72 39 108M144 72 141 108"/></g><circle cx="90" cy="77" r="3" fill="#161c30"/></svg>';
+      const heading=document.createElement('strong');heading.textContent='Abierto · cobrado';
+      const detail=document.createElement('small');detail.textContent='Importe cobrado: $'+money.format(Number(row.amount));
+      const date=document.createElement('small');const ts=Date.parse(row.redeemed_at);date.textContent=Number.isFinite(ts)?'Canje: '+dates.format(new Date(ts)):'';
+      article.append(heading,detail,date);section.append(article);
+    }
+    if(hasMore){
+      const more=document.createElement('button');more.type='button';more.className='dfc39-opened-more';more.textContent='Ver más cofres abiertos';
+      more.onclick=()=>{limit+=50;void refresh();};section.append(more);
+    }
+    root.append(section);
+  }
+  const observer=new MutationObserver(()=>{const root=activeRoot();if(root)render(root);});
+  function connect(){
+    const root=document.getElementById('dfcLabGiftUser008');
+    if(root&&root!==observed){observer.disconnect();observed=root;observer.observe(root,{childList:true});}
+  }
+  async function refresh(){
+    connect();const root=activeRoot();
+    if(!root||document.hidden){if(!root&&section)clear();return;}
+    if(busy){again=true;return;}
+    const client=db();if(!client?.auth?.getSession||!client?.rpc)return;
+    busy=true;
+    try{
+      const session=await client.auth.getSession(),uid=session?.data?.session?.user?.id;
+      if(!uid){clear();return;}
+      if(owner!==uid){clear();owner=uid;}
+      const desired=limit, fetched=[];
+      for(let offset=0;offset<desired;offset+=50){
+        const {data,error}=await client.rpc('dfc_z39_opened_gifts',{p_offset:offset,p_limit:50});
+        if(error||!Array.isArray(data))throw error||Error('Historial no disponible');
+        fetched.push(...data);if(data.length<50)break;
+      }
+      const sessionAfter=await client.auth.getSession();
+      if(sessionAfter?.data?.session?.user?.id!==uid||owner!==uid||activeRoot()!==root){if(sessionAfter?.data?.session?.user?.id!==uid)clear();return;}
+      rows=[...new Map(fetched.filter(r=>r?.gift_id&&r.redeemed_at).map(r=>[r.gift_id,r])).values()];
+      hasMore=fetched.length===desired;render(root);
+    }catch(e){console.warn('[Z39 historial de cofres]',e?.message||e);}
+    finally{busy=false;if(again){again=false;void refresh();}}
+  }
+  document.addEventListener('dfc:giftRedeemed',()=>void refresh());
+  document.addEventListener('visibilitychange',()=>void refresh());
+  document.addEventListener('click',e=>{if(e.target.closest?.('#dfcLabGiftCard018,.dfc39-home-flash'))setTimeout(()=>void refresh(),100);});
+  setInterval(()=>void refresh(),5000);
+  connect();
+})();
