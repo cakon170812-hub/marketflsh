@@ -240,8 +240,17 @@
           if(card.prize_id==null&&!card.created_on)throw Error('Paquete sin identificador.');
           result=card.prize_id!=null?await db.rpc('dfc_z37_diamond_prize_redeem',{p_prize_id:card.prize_id}):await db.rpc('dfc_diamond_flashcard_claim_v1',{p_created_on:card.created_on});
           if(result.error)throw result.error;
-          if(result.data?.redeemed!==true)throw Error('El servidor no confirmó el canje; actualiza tus avisos.');
+          if(result.data?.redeemed!==true){
+            if(result.data?.redeemed===false){
+              finished=true;detail.close();
+              document.dispatchEvent(new CustomEvent('dfc:diamondStateChanged'));
+              void refreshCoinNotices();void refreshNoticeBadge();
+              return;
+            }
+            throw Error('El servidor no confirmó el canje; actualiza tus avisos.');
+          }
           try{void window.dfcZ9Refresh?.();}catch(_){}
+          document.dispatchEvent(new CustomEvent('dfc:diamondStateChanged'));
         }else{
           const id=Number(card.notification_id);
           if(!Number.isSafeInteger(id)||id<=0)throw Error('Aviso sin identificador.');
@@ -260,7 +269,13 @@
           coinNoticeList.scrollTop=position;
           void refreshCoinNotices();
         }else if(detail.open)detail.close();
-      }catch(e){status.textContent=e?.message||'No se pudo confirmar. Vuelve a consultar antes de reintentar.';}
+      }catch(e){
+        status.textContent=e?.message||'No se pudo confirmar. Vuelve a consultar antes de reintentar.';
+        if(card.kind==='diamond'){
+          document.dispatchEvent(new CustomEvent('dfc:diamondStateChanged'));
+          void refreshNoticeBadge();
+        }
+      }
       finally{busy=false;if(!finished){open.disabled=false;close.disabled=false;receipt.removeAttribute('aria-disabled');}}
     }
     if(!expired){
@@ -802,6 +817,8 @@ html.dfc39-electric body #dfc39-coin-notices button[data-dfc39-personality="conf
     };
     document.addEventListener('dfc:giftRedeemed',syncNotices);
     document.addEventListener('dfc:giftStateChanged',syncNotices);
+    document.addEventListener('dfc:diamondStateChanged',syncNotices);
+    window.addEventListener('online',syncNotices);
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncNotices();});
     setInterval(()=>{if(!document.hidden)syncNotices();},15000);
     headerActions.append(button('⚡ Cartera', () => openWallet()), notices);
