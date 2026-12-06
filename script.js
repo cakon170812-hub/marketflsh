@@ -1208,10 +1208,12 @@ const dfcRewardPackage=(()=>{
     const help=document.createElement('p');
     help.className='dfc-z32-card-announcement-help';
     help.textContent='Toca el cofre para guardarlo';
-    const dates=window.dfcZ32GiftDates?.format;
+    const dateText=value=>value&&Number.isFinite(Date.parse(value))
+      ? new Date(value).toLocaleString('es-DO',{timeZone:'America/Santo_Domingo',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'})
+      : 'No informada';
     dfcRewardPackage.flash(btn,card,money(card.amount),[
-      card.created_at&&dates?'Emisión: '+dates(card.created_at,'—'):'',
-      card.expires_at&&dates?'Vence: '+dates(card.expires_at,'—'):'Sin vencimiento'
+      'Emisión: '+dateText(card.created_at),
+      card.expires_at===null?'Sin vencimiento':'Caducidad: '+dateText(card.expires_at)
     ],origins.get(String(card.gift_id)));
     content.append(btn,help);overlay.append(content);document.body.append(overlay);
     const previouslyFocused=document.activeElement;
@@ -2658,7 +2660,8 @@ const dfcRewardPackage=(()=>{
     dfcRewardPackage.receipt(element,'diamonds',format.format(card.amount)+' diamantes',
       room||(daily?'Dominó Flash Coin':source||'Sin registrar'),
       daily?'Recompensa diaria':card.prize_id?'Premio de partida':'Sin registrar',
-      [card.created_on?'Recibido: '+dates.format(new Date(card.created_on)):'']);
+      [card.created_on&&Number.isFinite(Date.parse(card.created_on))?'Recibido: '+dates.format(new Date(card.created_on)):'Emisión: no informada',
+       card.expires_at===null?'Sin vencimiento':card.expires_at&&Number.isFinite(Date.parse(card.expires_at))?'Caducidad: '+dates.format(new Date(card.expires_at)):'Caducidad: no informada']);
     element.onclick=()=>action(element,card);
     return element;
   }

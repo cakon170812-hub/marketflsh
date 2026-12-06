@@ -123,6 +123,30 @@
 
   // Z39: centro de avisos de cofres. Solo consulta; nunca reclama ni altera saldos.
   let coinNoticeDialog, coinNoticeStatus, coinNoticeList, coinNoticeRequest = 0;
+  let coinPermissionStatus, coinPermissionButton, coinPermissionPending = false;
+  function syncCoinPermission() {
+    if (!coinPermissionStatus || !coinPermissionButton) return;
+    const api = window.Notification;
+    const state = api?.permission;
+    coinPermissionButton.hidden = state !== 'default' || !window.isSecureContext;
+    coinPermissionButton.disabled = coinPermissionPending;
+    coinPermissionStatus.textContent = !api || !window.isSecureContext
+      ? 'Este entorno no permite solicitar notificaciones web. En iPhone, abre la app instalada en Inicio si es compatible.'
+      : state === 'granted' ? 'Permiso del navegador concedido. La recepción con la aplicación cerrada requiere activar el servicio de envío.'
+      : state === 'denied' ? 'Notificaciones bloqueadas. Puedes habilitarlas en los ajustes del navegador o del teléfono.'
+      : 'Permite las notificaciones en este dispositivo.';
+  }
+  async function requestCoinPermission() {
+    if (coinPermissionPending || !window.isSecureContext || window.Notification?.permission !== 'default'
+      || typeof window.Notification.requestPermission !== 'function') { syncCoinPermission(); return; }
+    coinPermissionPending = true;
+    try { await window.Notification.requestPermission(); }
+    catch (_) { /* El permiso depende del entorno y de la decisión del usuario. */ }
+    finally { coinPermissionPending = false; syncCoinPermission(); }
+  }
+  const coinNoticeDate = value => value && Number.isFinite(Date.parse(value))
+    ? new Date(value).toLocaleString('es-DO',{timeZone:'America/Santo_Domingo',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'})
+    : 'No informada';
   async function refreshCoinNotices() {
     if (!coinNoticeDialog?.open) return;
     const request = ++coinNoticeRequest;
@@ -151,8 +175,11 @@
         label.textContent='Cofre Flash Coin · '+amount.format(Number(card.amount))+' FC';
         const date=document.createElement('small');
         date.style.display='block';
-        if (Number.isFinite(Date.parse(card.created_at))) date.textContent=new Date(card.created_at).toLocaleString('es-DO');
-        li.append(label,date);coinNoticeList.append(li);
+        date.textContent='Emisión: '+coinNoticeDate(card.created_at);
+        const expires=document.createElement('small');
+        expires.style.display='block';
+        expires.textContent=card.expires_at===null?'Sin vencimiento':'Caducidad: '+coinNoticeDate(card.expires_at);
+        li.append(label,date,expires);coinNoticeList.append(li);
       }
       coinNoticeStatus.textContent=cards.length ? cards.length+' '+(cards.length===1?'cofre pendiente':'cofres pendientes') : 'No tienes cofres pendientes.';
     } catch(e) {
@@ -171,11 +198,17 @@
       coinNoticeList=document.createElement('ul');coinNoticeList.style.padding='0';
       const actions=document.createElement('div');actions.style.cssText='display:flex;gap:8px;flex-wrap:wrap;';
       actions.append(button('Ver cofres',()=>{dialog.close();clickExisting('dfcLabGiftCard018');},'dfc39-primary'),button('Cerrar',()=>dialog.close()));
-      dialog.append(title,coinNoticeStatus,coinNoticeList,actions);
+      coinPermissionStatus=document.createElement('p');
+      coinPermissionStatus.setAttribute('role','status');
+      coinPermissionStatus.style.cssText='font-size:13px;line-height:1.4';
+      coinPermissionButton=button('Permitir notificaciones',()=>void requestCoinPermission());
+      dialog.append(title,coinPermissionStatus,coinPermissionButton,coinNoticeStatus,coinNoticeList,actions);
       dialog.addEventListener('close',()=>{++coinNoticeRequest;coinNoticeList.replaceChildren();coinNoticeStatus.textContent='';});
       document.body.append(dialog);coinNoticeDialog=dialog;
     }
     if (!coinNoticeDialog.open) coinNoticeDialog.showModal();
+    syncCoinPermission();
+    void requestCoinPermission();
     void refreshCoinNotices();
   }
 

@@ -1812,3 +1812,58 @@ html.dfc39-electric body :is(#promotersList .action.wa,#balancePanel .dfc39-wall
 @media (prefers-reduced-motion:reduce) {
   html.dfc39-electric body :is(#promotersList .action.wa,#balancePanel .dfc39-wallet-actions button):active:not(:disabled) {transform:none}
 }
+
+/* Z39: comprobante legible completo, debajo del arte original, sin recortes. */
+html.dfc39-electric body #dfcLabGiftOverlay008 #dfcLabGiftUser008 > button.dfc-z31-gift-choice.dfc-reward-flash,
+html.dfc39-electric body :is(#dfcZ32GiftFullScreen,#dfcDiamondFlashcardPanel) button.dfc-reward-package {
+  display:grid !important;
+  grid-template-columns:minmax(0,1fr);
+  grid-template-rows:auto auto !important;
+  align-content:start;
+  justify-items:stretch;
+  aspect-ratio:auto !important;
+  height:auto !important;
+  max-height:none !important;
+  padding:0 !important;
+  overflow:visible;
+  background-size:100% auto !important;
+}
+html.dfc39-electric body #dfcLabGiftOverlay008 #dfcLabGiftUser008 > button.dfc-z31-gift-choice.dfc-reward-flash::before,
+html.dfc39-electric body :is(#dfcZ32GiftFullScreen,#dfcDiamondFlashcardPanel) button.dfc-reward-package::before {
+  content:'';
+  grid-area:1/1;
+  display:block;
+  width:100%;
+  aspect-ratio:3/2;
+}
+html.dfc39-electric body #dfcLabGiftOverlay008 #dfcLabGiftUser008 .dfc-reward-flash .dfc-reward-label,
+html.dfc39-electric body :is(#dfcZ32GiftFullScreen,#dfcDiamondFlashcardPanel) .dfc-reward-package .dfc-reward-label {
+  position:relative !important;
+  inset:auto !important;
+  grid-area:2/1;
+  width:calc(100% - 12px);
+  margin:0 6px 6px;
+  padding:7px;
+  background:var(--dfc-reward-paper,#fff0d7) !important;
+  color:#19132c !important;
+  border-radius:8px;
+  gap:3px;
+  font:650 12px/1.25 system-ui,sans-serif;
+}
+html.dfc39-electric body :is(#dfcLabGiftUser008,#dfcZ32GiftFullScreen,#dfcDiamondFlashcardPanel) .dfc-reward-package .dfc-reward-label > * {
+  display:block !important;
+  position:static !important;
+  max-width:100% !important;
+  white-space:normal !important;
+  overflow:visible !important;
+  overflow-wrap:anywhere;
+  text-overflow:clip !important;
+  color:inherit !important;
+  background:none !important;
+}
+html.dfc39-electric body :is(#dfcLabGiftUser008,#dfcZ32GiftFullScreen,#dfcDiamondFlashcardPanel) .dfc-reward-package .dfc-reward-label .dfc-reward-amount {
+  font:900 clamp(16px,4.5vmin,25px)/1.15 system-ui,sans-serif !important;
+}
+html.dfc39-electric body :is(#dfcLabGiftUser008,#dfcZ32GiftFullScreen,#dfcDiamondFlashcardPanel) .dfc-reward-package .dfc-reward-label small {
+  font:650 11px/1.25 system-ui,sans-serif !important;
+}
