@@ -208,7 +208,7 @@ self.addEventListener('notificationclick',event=>{
   const route=dfcRewardRoute(event.notification.data);
   if(!route)return;
   // El clic no equivale a canjear. El servidor validará cuando el usuario confirme.
-  event.notification.close();
+  // Mantener el aviso hasta acreditar, si el sistema operativo lo permite.
   event.waitUntil((async()=>{
     const scope=new URL(self.registration.scope);
     const target=new URL('index.html',scope);
