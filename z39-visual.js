@@ -121,7 +121,7 @@
     wallet.click();
   }
 
-  // Z39: centro de avisos de cofres. Solo consulta; nunca reclama ni altera saldos.
+  // Z39: centro de avisos. Solo consulta; nunca reclama ni altera saldos.
   let coinNoticeDialog, coinNoticeStatus, coinNoticeList, coinNoticeRequest = 0;
   let coinPermissionStatus, coinPermissionButton, coinPermissionPending = false;
   function syncCoinPermission() {
@@ -147,12 +147,12 @@
   const coinNoticeDate = value => value && Number.isFinite(Date.parse(value))
     ? new Date(value).toLocaleString('es-DO',{timeZone:'America/Santo_Domingo',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'})
     : 'No informada';
+  let coinNoticeOwner = null;
   async function refreshCoinNotices() {
     if (!coinNoticeDialog?.open) return;
     const request = ++coinNoticeRequest;
     coinNoticeStatus.textContent = 'Consultando avisos…';
-    const scrollPosition = coinNoticeList.scrollTop;
-    coinNoticeList.replaceChildren();
+    // No vaciar la lista al actualizar: evita perder el desplazamiento mientras se consulta.
     try {
       const db = ['sb','dfcSupabase','supabaseClient','rfSupabase'].map(k=>window[k])
         .find(s=>typeof s?.rpc==='function' && typeof s?.auth?.getSession==='function');
@@ -160,41 +160,71 @@
       const session = await db.auth.getSession();
       const uid = session?.data?.session?.user?.id;
       if (!uid) throw Error('Inicia sesión para consultar tus avisos.');
-      const {data,error} = await db.rpc('dfc_z32_gift_pending_dates');
-      if (error || !Array.isArray(data)) throw Error('No se pudieron consultar los avisos.');
+      if (request !== coinNoticeRequest || !coinNoticeDialog.open) return;
+      if (coinNoticeOwner !== uid) { coinNoticeList.replaceChildren(); coinNoticeOwner=uid; }
+      async function rows(name, fallback) {
+        let result=await db.rpc(name);
+        if (result.error && fallback) result=await db.rpc(fallback);
+        if (result.error || !Array.isArray(result.data)) throw Error(name);
+        return result.data;
+      }
+      const sources=await Promise.allSettled([
+        rows('dfc_z32_gift_pending_dates'),
+        rows('dfc_diamond_flashcards_pending_v1'),
+        rows('dfc_z37_diamond_prizes_pending'),
+        rows('rf_get_unread_fc_transfers','rf_get_unread_promoter_transfers')
+      ]);
       const current = await db.auth.getSession();
       if (request !== coinNoticeRequest || !coinNoticeDialog.open) return;
-      if (current?.data?.session?.user?.id !== uid) throw Error('La sesión ha cambiado.');
-      const unique = new Map(data.filter(x=>x?.gift_id && Number.isFinite(Number(x.amount)) && Number(x.amount)>0)
-        .map(x=>[String(x.gift_id),x]));
-      const cards = [...unique.values()].sort((a,b)=>(Date.parse(b.created_at)||0)-(Date.parse(a.created_at)||0));
+      if (current?.data?.session?.user?.id !== uid) {
+        coinNoticeList.replaceChildren(); coinNoticeOwner=null; throw Error('La sesión ha cambiado.');
+      }
+      const unique=new Map();
+      const valid=x=>x && Number.isFinite(Number(x.amount)) && Number(x.amount)>0;
+      sources.forEach((source,i)=>{
+        if (source.status!=='fulfilled') return;
+        source.value.filter(valid).forEach((x,index)=>{
+          const id=i===0?x.gift_id:i===1?(x.card_id??x.created_on??index):i===2?x.prize_id:x.notification_id;
+          if (id==null) return;
+          const kind=i===0?'flash':i===3?'transfer':'diamond';
+          unique.set(i+':'+id,{...x,kind,created_at:i===1||i===2?x.created_on??x.created_at:x.created_at});
+        });
+      });
+      const cards=[...unique.values()].sort((a,b)=>(Date.parse(b.created_at)||0)-(Date.parse(a.created_at)||0));
+      const fragment=document.createDocumentFragment();
       const amount = new Intl.NumberFormat('es-DO',{minimumFractionDigits:2,maximumFractionDigits:3});
       for (const card of cards) {
         const li=document.createElement('li');
         li.className='dfc39-notice-card';
+        li.dataset.kind=card.kind;
         const art=document.createElement('span');
         art.className='dfc39-notice-art';
         art.setAttribute('aria-hidden','true');
         const copy=document.createElement('div');
         copy.className='dfc39-notice-copy';
         const label=document.createElement('strong');
-        label.textContent='Cofre Flash Coin';
+        label.textContent=card.kind==='diamond'?'Paquete de diamantes':card.kind==='transfer'?'Flash Coin recibido':'Cofre Flash Coin';
+        if(card.kind==='transfer') art.textContent='⚡';
         const value=document.createElement('span');
         value.className='dfc39-notice-amount';
-        value.textContent=amount.format(Number(card.amount))+' FC';
+        value.textContent=(card.kind==='transfer'?'+':'')+amount.format(Number(card.amount))+(card.kind==='diamond'?' 💎':' FC');
         const date=document.createElement('small');
         date.style.display='block';
-        date.textContent='Emisión: '+coinNoticeDate(card.created_at);
+        date.textContent=(card.kind==='transfer'?'Recibido: ':'Emisión: ')+coinNoticeDate(card.created_at);
         const expires=document.createElement('small');
         expires.style.display='block';
         expires.textContent=card.expires_at===null?'Sin vencimiento':'Caducidad: '+coinNoticeDate(card.expires_at);
-        copy.append(label,value,date,expires);
-        li.append(art,copy);coinNoticeList.append(li);
+        copy.append(label,value,date);
+        if(card.kind!=='transfer') copy.append(expires);
+        li.append(art,copy);fragment.append(li);
       }
+      const scrollPosition=coinNoticeList.scrollTop;
+      coinNoticeList.replaceChildren(fragment);
       coinNoticeList.scrollTop=scrollPosition;
-      coinNoticeStatus.textContent=cards.length ? cards.length+' '+(cards.length===1?'cofre pendiente':'cofres pendientes') : 'No tienes cofres pendientes.';
+      const incomplete=sources.some(s=>s.status==='rejected');
+      coinNoticeStatus.textContent=(cards.length?cards.length+' '+(cards.length===1?'aviso disponible':'avisos disponibles'):incomplete?'Sin resultados confirmados.':'No tienes avisos pendientes.')+(incomplete?' · Consulta parcial; vuelve a abrir para reintentar.':'');
     } catch(e) {
-      if (request===coinNoticeRequest && coinNoticeDialog.open) coinNoticeStatus.textContent=e.message || 'No se pudieron consultar los avisos.';
+      if (request===coinNoticeRequest && coinNoticeDialog.open) { coinNoticeList.replaceChildren(); coinNoticeOwner=null; coinNoticeStatus.textContent=e.message || 'No se pudieron consultar los avisos.'; }
     }
   }
   function openCoinNotices() {
@@ -261,6 +291,28 @@ html.dfc39-electric body #dfc39-coin-notices .dfc39-notice-actions .dfc39-primar
 @media(max-width:420px){#dfc39-coin-notices .dfc39-notice-header::after{display:none}#dfc39-coin-notices .dfc39-notice-card{gap:6px}#dfc39-coin-notices .dfc39-notice-amount{grid-column:1;grid-row:auto;justify-self:start;text-align:left;padding:2px 6px}#dfc39-coin-notices .dfc39-notice-copy{grid-template-columns:minmax(0,1fr)}}
 @media(orientation:landscape) and (max-height:480px){html.dfc39-electric body #dfc39-coin-notices{padding:7px 12px;gap:4px}#dfc39-coin-notices .dfc39-notice-header{padding:0 5px 3px}#dfc39-coin-notices .dfc39-notice-status{padding:3px 8px}#dfc39-coin-notices .dfc39-notice-card{padding:5px 8px;margin-bottom:5px}#dfc39-coin-notices .dfc39-notice-actions button{min-height:34px!important}#dfc39-coin-notices .dfc39-notice-list{padding:4px 6px}}
 `;
+      style.textContent+=`
+/* Desplazamiento nativo aislado; cabecera y acciones quedan fuera de la lista. */
+html.dfc39-electric body #dfc39-coin-notices{box-sizing:border-box;max-height:calc(100% - 20px);overflow:hidden;touch-action:pan-y}
+#dfc39-coin-notices[open]{display:flex!important;flex-direction:column}
+#dfc39-coin-notices .dfc39-notice-list{flex:1 1 0!important;min-height:0!important;overflow-y:auto!important;overflow-x:hidden!important;touch-action:pan-y!important;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+#dfc39-coin-notices .dfc39-notice-header,#dfc39-coin-notices .dfc39-notice-permission,#dfc39-coin-notices .dfc39-notice-status,#dfc39-coin-notices .dfc39-notice-actions{flex-shrink:0}
+#dfc39-coin-notices .dfc39-notice-card[data-kind="diamond"] .dfc39-notice-art{background-image:var(--dfc-diamond-package)}
+#dfc39-coin-notices .dfc39-notice-card[data-kind="transfer"] .dfc39-notice-art{display:grid;place-items:center;background-image:none;font-size:clamp(24px,8vmin,46px);color:#ffe08b}
+html.dfc39-electric body #dfc39-coin-notices button[data-dfc39-personality="close"]{background:linear-gradient(#e74957,#850918)!important;border-color:#ff9199!important;color:#fff!important}
+html.dfc39-electric body #dfc39-coin-notices button[data-dfc39-personality="settings"]{background:linear-gradient(#647eae,#243960)!important;border-color:#adc9fa!important;color:#fff!important}
+html.dfc39-electric body #dfc39-coin-notices button[data-dfc39-personality="confirm"]{background:linear-gradient(#159f59,#07552d)!important;border-color:#64e9a0!important;color:#fff!important}
+@media (orientation:landscape) and (max-height:380px){
+ html.dfc39-electric body #dfc39-coin-notices{padding:5px 9px;gap:3px;border-radius:16px}
+ #dfc39-coin-notices .dfc39-notice-header{padding:0 4px 2px}
+ #dfc39-coin-notices .dfc39-notice-bell{font-size:24px}
+ #dfc39-coin-notices h2{font-size:19px}
+ #dfc39-coin-notices .dfc39-notice-header::after{font-size:22px}
+ #dfc39-coin-notices .dfc39-notice-permission{padding:3px 5px}
+ #dfc39-coin-notices .dfc39-notice-permission p{font-size:10px}
+ #dfc39-coin-notices .dfc39-notice-status{font-size:12px;padding:2px 6px}
+}
+`;
       document.head.append(style);
       const title=document.createElement('h2');
       title.id='dfc39-coin-notices-title';title.textContent='Notificaciones';
@@ -270,7 +322,10 @@ html.dfc39-electric body #dfc39-coin-notices .dfc39-notice-actions .dfc39-primar
       const subtitle=document.createElement('small');subtitle.className='dfc39-notice-subtitle';subtitle.textContent='Dominó Flash Coin';
       heading.append(title,subtitle);header.append(bell,heading);
       coinNoticeStatus=document.createElement('p');coinNoticeStatus.className='dfc39-notice-status';coinNoticeStatus.setAttribute('role','status');
-      coinNoticeList=document.createElement('ul');coinNoticeList.className='dfc39-notice-list';coinNoticeList.tabIndex=0;coinNoticeList.setAttribute('aria-label','Cofres pendientes, desliza para ver más');
+      coinNoticeList=document.createElement('ul');coinNoticeList.className='dfc39-notice-list';coinNoticeList.tabIndex=0;coinNoticeList.setAttribute('aria-label','Avisos disponibles, desliza para ver más');
+      // El HTML bloquea touchmove en document. Detener solo la propagación desde la lista,
+      // sin preventDefault, conserva el scroll nativo y no cambia los gestos de las mesas.
+      coinNoticeList.addEventListener('touchmove',event=>event.stopPropagation(),{passive:true});
       const actions=document.createElement('div');actions.className='dfc39-notice-actions';
       if ($('settingsBtn')) actions.append(button('Ajustes',()=>{dialog.close();clickExisting('settingsBtn');}));
       actions.append(button('Ver cofres',()=>{dialog.close();clickExisting('dfcLabGiftCard018');},'dfc39-primary'),button('Cerrar',()=>dialog.close()));
@@ -280,7 +335,7 @@ html.dfc39-electric body #dfc39-coin-notices .dfc39-notice-actions .dfc39-primar
       const permission=document.createElement('div');permission.className='dfc39-notice-permission';
       permission.append(coinPermissionStatus,coinPermissionButton);
       dialog.append(header,permission,coinNoticeStatus,coinNoticeList,actions);
-      dialog.addEventListener('close',()=>{++coinNoticeRequest;coinNoticeList.replaceChildren();coinNoticeStatus.textContent='';});
+      dialog.addEventListener('close',()=>{++coinNoticeRequest;coinNoticeOwner=null;coinNoticeList.replaceChildren();coinNoticeStatus.textContent='';});
       document.body.append(dialog);coinNoticeDialog=dialog;
     }
     if (!coinNoticeDialog.open) coinNoticeDialog.showModal();
@@ -585,13 +640,20 @@ html.dfc39-electric body #dfc39-coin-notices .dfc39-notice-actions .dfc39-primar
     const notices = button('🔔', openCoinNotices);
     notices.setAttribute('aria-label', 'Notificaciones de Flash Coin');
     notices.setAttribute('aria-haspopup','dialog');
-    mirrorText('#dfcLabGiftCount020', source => {
-      const n = Number(source.textContent.trim());
-      const count = !source.hidden && source.textContent.trim() === '99+' ? '99+' : (!source.hidden && Number.isSafeInteger(n) && n > 0 ? n : 0);
-      notices.textContent = count ? '🔔 ' + count : '🔔';
-      notices.setAttribute('aria-label', 'Notificaciones de Flash Coin' + (count ? ' · '+count+' cofres pendientes' : ''));
-      if (coinNoticeDialog?.open) void refreshCoinNotices();
-    });
+    const pendingCounts={flash:0,diamond:0};
+    function noticeCount(kind,source){
+      const raw=source.textContent.trim(),n=Number(raw);
+      const next=source.hidden?0:raw==='99+'?100:Number.isSafeInteger(n)&&n>0?n:0;
+      const changed=pendingCounts[kind]!==next;
+      pendingCounts[kind]=next;
+      const total=pendingCounts.flash+pendingCounts.diamond;
+      const count=total>99?'99+':total;
+      notices.textContent=count?'🔔 '+count:'🔔';
+      notices.setAttribute('aria-label','Notificaciones de Flash Coin'+(count?' · '+count+' recompensas pendientes':''));
+      if(changed&&coinNoticeDialog?.open) void refreshCoinNotices();
+    }
+    mirrorText('#dfcLabGiftCount020',source=>noticeCount('flash',source));
+    mirrorText('#dfcDiamondFlashcardHome .dfc-diamond-count',source=>noticeCount('diamond',source));
     headerActions.append(button('⚡ Cartera', () => openWallet()), notices);
     const online = $('onlineUsersBtn');
     if (online) headerActions.append(online);
