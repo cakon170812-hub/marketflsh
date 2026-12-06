@@ -151,6 +151,7 @@
     if (!coinNoticeDialog?.open) return;
     const request = ++coinNoticeRequest;
     coinNoticeStatus.textContent = 'Consultando avisos…';
+    const scrollPosition = coinNoticeList.scrollTop;
     coinNoticeList.replaceChildren();
     try {
       const db = ['sb','dfcSupabase','supabaseClient','rfSupabase'].map(k=>window[k])
@@ -170,17 +171,27 @@
       const amount = new Intl.NumberFormat('es-DO',{minimumFractionDigits:2,maximumFractionDigits:3});
       for (const card of cards) {
         const li=document.createElement('li');
-        li.style.cssText='list-style:none;margin:0 0 8px;padding:12px;border:1px solid #3e70ab;border-radius:12px;background:#10264a;overflow-wrap:anywhere';
+        li.className='dfc39-notice-card';
+        const art=document.createElement('span');
+        art.className='dfc39-notice-art';
+        art.setAttribute('aria-hidden','true');
+        const copy=document.createElement('div');
+        copy.className='dfc39-notice-copy';
         const label=document.createElement('strong');
-        label.textContent='Cofre Flash Coin · '+amount.format(Number(card.amount))+' FC';
+        label.textContent='Cofre Flash Coin';
+        const value=document.createElement('span');
+        value.className='dfc39-notice-amount';
+        value.textContent=amount.format(Number(card.amount))+' FC';
         const date=document.createElement('small');
         date.style.display='block';
         date.textContent='Emisión: '+coinNoticeDate(card.created_at);
         const expires=document.createElement('small');
         expires.style.display='block';
         expires.textContent=card.expires_at===null?'Sin vencimiento':'Caducidad: '+coinNoticeDate(card.expires_at);
-        li.append(label,date,expires);coinNoticeList.append(li);
+        copy.append(label,value,date,expires);
+        li.append(art,copy);coinNoticeList.append(li);
       }
+      coinNoticeList.scrollTop=scrollPosition;
       coinNoticeStatus.textContent=cards.length ? cards.length+' '+(cards.length===1?'cofre pendiente':'cofres pendientes') : 'No tienes cofres pendientes.';
     } catch(e) {
       if (request===coinNoticeRequest && coinNoticeDialog.open) coinNoticeStatus.textContent=e.message || 'No se pudieron consultar los avisos.';
@@ -191,18 +202,53 @@
       const dialog=document.createElement('dialog');
       dialog.id='dfc39-coin-notices';
       dialog.setAttribute('aria-labelledby','dfc39-coin-notices-title');
-      dialog.style.cssText='box-sizing:border-box;width:min(440px,calc(100% - 24px));max-height:85vh;padding:16px;overflow:auto;background:#081c39;color:#fff;border:1px solid #638dc6;border-radius:16px;z-index:10000;';
+      // Estilos aislados: solo el centro de notificaciones, sin modificar otras pantallas.
+      const style=document.createElement('style');
+      style.textContent=`
+#dfc39-coin-notices {box-sizing:border-box;position:fixed;inset:0;margin:auto;width:min(640px,calc(100% - 24px));max-width:calc(100% - 24px);height:min(680px,calc(100vh - 24px));height:min(680px,calc(100dvh - 24px));max-height:calc(100% - 24px);padding:14px;overflow:hidden;color:#fff;background:radial-gradient(ellipse at 12% 0%,#0870c9a6,transparent 46%),radial-gradient(ellipse at 100% 30%,#9c266a80,transparent 48%),linear-gradient(145deg,#111c48,#10132e 55%,#29214e);border:1px solid #8794eea6;border-radius:22px;box-shadow:0 18px 75px #000b,inset 0 1px #ffffff40;z-index:10000;font-family:system-ui,sans-serif;text-align:left;}
+#dfc39-coin-notices[open]{display:flex;flex-direction:column;gap:8px;}
+#dfc39-coin-notices::backdrop{background:#030716b8;}
+#dfc39-coin-notices .dfc39-notice-header{flex:none;display:flex;align-items:center;gap:10px;min-width:0;}
+#dfc39-coin-notices .dfc39-notice-bell{font-size:26px;flex:none;filter:drop-shadow(0 0 8px #ba9cff);}
+#dfc39-coin-notices h2{margin:0;color:#fff;font-size:clamp(18px,4.5vmin,25px);line-height:1.2;font-weight:850;}
+#dfc39-coin-notices .dfc39-notice-subtitle{display:block;color:#c7d7fa;font-size:12px;margin-top:2px;}
+#dfc39-coin-notices .dfc39-notice-permission{flex:none;display:flex;align-items:center;gap:8px;padding:6px 8px;border:1px solid #ffffff24;border-radius:10px;background:#ffffff0d;}
+#dfc39-coin-notices .dfc39-notice-permission p{margin:0;flex:1;min-width:0;font-size:11px;line-height:1.25;color:#d6defa;overflow-wrap:anywhere;}
+#dfc39-coin-notices .dfc39-notice-permission button[hidden]{display:none!important;}
+#dfc39-coin-notices .dfc39-notice-status{flex:none;margin:0;font-size:13px;font-weight:750;color:#dbe4ff;}
+#dfc39-coin-notices .dfc39-notice-list{flex:1 1 0;min-height:0;min-width:0;overflow-y:auto!important;overflow-x:hidden;overscroll-behavior-y:contain;touch-action:pan-y!important;-webkit-overflow-scrolling:touch;list-style:none;padding:2px 5px 4px 0;margin:0;scrollbar-width:thin;scrollbar-color:#a89af4 #151b38;}
+#dfc39-coin-notices .dfc39-notice-list::-webkit-scrollbar{width:5px;}
+#dfc39-coin-notices .dfc39-notice-list::-webkit-scrollbar-thumb{background:#a89af4;border-radius:10px;}
+#dfc39-coin-notices .dfc39-notice-card{display:flex;align-items:center;gap:10px;margin:0 0 8px;padding:9px 10px;min-width:0;list-style:none;border:1px solid #aaa9ff55;border-radius:14px;background:linear-gradient(115deg,#4e6da94f,#8a5fb94a 70%,#68549135);box-shadow:inset 0 1px #ffffff20,0 3px 10px #05081e4d;overflow-wrap:anywhere;}
+#dfc39-coin-notices .dfc39-notice-art{flex:0 0 64px;width:64px;height:56px;border-radius:10px;background:#1b244c var(--dfc-flash-package) center/contain no-repeat;box-shadow:0 0 12px #7765d84d;}
+#dfc39-coin-notices .dfc39-notice-copy{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:3px 8px;flex:1;min-width:0;}
+#dfc39-coin-notices .dfc39-notice-copy strong{font-size:14px;color:#fff;}
+#dfc39-coin-notices .dfc39-notice-amount{font-size:16px;font-weight:850;color:#ffdc80;text-align:right;overflow-wrap:anywhere;}
+#dfc39-coin-notices .dfc39-notice-copy small{grid-column:1/-1;color:#d8e1ff;font-size:11px;line-height:1.3;}
+#dfc39-coin-notices .dfc39-notice-actions{flex:none;display:flex;gap:8px;justify-content:flex-end;}
+html.dfc39-electric body #dfc39-coin-notices .dfc39-notice-actions button,html.dfc39-electric body #dfc39-coin-notices .dfc39-notice-permission button{padding:7px 12px;min-height:34px;font-size:12px;line-height:1.2;}
+html.dfc39-electric body #dfc39-coin-notices .dfc39-notice-actions .dfc39-primary{background:linear-gradient(135deg,#2865cc,#7840c8)!important;border-color:#b4a3ff!important;}
+@media (max-width:350px){#dfc39-coin-notices .dfc39-notice-copy{grid-template-columns:minmax(0,1fr);}#dfc39-coin-notices .dfc39-notice-amount{text-align:left;}#dfc39-coin-notices .dfc39-notice-art{flex-basis:48px;width:48px;}}
+@media (orientation:landscape) and (max-height:480px){#dfc39-coin-notices{padding:8px 12px;gap:5px;}#dfc39-coin-notices .dfc39-notice-card{padding:6px 9px;}#dfc39-coin-notices .dfc39-notice-art{height:46px;}#dfc39-coin-notices .dfc39-notice-permission{padding:4px 6px;}}
+      `;
+      document.head.append(style);
       const title=document.createElement('h2');
-      title.id='dfc39-coin-notices-title';title.textContent='Notificaciones Flash Coin';
-      coinNoticeStatus=document.createElement('p');coinNoticeStatus.setAttribute('role','status');
-      coinNoticeList=document.createElement('ul');coinNoticeList.style.padding='0';
-      const actions=document.createElement('div');actions.style.cssText='display:flex;gap:8px;flex-wrap:wrap;';
+      title.id='dfc39-coin-notices-title';title.textContent='Notificaciones';
+      const header=document.createElement('header');header.className='dfc39-notice-header';
+      const bell=document.createElement('span');bell.className='dfc39-notice-bell';bell.textContent='🔔';bell.setAttribute('aria-hidden','true');
+      const heading=document.createElement('div');
+      const subtitle=document.createElement('small');subtitle.className='dfc39-notice-subtitle';subtitle.textContent='Dominó Flash Coin';
+      heading.append(title,subtitle);header.append(bell,heading);
+      coinNoticeStatus=document.createElement('p');coinNoticeStatus.className='dfc39-notice-status';coinNoticeStatus.setAttribute('role','status');
+      coinNoticeList=document.createElement('ul');coinNoticeList.className='dfc39-notice-list';coinNoticeList.tabIndex=0;coinNoticeList.setAttribute('aria-label','Cofres pendientes, desliza para ver más');
+      const actions=document.createElement('div');actions.className='dfc39-notice-actions';
       actions.append(button('Ver cofres',()=>{dialog.close();clickExisting('dfcLabGiftCard018');},'dfc39-primary'),button('Cerrar',()=>dialog.close()));
       coinPermissionStatus=document.createElement('p');
       coinPermissionStatus.setAttribute('role','status');
-      coinPermissionStatus.style.cssText='font-size:13px;line-height:1.4';
       coinPermissionButton=button('Permitir notificaciones',()=>void requestCoinPermission());
-      dialog.append(title,coinPermissionStatus,coinPermissionButton,coinNoticeStatus,coinNoticeList,actions);
+      const permission=document.createElement('div');permission.className='dfc39-notice-permission';
+      permission.append(coinPermissionStatus,coinPermissionButton);
+      dialog.append(header,permission,coinNoticeStatus,coinNoticeList,actions);
       dialog.addEventListener('close',()=>{++coinNoticeRequest;coinNoticeList.replaceChildren();coinNoticeStatus.textContent='';});
       document.body.append(dialog);coinNoticeDialog=dialog;
     }
