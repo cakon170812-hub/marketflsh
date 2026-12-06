@@ -2559,6 +2559,9 @@ const dfcRewardPackage=(()=>{
     #dfcDiamondFlashcardPanel .dfc-diamond-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,185px),1fr));gap:10px}
     #dfcDiamondFlashcardPanel .dfc-diamond-flashcard{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:3px;min-height:106px;padding:5px;width:100%;aspect-ratio:2.54;font:700 clamp(10px,2vmin,16px)/1.15 system-ui}
     #dfcDiamondFlashcardPanel[data-arrival] .dfc-diamond-flashcard{min-height:150px;max-height:65dvh;font-size:clamp(12px,2.9vmin,20px)}
+    #dfcDiamondFlashcardPanel .dfc39-diamond-opened{background:linear-gradient(150deg,#170e39,#32205e);border:1px solid #b59ae8;border-radius:12px;padding:8px;text-align:center;color:#eee5ff;min-width:0;overflow-wrap:anywhere}
+    #dfcDiamondFlashcardPanel .dfc39-diamond-opened svg{display:block;width:100%;height:auto;max-height:110px}
+    #dfcDiamondFlashcardPanel .dfc39-diamond-opened strong,#dfcDiamondFlashcardPanel .dfc39-diamond-opened small{display:block}
     @media(prefers-reduced-motion:reduce){#dfcDiamondFlashcardHome{animation:none}}
   `;
   document.head.append(style);
@@ -2587,6 +2590,13 @@ const dfcRewardPackage=(()=>{
   const list=dialog.querySelector('.dfc-diamond-cards');
   const all=dialog.querySelector('[data-diamond-all]');
   let busy=false,request=0,openedFor='',toolsPanel=null,toolsObserver=null;
+  let historyLimit=50,historyOwner='';
+  const signalDiamond=()=>document.dispatchEvent(new CustomEvent('dfc:diamondStateChanged'));
+  async function verifyOwner(uid){
+    const client=window.dfcSupabase||window.sb;
+    const session=await client?.auth?.getSession?.();
+    if(!uid||uid!==account()||session?.data?.session?.user?.id!==uid)throw Error('La sesión ha cambiado.');
+  }
   function returnToCards(){
     toolsObserver?.disconnect();
     if(toolsPanel){
@@ -2623,13 +2633,26 @@ const dfcRewardPackage=(()=>{
   all.onclick=async()=>{
     if(busy)return;
     busy=true;all.disabled=true;
+    const uid=account();
+    let total=0,count=0,message='';
     try{
-      const result=await rpc('dfc_z9_claim_cards',{p_all:true});
-      if(Number(result.cards)>0)void window.dfcZ9Refresh?.();
-      await refresh();
-      status.textContent=Number(result.cards)>0?format.format(result.amount)+' diamantes acreditados en tu tarro.':'No quedan tarjetas pendientes.';
-    }catch(error){status.textContent=error.message;}
-    finally{busy=false;all.disabled=false;}
+      await verifyOwner(uid);
+      const pending=await rpc('dfc_diamond_flashcards_pending_v1');
+      if(!Array.isArray(pending))throw Error('No se pudo consultar las tarjetas.');
+      for(const day of new Set(pending.map(x=>x.created_on).filter(Boolean))){
+        await verifyOwner(uid);
+        const result=await rpc('dfc_diamond_flashcard_claim_v1',{p_created_on:day});
+        if(result?.redeemed===true){count++;total+=Number(result.amount)||0;}
+      }
+      message=count?format.format(total)+' diamantes acreditados en tu tarro.':'No quedan tarjetas diarias pendientes en esta consulta.';
+    }catch(error){message='Canje interrumpido. Se actualizará el estado del servidor. '+(error?.message||'');}
+    finally{
+      busy=false;all.disabled=false;
+      if(uid===account()){
+        void window.dfcZ9Refresh?.();await refresh();status.textContent=message;
+      }
+      signalDiamond();
+    }
   };
   const account=()=>typeof me==='undefined'?'':me?.id||'';
   async function rpc(name,args){
@@ -2666,21 +2689,35 @@ const dfcRewardPackage=(()=>{
     element.onclick=()=>action(element,card);
     return element;
   }
-  async function refresh(announce=false){
+  function drawOpened(card){
+    const el=document.createElement('article');
+    el.className='dfc39-diamond-opened';
+    el.setAttribute('aria-label','Paquete de diamantes abierto y cobrado');
+    const svg='<svg viewBox="0 0 180 110" role="img" aria-label="Paquete abierto y vacío"><g stroke="#d3b5ff" stroke-width="3" stroke-linejoin="round"><path fill="#4b2379" d="M18 43 38 9 142 9 162 43 146 54 34 54Z"/><path fill="#170d37" d="M32 40 44 19 136 19 148 40Z"/><path fill="#221041" d="M12 53 168 53 148 76 32 76Z"/><path fill="#100820" d="M28 59 152 59 142 69 38 69Z"/><path fill="#542d86" d="M24 73 156 73 150 102 30 102Z"/><path fill="#c4a4fa" d="M80 69 100 69 100 82 90 91 80 82Z"/></g></svg>';
+    el.innerHTML=svg;
+    const label=document.createElement('strong');label.textContent='Abierto · cobrado';
+    const value=document.createElement('small');value.textContent='Importe cobrado: '+format.format(Number(card.amount))+' diamantes';
+    const origin=document.createElement('small');origin.textContent=card.origin||'Diamantes';
+    const date=document.createElement('small');date.textContent=card.created_on&&Number.isFinite(Date.parse(card.created_on))?'Recibido: '+dates.format(new Date(card.created_on)):'Emisión: no informada';
+    el.append(label,value,origin,date);
+    return el;
+  }
+  async function refresh(announce=false,silent=false){
     if(announce&&(document.hidden||dialog.open||document.getElementById('dfcZ32GiftFullScreen')||document.getElementById('dominoTablePanel')?.classList.contains('active')))return;
     const id=++request;
     const uid=account();
     if(!uid)return;
-    if(!announce){status.textContent='Consultando cofres…';list.replaceChildren();}
+    if(historyOwner!==uid){historyOwner=uid;historyLimit=50;list.replaceChildren();}
+    if(!announce&&!silent){status.textContent='Consultando paquetes…';}
     try{
-      const [daily,wallet,prizes]=await Promise.all([
+      const [daily,prizes,history]=await Promise.all([
         rpc('dfc_diamond_flashcards_pending_v1'),
-        rpc('dfc_z9_status').catch(()=>null),
-        rpc('dfc_z37_diamond_prizes_pending')
+        rpc('dfc_z37_diamond_prizes_pending'),
+        announce?Promise.resolve(null):rpc('dfc_z39_opened_diamonds',{p_limit:historyLimit}).catch(()=>null)
       ]);
       if(id!==request||uid!==account())return;
       const cards=[...daily,...prizes];
-      showCount((wallet?.cards_pending??daily.length)+prizes.length);
+      showCount(daily.length+prizes.length);
       if(announce){
         const card=cards.at(-1);
         if(!card||dialog.open||document.getElementById('dfcZ32GiftFullScreen'))return;
@@ -2693,21 +2730,33 @@ const dfcRewardPackage=(()=>{
         dialog.showModal();
         return;
       }
-      list.replaceChildren(...cards.map(card=>draw(card,claim)));
+      if(!dialog.open||dialog.hasAttribute('data-arrival')||dialog.hasAttribute('data-tools'))return;
+      const opened=Array.isArray(history)?history:[];
+      const key=card=>card.prize_id!=null?'prize:'+card.prize_id:'daily:'+card.created_on;
+      const openedKeys=new Set(opened.map(key));
+      const pendingCards=cards.filter(card=>!openedKeys.has(key(card)));
+      list.replaceChildren(...pendingCards.map(card=>draw(card,claim)),...opened.map(drawOpened));
+      if(opened.length>=historyLimit&&historyLimit<500){
+        const more=document.createElement('button');more.type='button';more.textContent='Ver más paquetes abiertos';
+        more.onclick=()=>{historyLimit=Math.min(500,historyLimit+50);void refresh();};list.append(more);
+      }
       all.hidden=daily.length<2;
       all.textContent=prizes.length?'Reclamar todas las diarias':'Reclamar todas';
-      status.textContent=cards.length?'Toca un paquete para reclamar sus diamantes.':'No tienes paquetes pendientes.';
+      status.textContent=(pendingCards.length?'Toca un paquete para reclamar sus diamantes.':'No tienes paquetes pendientes.')+(history===null?' Historial no disponible.':'');
     }catch(e){if(id===request&&!announce)status.textContent=e.message}
   }
   async function claim(element,card){
     if(busy)return;
     busy=true;element.disabled=true;
+    const uid=account();
     const r=element.getBoundingClientRect();
     const jar=document.querySelector('#dfc-z9-home .dfc-z9-jar')?.getBoundingClientRect();
     try{
+      await verifyOwner(uid);
       const result=card.prize_id?await rpc('dfc_z37_diamond_prize_redeem',{p_prize_id:card.prize_id}):
         await rpc('dfc_diamond_flashcard_claim_v1',{p_created_on:card.created_on});
-      if(result.redeemed){
+      await verifyOwner(uid);
+      if(result?.redeemed===true){
         if(jar&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
           const layer=document.createElement('div');
           layer.style.cssText='position:fixed;inset:0;pointer-events:none;z-index:2147483647';
@@ -2732,8 +2781,10 @@ const dfcRewardPackage=(()=>{
       }
       await refresh();
       status.textContent=result.redeemed?'Diamantes acreditados en tu tarro.':'Esta tarjeta ya fue reclamada.';
-    }catch(e){status.textContent=e.message;element.disabled=false}
-    finally{busy=false}
+    }catch(e){
+      if(uid===account()){await refresh();status.textContent='No se pudo confirmar el canje. Consulta el estado actualizado. '+(e?.message||'');}
+    }
+    finally{busy=false;element.disabled=false;signalDiamond();}
   }
   button.onclick=()=>{
     delete dialog.dataset.arrival;
@@ -2750,8 +2801,15 @@ const dfcRewardPackage=(()=>{
   new MutationObserver(update).observe(flashcoin,{attributes:true,attributeFilter:['hidden','style']});
   new MutationObserver(update).observe(home,{attributes:true,attributeFilter:['class']});
   addEventListener('resize',place);
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden){update();if(account())void refresh(true);}});
-  setInterval(()=>{if(account()&&!home.classList.contains('hidden'))void refresh(true);},20000);
+  function syncDiamond(){
+    if(!account()||document.hidden||busy)return;
+    if(dialog.open&&!dialog.hasAttribute('data-arrival')&&!dialog.hasAttribute('data-tools'))void refresh(false,true);
+    else if(!dialog.open)void refresh(true,true);
+  }
+  document.addEventListener('dfc:diamondStateChanged',syncDiamond);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden){update();syncDiamond();}});
+  window.addEventListener('online',syncDiamond);
+  setInterval(()=>{if(!home.classList.contains('hidden'))syncDiamond();},20000);
   update();
 })();
 
