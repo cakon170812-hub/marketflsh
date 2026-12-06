@@ -2,7 +2,7 @@
 (() => {
   const base = document.currentScript?.src || location.href;
   const visual = document.createElement('script');
-  visual.src = new URL('./z39-visual.js?v=electric-carruseles-alineados', base).href;
+  visual.src = new URL('./z39-visual.js?v=z39-notificaciones-cofres-tranques', base).href;
   document.head.append(visual);
 })();
 
@@ -520,6 +520,9 @@
     }
     #dominoStage .dfc-closing-seat-tiles{position:absolute;z-index:24502;pointer-events:none;transform:translate(-50%,-50%);width:max-content;max-width:44%;animation:dfc-closing-flip 280ms ease-out both}
     #dominoStage .dfc-closing-seat-tiles[data-closing-winner]{animation:none;z-index:24503}
+    #dominoStage .dfc-closing-counted-tile{display:inline-flex;flex-direction:column;align-items:center;gap:2px;min-width:0}
+    #dominoStage .dfc-closing-tile-count,#dominoStage .dfc-closing-pip-total{display:block;text-align:center;background:#0a1d37;color:#fff0b7;border:1px solid #e2bd64;border-radius:7px;padding:2px 4px;font:800 clamp(9px,2vmin,14px)/1.15 system-ui;font-variant-numeric:tabular-nums;white-space:nowrap}
+    #dominoStage .dfc-closing-pip-total{margin:3px auto 0;width:max-content;max-width:100%;font-size:clamp(10px,2.5vmin,16px)}
     #dominoStage .dfc-closing-winner-label{display:block;padding:.28em .65em;border:1px solid #ffdf75;border-radius:999px;background:#0c1834;color:#ffe59b;font:800 clamp(11px,2.6vmin,19px)/1.2 system-ui;white-space:nowrap;box-shadow:0 2px 8px #0009}
     :is(#dominoBuyinPanel,#dominoMenuPanel,#dominoExitConfirmPanel,#dominoProfilePanel,#dominoChatPanel,#dominoUserMessagesPanel) .panel h2{font-size:clamp(19px,5.5vmin,34px)}
     :is(#dominoBuyinPanel,#dominoMenuPanel,#dominoExitConfirmPanel,#dominoProfilePanel,#dominoChatPanel,#dominoUserMessagesPanel) .panel :is(p,.tiny,button,input,select,textarea){font-size:clamp(13px,3.2vmin,18px)}
@@ -684,7 +687,7 @@
     }
     return snapshot;
   }
-  function displayTiles(values,host){
+  function displayTiles(values,host,countPips=false){
     const row=document.createElement('span');row.className='dfc-closing-tiles';
     for(const value of values||[]){
       const tile=pips(value);
@@ -694,9 +697,22 @@
       const piece=template.content.firstElementChild;
       if(!piece)continue;
       piece.classList.replace('board-piece','hand-piece');piece.classList.remove('domino-double');
-      piece.setAttribute('aria-label','Ficha '+tile.join('–'));row.append(piece);
+      piece.setAttribute('aria-label','Ficha '+tile.join('–'));
+      if(countPips){
+        const wrap=document.createElement('span');wrap.className='dfc-closing-counted-tile';
+        const label=document.createElement('small');label.className='dfc-closing-tile-count';
+        label.textContent=String(tile[0]+tile[1]);wrap.append(piece,label);row.append(wrap);
+      }else row.append(piece);
     }
     if(row.childElementCount)host.append(row);
+    if(countPips){
+      const tiles=(values||[]).map(pips);
+      if(tiles.every(tile=>tile.length===2&&tile.every(n=>Number.isInteger(n)&&n>=0&&n<=6))){
+        const total=document.createElement('strong');total.className='dfc-closing-pip-total';
+        total.textContent='Total: '+tiles.reduce((sum,tile)=>sum+tile[0]+tile[1],0)+' puntos';
+        host.append(total);
+      }
+    }
   }
   function closedTiles(tableId,handId){
     const key=tableId+':'+handId;
@@ -727,14 +743,14 @@
       };
       const row=entry.rows?.find(matches);
       const won=matches(entry.winner);
-      if(!won&&!row?.tiles?.length)continue;
+      if(!won&&!row?.tiles?.length&&!(entry.kind==='trancazo'&&Array.isArray(row?.tiles)))continue;
       const profile=seat.getBoundingClientRect();
       if(!profile.width||!profile.height)continue;
       const player=won?entry.winner:row;
       const name=player?.full_name||player?.name||seat.querySelector('.domino-seat-name')?.textContent||'Jugador';
       const values=won?[]:row.tiles;
       const key=seat.dataset.visualSeat||seat.dataset.seatUser;
-      const tilesKey=JSON.stringify([won,name,values]);
+      const tilesKey=JSON.stringify([won,name,values,entry.kind]);
       let reveal=entry.groups.get(key);
       if(reveal?.dataset.tiles!==tilesKey){
         reveal?.remove();
@@ -750,7 +766,7 @@
           label.textContent='Ganador';
           reveal.append(label);
         }else{
-          displayTiles(values,reveal);
+          displayTiles(values,reveal,entry.kind==='trancazo');
         }
         entry.reveals.append(reveal);
         entry.groups.set(key,reveal);
@@ -813,7 +829,7 @@
     stage.setAttribute('data-dfc-closing-preview','');
     const result=state?.last_result;
     const identity=winner??(String(result?.id)===String(handId)?{user_id:result.winner_user_id}:null);
-    const entry={handId,snapshot,boardSize:source?.tiles?.length,reveals,groups:new Map(),rows,winner:win?identity:null,
+    const entry={handId,kind,snapshot,boardSize:source?.tiles?.length,reveals,groups:new Map(),rows,winner:win?identity:null,
       ends:performance.now()+closingDuration};
     active=entry;
     entry.render=()=>{
@@ -1210,8 +1226,8 @@ const dfcRewardPackage=(()=>{
     help.textContent='Toca el cofre para guardarlo';
     const dates=window.dfcZ32GiftDates?.format;
     dfcRewardPackage.flash(btn,card,money(card.amount),[
-      card.created_at&&dates?'Emisión: '+dates(card.created_at,'—'):'',
-      card.expires_at&&dates?'Vence: '+dates(card.expires_at,'—'):'Sin vencimiento'
+      'Recibido: '+(card.created_at?(dates?dates(card.created_at,'—'):new Date(card.created_at).toLocaleString('es-DO')):'No informado'),
+      card.expires_at?'Vence: '+(dates?dates(card.expires_at,'—'):new Date(card.expires_at).toLocaleString('es-DO')):'Sin vencimiento'
     ],origins.get(String(card.gift_id)));
     content.append(btn,help);overlay.append(content);document.body.append(overlay);
     const previouslyFocused=document.activeElement;
@@ -2658,7 +2674,8 @@ const dfcRewardPackage=(()=>{
     dfcRewardPackage.receipt(element,'diamonds',format.format(card.amount)+' diamantes',
       room||(daily?'Dominó Flash Coin':source||'Sin registrar'),
       daily?'Recompensa diaria':card.prize_id?'Premio de partida':'Sin registrar',
-      [card.created_on?'Recibido: '+dates.format(new Date(card.created_on)):'']);
+      [card.created_on&&Number.isFinite(Date.parse(card.created_on))?'Recibido: '+dates.format(new Date(card.created_on)):'Recibido: no informado',
+        card.expires_at&&Number.isFinite(Date.parse(card.expires_at))?'Vence: '+dates.format(new Date(card.expires_at)):'Caducidad: no informada']);
     element.onclick=()=>action(element,card);
     return element;
   }
