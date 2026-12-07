@@ -21,7 +21,7 @@
 
 'use strict';
 
-const DFC_SW_REVISION = '0.12Z.39-torneo-entrada-3';
+const DFC_SW_REVISION = '0.12Z.39-unificacion-notificaciones';
 
 // Solicita los recursos de interfaz actualizados aunque el HTML mantenga su versión.
 const DFC_WEB_REVALIDATE = new Set(['script.js', 'z37-ui.js', 'z37-admin.js', 'z39-visual.js', 'z39-visual.css', 'domino-table-styles.css', 'domino-table-styles.js', 'domino-table-chat.js'].map(path=>new URL(path,self.registration.scope).pathname));
@@ -184,3 +184,41 @@ console.info(
  DOMINÓ FLASH COIN 0.12Z.30
 =========================================================
 */
+
+// Las notificaciones de recompensa son informativas: no acreditan en el SW.
+function dfcRewardRoute(data) {
+  const key=String(data?.key||''), owner=String(data?.owner||'');
+  if(!/^[0-9a-f-]{36}$/i.test(owner))return null;
+  if(!/^(flash|prize):[0-9a-f-]{36}$/i.test(key)&&!/^daily:\d{4}-\d{2}-\d{2}$/.test(key)&&!/^transfer:\d+$/.test(key))return null;
+  return {key,owner};
+}
+self.addEventListener('push',event=>{
+  let payload;
+  try{payload=event.data?.json();}catch(_){return;}
+  const route=dfcRewardRoute(payload);
+  if(!route)return;
+  // Evitar mostrar valores no verificados en la pantalla bloqueada.
+  const title=route.key.startsWith('transfer:')?'Flash Coin recibido':'Tienes una recompensa';
+  event.waitUntil(self.registration.showNotification('DOMINÓ FLASH COIN',{
+    body:title+'. Toca para ver el importe.',tag:'dfc-reward:'+route.owner+':'+route.key,
+    data:route,renotify:false
+  }));
+});
+self.addEventListener('notificationclick',event=>{
+  const route=dfcRewardRoute(event.notification.data);
+  if(!route)return;
+  // El clic no equivale a canjear. El servidor validará cuando el usuario confirme.
+  // Mantener el aviso hasta acreditar, si el sistema operativo lo permite.
+  event.waitUntil((async()=>{
+    const scope=new URL(self.registration.scope);
+    const target=new URL('index.html',scope);
+    target.searchParams.set('dfc_reward',route.key);
+    target.searchParams.set('dfc_owner',route.owner);
+    const windows=await self.clients.matchAll({type:'window',includeUncontrolled:true});
+    const client=windows.find(c=>{const url=new URL(c.url);return url.origin===scope.origin&&(url.pathname===scope.pathname||url.pathname===target.pathname);});
+    if(client){
+      client.postMessage({type:'DFC_OPEN_REWARD',...route});
+      await client.focus();
+    }else await self.clients.openWindow(target.href);
+  })());
+});
