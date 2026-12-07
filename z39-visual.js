@@ -124,25 +124,118 @@
   // Z39: centro de avisos; reutiliza los canjes existentes.
   let coinNoticeDialog, coinNoticeStatus, coinNoticeList, coinNoticeRequest = 0;
   let coinPermissionStatus, coinPermissionButton, coinPermissionPending = false;
+  let pushReady=null,pushPreparing=false,pushDeviceState='',pushLocalOwner='';
+  const pushOwnerKey='dfc39-web-push-owner';
+  function pushStoredOwner(){
+    try{return localStorage.getItem(pushOwnerKey)||pushLocalOwner;}catch(_){return pushLocalOwner;}
+  }
+  function rememberPushOwner(owner){
+    pushLocalOwner=owner;
+    try{if(owner)localStorage.setItem(pushOwnerKey,owner);else localStorage.removeItem(pushOwnerKey);}catch(_){}
+  }
+  function decodePushKey(value){
+    const raw=atob(value.replace(/-/g,'+').replace(/_/g,'/'));
+    return Uint8Array.from(raw,x=>x.charCodeAt(0));
+  }
+  function pushSessionId(session){
+    try{
+      const claim=JSON.parse(atob(session.access_token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')));
+      return validOwner(claim.session_id)?claim.session_id:null;
+    }catch(_){return null;}
+  }
+  async function prepareCoinPush(){
+    if(pushPreparing||coinPermissionPending||!window.isSecureContext||!navigator.serviceWorker||!window.PushManager||!window.Notification||window.Notification.permission==='denied')return;
+    pushPreparing=true;
+    try{
+      const db=noticeDb();
+      const session=(await db?.auth.getSession())?.data?.session;
+      const uid=session?.user?.id,sid=pushSessionId(session);
+      if(!uid||!sid||!db?.from){pushReady=null;pushDeviceState='';return;}
+      if(pushReady?.uid!==uid||pushReady?.sid!==sid){pushReady=null;pushDeviceState='';}
+      const reg=await navigator.serviceWorker.getRegistration();
+      if(!reg?.active||!reg.pushManager){pushReady=null;pushDeviceState='';return;}
+      const result=await db.from('dfc_z39_push_config').select('enabled,public_key').eq('singleton',true).maybeSingle();
+      if(result.error||!result.data?.enabled||!result.data.public_key){pushReady=null;pushDeviceState='';return;}
+      const key=decodePushKey(result.data.public_key);
+      if(key.length!==65||key[0]!==4){pushReady=null;pushDeviceState='';return;}
+      const existing=await reg.pushManager.getSubscription();
+      const current=(await db.auth.getSession())?.data?.session;
+      if(current?.user?.id!==uid||pushSessionId(current)!==sid){pushReady=null;pushDeviceState='';return;}
+      pushReady={db,uid,sid,reg,key,existing};
+      if(existing&&pushStoredOwner()===uid&&pushDeviceState!=='registered'&&window.Notification.permission==='granted'){
+        const previous=existing.options?.applicationServerKey;
+        if(previous&&new Uint8Array(previous).length===key.length&&new Uint8Array(previous).every((v,i)=>v===key[i])){
+          coinPermissionPending=true;
+          try{await registerCoinPush(pushReady,existing);}catch(_){pushDeviceState='error';}
+          finally{coinPermissionPending=false;}
+        }
+      }
+    }catch(_){pushReady=null;pushDeviceState='';}
+    finally{pushPreparing=false;syncCoinPermission();}
+  }
+  async function registerCoinPush(ready,subscription){
+    const {db,uid,sid}=ready;
+    const current=(await db.auth.getSession())?.data?.session;
+    if(current?.user?.id!==uid||pushSessionId(current)!==sid)throw Error('La sesión ha cambiado.');
+    const value=subscription.toJSON();
+    const strip=x=>String(x||'').replace(/=+$/,'');
+    const result=await db.from('dfc_z39_web_push_devices').upsert({
+      endpoint:value.endpoint,user_id:uid,session_id:sid,p256dh:strip(value.keys?.p256dh),
+      auth_key:strip(value.keys?.auth),updated_at:new Date().toISOString()
+    },{onConflict:'endpoint'});
+    if(result.error)throw result.error;
+    const latest=(await db.auth.getSession())?.data?.session;
+    if(latest?.user?.id!==uid||pushSessionId(latest)!==sid)throw Error('La sesión ha cambiado.');
+    ready.existing=subscription;rememberPushOwner(uid);pushDeviceState='registered';
+  }
   function syncCoinPermission() {
     if (!coinPermissionStatus || !coinPermissionButton) return;
     const api = window.Notification;
     const state = api?.permission;
-    coinPermissionButton.hidden = state !== 'default' || !window.isSecureContext;
+    const canRegister=!!pushReady&&pushDeviceState!=='registered';
+    coinPermissionButton.hidden = !window.isSecureContext||!(state==='default'||(state==='granted'&&canRegister));
     coinPermissionButton.disabled = coinPermissionPending;
+    coinPermissionButton.textContent=state==='granted'?'Activar avisos en este dispositivo':'Permitir notificaciones';
     coinPermissionStatus.textContent = !api || !window.isSecureContext
       ? 'Este entorno no permite solicitar notificaciones web. En iPhone, abre la app instalada en Inicio si es compatible.'
-      : state === 'granted' ? 'Permiso del navegador concedido. La recepción con la aplicación cerrada requiere activar el servicio de envío.'
       : state === 'denied' ? 'Notificaciones bloqueadas. Puedes habilitarlas en los ajustes del navegador o del teléfono.'
+      : coinPermissionPending ? 'Registrando este dispositivo…'
+      : state === 'granted'&&pushDeviceState==='registered' ? 'Dispositivo web registrado. La entrega depende del servicio de envío y del sistema.'
+      : state === 'granted'&&pushDeviceState==='retry' ? 'La suscripción anterior se retiró. Toca Activar avisos para registrar este dispositivo.'
+      : state === 'granted'&&pushDeviceState==='error' ? 'No se confirmó el registro. Toca Activar avisos para reintentar.'
+      : state === 'granted'&&canRegister ? 'Permiso concedido. Activa los avisos en este dispositivo.'
+      : state === 'granted' ? 'Permiso concedido. El servicio de registro y envío aún no está disponible.'
       : 'Permite las notificaciones en este dispositivo.';
   }
   async function requestCoinPermission() {
-    if (coinPermissionPending || !window.isSecureContext || window.Notification?.permission !== 'default'
-      || typeof window.Notification.requestPermission !== 'function') { syncCoinPermission(); return; }
-    coinPermissionPending = true;
-    try { await window.Notification.requestPermission(); }
-    catch (_) { /* El permiso depende del entorno y de la decisión del usuario. */ }
-    finally { coinPermissionPending = false; syncCoinPermission(); }
+    const state=window.Notification?.permission;
+    if(coinPermissionPending||!window.isSecureContext||!['default','granted'].includes(state)){syncCoinPermission();return;}
+    const ready=pushReady;
+    if(state==='granted'&&(!ready||pushDeviceState==='registered')){void prepareCoinPush();syncCoinPermission();return;}
+    coinPermissionPending=true;syncCoinPermission();
+    let created=null;
+    try {
+      if(ready){
+        const existing=ready.existing;
+        if(existing){
+          const oldKey=existing.options?.applicationServerKey;
+          const sameKey=oldKey&&new Uint8Array(oldKey).length===ready.key.length&&new Uint8Array(oldKey).every((v,i)=>v===ready.key[i]);
+          if(pushStoredOwner()!==ready.uid||!sameKey){
+            if(!await existing.unsubscribe())throw Error('No se pudo retirar la suscripción anterior.');
+            ready.existing=null;rememberPushOwner('');pushDeviceState='retry';return;
+          }
+        }
+        // subscribe() se llama directamente desde el gesto, sin esperar otra consulta.
+        const subscription=existing||await ready.reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:ready.key});
+        if(!existing)created=subscription;
+        await registerCoinPush(ready,subscription);
+      }else if(state==='default'&&typeof window.Notification.requestPermission==='function'){
+        await window.Notification.requestPermission();
+      }
+    }catch(_){
+      if(created){try{await created.unsubscribe();}catch(_){}if(ready)ready.existing=null;}
+      pushDeviceState='error';
+    }finally{coinPermissionPending=false;syncCoinPermission();void prepareCoinPush();}
   }
   const coinNoticeDate = value => value && Number.isFinite(Date.parse(value))
     ? new Date(value).toLocaleString('es-DO',{timeZone:'America/Santo_Domingo',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'})
@@ -646,6 +739,7 @@ html.dfc39-electric body #dfc39-coin-notices button[data-dfc39-personality="conf
     if (!coinNoticeDialog.open) coinNoticeDialog.showModal();
     syncCoinPermission();
     if(requestPermission)void requestCoinPermission();
+    void prepareCoinPush();
     void refreshCoinNotices();
   }
 
@@ -947,6 +1041,7 @@ html.dfc39-electric body #dfc39-coin-notices button[data-dfc39-personality="conf
     notices.setAttribute('aria-haspopup','dialog');
     coinNoticeBadge=notices;
     void refreshNoticeBadge();
+    void prepareCoinPush();
     const syncNotices=()=>{
       void refreshNoticeBadge();
       if(coinNoticeDialog?.open&&!document.querySelector('.dfc39-notice-detail[open]'))void refreshCoinNotices();
