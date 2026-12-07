@@ -124,7 +124,7 @@
   // Z39: centro de avisos; reutiliza los canjes existentes.
   let coinNoticeDialog, coinNoticeStatus, coinNoticeList, coinNoticeRequest = 0;
   let coinPermissionStatus, coinPermissionButton, coinPermissionPending = false;
-  let pushReady=null,pushPreparing=false,pushDeviceState='',pushLocalOwner='';
+  let pushReady=null,pushPreparing=false,pushDeviceState='',pushLocalOwner='',pushAuthDb=null,pushAuthEpoch=0;
   const pushOwnerKey='dfc39-web-push-owner';
   function pushStoredOwner(){
     try{return localStorage.getItem(pushOwnerKey)||pushLocalOwner;}catch(_){return pushLocalOwner;}
@@ -143,11 +143,36 @@
       return validOwner(claim.session_id)?claim.session_id:null;
     }catch(_){return null;}
   }
+  function observeCoinPushAuth(db){
+    if(!db||pushAuthDb===db||typeof db.auth?.onAuthStateChange!=='function')return;
+    pushAuthDb=db;
+    db.auth.onAuthStateChange((event,session)=>{
+      const previous=pushStoredOwner();
+      if(event==='SIGNED_OUT'||(previous&&session?.user?.id&&session.user.id!==previous)){
+        ++pushAuthEpoch;pushReady=null;pushDeviceState='';
+        syncCoinPermission();
+        // No esperar llamadas de Supabase dentro del callback de autenticación.
+        setTimeout(async()=>{
+          try{
+            if(previous&&pushStoredOwner()!==previous)return;
+            const reg=await navigator.serviceWorker?.getRegistration();
+            const existing=await reg?.pushManager?.getSubscription();
+            if(existing&&(!previous||pushStoredOwner()===previous)){
+              if(!await existing.unsubscribe())return;
+            }
+            if(!previous||pushStoredOwner()===previous)rememberPushOwner('');
+          }catch(_){}
+          finally{void prepareCoinPush();}
+        },0);
+      }else if(event==='SIGNED_IN')setTimeout(()=>void prepareCoinPush(),0);
+    });
+  }
   async function prepareCoinPush(){
     if(pushPreparing||coinPermissionPending||!window.isSecureContext||!navigator.serviceWorker||!window.PushManager||!window.Notification||window.Notification.permission==='denied')return;
     pushPreparing=true;
+    const epoch=pushAuthEpoch;
     try{
-      const db=noticeDb();
+      const db=noticeDb();observeCoinPushAuth(db);
       const session=(await db?.auth.getSession())?.data?.session;
       const uid=session?.user?.id,sid=pushSessionId(session);
       if(!uid||!sid||!db?.from){pushReady=null;pushDeviceState='';return;}
@@ -160,8 +185,9 @@
       if(key.length!==65||key[0]!==4){pushReady=null;pushDeviceState='';return;}
       const existing=await reg.pushManager.getSubscription();
       const current=(await db.auth.getSession())?.data?.session;
-      if(current?.user?.id!==uid||pushSessionId(current)!==sid){pushReady=null;pushDeviceState='';return;}
-      pushReady={db,uid,sid,reg,key,existing};
+      if(epoch!==pushAuthEpoch||current?.user?.id!==uid||pushSessionId(current)!==sid){pushReady=null;pushDeviceState='';return;}
+      if(!existing||pushStoredOwner()!==uid)pushDeviceState='';
+      pushReady={db,uid,sid,reg,key,existing,epoch};
       if(existing&&pushStoredOwner()===uid&&pushDeviceState!=='registered'&&window.Notification.permission==='granted'){
         const previous=existing.options?.applicationServerKey;
         if(previous&&new Uint8Array(previous).length===key.length&&new Uint8Array(previous).every((v,i)=>v===key[i])){
@@ -174,9 +200,9 @@
     finally{pushPreparing=false;syncCoinPermission();}
   }
   async function registerCoinPush(ready,subscription){
-    const {db,uid,sid}=ready;
+    const {db,uid,sid,epoch}=ready;
     const current=(await db.auth.getSession())?.data?.session;
-    if(current?.user?.id!==uid||pushSessionId(current)!==sid)throw Error('La sesión ha cambiado.');
+    if(epoch!==pushAuthEpoch||current?.user?.id!==uid||pushSessionId(current)!==sid)throw Error('La sesión ha cambiado.');
     const value=subscription.toJSON();
     const strip=x=>String(x||'').replace(/=+$/,'');
     const result=await db.from('dfc_z39_web_push_devices').upsert({
@@ -185,7 +211,7 @@
     },{onConflict:'endpoint'});
     if(result.error)throw result.error;
     const latest=(await db.auth.getSession())?.data?.session;
-    if(latest?.user?.id!==uid||pushSessionId(latest)!==sid)throw Error('La sesión ha cambiado.');
+    if(epoch!==pushAuthEpoch||latest?.user?.id!==uid||pushSessionId(latest)!==sid)throw Error('La sesión ha cambiado.');
     ready.existing=subscription;rememberPushOwner(uid);pushDeviceState='registered';
   }
   function syncCoinPermission() {
