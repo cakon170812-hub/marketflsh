@@ -389,7 +389,7 @@
         if(result.error){
           if(page===0&&['PGRST202','42883'].includes(result.error.code)){
             const legacy=await rows('rf_get_unread_fc_transfers','rf_get_unread_promoter_transfers');
-            legacy.partial=legacy.length>=20;return legacy;
+            legacy.partial=true;return legacy; // La consulta antigua puede omitir transferencias administrativas.
           }
           throw result.error;
         }
@@ -402,12 +402,15 @@
       }
       all.partial=true;return all;
     }
-    return Promise.allSettled([
+    const sources=await Promise.allSettled([
       rows('dfc_z32_gift_pending_dates'),
       rows('dfc_diamond_flashcards_pending_v1'),
       rows('dfc_z37_diamond_prizes_pending'),
       transfers()
     ]);
+    // Los dos RPC antiguos tienen un LIMIT 100; no afirmar ausencia si se alcanzó.
+    for(const i of [0,1])if(sources[i].status==='fulfilled'&&sources[i].value.length>=100)sources[i].value.partial=true;
+    return sources;
   }
   function collectNoticeCards(sources){
     const unique=new Map();
@@ -422,6 +425,25 @@
     });
     return [...unique.values()].sort((a,b)=>(Date.parse(b.created_at)||0)-(Date.parse(a.created_at)||0));
   }
+  // Reconciliación entre teléfonos sin canjear ni cambiar saldos: consultar el servidor.
+  async function reconcileExternalNotices(db,uid,sources,startedAt){
+    try{
+      const registration=await navigator.serviceWorker?.getRegistration();
+      if(!registration?.getNotifications)return;
+      const prefix='dfc-reward:'+uid+':';
+      const pending=new Set(collectNoticeCards(sources).map(noticeKey));
+      const notices=await registration.getNotifications();
+      const session=await db.auth.getSession();
+      if(session?.data?.session?.user?.id!==uid)return;
+      for(const notice of notices){
+        if(!notice.tag?.startsWith(prefix)||!Number.isFinite(notice.timestamp)||notice.timestamp>=startedAt)continue;
+        const key=notice.tag.slice(prefix.length);
+        if(!validRewardKey(key)||pending.has(key))continue;
+        const i=key.startsWith('flash:')?0:key.startsWith('daily:')?1:key.startsWith('prize:')?2:3;
+        if(sources[i].status==='fulfilled'&&!sources[i].value.partial)notice.close();
+      }
+    }catch(_){}
+  }
   async function refreshNoticeBadge(){
     if(!coinNoticeBadge||document.hidden)return;
     const request=++badgeRequest;
@@ -430,10 +452,12 @@
       if(!db)return;
       const before=await db.auth.getSession(),uid=before?.data?.session?.user?.id;
       if(!uid){if(request===badgeRequest)paintNoticeCount(0);return;}
+      const startedAt=Date.now();
       const sources=await readNoticeSources(db);
       const after=await db.auth.getSession();
       if(request!==badgeRequest||after?.data?.session?.user?.id!==uid)return;
-      if(sources.every(s=>s.status==='fulfilled'))paintNoticeCount(collectNoticeCards(sources).length,!!sources[3].value.partial);
+      if(sources.every(s=>s.status==='fulfilled'))paintNoticeCount(collectNoticeCards(sources).length,sources.some(s=>s.value.partial));
+      void reconcileExternalNotices(db,uid,sources,startedAt);
     }catch(_){}
   }
   async function refreshCoinNotices() {
@@ -457,7 +481,7 @@
         coinNoticeList.replaceChildren(); coinNoticeOwner=null; throw Error('La sesión ha cambiado.');
       }
       const cards=collectNoticeCards(sources);
-      if(sources.every(s=>s.status==='fulfilled'))paintNoticeCount(cards.length,!!sources[3].value.partial);
+      if(sources.every(s=>s.status==='fulfilled'))paintNoticeCount(cards.length,sources.some(s=>s.value.partial));
       const fragment=document.createDocumentFragment();
       let targetDetail=null;
       const amount = new Intl.NumberFormat('es-DO',{minimumFractionDigits:2,maximumFractionDigits:3});
