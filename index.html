@@ -19019,7 +19019,7 @@ body.dfc-lab-visual #appView #dfcLabStage004 .dfc09-tools{transform:none!importa
   canvas.onpointerup=canvas.onpointercancel=()=>{painting=false};strokes=0;
  }
  async function redeem(){if(!current||!readyToClaim)return;const b=$('dfcLabRedeem008');b.disabled=true;
-  try{const result=await rpc('dfc_lab_gift_redeem_v008',{p_gift_id:current.gift_id});toast(result?.message||'Reclamo confirmado por el servidor.');card.dataset.pending='0';current=null;await refresh();}
+  try{const giftId=current.gift_id;const owner=(await getSB().auth.getSession())?.data?.session?.user?.id;if(!owner)throw Error('Debes iniciar sesión');const result=await rpc('dfc_lab_gift_redeem_v008',{p_gift_id:giftId});if((await getSB().auth.getSession())?.data?.session?.user?.id!==owner)throw Error('La sesión ha cambiado');if(String(result?.gift_id)!==String(giftId)||!(result?.ok===true||result?.already_redeemed===true))throw Error(result?.message||'Canje no confirmado');if(result.ok===true)document.dispatchEvent(new CustomEvent('dfc:giftRedeemed',{detail:{balance:result.balance_after,giftId,owner}}));else document.dispatchEvent(new CustomEvent('dfc:reward-settled',{detail:{owner,key:'flash:'+giftId}}));toast(result?.message||'Este cofre ya fue acreditado.');card.dataset.pending='0';current=null;await refresh();}
   catch(e){toast('No se acreditó: '+e.message);b.disabled=false}
  }
  async function issue(){const b=$('dfcLabGiftIssue008');b.disabled=true;
@@ -21019,12 +21019,12 @@ window.dfcZ32GiftDates = (() => {
    }
    setTimeout(()=>layer.remove(),1900);
  }
- function renderServerBalance(balance){
+ function renderServerBalance(balance,giftId,owner){
    if(balance==null||!Number.isFinite(Number(balance)))return;
    const amount=Number(balance);
    const label='$'+new Intl.NumberFormat('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}).format(amount);
    for(const id of ['balanceTop','balancePanelValue']){const el=$(id);if(el)el.textContent=label;}
-   document.dispatchEvent(new CustomEvent('dfc:giftRedeemed',{detail:{balance:amount}}));
+   document.dispatchEvent(new CustomEvent('dfc:giftRedeemed',{detail:{balance:amount,giftId,owner}}));
  }
  async function redeemCard(gift){
    if(busy)return;
@@ -21039,15 +21039,22 @@ window.dfcZ32GiftDates = (() => {
    let message;
    try{
      const client=getSB();
+     const owner=(await client.auth.getSession())?.data?.session?.user?.id;
+     if(!owner)throw Error('Debes iniciar sesión');
      const {data,error}=await client.rpc('dfc_lab_gift_redeem_v008',{p_gift_id:gift.gift_id});
      if(error)throw error;
      if(data?.expired===true && String(data.gift_id)===gift.gift_id)
        throw new Error(data.message||'Este cofre Flash Coin ha vencido.');
-     if(data?.ok!==true||String(data.gift_id)!==gift.gift_id||!(Number(data.amount)>0))
+     if(data?.already_redeemed===true&&String(data.gift_id)===String(gift.gift_id)){
+       if((await client.auth.getSession())?.data?.session?.user?.id===owner)document.dispatchEvent(new CustomEvent('dfc:reward-settled',{detail:{owner,key:'flash:'+gift.gift_id}}));
+       throw Error('Este cofre ya fue acreditado.');
+     }
+     if(data?.ok!==true||String(data.gift_id)!==String(gift.gift_id)||!(Number(data.amount)>0))
        throw new Error('El servidor no confirmó la acreditación.');
+     if((await client.auth.getSession())?.data?.session?.user?.id!==owner)throw Error('La sesión ha cambiado.');
      explode();
      message='¡Cofre Flash Coin acreditado! '+formatAmount(data.amount)+' FC.';
-     renderServerBalance(data.balance_after);
+     renderServerBalance(data.balance_after,gift.gift_id,owner);
    }catch(error){
      message='No se pudo confirmar el canje. '+error.message;
    }
