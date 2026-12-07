@@ -2592,6 +2592,7 @@ const dfcRewardPackage=(()=>{
   let busy=false,request=0,openedFor='',toolsPanel=null,toolsObserver=null;
   let historyLimit=50,historyOwner='';
   const signalDiamond=()=>document.dispatchEvent(new CustomEvent('dfc:diamondStateChanged'));
+  const settledDiamond=(owner,key)=>document.dispatchEvent(new CustomEvent('dfc:reward-settled',{detail:{owner,key}}));
   async function verifyOwner(uid){
     const client=window.dfcSupabase||window.sb;
     const session=await client?.auth?.getSession?.();
@@ -2642,7 +2643,8 @@ const dfcRewardPackage=(()=>{
       for(const day of new Set(pending.map(x=>x.created_on).filter(Boolean))){
         await verifyOwner(uid);
         const result=await rpc('dfc_diamond_flashcard_claim_v1',{p_created_on:day});
-        if(result?.redeemed===true){count++;total+=Number(result.amount)||0;}
+        await verifyOwner(uid);
+        if(result?.redeemed===true){count++;total+=Number(result.amount)||0;settledDiamond(uid,'daily:'+day);}
       }
       message=count?format.format(total)+' diamantes acreditados en tu tarro.':'No quedan tarjetas diarias pendientes en esta consulta.';
     }catch(error){message='Canje interrumpido. Se actualizará el estado del servidor. '+(error?.message||'');}
@@ -2759,6 +2761,7 @@ const dfcRewardPackage=(()=>{
         await rpc('dfc_diamond_flashcard_claim_v1',{p_created_on:card.created_on});
       await verifyOwner(uid);
       if(result?.redeemed===true){
+        settledDiamond(uid,card.prize_id?'prize:'+card.prize_id:'daily:'+card.created_on);
         if(jar&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
           const layer=document.createElement('div');
           layer.style.cssText='position:fixed;inset:0;pointer-events:none;z-index:2147483647';
@@ -4433,6 +4436,7 @@ const dfcRewardPackage=(()=>{
 
 document.addEventListener('dfc:giftRedeemed', event => {
   const value = event.detail?.balance;
+  if(event.detail?.owner && (typeof me==='undefined'||me?.id!==event.detail.owner))return;
   if (value == null || !Number.isFinite(Number(value))) return;
   const balance = Number(value);
   if (typeof me !== 'undefined' && me) me.balance = balance;
