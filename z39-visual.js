@@ -148,11 +148,86 @@
     ? new Date(value).toLocaleString('es-DO',{timeZone:'America/Santo_Domingo',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'})
     : 'No informada';
   let coinNoticeOwner = null;
+  // One canonical identifier per reward; external links only select a detail.
+  const noticeKey = card => card.kind==='flash'?'flash:'+card.gift_id:
+    card.kind==='transfer'?'transfer:'+card.notification_id:
+    card.prize_id?'prize:'+card.prize_id:'daily:'+card.created_on;
+  const noticeDb = () => ['sb','dfcSupabase','supabaseClient','rfSupabase'].map(k=>window[k])
+    .find(s=>typeof s?.rpc==='function'&&typeof s?.auth?.getSession==='function');
+  const validOwner = value => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
+  const validRewardKey = value => /^(flash|prize):[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)||/^daily:\d{4}-\d{2}-\d{2}$/.test(value)||/^transfer:[1-9]\d*$/.test(value);
+  async function clearRewardNotification(owner,key){
+    if(!validOwner(owner)||!validRewardKey(key))return;
+    try{
+      const registration=await navigator.serviceWorker?.getRegistration();
+      const tag='dfc-reward:'+owner+':'+key;
+      for(const notice of await registration?.getNotifications({tag})||[])notice.close();
+    }catch(_){}
+  }
+  const rewardChannel=typeof BroadcastChannel==='function'?new BroadcastChannel('dfc39-reward-state'):null;
+  function settleNotice(owner,key){
+    if(!validOwner(owner)||!validRewardKey(key))return;
+    document.dispatchEvent(new CustomEvent('dfc:reward-settled',{detail:{owner,key}}));
+  }
+  async function syncSettledNotice(data,broadcast=false){
+    const {owner,key}=data||{};
+    if(!validOwner(owner)||!validRewardKey(key))return;
+    try{
+      const session=await noticeDb()?.auth.getSession();
+      if(session?.data?.session?.user?.id!==owner)return;
+      await clearRewardNotification(owner,key);
+      if(broadcast)rewardChannel?.postMessage({owner,key});
+      void refreshNoticeBadge();
+      if(coinNoticeDialog?.open&&!document.querySelector('.dfc39-notice-detail[open]'))void refreshCoinNotices();
+    }catch(_){}
+  }
+  document.addEventListener('dfc:reward-settled',event=>void syncSettledNotice(event.detail,true));
+  rewardChannel?.addEventListener('message',event=>void syncSettledNotice(event.data));
+  document.addEventListener('dfc:giftRedeemed',event=>{
+    const {owner,giftId,gift_id}=event.detail||{};
+    if(owner&&(giftId||gift_id))settleNotice(owner,'flash:'+(giftId||gift_id));
+  });
+  document.addEventListener('dfc:transferNoticeRead',event=>{
+    const {owner,id}=event.detail||{};
+    if(owner&&id)settleNotice(owner,'transfer:'+id);
+  });
+  let incomingReward=null,routingReward=false;
+  function acceptRewardRoute(data){
+    const key=String(data?.key||''),owner=String(data?.owner||'');
+    if(!validOwner(owner)||!validRewardKey(key))return;
+    incomingReward={key,owner};
+    void openIncomingReward();
+  }
+  async function openIncomingReward(){
+    if(!incomingReward||routingReward||document.hidden||document.querySelector('.dfc39-notice-detail[open]'))return;
+    routingReward=true;
+    try{
+      const session=await noticeDb()?.auth.getSession();
+      const uid=session?.data?.session?.user?.id;
+      if(!uid)return;
+      if(uid!==incomingReward?.owner){incomingReward=null;return;}
+      openCoinNotices(false);
+    }catch(_){}finally{routingReward=false;}
+  }
+  navigator.serviceWorker?.addEventListener('message',event=>{
+    if(event.data?.type==='DFC_OPEN_REWARD')acceptRewardRoute(event.data);
+  });
+  // Native bridges may forward this same event when installed and configured.
+  window.addEventListener('dfc:open-reward',event=>acceptRewardRoute(event.detail));
+  const rewardUrl=new URL(location.href);
+  if(rewardUrl.searchParams.has('dfc_reward')){
+    const route={key:rewardUrl.searchParams.get('dfc_reward'),owner:rewardUrl.searchParams.get('dfc_owner')};
+    rewardUrl.searchParams.delete('dfc_reward');rewardUrl.searchParams.delete('dfc_owner');
+    history.replaceState(history.state,'',rewardUrl.href);
+    queueMicrotask(()=>acceptRewardRoute(route));
+  }
+  window.addEventListener('focus',()=>void openIncomingReward());
+  setInterval(()=>{if(incomingReward&&!coinNoticeDialog?.open)void openIncomingReward();},2000);
   let coinNoticeBadge=null, badgeRequest=0;
   function paintNoticeCount(n,partial=false){if(!coinNoticeBadge)return;const count=n>99?'99+':partial&&n>0?n+'+':n;coinNoticeBadge.textContent=count?'🔔 '+count:'🔔';coinNoticeBadge.setAttribute('aria-label','Notificaciones de Flash Coin'+(count?' · '+count+' avisos pendientes':''));}
   // Las transferencias ya acreditadas solo se marcan leídas.
   function openCoinNoticeDetail(card, trigger) {
-    if (!coinNoticeDialog?.open || !coinNoticeOwner) return;
+    if (!coinNoticeDialog?.open || !coinNoticeOwner || document.querySelector('.dfc39-notice-detail[open]')) return;
     const detail=document.createElement('dialog');
     detail.className='dfc39-notice-detail';
     detail.setAttribute('aria-label','Detalle de la notificación');
@@ -229,14 +304,17 @@
           if(result.error)throw result.error;
           const data=result.data;
           if(data?.expired===true||data?.already_redeemed===true){
+            if(data.already_redeemed===true&&String(data.gift_id)===String(card.gift_id))settleNotice(owner,noticeKey(card));
             finished=true;status.textContent=data.already_redeemed?'Este cofre ya fue cobrado.':(data.message||'Este cofre ha vencido.');
             trigger.closest('li')?.remove();detail.close();
             document.dispatchEvent(new CustomEvent('dfc:giftStateChanged',{detail:{gift_id:card.gift_id}}));
             void refreshCoinNotices();void refreshNoticeBadge();return;
           }
           if(data?.ok!==true||String(data.gift_id)!==String(card.gift_id)||!(Number(data.amount)>0))throw Error('El servidor no confirmó la acreditación.');
+          const current=await db.auth.getSession();
+          if(current?.data?.session?.user?.id!==owner)throw Error('La sesión ha cambiado. Consulta el saldo de tu cuenta.');
           if(data.balance_after!=null&&Number.isFinite(Number(data.balance_after))){
-            document.dispatchEvent(new CustomEvent('dfc:giftRedeemed',{detail:{balance:Number(data.balance_after),gift_id:card.gift_id}}));
+            document.dispatchEvent(new CustomEvent('dfc:giftRedeemed',{detail:{balance:Number(data.balance_after),gift_id:card.gift_id,owner}}));
           }
         }else if(card.kind==='diamond'){
           if(card.prize_id==null&&!card.created_on)throw Error('Paquete sin identificador.');
@@ -257,9 +335,12 @@
           const id=String(card.notification_id);
           if(!/^[1-9][0-9]*$/.test(id))throw Error('Aviso sin identificador.');
           result=await db.rpc('rf_mark_promoter_transfer_read',{p_notification_id:id});
-          if(result.error)throw result.error;
+          if(result.error||result.data===false)throw result.error||Error('No se confirmó la lectura.');
           document.dispatchEvent(new CustomEvent('dfc:transferNoticeRead',{detail:{id,owner}}));
         }
+        const latest=await db.auth.getSession();
+        if(latest?.data?.session?.user?.id!==owner)throw Error('La sesión ha cambiado.');
+        settleNotice(owner,noticeKey(card));
         finished=true;
         status.textContent=card.kind==='transfer'?'Transferencia leída':'Importe acreditado';
         if(card.kind!=='transfer')await burst();
@@ -291,7 +372,7 @@
     detail.addEventListener('cancel',e=>{if(busy)e.preventDefault();});
     detail.append(title,receipt,status,actions);
     detail.addEventListener('touchmove',e=>e.stopPropagation(),{passive:true});
-    detail.addEventListener('close',()=>{detail.remove();if(trigger.isConnected)trigger.focus({preventScroll:true});},{once:true});
+    detail.addEventListener('close',()=>{detail.remove();if(trigger.isConnected)trigger.focus({preventScroll:true});if(incomingReward)void openIncomingReward();},{once:true});
     document.body.append(detail);detail.showModal();
   }
   async function readNoticeSources(db){
@@ -378,6 +459,7 @@
       const cards=collectNoticeCards(sources);
       if(sources.every(s=>s.status==='fulfilled'))paintNoticeCount(cards.length,!!sources[3].value.partial);
       const fragment=document.createDocumentFragment();
+      let targetDetail=null;
       const amount = new Intl.NumberFormat('es-DO',{minimumFractionDigits:2,maximumFractionDigits:3});
       for (const card of cards) {
         const li=document.createElement('li');
@@ -408,18 +490,25 @@
         const arrow=document.createElement('span');arrow.className='dfc39-notice-arrow';arrow.setAttribute('aria-hidden','true');arrow.textContent='›';
         access.append(art,copy,arrow);
         access.addEventListener('click',()=>openCoinNoticeDetail(card,access));
+        if(incomingReward?.owner===uid&&incomingReward.key===noticeKey(card))targetDetail={card,access};
         li.append(access);fragment.append(li);
       }
       const scrollPosition=coinNoticeList.scrollTop;
       coinNoticeList.replaceChildren(fragment);
       coinNoticeList.scrollTop=scrollPosition;
+      if(incomingReward?.owner===uid&&targetDetail&&!document.querySelector('.dfc39-notice-detail[open]')){
+        incomingReward=null;openCoinNoticeDetail(targetDetail.card,targetDetail.access);
+      }
       const incomplete=sources.some(s=>s.status==='rejected'||s.value?.partial);
       coinNoticeStatus.textContent=(cards.length?cards.length+' '+(cards.length===1?'aviso disponible':'avisos disponibles'):incomplete?'Sin resultados confirmados.':'No tienes avisos pendientes.')+(incomplete?' · Consulta parcial; vuelve a abrir para reintentar.':'');
+      if(incomingReward?.owner===uid&&!targetDetail&&!incomplete){
+        incomingReward=null;coinNoticeStatus.textContent='Este importe ya no está pendiente. Consulta tus cofres o historial.';
+      }
     } catch(e) {
       if (request===coinNoticeRequest && coinNoticeDialog.open) { coinNoticeList.replaceChildren(); coinNoticeOwner=null; coinNoticeStatus.textContent=e.message || 'No se pudieron consultar los avisos.'; }
     }
   }
-  function openCoinNotices() {
+  function openCoinNotices(requestPermission=true) {
     if (!coinNoticeDialog) {
       const dialog=document.createElement('dialog');
       dialog.id='dfc39-coin-notices';
@@ -532,7 +621,7 @@ html.dfc39-electric body #dfc39-coin-notices button[data-dfc39-personality="conf
     }
     if (!coinNoticeDialog.open) coinNoticeDialog.showModal();
     syncCoinPermission();
-    void requestCoinPermission();
+    if(requestPermission)void requestCoinPermission();
     void refreshCoinNotices();
   }
 
