@@ -3423,7 +3423,7 @@ function setSoundSwitchUI(){
     db.title=dominoOn?'Sonido de Dominó: activado':(dominoPref?'Toca para activar el audio de Dominó':'Sonido de Dominó: apagado');
   }
 }
-const transferQueue=[];const seenTransferNotifications=new Set();
+const transferQueue=[];const seenTransferNotifications=new Set();let transferNoticeOwner='',transferNoticeActive=null;
 const betQueues={};
 const $=id=>document.getElementById(id);
 const money=v=>Number(v||0).toFixed(3);
@@ -4727,7 +4727,13 @@ async function loadOnlinePanel(){
 }
 
 async function pollIncomingTransfers(){
-  if(!me||transferPollBusy)return;
+  if(transferPollBusy)return;
+  const uid=me?.id||'';
+  if(transferNoticeOwner!==uid){
+    transferNoticeOwner=uid;transferQueue.length=0;seenTransferNotifications.clear();transferNoticeActive=null;
+    hide('incomingTransferPanel');$('incomingTransferContent').replaceChildren();
+  }
+  if(!uid)return;
   transferPollBusy=true;
   try{
     let {data,error}=await sb.rpc('rf_get_unread_fc_transfers');
@@ -4735,12 +4741,17 @@ async function pollIncomingTransfers(){
       const fallback=await sb.rpc('rf_get_unread_promoter_transfers');
       data=fallback.data;error=fallback.error;
     }
-    if(error)return;
-    for(const row of (Array.isArray(data)?data:[])){
-      const id=Number(row.notification_id);
-      if(!id||seenTransferNotifications.has(id))continue;
-      seenTransferNotifications.add(id);
-      transferQueue.push(row);
+    if(error||me?.id!==uid||transferNoticeOwner!==uid)return;
+    const pending=Array.isArray(data)?data:[];
+    const pendingIds=new Set(pending.map(row=>String(row.notification_id)));
+    for(let i=transferQueue.length-1;i>=0;i--)if(!pendingIds.has(String(transferQueue[i].notification_id)))transferQueue.splice(i,1);
+    if(transferNoticeActive&&!pendingIds.has(String(transferNoticeActive.notification_id))){
+      transferNoticeActive=null;hide('incomingTransferPanel');$('incomingTransferContent').replaceChildren();
+    }
+    for(const row of pending){
+      const id=String(row.notification_id);
+      if(!/^[1-9][0-9]*$/.test(id)||seenTransferNotifications.has(id))continue;
+      seenTransferNotifications.add(id);transferQueue.push(row);
     }
     processTransferQueue().catch(()=>{});
   }finally{transferPollBusy=false;}
@@ -4750,11 +4761,12 @@ async function processTransferQueue(){
   // No mezclamos una transferencia de promotor con la revelación de un premio
   // de ruleta: si el saldo está congelado por el giro, la transferencia espera
   // unos segundos en la cola y se presenta al terminar la secuencia GANASTE.
-  if(transferQueueBusy||balanceHoldActive)return;
+  if(transferQueueBusy||balanceHoldActive||!me?.id||transferNoticeOwner!==me.id||$('incomingTransferPanel').classList.contains('active')||document.querySelector('dialog[open]'))return;
   transferQueueBusy=true;
+  const uid=me.id;
   try{
-    while(transferQueue.length){
-      const n=transferQueue.shift();
+    if(transferQueue.length){
+      const n=transferQueue.shift();transferNoticeActive=n;
       const targetBalance=Number(n.balance_after||0);
       const amount=Number(n.amount||0);
       const remembered=Number(me?.balance);
@@ -4766,15 +4778,44 @@ async function processTransferQueue(){
       const senderPublicId=n.sender_public_id||n.promoter_public_id||'—';
       const senderWhatsapp=n.sender_whatsapp||n.promoter_whatsapp||'No configurado';
       $('incomingTransferContent').innerHTML=`<div class="transfer-confirm-card"><div class="receipt-coin"><span class="fc-coin"></span></div><h3>Transferencia confirmada</h3><div class="tiny" style="text-align:center">Los créditos virtuales ya entraron a tu saldo Flash Coin</div><div class="transfer-amount">+${money(n.amount)} FC</div><div class="transfer-line"><span>Origen</span><b>${esc(senderLabel)}</b></div><div class="transfer-line"><span>Nombre</span><b>${esc(senderName)}</b></div><div class="transfer-line"><span>ID origen</span><b>${esc(senderPublicId)}</b></div>${senderRole==='admin_wallet'?'':`<div class="transfer-line"><span>WhatsApp</span><b>${esc(senderWhatsapp)}</b></div>`}<div class="transfer-line"><span>Comprobante</span><b>FC${String(n.receipt_id||'').padStart(10,'0')}</b></div><div class="transfer-line"><span>Fecha</span><b>${esc(dt.toLocaleDateString('es-DO'))} ${esc(dt.toLocaleTimeString('es-DO',{hour:'2-digit',minute:'2-digit'}))}</b></div><div class="transfer-line"><span>Saldo resultante</span><b>${money(n.balance_after)} FC</b></div></div>`;
+      const content=$('incomingTransferContent');
+      const controls=document.createElement('div');
+      controls.className='dfc39-open-actions';
+      const feedback=document.createElement('p');feedback.setAttribute('role','status');
+      feedback.textContent='Ya acreditado. Abre el importe para marcar el aviso como leído.';
+      const open=document.createElement('button');open.type='button';open.className='action green';open.textContent='Abrir importe';
+      const close=document.createElement('button');close.type='button';close.className='action';close.textContent='Cerrar';
+      close.onclick=()=>{if(!open.disabled){hide('incomingTransferPanel');transferNoticeActive=null;}};
+      open.onclick=async()=>{
+        if(open.disabled||me?.id!==uid||transferNoticeActive!==n)return;
+        open.disabled=true;close.disabled=true;
+        try{
+          const session=await sb.auth.getSession();
+          if(session?.data?.session?.user?.id!==uid||me?.id!==uid)throw Error('La sesión ha cambiado.');
+          const {error}=await sb.rpc('rf_mark_promoter_transfer_read',{p_notification_id:String(n.notification_id)});
+          if(error)throw error;
+          if(me?.id!==uid)return;
+          hide('incomingTransferPanel');transferNoticeActive=null;
+          document.dispatchEvent(new CustomEvent('dfc:transferNoticeRead',{detail:{id:String(n.notification_id),owner:uid}}));
+        }catch(e){feedback.textContent='No se confirmó la lectura. '+errText(e);}
+        finally{open.disabled=false;close.disabled=false;}
+      };
+      controls.append(open,close);content.append(feedback,controls);
       show('incomingTransferPanel');
       playBalanceCreditSound(700);animateCoinsToBalance();
-      await animateBalanceIncrease(startBalance,targetBalance,1350);
-      await loadMe().catch(()=>{});renderMe();
-      try{await sb.rpc('rf_mark_promoter_transfer_read',{p_notification_id:Number(n.notification_id)});}catch(e){}
-      await new Promise(resolve=>setTimeout(resolve,1650));
+      // The receipt balance is historical. Refresh the actual balance rather than replaying an old balance.
+      if(me?.id===uid){await loadMe().catch(()=>{});if(me?.id===uid)renderMe();}
     }
   }finally{transferQueueBusy=false;}
 }
+document.addEventListener('dfc:transferNoticeRead',event=>{
+  const {id,owner}=event.detail||{};
+  if(owner!==transferNoticeOwner||owner!==me?.id)return;
+  for(let i=transferQueue.length-1;i>=0;i--)if(String(transferQueue[i].notification_id)===String(id))transferQueue.splice(i,1);
+  if(transferNoticeActive&&String(transferNoticeActive.notification_id)===String(id)){
+    transferNoticeActive=null;hide('incomingTransferPanel');$('incomingTransferContent').replaceChildren();
+  }
+});
 async function loadStats(){
   const {data,error}=await sb.rpc('rf_get_dashboard_stats');
   if(error)return;
@@ -18978,7 +19019,7 @@ body.dfc-lab-visual #appView #dfcLabStage004 .dfc09-tools{transform:none!importa
   canvas.onpointerup=canvas.onpointercancel=()=>{painting=false};strokes=0;
  }
  async function redeem(){if(!current||!readyToClaim)return;const b=$('dfcLabRedeem008');b.disabled=true;
-  try{const result=await rpc('dfc_lab_gift_redeem_v008',{p_gift_id:current.gift_id});toast(result?.message||'Reclamo confirmado por el servidor.');card.dataset.pending='0';current=null;await refresh();}
+  try{const giftId=current.gift_id;const owner=(await getSB().auth.getSession())?.data?.session?.user?.id;if(!owner)throw Error('Debes iniciar sesión');const result=await rpc('dfc_lab_gift_redeem_v008',{p_gift_id:giftId});if((await getSB().auth.getSession())?.data?.session?.user?.id!==owner)throw Error('La sesión ha cambiado');if(String(result?.gift_id)!==String(giftId)||!(result?.ok===true||result?.already_redeemed===true))throw Error(result?.message||'Canje no confirmado');if(result.ok===true)document.dispatchEvent(new CustomEvent('dfc:giftRedeemed',{detail:{balance:result.balance_after,giftId,owner}}));else document.dispatchEvent(new CustomEvent('dfc:reward-settled',{detail:{owner,key:'flash:'+giftId}}));toast(result?.message||'Este cofre ya fue acreditado.');card.dataset.pending='0';current=null;await refresh();}
   catch(e){toast('No se acreditó: '+e.message);b.disabled=false}
  }
  async function issue(){const b=$('dfcLabGiftIssue008');b.disabled=true;
@@ -20978,12 +21019,12 @@ window.dfcZ32GiftDates = (() => {
    }
    setTimeout(()=>layer.remove(),1900);
  }
- function renderServerBalance(balance){
+ function renderServerBalance(balance,giftId,owner){
    if(balance==null||!Number.isFinite(Number(balance)))return;
    const amount=Number(balance);
    const label='$'+new Intl.NumberFormat('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}).format(amount);
    for(const id of ['balanceTop','balancePanelValue']){const el=$(id);if(el)el.textContent=label;}
-   document.dispatchEvent(new CustomEvent('dfc:giftRedeemed',{detail:{balance:amount}}));
+   document.dispatchEvent(new CustomEvent('dfc:giftRedeemed',{detail:{balance:amount,giftId,owner}}));
  }
  async function redeemCard(gift){
    if(busy)return;
@@ -20998,15 +21039,22 @@ window.dfcZ32GiftDates = (() => {
    let message;
    try{
      const client=getSB();
+     const owner=(await client.auth.getSession())?.data?.session?.user?.id;
+     if(!owner)throw Error('Debes iniciar sesión');
      const {data,error}=await client.rpc('dfc_lab_gift_redeem_v008',{p_gift_id:gift.gift_id});
      if(error)throw error;
      if(data?.expired===true && String(data.gift_id)===gift.gift_id)
        throw new Error(data.message||'Este cofre Flash Coin ha vencido.');
-     if(data?.ok!==true||String(data.gift_id)!==gift.gift_id||!(Number(data.amount)>0))
+     if(data?.already_redeemed===true&&String(data.gift_id)===String(gift.gift_id)){
+       if((await client.auth.getSession())?.data?.session?.user?.id===owner)document.dispatchEvent(new CustomEvent('dfc:reward-settled',{detail:{owner,key:'flash:'+gift.gift_id}}));
+       throw Error('Este cofre ya fue acreditado.');
+     }
+     if(data?.ok!==true||String(data.gift_id)!==String(gift.gift_id)||!(Number(data.amount)>0))
        throw new Error('El servidor no confirmó la acreditación.');
+     if((await client.auth.getSession())?.data?.session?.user?.id!==owner)throw Error('La sesión ha cambiado.');
      explode();
      message='¡Cofre Flash Coin acreditado! '+formatAmount(data.amount)+' FC.';
-     renderServerBalance(data.balance_after);
+     renderServerBalance(data.balance_after,gift.gift_id,owner);
    }catch(error){
      message='No se pudo confirmar el canje. '+error.message;
    }
@@ -21850,7 +21898,6 @@ html body #dfcLabGiftOverlay008 .dfc-z32-card-date{
 </body>
 
 </html>
-
 
 
 

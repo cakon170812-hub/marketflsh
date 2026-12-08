@@ -121,36 +121,232 @@
     wallet.click();
   }
 
-  // Z39: centro de avisos. Solo consulta; nunca reclama ni altera saldos.
+  // Z39: centro de avisos; reutiliza los canjes existentes.
   let coinNoticeDialog, coinNoticeStatus, coinNoticeList, coinNoticeRequest = 0;
   let coinPermissionStatus, coinPermissionButton, coinPermissionPending = false;
+  let pushReady=null,pushPreparing=false,pushDeviceState='',pushLocalOwner='',pushAuthDb=null,pushAuthEpoch=0;
+  const pushOwnerKey='dfc39-web-push-owner';
+  function pushStoredOwner(){
+    try{return localStorage.getItem(pushOwnerKey)||pushLocalOwner;}catch(_){return pushLocalOwner;}
+  }
+  function rememberPushOwner(owner){
+    pushLocalOwner=owner;
+    try{if(owner)localStorage.setItem(pushOwnerKey,owner);else localStorage.removeItem(pushOwnerKey);}catch(_){}
+  }
+  function decodePushKey(value){
+    const raw=atob(value.replace(/-/g,'+').replace(/_/g,'/'));
+    return Uint8Array.from(raw,x=>x.charCodeAt(0));
+  }
+  function pushSessionId(session){
+    try{
+      const claim=JSON.parse(atob(session.access_token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')));
+      return validOwner(claim.session_id)?claim.session_id:null;
+    }catch(_){return null;}
+  }
+  function observeCoinPushAuth(db){
+    if(!db||pushAuthDb===db||typeof db.auth?.onAuthStateChange!=='function')return;
+    pushAuthDb=db;
+    db.auth.onAuthStateChange((event,session)=>{
+      const previous=pushStoredOwner();
+      if(event==='SIGNED_OUT'||(previous&&session?.user?.id&&session.user.id!==previous)){
+        ++pushAuthEpoch;pushReady=null;pushDeviceState='';
+        syncCoinPermission();
+        // No esperar llamadas de Supabase dentro del callback de autenticación.
+        setTimeout(async()=>{
+          try{
+            if(previous&&pushStoredOwner()!==previous)return;
+            const reg=await navigator.serviceWorker?.getRegistration();
+            const existing=await reg?.pushManager?.getSubscription();
+            if(existing&&(!previous||pushStoredOwner()===previous)){
+              if(!await existing.unsubscribe())return;
+            }
+            if(!previous||pushStoredOwner()===previous)rememberPushOwner('');
+          }catch(_){}
+          finally{void prepareCoinPush();}
+        },0);
+      }else if(event==='SIGNED_IN')setTimeout(()=>void prepareCoinPush(),0);
+    });
+  }
+  async function prepareCoinPush(){
+    if(pushPreparing||coinPermissionPending||!window.isSecureContext||!navigator.serviceWorker||!window.PushManager||!window.Notification||window.Notification.permission==='denied')return;
+    pushPreparing=true;
+    const epoch=pushAuthEpoch;
+    try{
+      const db=noticeDb();observeCoinPushAuth(db);
+      const session=(await db?.auth.getSession())?.data?.session;
+      const uid=session?.user?.id,sid=pushSessionId(session);
+      if(!uid||!sid||!db?.from){pushReady=null;pushDeviceState='';return;}
+      if(pushReady?.uid!==uid||pushReady?.sid!==sid){pushReady=null;pushDeviceState='';}
+      const reg=await navigator.serviceWorker.getRegistration();
+      if(!reg?.active||!reg.pushManager){pushReady=null;pushDeviceState='';return;}
+      const result=await db.from('dfc_z39_push_config').select('enabled,public_key').eq('singleton',true).maybeSingle();
+      if(result.error||!result.data?.enabled||!result.data.public_key){pushReady=null;pushDeviceState='';return;}
+      const key=decodePushKey(result.data.public_key);
+      if(key.length!==65||key[0]!==4){pushReady=null;pushDeviceState='';return;}
+      const existing=await reg.pushManager.getSubscription();
+      const current=(await db.auth.getSession())?.data?.session;
+      if(epoch!==pushAuthEpoch||current?.user?.id!==uid||pushSessionId(current)!==sid){pushReady=null;pushDeviceState='';return;}
+      if(!existing||pushStoredOwner()!==uid)pushDeviceState='';
+      pushReady={db,uid,sid,reg,key,existing,epoch};
+      if(existing&&pushStoredOwner()===uid&&pushDeviceState!=='registered'&&window.Notification.permission==='granted'){
+        const previous=existing.options?.applicationServerKey;
+        if(previous&&new Uint8Array(previous).length===key.length&&new Uint8Array(previous).every((v,i)=>v===key[i])){
+          coinPermissionPending=true;
+          try{await registerCoinPush(pushReady,existing);}catch(_){pushDeviceState='error';}
+          finally{coinPermissionPending=false;}
+        }
+      }
+    }catch(_){pushReady=null;pushDeviceState='';}
+    finally{pushPreparing=false;syncCoinPermission();}
+  }
+  async function registerCoinPush(ready,subscription){
+    const {db,uid,sid,epoch}=ready;
+    const current=(await db.auth.getSession())?.data?.session;
+    if(epoch!==pushAuthEpoch||current?.user?.id!==uid||pushSessionId(current)!==sid)throw Error('La sesión ha cambiado.');
+    const value=subscription.toJSON();
+    const strip=x=>String(x||'').replace(/=+$/,'');
+    const result=await db.from('dfc_z39_web_push_devices').upsert({
+      endpoint:value.endpoint,user_id:uid,session_id:sid,p256dh:strip(value.keys?.p256dh),
+      auth_key:strip(value.keys?.auth),updated_at:new Date().toISOString()
+    },{onConflict:'endpoint'});
+    if(result.error)throw result.error;
+    const latest=(await db.auth.getSession())?.data?.session;
+    if(epoch!==pushAuthEpoch||latest?.user?.id!==uid||pushSessionId(latest)!==sid)throw Error('La sesión ha cambiado.');
+    ready.existing=subscription;rememberPushOwner(uid);pushDeviceState='registered';
+  }
   function syncCoinPermission() {
     if (!coinPermissionStatus || !coinPermissionButton) return;
     const api = window.Notification;
     const state = api?.permission;
-    coinPermissionButton.hidden = state !== 'default' || !window.isSecureContext;
+    const canRegister=!!pushReady&&pushDeviceState!=='registered';
+    coinPermissionButton.hidden = !window.isSecureContext||!(state==='default'||(state==='granted'&&canRegister));
     coinPermissionButton.disabled = coinPermissionPending;
+    coinPermissionButton.textContent=state==='granted'?'Activar avisos en este dispositivo':'Permitir notificaciones';
     coinPermissionStatus.textContent = !api || !window.isSecureContext
       ? 'Este entorno no permite solicitar notificaciones web. En iPhone, abre la app instalada en Inicio si es compatible.'
-      : state === 'granted' ? 'Permiso del navegador concedido. La recepción con la aplicación cerrada requiere activar el servicio de envío.'
       : state === 'denied' ? 'Notificaciones bloqueadas. Puedes habilitarlas en los ajustes del navegador o del teléfono.'
+      : coinPermissionPending ? 'Registrando este dispositivo…'
+      : state === 'granted'&&pushDeviceState==='registered' ? 'Dispositivo web registrado. La entrega depende del servicio de envío y del sistema.'
+      : state === 'granted'&&pushDeviceState==='retry' ? 'La suscripción anterior se retiró. Toca Activar avisos para registrar este dispositivo.'
+      : state === 'granted'&&pushDeviceState==='error' ? 'No se confirmó el registro. Toca Activar avisos para reintentar.'
+      : state === 'granted'&&canRegister ? 'Permiso concedido. Activa los avisos en este dispositivo.'
+      : state === 'granted' ? 'Permiso concedido. El servicio de registro y envío aún no está disponible.'
       : 'Permite las notificaciones en este dispositivo.';
   }
   async function requestCoinPermission() {
-    if (coinPermissionPending || !window.isSecureContext || window.Notification?.permission !== 'default'
-      || typeof window.Notification.requestPermission !== 'function') { syncCoinPermission(); return; }
-    coinPermissionPending = true;
-    try { await window.Notification.requestPermission(); }
-    catch (_) { /* El permiso depende del entorno y de la decisión del usuario. */ }
-    finally { coinPermissionPending = false; syncCoinPermission(); }
+    const state=window.Notification?.permission;
+    if(coinPermissionPending||!window.isSecureContext||!['default','granted'].includes(state)){syncCoinPermission();return;}
+    const ready=pushReady;
+    if(state==='granted'&&(!ready||pushDeviceState==='registered')){void prepareCoinPush();syncCoinPermission();return;}
+    coinPermissionPending=true;syncCoinPermission();
+    let created=null;
+    try {
+      if(ready){
+        const existing=ready.existing;
+        if(existing){
+          const oldKey=existing.options?.applicationServerKey;
+          const sameKey=oldKey&&new Uint8Array(oldKey).length===ready.key.length&&new Uint8Array(oldKey).every((v,i)=>v===ready.key[i]);
+          if(pushStoredOwner()!==ready.uid||!sameKey){
+            if(!await existing.unsubscribe())throw Error('No se pudo retirar la suscripción anterior.');
+            ready.existing=null;rememberPushOwner('');pushDeviceState='retry';return;
+          }
+        }
+        // subscribe() se llama directamente desde el gesto, sin esperar otra consulta.
+        const subscription=existing||await ready.reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:ready.key});
+        if(!existing)created=subscription;
+        await registerCoinPush(ready,subscription);
+      }else if(state==='default'&&typeof window.Notification.requestPermission==='function'){
+        await window.Notification.requestPermission();
+      }
+    }catch(_){
+      if(created){try{await created.unsubscribe();}catch(_){}if(ready)ready.existing=null;}
+      pushDeviceState='error';
+    }finally{coinPermissionPending=false;syncCoinPermission();void prepareCoinPush();}
   }
   const coinNoticeDate = value => value && Number.isFinite(Date.parse(value))
     ? new Date(value).toLocaleString('es-DO',{timeZone:'America/Santo_Domingo',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'})
     : 'No informada';
   let coinNoticeOwner = null;
-  // Detalle informativo: reutiliza el recibo original sin ejecutar operaciones de canje.
+  // One canonical identifier per reward; external links only select a detail.
+  const noticeKey = card => card.kind==='flash'?'flash:'+card.gift_id:
+    card.kind==='transfer'?'transfer:'+card.notification_id:
+    card.prize_id?'prize:'+card.prize_id:'daily:'+card.created_on;
+  const noticeDb = () => ['sb','dfcSupabase','supabaseClient','rfSupabase'].map(k=>window[k])
+    .find(s=>typeof s?.rpc==='function'&&typeof s?.auth?.getSession==='function');
+  const validOwner = value => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
+  const validRewardKey = value => /^(flash|prize):[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)||/^daily:\d{4}-\d{2}-\d{2}$/.test(value)||/^transfer:[1-9]\d*$/.test(value);
+  async function clearRewardNotification(owner,key){
+    if(!validOwner(owner)||!validRewardKey(key))return;
+    try{
+      const registration=await navigator.serviceWorker?.getRegistration();
+      const tag='dfc-reward:'+owner+':'+key;
+      for(const notice of await registration?.getNotifications({tag})||[])notice.close();
+    }catch(_){}
+  }
+  const rewardChannel=typeof BroadcastChannel==='function'?new BroadcastChannel('dfc39-reward-state'):null;
+  function settleNotice(owner,key){
+    if(!validOwner(owner)||!validRewardKey(key))return;
+    document.dispatchEvent(new CustomEvent('dfc:reward-settled',{detail:{owner,key}}));
+  }
+  async function syncSettledNotice(data,broadcast=false){
+    const {owner,key}=data||{};
+    if(!validOwner(owner)||!validRewardKey(key))return;
+    try{
+      const session=await noticeDb()?.auth.getSession();
+      if(session?.data?.session?.user?.id!==owner)return;
+      await clearRewardNotification(owner,key);
+      if(broadcast)rewardChannel?.postMessage({owner,key});
+      void refreshNoticeBadge();
+      if(coinNoticeDialog?.open&&!document.querySelector('.dfc39-notice-detail[open]'))void refreshCoinNotices();
+    }catch(_){}
+  }
+  document.addEventListener('dfc:reward-settled',event=>void syncSettledNotice(event.detail,true));
+  rewardChannel?.addEventListener('message',event=>void syncSettledNotice(event.data));
+  document.addEventListener('dfc:giftRedeemed',event=>{
+    const {owner,giftId,gift_id}=event.detail||{};
+    if(owner&&(giftId||gift_id))settleNotice(owner,'flash:'+(giftId||gift_id));
+  });
+  document.addEventListener('dfc:transferNoticeRead',event=>{
+    const {owner,id}=event.detail||{};
+    if(owner&&id)settleNotice(owner,'transfer:'+id);
+  });
+  let incomingReward=null,routingReward=false;
+  function acceptRewardRoute(data){
+    const key=String(data?.key||''),owner=String(data?.owner||'');
+    if(!validOwner(owner)||!validRewardKey(key))return;
+    incomingReward={key,owner};
+    void openIncomingReward();
+  }
+  async function openIncomingReward(){
+    if(!incomingReward||routingReward||document.hidden||document.querySelector('.dfc39-notice-detail[open]'))return;
+    routingReward=true;
+    try{
+      const session=await noticeDb()?.auth.getSession();
+      const uid=session?.data?.session?.user?.id;
+      if(!uid)return;
+      if(uid!==incomingReward?.owner){incomingReward=null;return;}
+      openCoinNotices(false);
+    }catch(_){}finally{routingReward=false;}
+  }
+  navigator.serviceWorker?.addEventListener('message',event=>{
+    if(event.data?.type==='DFC_OPEN_REWARD')acceptRewardRoute(event.data);
+  });
+  // Native bridges may forward this same event when installed and configured.
+  window.addEventListener('dfc:open-reward',event=>acceptRewardRoute(event.detail));
+  const rewardUrl=new URL(location.href);
+  if(rewardUrl.searchParams.has('dfc_reward')){
+    const route={key:rewardUrl.searchParams.get('dfc_reward'),owner:rewardUrl.searchParams.get('dfc_owner')};
+    rewardUrl.searchParams.delete('dfc_reward');rewardUrl.searchParams.delete('dfc_owner');
+    history.replaceState(history.state,'',rewardUrl.href);
+    queueMicrotask(()=>acceptRewardRoute(route));
+  }
+  window.addEventListener('focus',()=>void openIncomingReward());
+  setInterval(()=>{if(incomingReward&&!coinNoticeDialog?.open)void openIncomingReward();},2000);
+  let coinNoticeBadge=null, badgeRequest=0;
+  function paintNoticeCount(n,partial=false){if(!coinNoticeBadge)return;const count=n>99?'99+':partial&&n>0?n+'+':n;coinNoticeBadge.textContent=count?'🔔 '+count:'🔔';coinNoticeBadge.setAttribute('aria-label','Notificaciones de Flash Coin'+(count?' · '+count+' avisos pendientes':''));}
+  // Las transferencias ya acreditadas solo se marcan leídas.
   function openCoinNoticeDetail(card, trigger) {
-    if (!coinNoticeDialog?.open || !coinNoticeOwner) return;
+    if (!coinNoticeDialog?.open || !coinNoticeOwner || document.querySelector('.dfc39-notice-detail[open]')) return;
     const detail=document.createElement('dialog');
     detail.className='dfc39-notice-detail';
     detail.setAttribute('aria-label','Detalle de la notificación');
@@ -160,16 +356,19 @@
     const dates=['Recibido: '+coinNoticeDate(card.created_at)];
     if(card.kind!=='transfer')dates.push(card.expires_at===null?'Sin vencimiento':'Caducidad: '+coinNoticeDate(card.expires_at));
     const receipt=document.createElement('div');
-    const status=document.createElement('p');
+    const status=document.createElement('p');status.setAttribute('role','status');
+    const owner=coinNoticeOwner;
     if(card.kind==='transfer'){
       receipt.className='transfer-confirm-card';
       const coin=document.createElement('div');coin.className='receipt-coin';
       const symbol=document.createElement('span');symbol.className='fc-coin';coin.append(symbol);
       const value=document.createElement('div');value.className='transfer-amount';value.textContent='+'+amount+' FC';
-      receipt.append(coin,value);
-      const fields=[['Origen',card.sender_role==='admin_wallet'?'Cartera Administrativa':card.sender_role==='leader'?'Administrador Líder':card.sender_role==='promoter'?'Promotor':card.sender_role],['Nombre',card.sender_name||card.promoter_name],['ID origen',card.sender_public_id||card.promoter_public_id],['Comprobante',card.receipt_id==null?null:'FC'+String(card.receipt_id).padStart(10,'0')],['Fecha',coinNoticeDate(card.created_at)],['Saldo resultante',card.balance_after==null?null:String(card.balance_after)+' FC']];
+      const heading=document.createElement('h3');heading.textContent='Transferencia confirmada';
+      const description=document.createElement('p');description.className='tiny';description.textContent='Las Flash Coin ya están acreditadas en tu saldo.';
+      receipt.append(coin,heading,description,value);
+      const fields=[['Origen',card.sender_role==='admin_wallet'?'Cartera Administrativa':card.sender_role==='leader'?'Administrador Líder':card.sender_role==='promoter'?'Promotor':card.sender_role||'Promotor'],['Nombre',card.sender_name||card.promoter_name],['ID origen',card.sender_public_id||card.promoter_public_id],['Comprobante',card.receipt_id==null?null:'FC'+String(card.receipt_id).padStart(10,'0')],['Fecha',coinNoticeDate(card.created_at)],['Saldo resultante',card.balance_after==null?null:String(card.balance_after)+' FC']];
       for(const [name,value] of fields){if(value==null||value==='')continue;const line=document.createElement('div');line.className='transfer-line';const label=document.createElement('span');label.textContent=name;const data=document.createElement('b');data.textContent=String(value);line.append(label,data);receipt.append(line);}
-      status.textContent='Transferencia recibida · Solo consulta';
+      status.textContent='Transferencia ya acreditada · Abrir para marcar como leída';
     }else{
       const kind=card.kind==='flash'?'flash':'diamonds';
       const formatted=amount+(kind==='flash'?' FC':' diamantes');
@@ -185,12 +384,200 @@
         const value=document.createElement('strong');value.className='dfc-reward-amount';value.textContent=formatted;
         label.append(value);for(const date of dates){const line=document.createElement('small');line.textContent=date;label.append(line);}receipt.append(label);
       }
-      status.textContent=Number.isFinite(Date.parse(card.expires_at))&&Date.parse(card.expires_at)<=Date.now()?'Vencido · Solo consulta':'Pendiente según la última consulta · Solo consulta';
+      status.textContent=Number.isFinite(Date.parse(card.expires_at))&&Date.parse(card.expires_at)<=Date.now()?'Vencido · Solo consulta':'Pendiente de abrir';
     }
-    detail.append(title,receipt,status,button('Cerrar',()=>detail.close()));
+    const expired=card.kind!=='transfer'&&Number.isFinite(Date.parse(card.expires_at))&&Date.parse(card.expires_at)<=Date.now();
+    const actions=document.createElement('div');actions.className='dfc39-open-actions';
+    const close=button('Cerrar',()=>{if(!busy)detail.close();});
+    const open=button('Abrir importe',()=>void redeem(),'dfc39-primary');
+    let busy=false,finished=false;
+    if(card.kind==='flash'&&!expired)receipt.dataset.dfc39Closed='';
+    async function burst(){
+      delete receipt.dataset.dfc39Closed;
+      receipt.dataset.dfc39Opened='';
+      if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+      const layer=document.createElement('div');layer.className='dfc39-reward-burst';layer.setAttribute('aria-hidden','true');receipt.append(layer);
+      for(let i=0;i<32;i++){
+        const coin=document.createElement('span');coin.textContent=card.kind==='diamond'?'💎':'🪙';
+        const angle=2*Math.PI*i/32,radius=65+(i%5)*27;
+        coin.style.setProperty('--x',Math.round(Math.cos(angle)*radius)+'px');
+        coin.style.setProperty('--y',Math.round(Math.sin(angle)*radius-35)+'px');
+        coin.style.animationDelay=(i%5)*35+'ms';layer.append(coin);
+      }
+      try{window.dfcZ32Audio?.play('flashcoin');}catch(_){}
+      await new Promise(resolve=>setTimeout(resolve,1250));layer.remove();
+    }
+    async function redeem(){
+      if(busy||finished||expired||!detail.open||coinNoticeOwner!==owner)return;
+      busy=true;open.disabled=true;close.disabled=true;receipt.setAttribute('aria-disabled','true');
+      status.textContent=card.kind==='transfer'?'Marcando como leída…':'Confirmando importe…';
+      try{
+        const db=['sb','dfcSupabase','supabaseClient','rfSupabase'].map(k=>window[k]).find(s=>typeof s?.rpc==='function'&&typeof s?.auth?.getSession==='function');
+        if(!db)throw Error('Sin conexión');
+        const session=await db.auth.getSession();
+        if(session?.data?.session?.user?.id!==owner)throw Error('La sesión ha cambiado.');
+        let result;
+        if(card.kind==='flash'){
+          if(card.gift_id==null)throw Error('Cofre sin identificador.');
+          result=await db.rpc('dfc_lab_gift_redeem_v008',{p_gift_id:card.gift_id});
+          if(result.error)throw result.error;
+          const data=result.data;
+          if(data?.expired===true||data?.already_redeemed===true){
+            if(data.already_redeemed===true&&String(data.gift_id)===String(card.gift_id))settleNotice(owner,noticeKey(card));
+            finished=true;status.textContent=data.already_redeemed?'Este cofre ya fue cobrado.':(data.message||'Este cofre ha vencido.');
+            trigger.closest('li')?.remove();detail.close();
+            document.dispatchEvent(new CustomEvent('dfc:giftStateChanged',{detail:{gift_id:card.gift_id}}));
+            void refreshCoinNotices();void refreshNoticeBadge();return;
+          }
+          if(data?.ok!==true||String(data.gift_id)!==String(card.gift_id)||!(Number(data.amount)>0))throw Error('El servidor no confirmó la acreditación.');
+          const current=await db.auth.getSession();
+          if(current?.data?.session?.user?.id!==owner)throw Error('La sesión ha cambiado. Consulta el saldo de tu cuenta.');
+          if(data.balance_after!=null&&Number.isFinite(Number(data.balance_after))){
+            document.dispatchEvent(new CustomEvent('dfc:giftRedeemed',{detail:{balance:Number(data.balance_after),gift_id:card.gift_id,owner}}));
+          }
+        }else if(card.kind==='diamond'){
+          if(card.prize_id==null&&!card.created_on)throw Error('Paquete sin identificador.');
+          result=card.prize_id!=null?await db.rpc('dfc_z37_diamond_prize_redeem',{p_prize_id:card.prize_id}):await db.rpc('dfc_diamond_flashcard_claim_v1',{p_created_on:card.created_on});
+          if(result.error)throw result.error;
+          if(result.data?.redeemed!==true){
+            if(result.data?.redeemed===false){
+              finished=true;detail.close();
+              document.dispatchEvent(new CustomEvent('dfc:diamondStateChanged'));
+              void refreshCoinNotices();void refreshNoticeBadge();
+              return;
+            }
+            throw Error('El servidor no confirmó el canje; actualiza tus avisos.');
+          }
+          try{void window.dfcZ9Refresh?.();}catch(_){}
+          document.dispatchEvent(new CustomEvent('dfc:diamondStateChanged'));
+        }else{
+          const id=String(card.notification_id);
+          if(!/^[1-9][0-9]*$/.test(id))throw Error('Aviso sin identificador.');
+          result=await db.rpc('rf_mark_promoter_transfer_read',{p_notification_id:id});
+          if(result.error||result.data===false)throw result.error||Error('No se confirmó la lectura.');
+          document.dispatchEvent(new CustomEvent('dfc:transferNoticeRead',{detail:{id,owner}}));
+        }
+        const latest=await db.auth.getSession();
+        if(latest?.data?.session?.user?.id!==owner)throw Error('La sesión ha cambiado.');
+        settleNotice(owner,noticeKey(card));
+        finished=true;
+        status.textContent=card.kind==='transfer'?'Transferencia leída':'Importe acreditado';
+        if(card.kind!=='transfer')await burst();
+        if(card.kind==='flash')document.dispatchEvent(new CustomEvent('dfc:giftStateChanged',{detail:{gift_id:card.gift_id??null}}));
+        void refreshNoticeBadge();
+        if(coinNoticeOwner===owner&&coinNoticeDialog?.open){
+          const position=coinNoticeList.scrollTop;
+          trigger.closest('li')?.remove();
+          detail.close();
+          coinNoticeList.scrollTop=position;
+          void refreshCoinNotices();
+        }else if(detail.open)detail.close();
+      }catch(e){
+        status.textContent=e?.message||'No se pudo confirmar. Vuelve a consultar antes de reintentar.';
+        if(card.kind==='diamond'){
+          document.dispatchEvent(new CustomEvent('dfc:diamondStateChanged'));
+          void refreshNoticeBadge();
+        }
+      }
+      finally{busy=false;if(!finished){open.disabled=false;close.disabled=false;receipt.removeAttribute('aria-disabled');}}
+    }
+    if(!expired){
+      receipt.tabIndex=0;receipt.setAttribute('role','button');receipt.setAttribute('aria-label','Abrir importe');
+      receipt.addEventListener('click',()=>void redeem());
+      receipt.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();void redeem();}});
+      actions.append(open);
+    }
+    actions.append(close);
+    detail.addEventListener('cancel',e=>{if(busy)e.preventDefault();});
+    detail.append(title,receipt,status,actions);
     detail.addEventListener('touchmove',e=>e.stopPropagation(),{passive:true});
-    detail.addEventListener('close',()=>{detail.remove();if(trigger.isConnected)trigger.focus({preventScroll:true});},{once:true});
+    detail.addEventListener('close',()=>{detail.remove();if(trigger.isConnected)trigger.focus({preventScroll:true});if(incomingReward)void openIncomingReward();},{once:true});
     document.body.append(detail);detail.showModal();
+  }
+  async function readNoticeSources(db){
+    async function rows(name,fallback){
+      let result=await db.rpc(name);
+      if(result.error&&fallback)result=await db.rpc(fallback);
+      if(result.error||!Array.isArray(result.data))throw Error(name);
+      return result.data;
+    }
+    async function transfers(){
+      const all=[];let after='0';
+      for(let page=0;page<100;page++){
+        const result=await db.rpc('rf_z39_unread_fc_transfers',{p_after_id:after});
+        if(result.error){
+          if(page===0&&['PGRST202','42883'].includes(result.error.code)){
+            const legacy=await rows('rf_get_unread_fc_transfers','rf_get_unread_promoter_transfers');
+            legacy.partial=true;return legacy; // La consulta antigua puede omitir transferencias administrativas.
+          }
+          throw result.error;
+        }
+        if(!Array.isArray(result.data))throw Error('Consulta de transferencias incompleta.');
+        all.push(...result.data);
+        if(result.data.length<100)return all;
+        const next=String(result.data.at(-1)?.notification_id||'');
+        if(!/^[1-9][0-9]*$/.test(next)||BigInt(next)<=BigInt(after))throw Error('Paginación no válida.');
+        after=next;
+      }
+      all.partial=true;return all;
+    }
+    const sources=await Promise.allSettled([
+      rows('dfc_z32_gift_pending_dates'),
+      rows('dfc_diamond_flashcards_pending_v1'),
+      rows('dfc_z37_diamond_prizes_pending'),
+      transfers()
+    ]);
+    // Los dos RPC antiguos tienen un LIMIT 100; no afirmar ausencia si se alcanzó.
+    for(const i of [0,1])if(sources[i].status==='fulfilled'&&sources[i].value.length>=100)sources[i].value.partial=true;
+    return sources;
+  }
+  function collectNoticeCards(sources){
+    const unique=new Map();
+    sources.forEach((source,i)=>{
+      if(source.status!=='fulfilled')return;
+      source.value.filter(x=>x&&Number.isFinite(Number(x.amount))&&Number(x.amount)>0).forEach(x=>{
+        const id=i===0?x.gift_id:i===1?(x.card_id??x.created_on):i===2?x.prize_id:x.notification_id;
+        if(id==null)return;
+        const kind=i===0?'flash':i===3?'transfer':'diamond';
+        unique.set(i+':'+id,{...x,kind,created_at:i===1||i===2?x.created_on??x.created_at:x.created_at});
+      });
+    });
+    return [...unique.values()].sort((a,b)=>(Date.parse(b.created_at)||0)-(Date.parse(a.created_at)||0));
+  }
+  // Reconciliación entre teléfonos sin canjear ni cambiar saldos: consultar el servidor.
+  async function reconcileExternalNotices(db,uid,sources,startedAt){
+    try{
+      const registration=await navigator.serviceWorker?.getRegistration();
+      if(!registration?.getNotifications)return;
+      const prefix='dfc-reward:'+uid+':';
+      const pending=new Set(collectNoticeCards(sources).map(noticeKey));
+      const notices=await registration.getNotifications();
+      const session=await db.auth.getSession();
+      if(session?.data?.session?.user?.id!==uid)return;
+      for(const notice of notices){
+        if(!notice.tag?.startsWith(prefix)||!Number.isFinite(notice.timestamp)||notice.timestamp>=startedAt)continue;
+        const key=notice.tag.slice(prefix.length);
+        if(!validRewardKey(key)||pending.has(key))continue;
+        const i=key.startsWith('flash:')?0:key.startsWith('daily:')?1:key.startsWith('prize:')?2:3;
+        if(sources[i].status==='fulfilled'&&!sources[i].value.partial)notice.close();
+      }
+    }catch(_){}
+  }
+  async function refreshNoticeBadge(){
+    if(!coinNoticeBadge||document.hidden)return;
+    const request=++badgeRequest;
+    try{
+      const db=['sb','dfcSupabase','supabaseClient','rfSupabase'].map(k=>window[k]).find(s=>typeof s?.rpc==='function'&&typeof s?.auth?.getSession==='function');
+      if(!db)return;
+      const before=await db.auth.getSession(),uid=before?.data?.session?.user?.id;
+      if(!uid){if(request===badgeRequest)paintNoticeCount(0);return;}
+      const startedAt=Date.now();
+      const sources=await readNoticeSources(db);
+      const after=await db.auth.getSession();
+      if(request!==badgeRequest||after?.data?.session?.user?.id!==uid)return;
+      if(sources.every(s=>s.status==='fulfilled'))paintNoticeCount(collectNoticeCards(sources).length,sources.some(s=>s.value.partial));
+      void reconcileExternalNotices(db,uid,sources,startedAt);
+    }catch(_){}
   }
   async function refreshCoinNotices() {
     if (!coinNoticeDialog?.open) return;
@@ -206,36 +593,16 @@
       if (!uid) throw Error('Inicia sesión para consultar tus avisos.');
       if (request !== coinNoticeRequest || !coinNoticeDialog.open) return;
       if (coinNoticeOwner !== uid) { coinNoticeList.replaceChildren(); coinNoticeOwner=uid; }
-      async function rows(name, fallback) {
-        let result=await db.rpc(name);
-        if (result.error && fallback) result=await db.rpc(fallback);
-        if (result.error || !Array.isArray(result.data)) throw Error(name);
-        return result.data;
-      }
-      const sources=await Promise.allSettled([
-        rows('dfc_z32_gift_pending_dates'),
-        rows('dfc_diamond_flashcards_pending_v1'),
-        rows('dfc_z37_diamond_prizes_pending'),
-        rows('rf_get_unread_fc_transfers','rf_get_unread_promoter_transfers')
-      ]);
+      const sources=await readNoticeSources(db);
       const current = await db.auth.getSession();
       if (request !== coinNoticeRequest || !coinNoticeDialog.open) return;
       if (current?.data?.session?.user?.id !== uid) {
         coinNoticeList.replaceChildren(); coinNoticeOwner=null; throw Error('La sesión ha cambiado.');
       }
-      const unique=new Map();
-      const valid=x=>x && Number.isFinite(Number(x.amount)) && Number(x.amount)>0;
-      sources.forEach((source,i)=>{
-        if (source.status!=='fulfilled') return;
-        source.value.filter(valid).forEach((x,index)=>{
-          const id=i===0?x.gift_id:i===1?(x.card_id??x.created_on??index):i===2?x.prize_id:x.notification_id;
-          if (id==null) return;
-          const kind=i===0?'flash':i===3?'transfer':'diamond';
-          unique.set(i+':'+id,{...x,kind,created_at:i===1||i===2?x.created_on??x.created_at:x.created_at});
-        });
-      });
-      const cards=[...unique.values()].sort((a,b)=>(Date.parse(b.created_at)||0)-(Date.parse(a.created_at)||0));
+      const cards=collectNoticeCards(sources);
+      if(sources.every(s=>s.status==='fulfilled'))paintNoticeCount(cards.length,sources.some(s=>s.value.partial));
       const fragment=document.createDocumentFragment();
+      let targetDetail=null;
       const amount = new Intl.NumberFormat('es-DO',{minimumFractionDigits:2,maximumFractionDigits:3});
       for (const card of cards) {
         const li=document.createElement('li');
@@ -266,18 +633,25 @@
         const arrow=document.createElement('span');arrow.className='dfc39-notice-arrow';arrow.setAttribute('aria-hidden','true');arrow.textContent='›';
         access.append(art,copy,arrow);
         access.addEventListener('click',()=>openCoinNoticeDetail(card,access));
+        if(incomingReward?.owner===uid&&incomingReward.key===noticeKey(card))targetDetail={card,access};
         li.append(access);fragment.append(li);
       }
       const scrollPosition=coinNoticeList.scrollTop;
       coinNoticeList.replaceChildren(fragment);
       coinNoticeList.scrollTop=scrollPosition;
-      const incomplete=sources.some(s=>s.status==='rejected');
+      if(incomingReward?.owner===uid&&targetDetail&&!document.querySelector('.dfc39-notice-detail[open]')){
+        incomingReward=null;openCoinNoticeDetail(targetDetail.card,targetDetail.access);
+      }
+      const incomplete=sources.some(s=>s.status==='rejected'||s.value?.partial);
       coinNoticeStatus.textContent=(cards.length?cards.length+' '+(cards.length===1?'aviso disponible':'avisos disponibles'):incomplete?'Sin resultados confirmados.':'No tienes avisos pendientes.')+(incomplete?' · Consulta parcial; vuelve a abrir para reintentar.':'');
+      if(incomingReward?.owner===uid&&!targetDetail&&!incomplete){
+        incomingReward=null;coinNoticeStatus.textContent='Este importe ya no está pendiente. Consulta tus cofres o historial.';
+      }
     } catch(e) {
       if (request===coinNoticeRequest && coinNoticeDialog.open) { coinNoticeList.replaceChildren(); coinNoticeOwner=null; coinNoticeStatus.textContent=e.message || 'No se pudieron consultar los avisos.'; }
     }
   }
-  function openCoinNotices() {
+  function openCoinNotices(requestPermission=true) {
     if (!coinNoticeDialog) {
       const dialog=document.createElement('dialog');
       dialog.id='dfc39-coin-notices';
@@ -390,7 +764,8 @@ html.dfc39-electric body #dfc39-coin-notices button[data-dfc39-personality="conf
     }
     if (!coinNoticeDialog.open) coinNoticeDialog.showModal();
     syncCoinPermission();
-    void requestCoinPermission();
+    if(requestPermission)void requestCoinPermission();
+    void prepareCoinPush();
     void refreshCoinNotices();
   }
 
@@ -690,20 +1065,20 @@ html.dfc39-electric body #dfc39-coin-notices button[data-dfc39-personality="conf
     const notices = button('🔔', openCoinNotices);
     notices.setAttribute('aria-label', 'Notificaciones de Flash Coin');
     notices.setAttribute('aria-haspopup','dialog');
-    const pendingCounts={flash:0,diamond:0};
-    function noticeCount(kind,source){
-      const raw=source.textContent.trim(),n=Number(raw);
-      const next=source.hidden?0:raw==='99+'?100:Number.isSafeInteger(n)&&n>0?n:0;
-      const changed=pendingCounts[kind]!==next;
-      pendingCounts[kind]=next;
-      const total=pendingCounts.flash+pendingCounts.diamond;
-      const count=total>99?'99+':total;
-      notices.textContent=count?'🔔 '+count:'🔔';
-      notices.setAttribute('aria-label','Notificaciones de Flash Coin'+(count?' · '+count+' recompensas pendientes':''));
-      if(changed&&coinNoticeDialog?.open) void refreshCoinNotices();
-    }
-    mirrorText('#dfcLabGiftCount020',source=>noticeCount('flash',source));
-    mirrorText('#dfcDiamondFlashcardHome .dfc-diamond-count',source=>noticeCount('diamond',source));
+    coinNoticeBadge=notices;
+    void refreshNoticeBadge();
+    void prepareCoinPush();
+    const syncNotices=()=>{
+      void refreshNoticeBadge();
+      if(coinNoticeDialog?.open&&!document.querySelector('.dfc39-notice-detail[open]'))void refreshCoinNotices();
+    };
+    document.addEventListener('dfc:giftRedeemed',syncNotices);
+    document.addEventListener('dfc:giftStateChanged',syncNotices);
+    document.addEventListener('dfc:diamondStateChanged',syncNotices);
+    document.addEventListener('dfc:transferNoticeRead',syncNotices);
+    window.addEventListener('online',syncNotices);
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncNotices();});
+    setInterval(()=>{if(!document.hidden)syncNotices();},15000);
     headerActions.append(button('⚡ Cartera', () => openWallet()), notices);
     const online = $('onlineUsersBtn');
     if (online) headerActions.append(online);
@@ -1072,7 +1447,7 @@ html.dfc39-electric body #dfc39-coin-notices button[data-dfc39-personality="conf
       ['send',/^(enviar fc|enviar flash coin|enviar diamantes)$/i,'#25afcf','#075671','#a2f3ff','#fff','➤'],
       ['notifications',/^(notificaciones|notificaciones de flash coin)(?: · .*)?$/i,'#d7a13e','#79521a','#fff1b4','#fff','🔔'],
       ['close',/^(cerrar)$/i,'#e74957','#850918','#ff9199','#fff','×'],
-      ['confirm',/^(confirmar|aceptar|permitir notificaciones)$/i,'#159f59','#07552d','#64e9a0','#fff','✓'],
+      ['confirm',/^(confirmar|aceptar|permitir notificaciones|abrir importe)$/i,'#159f59','#07552d','#64e9a0','#fff','✓'],
       ['chests',/^(ver cofres)$/i,'#ffe899','#a76307','#fff0ab','#332004','▣'],
       ['settings',/^(ajustes|configuración)$/i,'#647eae','#243960','#adc9fa','#fff','⚙'],
       ['play',/^(jugar)$/i,'#2684e9','#0d3c9c','#75c9ff','#fff','▶'],
@@ -1124,6 +1499,50 @@ html.dfc39-electric body .dfc39-notice-detail{width:min(94vw,460px);max-height:c
 .dfc39-notice-detail .dfc-reward-label > :not(.dfc-reward-amount){display:block;white-space:normal;overflow-wrap:anywhere;}
 .dfc39-notice-detail button{min-height:38px;padding:8px 24px;border-radius:12px;}
 @media(orientation:landscape) and (max-height:480px){html.dfc39-electric body .dfc39-notice-detail .dfc-reward-package{max-width:230px!important;flex:none}.dfc39-notice-detail{gap:5px}}
+`;
+    css.textContent+=`
+.dfc39-open-actions{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.dfc39-notice-detail [role="button"]{cursor:pointer;position:relative}
+.dfc39-notice-detail [aria-disabled="true"]{cursor:wait}
+.dfc39-notice-detail [role="button"]:focus-visible{outline:2px solid #ffe08b;outline-offset:3px}
+/* Z39: todo el contenido del cofre Flash Coin sobre el mismo arte. */
+html.dfc39-electric body #dfcLabGiftOverlay008 #dfcLabGiftUser008 > button.dfc-z31-gift-choice.dfc-reward-flash,
+html.dfc39-electric body #dfcZ32GiftFullScreen .dfc-reward-flash,
+html.dfc39-electric body .dfc39-notice-detail .dfc-reward-flash{
+ position:relative!important;display:grid!important;grid-template-rows:minmax(0,1fr)!important;aspect-ratio:3/2!important;
+ max-width:390px!important;height:auto!important;overflow:visible!important;
+ background-size:100% 100%!important;background-position:center!important;
+}
+html.dfc39-electric body :is(#dfcLabGiftOverlay008 #dfcLabGiftUser008,#dfcZ32GiftFullScreen,.dfc39-notice-detail) .dfc-reward-flash::before{
+ content:'';grid-area:1/1!important;display:block;width:100%;aspect-ratio:3/2;pointer-events:none;
+}
+html.dfc39-electric body #dfcLabGiftOverlay008 #dfcLabGiftUser008 > button.dfc-z31-gift-choice.dfc-reward-flash .dfc-reward-label,
+html.dfc39-electric body #dfcZ32GiftFullScreen .dfc-reward-flash .dfc-reward-label,
+html.dfc39-electric body .dfc39-notice-detail .dfc-reward-flash .dfc-reward-label{
+ grid-area:1/1!important;position:absolute!important;inset:42% 13% 5%!important;width:auto!important;height:auto!important;
+ margin:0!important;padding:2px 4px!important;display:flex!important;flex-direction:column!important;justify-content:center!important;
+ align-items:center!important;gap:1px!important;overflow:auto!important;min-height:0!important;z-index:2;
+ background:#071637e8!important;color:#ffe9b4!important;border:1px solid #eac361!important;
+ font:650 clamp(8px,3.3cqw,12px)/1.12 system-ui,sans-serif!important;text-align:center;overflow-wrap:anywhere;
+}
+html.dfc39-electric body #dfcLabGiftOverlay008 #dfcLabGiftUser008 > button.dfc-z31-gift-choice.dfc-reward-flash .dfc-reward-label > .dfc-reward-amount,
+html.dfc39-electric body #dfcZ32GiftFullScreen .dfc-reward-flash .dfc-reward-label > .dfc-reward-amount,
+html.dfc39-electric body .dfc39-notice-detail .dfc-reward-flash .dfc-reward-label > .dfc-reward-amount{
+ position:static!important;inset:auto!important;order:-1;flex:none;width:100%!important;max-width:none!important;
+ margin:0!important;padding:0!important;background:transparent!important;border:0!important;
+ font:950 clamp(11px,5.6cqw,21px)/1.1 system-ui,sans-serif!important;color:#ffe18b!important;
+}
+html.dfc39-electric body :is(#dfcLabGiftOverlay008 #dfcLabGiftUser008,#dfcZ32GiftFullScreen,.dfc39-notice-detail) .dfc-reward-flash .dfc-reward-label > :not(.dfc-reward-amount){
+ flex:none;max-width:100%;font:inherit!important;color:inherit!important;white-space:normal!important;overflow-wrap:anywhere!important;
+}
+.dfc39-notice-detail [data-dfc39-closed]::after{
+content:'';position:absolute;left:14%;right:14%;top:5cqw;height:21cqw;border:3px solid #efb949;border-radius:40% 40% 8% 8%/65% 65% 8% 8%;
+background:linear-gradient(90deg,transparent 16%,#efc361 17% 21%,transparent 22% 78%,#efc361 79% 83%,transparent 84%),linear-gradient(#4c78c9,#102b83 47%,#081b59);
+box-shadow:inset 0 4px #fff5,0 3px 6px #0009;pointer-events:none;z-index:1}
+.dfc39-reward-burst{position:absolute;inset:0;pointer-events:none;z-index:5;overflow:visible}
+.dfc39-reward-burst span{position:absolute;top:30%;left:50%;font-size:clamp(16px,5vmin,32px);animation:dfc39-coins-out 1s ease-out both;filter:drop-shadow(0 0 5px #f9c646)}
+@keyframes dfc39-coins-out{0%{transform:translate(-50%,0) scale(.2);opacity:0}15%{opacity:1}75%{opacity:1}100%{transform:translate(var(--x),var(--y)) rotate(230deg) scale(.8);opacity:0}}
+html.dfc39-electric body .dfc39-notice-detail .dfc-reward-flash[data-dfc39-opened]{overflow:visible!important}
 `;
     document.head.append(css);
     const clean=value=>(value||'').normalize('NFC').trim().replace(/^[^\p{L}\p{N}]+/u,'').replace(/\s+/g,' ').trim();
