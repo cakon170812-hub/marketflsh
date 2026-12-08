@@ -1505,16 +1505,36 @@ html.dfc39-electric body .dfc39-notice-detail{width:min(94vw,460px);max-height:c
 .dfc39-notice-detail [role="button"]{cursor:pointer;position:relative}
 .dfc39-notice-detail [aria-disabled="true"]{cursor:wait}
 .dfc39-notice-detail [role="button"]:focus-visible{outline:2px solid #ffe08b;outline-offset:3px}
-/* Only the amount belongs on the gold plaque; keep origin and dates below. */
-html.dfc39-electric body :is(.dfc39-notice-detail,#dfcLabGiftUser008,#dfcZ32GiftFullScreen) .dfc-reward-flash{
- grid-template-rows:auto auto!important;aspect-ratio:auto!important;max-width:280px!important;overflow:visible!important}
-html.dfc39-electric body :is(.dfc39-notice-detail,#dfcLabGiftUser008,#dfcZ32GiftFullScreen) .dfc-reward-flash::before{
- content:'';grid-area:1/1!important;display:block;width:100%;aspect-ratio:3/2}
-html.dfc39-electric body :is(.dfc39-notice-detail,#dfcLabGiftUser008,#dfcZ32GiftFullScreen) .dfc-reward-flash .dfc-reward-label{
- grid-area:2/1!important;position:static!important;overflow:visible!important}
-html.dfc39-electric body :is(.dfc39-notice-detail,#dfcLabGiftUser008,#dfcZ32GiftFullScreen) .dfc-reward-flash .dfc-reward-label>.dfc-reward-amount{
- position:absolute!important;top:35cqw!important;left:23%!important;right:23%!important;margin:0!important;
- font:950 clamp(10px,5.6cqw,21px)/1.1 system-ui,sans-serif!important;padding:2px!important;z-index:3}
+/* Z39: todo el contenido del cofre Flash Coin sobre el mismo arte. */
+html.dfc39-electric body #dfcLabGiftOverlay008 #dfcLabGiftUser008 > button.dfc-z31-gift-choice.dfc-reward-flash,
+html.dfc39-electric body #dfcZ32GiftFullScreen .dfc-reward-flash,
+html.dfc39-electric body .dfc39-notice-detail .dfc-reward-flash{
+ position:relative!important;display:grid!important;grid-template-rows:minmax(0,1fr)!important;aspect-ratio:3/2!important;
+ max-width:390px!important;height:auto!important;overflow:visible!important;
+ background-size:100% 100%!important;background-position:center!important;
+}
+html.dfc39-electric body :is(#dfcLabGiftOverlay008 #dfcLabGiftUser008,#dfcZ32GiftFullScreen,.dfc39-notice-detail) .dfc-reward-flash::before{
+ content:'';grid-area:1/1!important;display:block;width:100%;aspect-ratio:3/2;pointer-events:none;
+}
+html.dfc39-electric body #dfcLabGiftOverlay008 #dfcLabGiftUser008 > button.dfc-z31-gift-choice.dfc-reward-flash .dfc-reward-label,
+html.dfc39-electric body #dfcZ32GiftFullScreen .dfc-reward-flash .dfc-reward-label,
+html.dfc39-electric body .dfc39-notice-detail .dfc-reward-flash .dfc-reward-label{
+ grid-area:1/1!important;position:absolute!important;inset:42% 13% 5%!important;width:auto!important;height:auto!important;
+ margin:0!important;padding:2px 4px!important;display:flex!important;flex-direction:column!important;justify-content:center!important;
+ align-items:center!important;gap:1px!important;overflow:auto!important;min-height:0!important;z-index:2;
+ background:#071637e8!important;color:#ffe9b4!important;border:1px solid #eac361!important;
+ font:650 clamp(8px,3.3cqw,12px)/1.12 system-ui,sans-serif!important;text-align:center;overflow-wrap:anywhere;
+}
+html.dfc39-electric body #dfcLabGiftOverlay008 #dfcLabGiftUser008 > button.dfc-z31-gift-choice.dfc-reward-flash .dfc-reward-label > .dfc-reward-amount,
+html.dfc39-electric body #dfcZ32GiftFullScreen .dfc-reward-flash .dfc-reward-label > .dfc-reward-amount,
+html.dfc39-electric body .dfc39-notice-detail .dfc-reward-flash .dfc-reward-label > .dfc-reward-amount{
+ position:static!important;inset:auto!important;order:-1;flex:none;width:100%!important;max-width:none!important;
+ margin:0!important;padding:0!important;background:transparent!important;border:0!important;
+ font:950 clamp(11px,5.6cqw,21px)/1.1 system-ui,sans-serif!important;color:#ffe18b!important;
+}
+html.dfc39-electric body :is(#dfcLabGiftOverlay008 #dfcLabGiftUser008,#dfcZ32GiftFullScreen,.dfc39-notice-detail) .dfc-reward-flash .dfc-reward-label > :not(.dfc-reward-amount){
+ flex:none;max-width:100%;font:inherit!important;color:inherit!important;white-space:normal!important;overflow-wrap:anywhere!important;
+}
 .dfc39-notice-detail [data-dfc39-closed]::after{
 content:'';position:absolute;left:14%;right:14%;top:5cqw;height:21cqw;border:3px solid #efb949;border-radius:40% 40% 8% 8%/65% 65% 8% 8%;
 background:linear-gradient(90deg,transparent 16%,#efc361 17% 21%,transparent 22% 78%,#efc361 79% 83%,transparent 84%),linear-gradient(#4c78c9,#102b83 47%,#081b59);
