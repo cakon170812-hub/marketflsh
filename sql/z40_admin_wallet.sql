@@ -248,6 +248,7 @@ BEGIN
  RETURN jsonb_build_object('fc',(SELECT balance FROM public.rf_admin_wallet WHERE id=1),
  'diamonds',(SELECT balance FROM public.dfc_z15_admin_diamond_vault WHERE id=1),
  'fc_daily',cfg.fc_daily,'diamond_daily',cfg.diamond_daily,'fc_amount',cfg.fc_amount,
+ 'real_users',(SELECT count(*) FROM public.rf_profiles p WHERE NOT EXISTS(SELECT 1 FROM public.rf_domino_bot_claims_v17 b WHERE b.user_id=p.id)),
  'fc_history',(SELECT coalesce(jsonb_agg(to_jsonb(q)),'[]') FROM (SELECT id,delta,balance_after,movement_type,reference,created_at FROM public.rf_admin_wallet_ledger ORDER BY id DESC LIMIT 100) q),
  'diamond_history',(SELECT coalesce(jsonb_agg(to_jsonb(q)),'[]') FROM (SELECT id,delta,balance_after,movement_type,event_key AS reference,created_at FROM public.dfc_z15_admin_diamond_ledger ORDER BY id DESC LIMIT 100) q));
 END $$;
