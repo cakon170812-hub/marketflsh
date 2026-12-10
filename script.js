@@ -2,7 +2,7 @@
 (() => {
   const base = document.currentScript?.src || location.href;
   const visual = document.createElement('script');
-  visual.src = new URL('./z39-visual.js?v=z39-cofre-compartido-review', base).href;
+  visual.src = new URL('./z39-visual.js?v=z40-estabilidad-01', base).href;
   document.head.append(visual);
 })();
 
@@ -4204,7 +4204,8 @@ const dfcRewardPackage=(()=>{
    const requestStarted=Date.now();
    try{
      const {data,error}=await client.rpc('dfc_points_scoreboard_victory',{p_table_id:id});
-     if(token!==epoch||current()!==id||error)return;
+     if(token!==epoch||current()!==id)return;
+     if(error){console.warn('[Z40 puntos] No se pudo actualizar el marcador:',error.message||error);retryAfter=Date.now()+1000;return;}
      if(!data){
        window.dfcZ37UI?.syncSpectator(null,id);
        // An empty response can occur while seating or rotating a match.
@@ -4305,12 +4306,13 @@ const dfcRewardPackage=(()=>{
      if(handId===shown||preview?.delay(handId)>0||closeHandResult)return;
      const winner=data.players.find(player=>player.seat===hand.seat);
      if(!winner)return;
-     shown=handId;
+     // Only mark this hand after its result has actually been rendered.
      // A preview started within the opening window can run past the server
      // timestamp cutoff. Give its result a short window after the reveal.
      if(Date.now()+replayOffset>=settledAt+panelDuration&&
         !preview?.completedWithin(handId,resultAfterPreviewWindow))return;
      showHand(data,hand,winner);
+     shown=handId;
      void animateHandPoints(hand,token);
    }finally{
      if(token===epoch){
