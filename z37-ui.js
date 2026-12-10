@@ -723,7 +723,7 @@
        <th scope="col">Diamantes</th></tr></thead><tbody></tbody></table></div>
      </section><section id="dfcRankingHistory" aria-label="Historial de eliminados" hidden>
        <div data-rows hidden><table><thead><tr><th scope="col">Jugador</th><th scope="col">ID público</th>
-       <th scope="col">Puesto final</th></tr></thead><tbody></tbody></table></div>
+       <th scope="col">Nivel</th><th scope="col">Puesto final</th></tr></thead><tbody></tbody></table></div>
      </section><section id="dfcRankingPrizes" class="dfc-z39-prize-pool" aria-label="Bote y premios del torneo" hidden></section>`;
    const status=$('[role="status"]',dialog),position=$('[data-position]',dialog);
    const active=$('#dfcRankingActive',dialog),history=$('#dfcRankingHistory',dialog);
@@ -783,7 +783,7 @@
            body.innerHTML=entries.map(row=>`<tr><th scope="row"><span class="dfc-eliminated-profile">
              <span class="dfc-eliminated-avatar dfc-eliminated-initial" aria-hidden="true">${esc(row.player_name.slice(0,1).toUpperCase())}</span>
              <span>${esc(row.player_name)}</span></span></th><td>${esc(row.public_id??'—')}</td>
-             <td>${row.position==null?'—':signupFormat.format(row.position)+'.º'}</td></tr>`).join('');
+             <td>${row.level==null?'—':'Nivel '+signupFormat.format(row.level)}</td><td>${row.position==null?'—':signupFormat.format(row.position)+'.º'}</td></tr>`).join('');
            entries.forEach((row,index)=>{
              if(!/^https:\/\//i.test(row.avatar_url??''))return;
              const initial=$('.dfc-eliminated-initial',body.rows[index]);
