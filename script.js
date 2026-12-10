@@ -2,7 +2,7 @@
 (() => {
   const base = document.currentScript?.src || location.href;
   const visual = document.createElement('script');
-  visual.src = new URL('./z39-visual.js?v=z40-animacion-puntos-02', base).href;
+  visual.src = new URL('./z39-visual.js?v=z40-cofre-buscador-03', base).href;
   document.head.append(visual);
 })();
 
@@ -3083,7 +3083,7 @@ const dfcRewardPackage=(()=>{
  const replayButton=document.createElement('button');
  replayButton.type='button';replayButton.className='dfc-funding-confirm';replayButton.textContent='Confirmar y seguir';
  const exitButton=document.createElement('button');
- exitButton.type='button';exitButton.textContent='Cerrar';exitButton.className='dfc-panel-close';
+ exitButton.type='button';exitButton.textContent='Abandonar';exitButton.className='dfc-panel-close';
  exitButton.setAttribute('aria-label','Cerrar y salir de la revancha');
  actions.append(replayButton,exitButton);
  const replayExitNote=text('small','Al cerrar, sales de la revancha',replay);replayExitNote.className='dfc-funding-note';
@@ -4294,6 +4294,7 @@ const dfcRewardPackage=(()=>{
      if(pointFlow&&(pointFlow.match!==data.match_id||Date.now()>pointFlow.expires))releasePointFlow(pointFlow);
      if(visualHand)preparePointFlow(data,visualHand);
      last=data;
+     window.dfcZ40SearchSync?.(data);
      panel.toggleAttribute('data-dfc-points-playing',data.state==='playing'&&!window.dominoSpectatorMode);
      drawScore(data);
      if(window.dominoSpectatorMode){
@@ -4538,7 +4539,7 @@ document.addEventListener('dfc:giftRedeemed', event => {
   style.textContent=`
     #dfcLabGiftUser008:has(.dfc39-opened-gift){display:grid!important;grid-template-columns:repeat(auto-fill,minmax(min(100%,155px),178px));justify-content:center;gap:10px}
     #dfcLabGiftUser008 .dfc39-opened-history{display:contents}
-    #dfcLabGiftUser008 .dfc39-opened-gift{box-sizing:border-box;min-width:0;border:1px solid #b59446;border-radius:13px;background:#08133b;color:#ffe5a4;text-align:center;padding:6px;overflow:hidden}
+    #dfcLabGiftUser008 .dfc39-opened-gift{position:relative;box-sizing:border-box;min-width:0;aspect-ratio:3/2;border:0;border-radius:13px;background:#08133b;color:#422500;text-align:center;padding:0;overflow:hidden;container-type:inline-size} #dfcLabGiftUser008 .dfc39-opened-gift .dfc39-opened-copy{position:absolute;inset:64% 22% 10% 22%;display:flex;flex-direction:column;justify-content:center;gap:1px;font:750 clamp(6px,2.5cqw,10px)/1.08 system-ui;color:#422500} #dfcLabGiftUser008 .dfc39-opened-copy small{color:inherit!important;font:inherit!important}
     #dfcLabGiftUser008 .dfc39-opened-gift svg{display:block;width:100%;height:auto;aspect-ratio:3/2}
     #dfcLabGiftUser008 .dfc39-opened-gift strong,#dfcLabGiftUser008 .dfc39-opened-gift small{display:block;overflow-wrap:anywhere}
     #dfcLabGiftUser008 .dfc39-opened-gift small{font-size:11px;color:#e9e4d6}
@@ -4569,11 +4570,11 @@ document.addEventListener('dfc:giftRedeemed', event => {
       const article=document.createElement('article');article.className='dfc39-opened-gift';article.dataset.dfcGiftId=row.gift_id;
       article.setAttribute('aria-label','Cofre Flash Coin abierto y cobrado');
       // Provisional empty-chest vector for staging, no coins inside.
-      article.innerHTML='<svg viewBox="0 0 180 120" role="img" aria-label="Cofre abierto y vacío" xmlns="http://www.w3.org/2000/svg"><g stroke="#e8bd50" stroke-width="3" stroke-linejoin="round"><path fill="#162e78" d="M18 45 33 11 148 11 163 45 150 55 30 55Z"/><path fill="#070e28" d="M29 42 38 20 143 20 153 42Z"/><path fill="#101d47" d="M14 53 166 53 151 76 29 76Z"/><path fill="#050a1c" d="M27 57 153 57 143 69 37 69Z"/><path fill="#17377c" d="M21 70 159 70 153 110 27 110Z"/><path fill="#f7da80" d="M80 67 100 67 100 82 90 91 80 82Z"/><path fill="none" d="M36 72 39 108M144 72 141 108"/></g><circle cx="90" cy="77" r="3" fill="#161c30"/></svg>';
+      article.innerHTML='<svg viewBox="0 0 180 120" role="img" aria-label="Cofre abierto y vacío" xmlns="http://www.w3.org/2000/svg"><g stroke="#e8bd50" stroke-width="3" stroke-linejoin="round"><path fill="#162e78" d="M18 45 33 11 148 11 163 45 150 55 30 55Z"/><path fill="#070e28" d="M29 42 38 20 143 20 153 42Z"/><path fill="#101d47" d="M14 53 166 53 151 76 29 76Z"/><path fill="#050a1c" d="M27 57 153 57 143 69 37 69Z"/><path fill="#17377c" d="M21 70 159 70 153 110 27 110Z"/><path fill="#f7da80" d="M80 67 100 67 100 82 90 91 80 82Z"/><path fill="none" d="M36 72 39 108M144 72 141 108"/><rect x="39" y="77" width="102" height="29" rx="3" fill="#ffe3a3"/></g><circle cx="90" cy="77" r="3" fill="#161c30"/></svg>';
       const heading=document.createElement('strong');heading.textContent='Abierto · cobrado';
       const detail=document.createElement('small');detail.textContent='Importe cobrado: $'+money.format(Number(row.amount));
       const date=document.createElement('small');const ts=Date.parse(row.redeemed_at);date.textContent=Number.isFinite(ts)?'Canje: '+dates.format(new Date(ts)):'';
-      article.append(heading,detail,date);section.append(article);
+      const copy=document.createElement('div');copy.className='dfc39-opened-copy';copy.append(heading,detail,date);article.append(copy);section.append(article);
     }
     if(hasMore){
       const more=document.createElement('button');more.type='button';more.className='dfc39-opened-more';more.textContent='Ver más cofres abiertos';
@@ -4615,4 +4616,152 @@ document.addEventListener('dfc:giftRedeemed', event => {
   document.addEventListener('click',e=>{if(e.target.closest?.('#dfcLabGiftCard018,.dfc39-home-flash'))setTimeout(()=>void refresh(),100);});
   setInterval(()=>void refresh(),5000);
   connect();
+})();
+
+/* Z40 - approved C search panel and read-only Flash Coin movement choreography. */
+(function dfcZ40TableMotion(){
+ 'use strict';
+ const $=id=>document.getElementById(id);
+ const panel=$('dominoTablePanel'),stage=$('dominoStage');
+ if(!panel||!stage)return;
+ const css=document.createElement('style');
+ css.textContent=`
+ #dfcZ40Search[hidden]{display:none!important}
+ #dfcZ40Search{position:absolute;z-index:24500;top:22%;left:50%;transform:translateX(-50%);width:min(78%,420px);box-sizing:border-box;padding:12px 14px;border:2px solid #e9ba50;border-radius:19px;background:linear-gradient(145deg,#193a82,#091638 68%,#0c255a);box-shadow:0 4px 25px #0009,inset 0 0 20px #168fff40;display:grid;grid-template-columns:minmax(65px,1fr) 1.6fr auto;gap:8px;align-items:center;color:#fff;text-align:center;font:700 clamp(10px,2.6vmin,16px) system-ui}
+ #dfcZ40Search h3{grid-column:1/-1;margin:-4px 0 2px;color:#ffe086;font:950 clamp(13px,3.3vmin,23px)/1.1 system-ui;text-shadow:0 2px 3px #000}
+ #dfcZ40Search .dfc-z40-orbit{position:relative;width:100%;aspect-ratio:1;border:4px solid #1269be;border-top-color:#76eaff;border-right-color:#22c9ff;border-radius:50%;box-shadow:0 0 12px #11adff,inset 0 0 9px #1675fa}
+ #dfcZ40Search .dfc-z40-orbit:before{content:'';position:absolute;inset:-4px;border:4px solid transparent;border-top-color:#c5f7ff;border-radius:50%;animation:dfcZ40Orbit 2s linear infinite}
+ #dfcZ40Search .dfc-z40-tiles{position:absolute;inset:12%;display:grid;align-items:center;justify-items:center;animation:dfcZ40Orbit 3.5s linear infinite}
+ #dfcZ40Search .dfc-z40-tiles b{display:grid;place-items:center;position:absolute;width:42%;height:66%;border-radius:4px;border:1px solid #fff0a0;background:linear-gradient(145deg,#fff5b2,#d89a1d);color:#352006;font-size:clamp(14px,4vmin,30px);box-shadow:0 0 8px #ffca37}
+ #dfcZ40Search .dfc-z40-tiles b span{display:grid;place-items:center;width:100%;height:100%;font-size:clamp(9px,2.7vmin,21px);line-height:1} #dfcZ40Search .dfc-z40-tiles b span+span{border-top:1px solid #754900} #dfcZ40Search .dfc-z40-tiles b:first-child{transform:translate(-30%,-17%) rotate(-38deg)}
+ #dfcZ40Search .dfc-z40-tiles b:last-child{transform:translate(31%,19%) rotate(36deg)}
+ #dfcZ40Search button{background:linear-gradient(#df5d62,#950e23);border:1px solid #ffbf8c;color:#fff;border-radius:50%;width:clamp(32px,8vmin,45px);aspect-ratio:1;font:900 25px/1 system-ui;cursor:pointer;padding:0}
+ #dfcZ40Search small{display:block;color:#ffe4a4;font-size:.8em;margin-top:3px}
+ #dominoTablePanel[data-dfc-z40-search] #dominoCenterStatus.waiting-player,#dominoTablePanel[data-dfc-z40-search] #dfcPointsWaitingStatus{visibility:hidden!important;pointer-events:none!important}
+ @keyframes dfcZ40Orbit{to{transform:rotate(360deg)}}
+ @media(prefers-reduced-motion:reduce){#dfcZ40Search .dfc-z40-tiles,#dfcZ40Search .dfc-z40-orbit:before{animation:none}}
+ .dfc-z40-fc-ball{position:fixed;z-index:2147483645;pointer-events:none;display:grid;place-items:center;transform:translate(-50%,-50%);width:clamp(78px,20vmin,120px);aspect-ratio:1;border:3px solid #fff0a0;border-radius:50%;background:radial-gradient(circle at 32% 28%,#fff6b5,#efa92c 60%,#a8640a);color:#422200;box-shadow:0 0 24px #ffcb36;font:950 clamp(14px,4vmin,25px)/1 system-ui;text-align:center}
+ .dfc-z40-fc-ball small{font:800 clamp(8px,2vmin,12px)/1 system-ui}
+ .dfc-z40-fc-coin{position:fixed;z-index:2147483646;pointer-events:none;width:28px;height:28px;border:2px solid #fff2a8;border-radius:50%;background:var(--fc-coin-image,radial-gradient(circle at 35% 25%,#fff4a0,#df971c)) center/cover;box-shadow:0 0 5px #ffb92a}
+ body[data-dfc-z40-fc-motion] .domino-win-coin,body[data-dfc-z40-fc-motion] .dfc012j-real-coin{visibility:hidden!important}
+ `;
+ document.head.append(css);
+ const search=document.createElement('section');search.id='dfcZ40Search';search.hidden=true;search.setAttribute('role','status');
+ search.innerHTML='<h3>BUSCANDO JUGADORES</h3><div class="dfc-z40-orbit" aria-hidden="true"><div class="dfc-z40-tiles"><b><span>⚂</span><span>⚄</span></b><b><span>⚃</span><span>⚁</span></b></div></div><div data-copy>Esperando un jugador compatible</div><div><button type="button" aria-label="Cancelar búsqueda">×</button><small>Cancelar</small></div>';
+ stage.append(search);const cancel=search.querySelector('button'),copy=search.querySelector('[data-copy]');
+ let pointState=null,matchBusy=false,nextMatch=0,tableKey='',snap=null,fetchBusy=false,nextFetch=0,moveQueue=[],inFlight=false,visualEpoch=0;
+ const seen=new Set(),holds=new Map();
+ const table=()=>panel.classList.contains('active')&&typeof dominoCurrentTableId!=='undefined'?Number(dominoCurrentTableId)||0:0;
+ const account=()=>typeof me==='undefined'?'':String(me?.id||'');
+ const db=()=>window.sb||window.dfcSupabase;
+ const money=n=>typeof mfCash==='function'?mfCash(n):Number(n).toFixed(3)+' FC';
+ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+ const seat=id=>[...stage.querySelectorAll('#dominoSeats .domino-seat[data-seat-user]')].find(n=>String(n.dataset.seatUser)===String(id));
+ const label=id=>seat(id)?.querySelector('.seat-bal');
+ function active(){return table()&&!document.hidden}
+ function ensureContext(){const k=account()+':'+table();if(k===tableKey)return;tableKey=k;visualEpoch++;snap=null;pointState=null;moveQueue=[];holds.clear();seen.clear();inFlight=false;document.body.removeAttribute('data-dfc-z40-fc-motion');document.querySelectorAll('.dfc-z40-fc-ball,.dfc-z40-fc-coin').forEach(x=>x.remove());}
+ function waiting(){
+   if(!active())return false;
+   if(pointState?.state==='waiting'&&pointState.players?.some(p=>p.mine))return true;
+   return $('dominoCenterStatus')?.classList.contains('waiting-player')===true;
+ }
+ function drawSearch(){
+   const show=waiting();search.hidden=!show;panel.toggleAttribute('data-dfc-z40-search',show);
+   cancel.parentElement.hidden=!!window.dominoSpectatorMode;
+   if(!show)return;
+   const p=pointState,needed=p?.allow_short_start?2:Number(p?.capacity||2);
+   const missing=p?.state==='waiting'?Math.max(0,needed-(p.players?.length||0)):1;
+   const msg=p?.verifying_contributions?'Verificando aportes…':missing===0?'Preparando reparto…':missing===1?'Esperando un jugador compatible':'Esperando '+missing+' jugadores compatibles';
+   if(copy.textContent!==msg)copy.textContent=msg;
+ }
+ cancel.onclick=()=>{if(!table()||window.dominoSpectatorMode||cancel.disabled)return;cancel.disabled=true;try{if(typeof show==='function')show('dominoExitConfirmPanel');}finally{cancel.disabled=false;}};
+ async function findReplay(p){
+   if(matchBusy||Date.now()<nextMatch||!active()||window.dominoSpectatorMode||p?.state!=='waiting'||p.players?.length!==1||!p.players[0].mine)return;
+   matchBusy=true;nextMatch=Date.now()+4500;const from=table(),uid=account();
+   try{
+     const {data,error}=await db().rpc('dfc_z40_find_replay_table',{p_match_id:p.match_id});if(error)throw error;
+     if(!data?.moved||!Number(data.table_id)||uid!==account()||from!==table())return;
+     const target=Number(data.table_id);
+     // Recover the confirmed server seat without issuing another join or charge.
+     dominoStopPolling();await dominoStopRealtime();
+     if(uid!==account()||from!==table())return;
+     dominoCurrentTableId=target;dominoViewAway=false;dominoResetTableEffects();
+     const resumed=await db().rpc('rf_domino_resume_v11',{p_table_id:target});
+     if(resumed.error)throw resumed.error;
+     dominoStartPolling();await dominoHeartbeat(true);await dominoStartRealtime();await loadDominoState(true);
+   }catch(error){console.warn('[Z40 búsqueda compatible]',error?.message||error);if(table()&&typeof dominoStartPolling==='function')dominoStartPolling();}
+   finally{matchBusy=false;}
+ }
+ window.dfcZ40SearchSync=p=>{ensureContext();pointState=p;drawSearch();void findReplay(p);};
+ function applyHolds(){for(const [uid,n] of holds){const el=label(uid);if(el)el.textContent=money(n);}}
+ function mark(key){seen.add(key);if(seen.size>256)seen.delete(seen.values().next().value);}
+ function enqueue(e){
+   if(!e?.event_key||seen.has(e.event_key)||!(Number(e.amount)>0))return;
+   mark(e.event_key);
+   if(!seat(e.target_user))return; // Never animate money to a nonexistent seat.
+   moveQueue.push(e);if(moveQueue.length>24)moveQueue.shift();document.body.setAttribute('data-dfc-z40-fc-motion','');
+   void drain();
+ }
+ async function fetchEvents(){
+   ensureContext();if(!active()||!account()||fetchBusy||Date.now()<nextFetch||!db()?.rpc)return;
+   fetchBusy=true;nextFetch=Date.now()+1800;const key=tableKey,id=table();
+   try{const {data,error}=await db().rpc('dfc_z40_fc_visual_events',{p_table_id:id});if(error)throw error;
+     if(key!==tableKey||id!==table())return;for(const e of data||[])enqueue(e);
+   }catch(error){console.warn('[Z40 visual FC]',error?.message||error);}finally{fetchBusy=false;}
+ }
+ function position(el){const r=el?.getBoundingClientRect();return r?.width&&r?.height?{x:r.left+r.width/2,y:r.top+r.height/2}:null;}
+ async function animate(e,token){
+   const amount=Number(e.amount),targetId=String(e.target_user),sourceId=String(e.source_user||'');
+   const good=()=>token===visualEpoch&&active()&&account()&&tableKey===account()+':'+table();
+   const isPass=e.kind==='pass',toSeat=e.destination==='seat';
+   const target=()=>toSeat?label(targetId):seat(targetId);
+   const nowBal=uid=>Number(snap?.seats?.find(s=>String(s.user_id)===uid)?.table_balance);
+   const end=nowBal(targetId),start=toSeat&&Number.isFinite(end)?end-amount:null;
+   const payer=nowBal(sourceId);
+   if(isPass&&Number.isFinite(payer)&&label(sourceId))holds.set(sourceId,payer+amount);
+   if(start!==null&&label(targetId))holds.set(targetId,start);
+   applyHolds();
+   let ball=null;const coins=new Set();
+   try{
+     // The result/importe is shown before the scatter begins.
+     if(!isPass){for(let i=0;i<6&&stage.hasAttribute('data-dfc-closing-preview')&&good();i++)await sleep(450);}
+     await sleep(isPass?650:1800);if(!good())return;
+     const dest=position(target()),center=position(stage);if(!dest||!center)return;
+     document.body.setAttribute('data-dfc-z40-fc-motion','');
+     if(isPass&&Number.isFinite(payer)){holds.set(sourceId,payer);applyHolds();}
+     ball=document.createElement('span');ball.className='dfc-z40-fc-ball';ball.setAttribute('aria-hidden','true');
+     const val=document.createElement('b');val.textContent=money(amount);const note=document.createElement('small');note.textContent=isPass?'PASE FLASH COIN':e.destination==='chest'?'PREMIO AL COFRE':'BOTE GANADO';ball.append(val,note);
+     ball.style.left=center.x+'px';ball.style.top=center.y+'px';document.body.append(ball);
+     const reduced=matchMedia('(prefers-reduced-motion:reduce)').matches;
+     if(reduced||typeof ball.animate!=='function'){await sleep(600);return;}
+     const origin=position(isPass?label(sourceId):stage.querySelector('.domino-inside-pot'))||center;
+     await Promise.race([ball.animate([{transform:'translate(-50%,-50%) translate('+(origin.x-center.x)+'px,'+(origin.y-center.y)+'px) scale(.48)',opacity:.3},{transform:'translate(-50%,-50%) scale(1.06)',opacity:1}],{duration:550,fill:'both'}).finished.catch(()=>{}),sleep(700)]);
+     if(!good())return;ball.remove();
+     const count=16;let landed=0;
+     await Promise.all(Array.from({length:count},async(_,i)=>{
+       if(!good())return;const c=document.createElement('span');c.className='dfc-z40-fc-coin';c.setAttribute('aria-hidden','true');c.style.left=(center.x-14)+'px';c.style.top=(center.y-14)+'px';document.body.append(c);coins.add(c);
+       const angle=i*2.39996,r=43+(i%5)*15,dx=dest.x-center.x,dy=dest.y-center.y,delay=i*28;
+       try{await Promise.race([c.animate([{transform:'scale(.2)',opacity:0},{transform:'translate('+Math.cos(angle)*r+'px,'+Math.sin(angle)*r+'px) scale(1) rotate(120deg)',opacity:1,offset:.36},{transform:'translate('+dx+'px,'+dy+'px) scale(.3) rotate(410deg)',opacity:1}],{duration:950,delay,fill:'both'}).finished.catch(()=>{}),sleep(1100+delay)]);}
+       finally{c.remove();coins.delete(c);}
+       if(good()&&start!==null){landed++;holds.set(targetId,start+amount*landed/count);applyHolds();}
+     }));
+   }finally{
+     ball?.remove();for(const c of coins)c.remove();
+     if(token===visualEpoch){holds.delete(sourceId);holds.delete(targetId);for(const uid of [sourceId,targetId]){const n=nowBal(uid);if(Number.isFinite(n)&&label(uid))label(uid).textContent=money(n);}document.body.removeAttribute('data-dfc-z40-fc-motion');}
+   }
+ }
+ async function drain(){
+   if(inFlight)return;inFlight=true;const token=visualEpoch;
+   try{while(moveQueue.length&&token===visualEpoch&&active()){const e=moveQueue.shift();if(Date.now()-Date.parse(e.occurred_at)>20000)continue;await animate(e,token);}}
+   finally{if(token===visualEpoch){inFlight=false;document.body.removeAttribute('data-dfc-z40-fc-motion');}}
+ }
+ const prior=window.renderDominoState;
+ if(typeof prior==='function')window.renderDominoState=function(st){ensureContext();snap=st;const mv=st?.last_move;const pass=mv?.id&&['PASS','AUTO_PASS'].includes(String(mv.action).toUpperCase())&&Number(mv.amount)>0&&mv.recipient_user_id;
+   if(pass&&Date.now()-Date.parse(mv.created_at)<6500&&!seen.has('pass:'+mv.id))document.body.setAttribute('data-dfc-z40-fc-motion','');
+   const r=prior.apply(this,arguments);applyHolds();drawSearch();
+   if(pass&&Date.now()-Date.parse(mv.created_at)<6500)enqueue({event_key:'pass:'+mv.id,kind:'pass',source_user:mv.user_id,target_user:mv.recipient_user_id,amount:mv.amount,destination:'seat',occurred_at:mv.created_at});
+   if(!inFlight)document.body.removeAttribute('data-dfc-z40-fc-motion');
+   void fetchEvents();return r;
+ };
+ setInterval(()=>{ensureContext();drawSearch();void fetchEvents();},1800);
 })();
