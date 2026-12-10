@@ -1,0 +1,19 @@
+-- Z40: restrict explicitly administrative RPCs to signed-in users; their internal leader check remains unchanged.
+revoke execute on function public.rf_admin_recharge(text,numeric) from public, anon;
+grant execute on function public.rf_admin_recharge(text,numeric) to authenticated, service_role;
+revoke execute on function public.rf_admin_recharge_v04(text,numeric) from public, anon;
+grant execute on function public.rf_admin_recharge_v04(text,numeric) to authenticated, service_role;
+revoke execute on function public.rf_admin_set_promoter(text,boolean) from public, anon;
+grant execute on function public.rf_admin_set_promoter(text,boolean) to authenticated, service_role;
+revoke execute on function public.rf_admin_update_notice(text,boolean,integer,integer) from public, anon;
+grant execute on function public.rf_admin_update_notice(text,boolean,integer,integer) to authenticated, service_role;
+revoke execute on function public.rf_admin_update_roulette_settings(integer,numeric,numeric,text) from public, anon;
+grant execute on function public.rf_admin_update_roulette_settings(integer,numeric,numeric,text) to authenticated, service_role;
+revoke execute on function public.rf_admin_update_settings(integer,numeric,numeric,text,text) from public, anon;
+grant execute on function public.rf_admin_update_settings(integer,numeric,numeric,text,text) to authenticated, service_role;
+revoke execute on function public.rf_admin_update_settings(integer,numeric,numeric,text,text,boolean) from public, anon;
+grant execute on function public.rf_admin_update_settings(integer,numeric,numeric,text,text,boolean) to authenticated, service_role;
+revoke execute on function public.rf_domino_bot_admin_v17() from public, anon;
+grant execute on function public.rf_domino_bot_admin_v17() to authenticated, service_role;
+revoke execute on function public.rf_domino_bot_admin_v18() from public, anon;
+grant execute on function public.rf_domino_bot_admin_v18() to authenticated, service_role;
