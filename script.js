@@ -2,7 +2,7 @@
 (() => {
   const base = document.currentScript?.src || location.href;
   const visual = document.createElement('script');
-  visual.src = new URL('./z39-visual.js?v=z39-cofre-compartido-review', base).href;
+  visual.src = new URL('./z39-visual.js?v=z40-estabilidad-01', base).href;
   document.head.append(visual);
 })();
 
@@ -3815,9 +3815,10 @@ const dfcRewardPackage=(()=>{
    const share=Number(hand.player_count)===4?Math.round(amount*500)/1000:amount;
    recordInfo(tableId,null,hand,state.seats||[],title,{...winner,name},kind!=='trancazo'&&Number.isFinite(share)?{fc:share}:{});
    const client=window.sb||window.dfcSupabase;
-   let remaining=[],verifiedAmount=null,ready=false,closed=false;
+   let remaining=[],verifiedAmount=null,ready=false,closed=false,awardPending=true;
+   const accountAtStart=typeof me==='undefined'?null:me?.id;
    const stillCurrent=()=>current()===tableId&&standardResult.dataset.handKey===resultKey&&
-     !panel.hasAttribute('data-dfc-points-mode');
+     !panel.hasAttribute('data-dfc-points-mode')&&(typeof me==='undefined'?null:me?.id)===accountAtStart;
    const updateDetails=()=>{
      if(ready&&!closed&&stillCurrent()){
        const scrollTop=standardResult.scrollTop;
@@ -3830,10 +3831,19 @@ const dfcRewardPackage=(()=>{
        if(Array.isArray(rows)){remaining=rows;updateDetails();}
      });
      if(kind==='trancazo'&&!window.dominoSpectatorMode){
-       void client.rpc('rf_domino_tranque_user_award_v16',{p_hand_id:Number(hand.id)})
-         .then(({data,error})=>{
-           if(!error&&Number(data?.amount)>0){verifiedAmount=Number(data.amount);updateDetails();}
-         }).catch(()=>{});
+       void (async()=>{
+         for(let attempt=0;attempt<3&&stillCurrent()&&!closed;attempt++){
+           try{
+             const {data,error}=await client.rpc('rf_domino_tranque_user_award_v16',{p_hand_id:Number(hand.id)});
+             if(!stillCurrent()||closed)return;
+             if(!error&&data?.amount!=null&&Number.isFinite(Number(data.amount))){
+               verifiedAmount=Number(data.amount);awardPending=false;updateDetails();return;
+             }
+           }catch(error){console.warn('[Z40 tranque]',error?.message||error);}
+           if(attempt<2)await new Promise(resolve=>setTimeout(resolve,650*(attempt+1)));
+         }
+         awardPending=false;updateDetails();
+       })();
      }
    }
    let timer;
@@ -3862,6 +3872,8 @@ const dfcRewardPackage=(()=>{
        const label=kind==='trancazo'?'Tu premio':Number(hand.player_count)===4?'Premio por jugador de la pareja':'Premio de la mano';
        text('small',label,gain);
        text('strong',money.format(shownAward)+' FC',gain);
+     }else if(kind==='trancazo'&&!window.dominoSpectatorMode){
+       text('small',awardPending?'Consultando el importe…':'Sin importe confirmado para tu cuenta.',summary);
      }
      if(closingTile&&kind!=='trancazo'&&kind!=='domino'){
        const holder=text('div','',summary);
@@ -4204,7 +4216,8 @@ const dfcRewardPackage=(()=>{
    const requestStarted=Date.now();
    try{
      const {data,error}=await client.rpc('dfc_points_scoreboard_victory',{p_table_id:id});
-     if(token!==epoch||current()!==id||error)return;
+     if(token!==epoch||current()!==id)return;
+     if(error){console.warn('[Z40 puntos] No se pudo actualizar el marcador:',error.message||error);retryAfter=Date.now()+1000;return;}
      if(!data){
        window.dfcZ37UI?.syncSpectator(null,id);
        // An empty response can occur while seating or rotating a match.
@@ -4305,12 +4318,13 @@ const dfcRewardPackage=(()=>{
      if(handId===shown||preview?.delay(handId)>0||closeHandResult)return;
      const winner=data.players.find(player=>player.seat===hand.seat);
      if(!winner)return;
-     shown=handId;
+     // Only mark this hand after its result has actually been rendered.
      // A preview started within the opening window can run past the server
      // timestamp cutoff. Give its result a short window after the reveal.
      if(Date.now()+replayOffset>=settledAt+panelDuration&&
         !preview?.completedWithin(handId,resultAfterPreviewWindow))return;
      showHand(data,hand,winner);
+     shown=handId;
      void animateHandPoints(hand,token);
    }finally{
      if(token===epoch){
