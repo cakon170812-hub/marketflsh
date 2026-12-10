@@ -1519,18 +1519,18 @@ html.dfc39-electric body :is(#dfcLabGiftOverlay008 #dfcLabGiftUser008,#dfcZ32Gif
 html.dfc39-electric body #dfcLabGiftOverlay008 #dfcLabGiftUser008 > button.dfc-z31-gift-choice.dfc-reward-flash .dfc-reward-label,
 html.dfc39-electric body #dfcZ32GiftFullScreen .dfc-reward-flash .dfc-reward-label,
 html.dfc39-electric body .dfc39-notice-detail .dfc-reward-flash .dfc-reward-label{
- grid-area:1/1!important;position:absolute!important;inset:42% 13% 5%!important;width:auto!important;height:auto!important;
+ grid-area:1/1!important;position:absolute!important;inset:48% 25% 17% 27%!important;width:auto!important;height:auto!important;
  margin:0!important;padding:2px 4px!important;display:flex!important;flex-direction:column!important;justify-content:center!important;
  align-items:center!important;gap:1px!important;overflow:auto!important;min-height:0!important;z-index:2;
- background:#071637e8!important;color:#ffe9b4!important;border:1px solid #eac361!important;
- font:650 clamp(8px,3.3cqw,12px)/1.12 system-ui,sans-serif!important;text-align:center;overflow-wrap:anywhere;
+ background:transparent!important;color:#422500!important;border:0!important;box-shadow:none!important;text-shadow:none!important;
+ font:750 clamp(6px,2.55cqw,11px)/1.08 system-ui,sans-serif!important;text-align:center;overflow-wrap:anywhere;
 }
 html.dfc39-electric body #dfcLabGiftOverlay008 #dfcLabGiftUser008 > button.dfc-z31-gift-choice.dfc-reward-flash .dfc-reward-label > .dfc-reward-amount,
 html.dfc39-electric body #dfcZ32GiftFullScreen .dfc-reward-flash .dfc-reward-label > .dfc-reward-amount,
 html.dfc39-electric body .dfc39-notice-detail .dfc-reward-flash .dfc-reward-label > .dfc-reward-amount{
  position:static!important;inset:auto!important;order:-1;flex:none;width:100%!important;max-width:none!important;
  margin:0!important;padding:0!important;background:transparent!important;border:0!important;
- font:950 clamp(11px,5.6cqw,21px)/1.1 system-ui,sans-serif!important;color:#ffe18b!important;
+ font:950 clamp(11px,5cqw,21px)/1.05 system-ui,sans-serif!important;color:#4a2700!important;text-shadow:none!important;
 }
 html.dfc39-electric body :is(#dfcLabGiftOverlay008 #dfcLabGiftUser008,#dfcZ32GiftFullScreen,.dfc39-notice-detail) .dfc-reward-flash .dfc-reward-label > :not(.dfc-reward-amount){
  flex:none;max-width:100%;font:inherit!important;color:inherit!important;white-space:normal!important;overflow-wrap:anywhere!important;
@@ -1565,7 +1565,7 @@ html.dfc39-electric body .dfc39-notice-detail .dfc-reward-flash[data-dfc39-opene
 
   const styles = document.createElement('link');
   styles.rel = 'stylesheet';
-  styles.href = new URL('z39-visual.css?v=electric-carruseles-alineados', entry?.src || location.href).href;
+  styles.href = new URL('z39-visual.css?v=z40-cofre-placa-03', entry?.src || location.href).href;
   styles.addEventListener('load', () => {
     const initialize=()=>{mount();unifyBackButtons();unifyButtonPersonalities();};
     if(document.readyState === 'loading')document.addEventListener('DOMContentLoaded', initialize, {once:true});
