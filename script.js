@@ -4649,7 +4649,7 @@ document.addEventListener('dfc:giftRedeemed', event => {
  const search=document.createElement('section');search.id='dfcZ40Search';search.hidden=true;search.setAttribute('role','status');
  search.innerHTML='<h3>BUSCANDO JUGADORES</h3><div class="dfc-z40-orbit" aria-hidden="true"><div class="dfc-z40-tiles"><b><span>⚂</span><span>⚄</span></b><b><span>⚃</span><span>⚁</span></b></div></div><div data-copy>Esperando un jugador compatible</div><div><button type="button" aria-label="Cancelar búsqueda">×</button><small>Cancelar</small></div>';
  stage.append(search);const cancel=search.querySelector('button'),copy=search.querySelector('[data-copy]');
- let pointState=null,matchBusy=false,nextMatch=0,tableKey='',snap=null,fetchBusy=false,nextFetch=0,moveQueue=[],inFlight=false,visualEpoch=0;
+ let pointState=null,matchBusy=false,nextMatch=0,tableKey='',snap=null,previousSnap=null,fetchBusy=false,nextFetch=0,moveQueue=[],inFlight=false,visualEpoch=0;
  const seen=new Set(),holds=new Map();
  const table=()=>panel.classList.contains('active')&&typeof dominoCurrentTableId!=='undefined'?Number(dominoCurrentTableId)||0:0;
  const account=()=>typeof me==='undefined'?'':String(me?.id||'');
@@ -4659,7 +4659,7 @@ document.addEventListener('dfc:giftRedeemed', event => {
  const seat=id=>[...stage.querySelectorAll('#dominoSeats .domino-seat[data-seat-user]')].find(n=>String(n.dataset.seatUser)===String(id));
  const label=id=>seat(id)?.querySelector('.seat-bal');
  function active(){return table()&&!document.hidden}
- function ensureContext(){const k=account()+':'+table();if(k===tableKey)return;tableKey=k;visualEpoch++;snap=null;pointState=null;moveQueue=[];holds.clear();seen.clear();inFlight=false;document.body.removeAttribute('data-dfc-z40-fc-motion');document.querySelectorAll('.dfc-z40-fc-ball,.dfc-z40-fc-coin').forEach(x=>x.remove());}
+ function ensureContext(){const k=account()+':'+table();if(k===tableKey)return;tableKey=k;visualEpoch++;snap=null;previousSnap=null;pointState=null;moveQueue=[];holds.clear();seen.clear();inFlight=false;document.body.removeAttribute('data-dfc-z40-fc-motion');document.querySelectorAll('.dfc-z40-fc-ball,.dfc-z40-fc-coin').forEach(x=>x.remove());}
  function waiting(){
    if(!active())return false;
    if(pointState?.state==='waiting'&&pointState.players?.some(p=>p.mine))return true;
@@ -4699,6 +4699,9 @@ document.addEventListener('dfc:giftRedeemed', event => {
    if(!e?.event_key||seen.has(e.event_key)||!(Number(e.amount)>0))return;
    mark(e.event_key);
    if(!seat(e.target_user))return; // Never animate money to a nonexistent seat.
+   const find=(state,uid)=>Number(state?.seats?.find(s=>String(s.user_id)===String(uid))?.table_balance);
+   const end=find(snap,e.target_user),before=find(previousSnap,e.target_user),payer=find(snap,e.source_user),payerBefore=find(previousSnap,e.source_user),amount=Number(e.amount);
+   e={...e,targetBefore:Number.isFinite(before)&&Number.isFinite(end)&&Math.abs(end-before-amount)<.0005?before:null,targetEnd:end,sourceBefore:Number.isFinite(payerBefore)&&Number.isFinite(payer)&&Math.abs(payerBefore-payer-amount)<.0005?payerBefore:null,sourceEnd:payer};
    moveQueue.push(e);if(moveQueue.length>24)moveQueue.shift();document.body.setAttribute('data-dfc-z40-fc-motion','');
    void drain();
  }
@@ -4716,9 +4719,9 @@ document.addEventListener('dfc:giftRedeemed', event => {
    const isPass=e.kind==='pass',toSeat=e.destination==='seat';
    const target=()=>toSeat?label(targetId):seat(targetId);
    const nowBal=uid=>Number(snap?.seats?.find(s=>String(s.user_id)===uid)?.table_balance);
-   const end=nowBal(targetId),start=toSeat&&Number.isFinite(end)?end-amount:null;
-   const payer=nowBal(sourceId);
-   if(isPass&&Number.isFinite(payer)&&label(sourceId))holds.set(sourceId,payer+amount);
+   const end=nowBal(targetId),start=toSeat&&e.targetBefore!==null&&Number.isFinite(e.targetBefore)&&Math.abs(end-e.targetEnd)<.0005?e.targetBefore:null;
+   const payer=nowBal(sourceId),holdPayer=isPass&&e.sourceBefore!==null&&Number.isFinite(e.sourceBefore)&&Math.abs(payer-e.sourceEnd)<.0005;
+   if(holdPayer&&label(sourceId))holds.set(sourceId,e.sourceBefore);
    if(start!==null&&label(targetId))holds.set(targetId,start);
    applyHolds();
    let ball=null;const coins=new Set();
@@ -4728,7 +4731,7 @@ document.addEventListener('dfc:giftRedeemed', event => {
      await sleep(isPass?650:1800);if(!good())return;
      const dest=position(target()),center=position(stage);if(!dest||!center)return;
      document.body.setAttribute('data-dfc-z40-fc-motion','');
-     if(isPass&&Number.isFinite(payer)){holds.set(sourceId,payer);applyHolds();}
+     if(holdPayer){holds.set(sourceId,payer);applyHolds();}
      ball=document.createElement('span');ball.className='dfc-z40-fc-ball';ball.setAttribute('aria-hidden','true');
      const val=document.createElement('b');val.textContent=money(amount);const note=document.createElement('small');note.textContent=isPass?'PASE FLASH COIN':e.destination==='chest'?'PREMIO AL COFRE':'BOTE GANADO';ball.append(val,note);
      ball.style.left=center.x+'px';ball.style.top=center.y+'px';document.body.append(ball);
@@ -4756,7 +4759,7 @@ document.addEventListener('dfc:giftRedeemed', event => {
    finally{if(token===visualEpoch){inFlight=false;document.body.removeAttribute('data-dfc-z40-fc-motion');}}
  }
  const prior=window.renderDominoState;
- if(typeof prior==='function')window.renderDominoState=function(st){ensureContext();snap=st;const mv=st?.last_move;const pass=mv?.id&&['PASS','AUTO_PASS'].includes(String(mv.action).toUpperCase())&&Number(mv.amount)>0&&mv.recipient_user_id;
+ if(typeof prior==='function')window.renderDominoState=function(st){ensureContext();previousSnap=snap;snap=st;const mv=st?.last_move;const pass=mv?.id&&['PASS','AUTO_PASS'].includes(String(mv.action).toUpperCase())&&Number(mv.amount)>0&&mv.recipient_user_id;
    if(pass&&Date.now()-Date.parse(mv.created_at)<6500&&!seen.has('pass:'+mv.id))document.body.setAttribute('data-dfc-z40-fc-motion','');
    const r=prior.apply(this,arguments);applyHolds();drawSearch();
    if(pass&&Date.now()-Date.parse(mv.created_at)<6500)enqueue({event_key:'pass:'+mv.id,kind:'pass',source_user:mv.user_id,target_user:mv.recipient_user_id,amount:mv.amount,destination:'seat',occurred_at:mv.created_at});
