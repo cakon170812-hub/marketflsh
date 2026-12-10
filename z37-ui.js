@@ -410,12 +410,12 @@
      message='Has perdido. Se liberó tu asiento en el torneo.';
    }else if(t.entry_missed){
      const terms=signupTerms(t);
-     message='No entraste a tiempo. '+(terms.currency==='free'?'Se liberó tu plaza.':'Se devolvieron '+terms.label+' a tu cartera.');
+     message=(t.entry_declined?'Cancelaste la entrada. ':'No entraste a tiempo. ')+(terms.currency==='free'?'Se liberó tu plaza.':'Se devolvieron '+terms.label+' a tu cartera.');
    }else if(t.entry_engine_table_id){
      message=openingTournamentTable?'Abriendo tu mesa '+t.entry_table_no+'…':
        failed?'Tu asiento sigue asignado. Puedes volver a abrir la mesa.':'Mesa '+t.entry_table_no+' lista.';
    }else if(t.entry_other_table){
-     message='Tu asiento en otra partida sigue ocupado. El torneo te sentará cuando se libere.';
+     message='Tu asiento en otra partida sigue ocupado. Si no se libera antes del cierre de entrada, se devolverá tu inscripción.';
    }else if(t.entry_table_no){
      message='Mesa '+t.entry_table_no+' asignada. Preparando el inicio.';
    }else if(t.entry_confirmed_at&&t.entry_closed_at){
@@ -1329,7 +1329,71 @@
    }
    return refresh(mode,state.screen);
  }
- function boot(){style();buttons();document.addEventListener('click',event=>{const button=event.target.closest?.('#dfc-z37-shortcuts button[data-z37]');if(!button)return;event.preventDefault();event.stopImmediatePropagation();void open(button.dataset.z37)},true);const observer=new MutationObserver(buttons);['#appView','#dominoTablePanel','#leaderPanel','#leaderGatePanel','#mfAdmin16_domino'].forEach(id=>{const panel=$(id);if(panel)observer.observe(panel,{attributes:true,attributeFilter:['class']})});}
+
+ // Tournament invitations are scoped to the signed-in player and only appear during the entry window.
+ let invitationBusy=false, invitationPolling=false, invitationKey='', invitationDone=new Set(), invitationAccount='';
+ const tableOpen=()=>$('#dominoTablePanel')?.classList.contains('active')&&!window.dominoSpectatorMode&&
+   typeof dominoCurrentTableId!=='undefined'&&!!dominoCurrentTableId;
+ const accountId=()=>typeof me!=='undefined'&&me?.id?String(me.id):'';
+ function removeInvitation(){ $('#dfc-z40-invitation')?.remove(); invitationKey=''; }
+ function showInvitation(t,account){
+   const key=account+':'+t.id;
+   if(invitationKey===key)return;
+   removeInvitation();invitationKey=key;
+   const panel=document.createElement('section');panel.id='dfc-z40-invitation';
+   panel.setAttribute('role','dialog');panel.setAttribute('aria-label','Entrada al torneo');
+   panel.style.cssText='position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;background:#071329b5;padding:14px;color:#fff;font:600 16px system-ui';
+   const card=document.createElement('div');
+   card.style.cssText='width:min(100%,420px);box-sizing:border-box;padding:22px;border:2px solid #e7c56c;border-radius:20px;background:linear-gradient(145deg,#253861,#10172e);text-align:center;box-shadow:0 8px 40px #0008';
+   card.innerHTML='<h2 style="margin:0;color:#ffe39a;font-size:23px">¿Entrar al torneo?</h2><p data-name></p><p style="font-size:14px">Sí: abandonar tu mesa actual y entrar al torneo. No: cancelar tu inscripción y recibir la devolución correspondiente.</p><div style="display:flex;gap:12px;justify-content:center"><button type="button" data-yes style="background:#147448;color:white;border:1px solid #5ed6a0;border-radius:12px;padding:12px 34px;font:inherit">Sí</button><button type="button" data-no style="background:#a02d42;color:white;border:1px solid #f78b9d;border-radius:12px;padding:12px 34px;font:inherit">No</button></div><p role="status" style="font-size:13px"></p>';
+   card.querySelector('[data-name]').textContent=t.name;
+   panel.append(card);document.body.append(panel);
+   const yes=card.querySelector('[data-yes]'),no=card.querySelector('[data-no]'),status=card.querySelector('[role=status]');
+   async function answer(accept){
+     if(invitationBusy||accountId()!==account)return;
+     invitationBusy=true;yes.disabled=no.disabled=true;status.textContent='Verificando…';
+     try{
+       const {data,error}=await rpc(accept?'dfc_z39_confirm_tournament_entry':'dfc_z40_decline_tournament_entry',{p_tournament:t.id});
+       if(error)throw error;
+       if(accountId()!==account)return;
+       if(data?.status==='cancelled'){
+         invitationDone.add(key);
+         if(typeof loadMe==='function'){await loadMe();if(accountId()===account&&typeof renderMe==='function')renderMe()}
+         removeInvitation();
+         return;
+       }
+       if(!accept||data?.status!=='confirmed')throw Error('El servidor no confirmó la decisión');
+       if(tableOpen()){
+         if(typeof dominoAbandonTable!=='function')throw Error('No se puede liberar la mesa todavía.');
+         await dominoAbandonTable();
+         if(tableOpen()||(typeof dominoCurrentTableId!=='undefined'&&dominoCurrentTableId))throw Error('La mesa aún no confirmó tu salida. Inténtalo antes de que termine el plazo.');
+       }
+       if(accountId()===account){invitationDone.add(key);removeInvitation();await open('tournament')}
+     }catch(error){status.textContent=error?.message||'No se pudo completar la decisión. Inténtalo de nuevo.'}
+     finally{invitationBusy=false;yes.disabled=no.disabled=false}
+   }
+   yes.onclick=()=>void answer(true);no.onclick=()=>void answer(false);
+ }
+ async function pollTournamentInvitation(){
+   const account=accountId();
+   if(invitationAccount!==account){invitationAccount=account;invitationDone.clear();removeInvitation()}
+   if(invitationBusy||invitationPolling)return;
+   if(!account||!tableOpen()){removeInvitation();return}
+   if(document.hidden)return;
+   invitationPolling=true;
+   try{
+     const {data,error}=await rpc('dfc_z39_tournament_entry_catalog');
+     if(error||!Array.isArray(data)||account!==accountId()||!tableOpen())return;
+     const t=data.find(t=>{
+       const now=Date.parse(t.server_now);
+       return t.my_registered&&!t.entry_missed&&!t.entry_closed_at&&['open','locked'].includes(t.state)&&
+         now>=Date.parse(t.starts_at)&&now<Date.parse(t.entry_deadline)&&!invitationDone.has(account+':'+t.id);
+     });
+     if(t)showInvitation(t,account);else removeInvitation();
+   }catch(error){console.warn('[DFC torneo] No se pudo consultar la invitación',error)}
+   finally{invitationPolling=false}
+ }
+ function boot(){style();buttons();setInterval(()=>void pollTournamentInvitation(),5000);void pollTournamentInvitation();document.addEventListener('click',event=>{const button=event.target.closest?.('#dfc-z37-shortcuts button[data-z37]');if(!button)return;event.preventDefault();event.stopImmediatePropagation();void open(button.dataset.z37)},true);const observer=new MutationObserver(buttons);['#appView','#dominoTablePanel','#leaderPanel','#leaderGatePanel','#mfAdmin16_domino'].forEach(id=>{const panel=$(id);if(panel)observer.observe(panel,{attributes:true,attributeFilter:['class']})});}
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot,{once:true});else boot();
  window.dfcZ37UI=Object.freeze({open,syncSpectator,syncTournamentRebuy,syncTournamentRanking,syncTournamentHandFee,
    showTournamentElimination,showTournamentResult,refresh:()=>refresh(state.screen?.dataset.mode,state.screen)});
