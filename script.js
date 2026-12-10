@@ -4801,6 +4801,7 @@ document.addEventListener('dfc:giftRedeemed', event => {
     <label for="z40SendAmount">Importe por destinatario</label>
     <input class="field" id="z40SendAmount" type="number" inputmode="decimal" min="0.001" step="0.001">
     <button class="action green" id="z40SendWallet" type="button">Confirmar envío</button>
+    <p class="tiny" id="z40DailyCost"></p>
     <p class="tiny">Cada operación descuenta la cartera correspondiente. Los cofres vencidos que fueron financiados regresan a la cartera automáticamente.</p>
     <p id="z40WalletStatus" role="status" aria-live="polite"></p>
     <h4>Historial permanente</h4>
@@ -4853,6 +4854,9 @@ document.addEventListener('dfc:giftRedeemed', event => {
     $('z40DailyFc').checked=result.fc_daily===true;
     $('z40DailyDiamond').checked=result.diamond_daily===true;
     $('z40DailyAmount').value=String(result.fc_amount);
+    const count=Number(result.real_users||0);
+    const fcCost=count*Number(result.fc_amount),diamondCost=count*10;
+    $('z40DailyCost').textContent='Usuarios reales: '+count+' · Costo diario: '+fmt(fcCost)+' FC y '+fmt(diamondCost)+' 💎.'+(Number(result.fc)<fcCost||Number(result.diamonds)<diamondCost?' Saldo insuficiente para una o ambas distribuciones completas. No se envía parcialmente.':'');
     ready=true;enable(!busy);await history();
   }
   async function load(){
@@ -4870,10 +4874,11 @@ document.addEventListener('dfc:giftRedeemed', event => {
     catch(e){status('No se guardó: '+e.message);}
     finally{busy=false;enable(ready);}
   }
-  let pending=null;
+  let pending=null, pendingActor=null;
   const storageKey=()=>{const actor=typeof me!=='undefined'?me?.id:null;return actor?'dfcZ40WalletPending:'+actor:null;};
   function getPending(payload){
     const key=storageKey();
+    if(key!==pendingActor){pending=null;pendingActor=key;}
     if(key){try{const saved=JSON.parse(localStorage.getItem(key)||'null');if(saved)pending=saved;}catch(_){}}
     const serialized=JSON.stringify(payload);
     if(pending&&pending.payload!==serialized)throw Error('Existe un envío sin confirmar. Reintenta con los mismos datos antes de hacer otro envío.');
@@ -4895,8 +4900,9 @@ document.addEventListener('dfc:giftRedeemed', event => {
       const request=getPending(payload);
       const r=await rpc('dfc_z40_wallet_send',{...payload,p_request_id:request});
       if(!r?.ok)throw Error('El servidor no confirmó el envío');
-      clearPending();$('z40SendAmount').value='';await refresh();
-      status('Envío confirmado a '+r.recipient_count+' usuario(s). Referencia: '+request);
+      clearPending();$('z40SendAmount').value='';
+      try{await refresh();}catch(_){ready=false;}
+      status('Envío confirmado a '+r.recipient_count+' usuario(s). Referencia: '+request+(ready?'':' · Actualiza el saldo.'));
       if(typeof loadLeaderWallets==='function')loadLeaderWallets().catch(()=>{});
     }catch(e){
       // Si el servidor respondió con un rechazo inequívoco, no hubo movimiento.
