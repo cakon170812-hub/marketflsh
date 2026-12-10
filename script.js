@@ -4768,3 +4768,155 @@ document.addEventListener('dfc:giftRedeemed', event => {
  };
  setInterval(()=>{ensureContext();drawSearch();void fetchEvents();},1800);
 })();
+
+
+/* Z40.2 — cartera administrativa unificada. No usa saldos locales. */
+(() => {
+  'use strict';
+  const root = document.getElementById('adminWalletPanel');
+  if (!root || document.getElementById('dfcZ40Wallet')) return;
+  const panel = root.querySelector('.panel');
+  if (!panel) return;
+  const box = document.createElement('section');
+  box.id = 'dfcZ40Wallet';
+  box.className = 'card';
+  box.innerHTML = `
+    <h3>💼 Cartera Administrativa · Flash Coin y diamantes</h3>
+    <div class="row" style="flex-wrap:wrap;gap:8px">
+      <div style="flex:1;min-width:125px"><small>⚡ Saldo Flash Coin</small><h3 id="z40FcBalance">—</h3></div>
+      <div style="flex:1;min-width:125px"><small>💎 Saldo diamantes</small><h3 id="z40DiamondBalance">—</h3></div>
+    </div>
+    <h4>Recompensas diarias</h4>
+    <label style="display:block;margin:12px 0"><input id="z40DailyFc" type="checkbox"> 🎁 Cofre Flash Coin diario</label>
+    <label for="z40DailyAmount">Importe por usuario (FC)</label>
+    <input class="field" id="z40DailyAmount" inputmode="decimal" type="number" min="0.001" step="0.001">
+    <label style="display:block;margin:12px 0"><input id="z40DailyDiamond" type="checkbox"> 💎 Diamantes diarios (10 por usuario)</label>
+    <button class="action blue" id="z40SaveWallet" type="button">Guardar recompensas diarias</button>
+    <h4>Enviar desde la cartera</h4>
+    <label for="z40SendKind">Tipo de envío</label>
+    <select class="field" id="z40SendKind"><option value="fc">⚡ Flash Coin directo</option><option value="diamond">💎 Diamantes directos</option><option value="chest">🎁 Cofre Flash Coin</option></select>
+    <label for="z40Ids">ID público (uno o varios, separados por coma)</label>
+    <textarea class="field" id="z40Ids" rows="2" placeholder="123456, 234567"></textarea>
+    <label style="display:block;margin:10px 0"><input id="z40AllUsers" type="checkbox"> Todos los usuarios reales</label>
+    <label for="z40SendAmount">Importe por destinatario</label>
+    <input class="field" id="z40SendAmount" type="number" inputmode="decimal" min="0.001" step="0.001">
+    <button class="action green" id="z40SendWallet" type="button">Confirmar envío</button>
+    <p class="tiny" id="z40DailyCost"></p>
+    <p class="tiny">Cada operación descuenta la cartera correspondiente. Los cofres vencidos que fueron financiados regresan a la cartera automáticamente.</p>
+    <p id="z40WalletStatus" role="status" aria-live="polite"></p>
+    <h4>Historial permanente</h4>
+    <select class="field" id="z40HistoryKind"><option value="fc">Movimientos Flash Coin</option><option value="diamond">Movimientos diamantes</option></select>
+    <div id="z40HistoryRows" class="wallet-history" style="max-height:350px;overflow:auto"></div>
+    <button class="action" id="z40HistoryMore" type="button">Ver movimientos anteriores</button>
+    <button class="action" id="z40RefreshWallet" type="button">Actualizar saldo</button>
+  `;
+  const oldCard = panel.querySelector('.card');
+  if (oldCard) oldCard.after(box); else panel.append(box);
+  const $ = id => document.getElementById(id);
+  const status = message => { $('z40WalletStatus').textContent=message; };
+  const rpc = async (name, args={}) => {
+    const client = typeof sb !== 'undefined' ? sb : window.sb;
+    if (!client?.rpc) throw Error('No hay conexión con el servidor');
+    const {data,error} = await client.rpc(name,args);
+    if(error) throw Error(error.message || 'Error del servidor');
+    return data;
+  };
+  const valid = value => /^\d+(\.\d{1,3})?$/.test(value) && Number(value)>0 && Number.isFinite(Number(value));
+  const fmt = v => Number(v).toLocaleString('es-DO',{minimumFractionDigits:3,maximumFractionDigits:3});
+  const controls=['z40SaveWallet','z40SendWallet','z40DailyFc','z40DailyDiamond','z40DailyAmount','z40SendKind','z40Ids','z40AllUsers','z40SendAmount','z40HistoryMore'];
+  let busy=false, ready=false, cursor=null, historyEpoch=0;
+  function enable(on) {controls.forEach(id=>$(id).disabled=!on);$('z40Ids').disabled=!on||$('z40AllUsers').checked;}
+  async function history(reset=true) {
+    const epoch=++historyEpoch;
+    const kind=$('z40HistoryKind').value;
+    const list=$('z40HistoryRows');
+    if(reset){cursor=null;list.replaceChildren();}
+    const rows=await rpc('dfc_z40_wallet_history',{p_currency:kind,p_before:cursor});
+    if(epoch!==historyEpoch)return;
+    for(const row of rows||[]){
+      const item=document.createElement('div');
+      item.className='card';
+      const title=document.createElement('strong');
+      title.textContent=(Number(row.delta)>0?'+':'')+fmt(row.delta)+' · '+row.movement_type;
+      const body=document.createElement('div');
+      body.className='tiny';
+      body.textContent='Saldo: '+fmt(row.balance_after)+' · '+new Date(row.created_at).toLocaleString('es-DO',{timeZone:'America/Santo_Domingo'})+' · '+(row.reference||'');
+      item.append(title,body);list.append(item);
+    }
+    if(rows?.length)cursor=rows[rows.length-1].id;
+    if(!list.children.length)list.textContent='No hay movimientos registrados.';
+    $('z40HistoryMore').disabled=!rows||rows.length<100;
+  }
+  async function refresh(){
+    const result=await rpc('dfc_z40_wallet_status');
+    $('z40FcBalance').textContent=fmt(result.fc)+' FC';
+    $('z40DiamondBalance').textContent=fmt(result.diamonds)+' 💎';
+    $('z40DailyFc').checked=result.fc_daily===true;
+    $('z40DailyDiamond').checked=result.diamond_daily===true;
+    $('z40DailyAmount').value=String(result.fc_amount);
+    const count=Number(result.real_users||0);
+    const fcCost=count*Number(result.fc_amount),diamondCost=count*10;
+    $('z40DailyCost').textContent='Usuarios reales: '+count+' · Costo diario: '+fmt(fcCost)+' FC y '+fmt(diamondCost)+' 💎.'+(Number(result.fc)<fcCost||Number(result.diamonds)<diamondCost?' Saldo insuficiente para una o ambas distribuciones completas. No se envía parcialmente.':'');
+    ready=true;enable(!busy);await history();
+  }
+  async function load(){
+    if(busy)return;
+    ready=false;enable(false);status('Consultando saldos...');
+    try{await refresh();status('');}
+    catch(e){ready=false;enable(false);status('Cartera no disponible: '+e.message);}
+  }
+  async function save(){
+    if(busy||!ready)return;
+    const amount=$('z40DailyAmount').value.trim();
+    if(!valid(amount)){status('Introduce un importe válido de hasta tres decimales.');return;}
+    busy=true;enable(false);
+    try{await rpc('dfc_z40_wallet_config',{p_fc:$('z40DailyFc').checked,p_diamond:$('z40DailyDiamond').checked,p_amount:amount});await refresh();status('Configuración guardada.');}
+    catch(e){status('No se guardó: '+e.message);}
+    finally{busy=false;enable(ready);}
+  }
+  let pending=null, pendingActor=null;
+  const storageKey=()=>{const actor=typeof me!=='undefined'?me?.id:null;return actor?'dfcZ40WalletPending:'+actor:null;};
+  function getPending(payload){
+    const key=storageKey();
+    if(key!==pendingActor){pending=null;pendingActor=key;}
+    if(key){try{const saved=JSON.parse(localStorage.getItem(key)||'null');if(saved)pending=saved;}catch(_){}}
+    const serialized=JSON.stringify(payload);
+    if(pending&&pending.payload!==serialized)throw Error('Existe un envío sin confirmar. Reintenta con los mismos datos antes de hacer otro envío.');
+    if(!pending){pending={payload:serialized,request:crypto.randomUUID()};if(key){try{localStorage.setItem(key,JSON.stringify(pending));}catch(_){}}}
+    return pending.request;
+  }
+  function clearPending(){const key=storageKey();if(key){try{localStorage.removeItem(key);}catch(_){}}pending=null;}
+  async function send(){
+    if(busy||!ready)return;
+    const all=$('z40AllUsers').checked;
+    const ids=all?[]:[...new Set($('z40Ids').value.trim().split(/[\s,;]+/).filter(Boolean))].sort();
+    const amount=$('z40SendAmount').value.trim();
+    const currency=$('z40SendKind').value;
+    if(!valid(amount)||(!all&&(!ids.length||ids.some(id=>!/^\d{6}$/.test(id))))){status('Verifica los ID y el importe (hasta tres decimales).');return;}
+    const payload={p_currency:currency,p_ids:ids,p_all:all,p_amount:amount};
+    if(!confirm('¿Confirmar '+amount+' por destinatario a '+(all?'TODOS los usuarios reales':ids.length+' usuario(s)')+'?'))return;
+    busy=true;enable(false);
+    try{
+      const request=getPending(payload);
+      const r=await rpc('dfc_z40_wallet_send',{...payload,p_request_id:request});
+      if(!r?.ok)throw Error('El servidor no confirmó el envío');
+      clearPending();$('z40SendAmount').value='';
+      try{await refresh();}catch(_){ready=false;}
+      status('Envío confirmado a '+r.recipient_count+' usuario(s). Referencia: '+request+(ready?'':' · Actualiza el saldo.'));
+      if(typeof loadLeaderWallets==='function')loadLeaderWallets().catch(()=>{});
+    }catch(e){
+      // Si el servidor respondió con un rechazo inequívoco, no hubo movimiento.
+      if(/saldo.*insuficiente|destinatario no válido|envío inválido|importe inválido|selecciona entre|cantidad de destinatarios/i.test(e.message))clearPending();
+      status('Envío no confirmado: '+e.message);
+    }finally{busy=false;enable(ready);}
+  }
+  $('z40AllUsers').addEventListener('change',()=>{$('z40Ids').disabled=$('z40AllUsers').checked;});
+  $('z40SaveWallet').onclick=save;
+  $('z40SendWallet').onclick=send;
+  $('z40RefreshWallet').onclick=load;
+  $('z40HistoryKind').onchange=()=>history().catch(e=>status(e.message));
+  $('z40HistoryMore').onclick=()=>history(false).catch(e=>status(e.message));
+  enable(false);
+  new MutationObserver(()=>{if(root.classList.contains('active'))void load();else{ready=false;enable(false);}}).observe(root,{attributes:true,attributeFilter:['class']});
+  if(root.classList.contains('active'))void load();
+})();
