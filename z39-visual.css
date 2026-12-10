@@ -1867,3 +1867,9 @@ html.dfc39-electric body :is(#dfcLabGiftUser008,#dfcZ32GiftFullScreen,#dfcDiamon
 html.dfc39-electric body :is(#dfcLabGiftUser008,#dfcZ32GiftFullScreen,#dfcDiamondFlashcardPanel) .dfc-reward-package .dfc-reward-label small {
   font:650 11px/1.25 system-ui,sans-serif !important;
 }
+
+/* Z40: texto directamente en la placa dorada del arte Flash Coin, sin otra tarjeta. */
+html.dfc39-electric body .dfc-reward-package.dfc-reward-flash{position:relative!important;aspect-ratio:3/2!important;background-size:100% 100%!important;background-position:center!important;container-type:inline-size;}
+html.dfc39-electric body .dfc-reward-package.dfc-reward-flash .dfc-reward-label{position:absolute!important;inset:48% 25% 17% 27%!important;width:auto!important;height:auto!important;margin:0!important;padding:0!important;background:none!important;border:0!important;border-radius:0!important;box-shadow:none!important;text-shadow:none!important;color:#422500!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:1px!important;overflow:hidden!important;font:750 clamp(6px,2.55cqw,11px)/1.08 system-ui,sans-serif!important;text-align:center;}
+html.dfc39-electric body .dfc-reward-package.dfc-reward-flash .dfc-reward-label>*{position:static!important;display:block!important;width:100%!important;max-width:100%!important;white-space:normal!important;overflow-wrap:anywhere!important;background:none!important;border:0!important;box-shadow:none!important;text-shadow:none!important;color:inherit!important;margin:0!important;padding:0!important;}
+html.dfc39-electric body .dfc-reward-package.dfc-reward-flash .dfc-reward-amount{font:950 clamp(11px,5cqw,21px)/1.05 system-ui,sans-serif!important;color:#4a2700!important;}
