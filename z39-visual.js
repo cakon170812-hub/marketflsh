@@ -1563,13 +1563,40 @@ html.dfc39-electric body .dfc39-notice-detail .dfc-reward-flash[data-dfc39-opene
     }}).observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['aria-label','value','data-dfc39-back']});
   }
 
-  const styles = document.createElement('link');
-  styles.rel = 'stylesheet';
-  styles.href = new URL('z39-visual.css?v=z40-cofre-placa-03', entry?.src || location.href).href;
-  styles.addEventListener('load', () => {
-    const initialize=()=>{mount();unifyBackButtons();unifyButtonPersonalities();};
-    if(document.readyState === 'loading')document.addEventListener('DOMContentLoaded', initialize, {once:true});
+  // Z40.3: reuse the stylesheet requested in the HTML head.
+  const existingStyle=$('dfc-z40-visual-style');
+  const styles=existingStyle||document.createElement('link');
+  if(!existingStyle){
+    styles.id='dfc-z40-visual-style';
+    styles.rel='stylesheet';
+    styles.href=new URL('z39-visual.css?v=z40.3',entry?.src||location.href).href;
+  }
+  let initialized=false;
+  function initialize(){
+    if(initialized)return;initialized=true;
+    try{
+      mount();unifyBackButtons();unifyButtonPersonalities();
+      if(!$('dfc39-app')||!root.classList.contains('dfc39-electric'))throw Error('Visual incompleta');
+      const reveal=()=>{
+        if(window.dfcZ40VisualReady)return;
+        window.dfcZ40VisualReady=true;
+        root.classList.remove('dfc-z40-visual-pending','dfc-z40-visual-failed');
+        document.dispatchEvent(new Event('dfc-z40-visual-ready'));
+      };
+      const art=new Image();
+      const finish=()=>{requestAnimationFrame(()=>requestAnimationFrame(reveal));setTimeout(reveal,300);};
+      art.onload=()=>{if(art.decode)art.decode().then(finish,finish);else finish();};
+      art.onerror=finish;
+      art.src=new URL('./images2/z39/visual-electrica.jpeg',entry?.src||location.href).href;
+      setTimeout(finish,4000);
+    }catch(error){console.error('[Z40.3 visual]',error);window.dfcZ40VisualFailed?.();}
+  }
+  function whenReady(){
+    if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',initialize,{once:true});
     else initialize();
-  }, { once: true });
-  document.head.append(styles);
+  }
+  styles.addEventListener('load',whenReady,{once:true});
+  styles.addEventListener('error',()=>window.dfcZ40VisualFailed?.(),{once:true});
+  if(!existingStyle)document.head.append(styles);
+  else if(styles.sheet)whenReady();
 })();
