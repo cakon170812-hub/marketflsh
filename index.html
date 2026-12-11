@@ -34,13 +34,13 @@
 <link rel="preload" as="script" href="./z39-visual.js?v=z40.3">
 <link rel="preload" as="image" href="./images2/z39/visual-electrica.jpeg">
 <style id="dfc-z40-visual-gate-style">
-html.dfc-z40-visual-pending{background:#080e22!important}
+html.dfc-z40-visual-pending,html.dfc-z40-visual-pending body{background:#080e22!important;background-image:none!important}
 html #dfc-z9-loader,html #dfcZ40VisualGate{background:radial-gradient(ellipse at 45% 0%,#14214b 0,#080e22 56%)!important}
 #dfcZ40VisualGate{display:none;position:fixed;inset:0;z-index:2147483646;color:#f5f7ff;align-items:center;justify-content:center;text-align:center;padding:24px;font-family:system-ui,sans-serif}
 html.dfc-z40-visual-pending:has(#dfc-z9-loader.hide) #dfcZ40VisualGate,
 html.dfc-z40-visual-pending:not(:has(#dfc-z9-loader)) #dfcZ40VisualGate,
 html.dfc-z40-visual-pending.dfc-z40-visual-failed #dfcZ40VisualGate{display:flex}
-html.dfc-z40-visual-pending #appView,html.dfc-z40-visual-pending #authView{visibility:hidden!important;pointer-events:none!important}
+html.dfc-z40-visual-pending #appView,html.dfc-z40-visual-pending #authView{opacity:0!important;pointer-events:none!important}
 #dfcZ40VisualGate button{display:none;margin:16px auto 0;background:#0878ee;color:white;border:0;border-radius:12px;padding:12px 20px;font-weight:700}
 html.dfc-z40-visual-failed #dfcZ40VisualGate button{display:block}
 </style>
