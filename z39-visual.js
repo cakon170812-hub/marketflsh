@@ -1368,7 +1368,14 @@ html.dfc39-electric body #dfc39-coin-notices button[data-dfc39-personality="conf
       if (id === 'leaderBtn') homeAccess.append(access);
       else leftRail.append(access);
     }
-    home.append(shortcuts);
+    const offline=document.createElement('a');
+    offline.href=new URL('offline.html',location.href).href;
+    offline.className='dfc-z404-offline-link';
+    offline.textContent='🎲 Jugar sin internet · Por puntos';
+    offline.addEventListener('click',event=>{
+      if(typeof dominoCurrentTableId!=='undefined'&&dominoCurrentTableId&&navigator.onLine!==false){event.preventDefault();alert('Abandona primero tu mesa en línea para proteger tu asiento.');}
+    });
+    home.append(offline,shortcuts);
     const sideLayout = window.matchMedia('(min-width:1000px), (orientation:landscape) and (min-width:570px)');
     function arrangeHome() {
       homeCards.hidden = sideLayout.matches;

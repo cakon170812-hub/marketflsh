@@ -21,7 +21,10 @@
 
 'use strict';
 
-const DFC_SW_REVISION = '0.12Z.40.3-rendimiento';
+const DFC_SW_REVISION = '0.12Z.40.4-offline';
+const DFC_OFFLINE_CACHE='dfc-offline-practice-z40-4';
+const DFC_OFFLINE_URL=new URL('offline.html',self.registration.scope).href;
+const DFC_OFFLINE_ART=new URL('images2/mesa-azul-marino-dorada.webp',self.registration.scope).href;
 
 // Solicita los recursos de interfaz actualizados aunque el HTML mantenga su versión.
 const DFC_WEB_REVALIDATE = new Set(['script.js', 'z37-ui.js', 'z37-admin.js', 'z39-visual.js', 'z39-visual.css', 'domino-table-styles.css', 'domino-table-styles.js', 'domino-table-chat.js'].map(path=>new URL(path,self.registration.scope).pathname));
@@ -29,7 +32,21 @@ self.addEventListener('fetch', event=>{
   const request=event.request;
   const url=new URL(request.url);
   if(request.method==='GET'&&url.origin===self.location.origin&&DFC_WEB_REVALIDATE.has(url.pathname)){
-    event.respondWith(fetch(request,{cache:'reload'}));
+    event.respondWith(fetch(request,{cache:'reload'}));return;
+  }
+  // Never cache Supabase, account data, authenticated APIs or OTA manifests.
+  const scope=new URL(self.registration.scope),home=new URL('index.html',scope);
+  if(request.method!=='GET'||url.origin!==scope.origin)return;
+  if(request.mode==='navigate'&&(url.pathname===scope.pathname||url.pathname===home.pathname||url.pathname===new URL(DFC_OFFLINE_URL).pathname)){
+    event.respondWith((async()=>{
+      try{return await fetch(request);}catch(error){
+        const cached=await caches.match(DFC_OFFLINE_URL,{cacheName:DFC_OFFLINE_CACHE});
+        if(cached)return cached;throw error;
+      }
+    })());return;
+  }
+  if(url.href===DFC_OFFLINE_ART){
+    event.respondWith((async()=>{try{return await fetch(request);}catch(error){const cached=await caches.match(DFC_OFFLINE_ART,{cacheName:DFC_OFFLINE_CACHE});if(cached)return cached;throw error;}})());
   }
 });
 
@@ -52,11 +69,13 @@ self.addEventListener('install', (event) => {
     DFC_SW_REVISION
   );
 
-  // No precargar archivos: se obtendrán desde la red.
-  // No modifica ningún archivo ya instalado en la APK.
-  event.waitUntil(
-    self.skipWaiting()
-  );
+  // Precache only the isolated local game, never accounts or online state.
+  event.waitUntil((async()=>{
+    const cache=await caches.open(DFC_OFFLINE_CACHE);
+    await cache.add(new Request(DFC_OFFLINE_URL,{cache:'reload'}));
+    try{await cache.add(new Request(DFC_OFFLINE_ART,{cache:'reload'}));}catch(error){console.warn('Offline artwork unavailable',error);}
+    await self.skipWaiting();
+  })());
 
 });
 
@@ -76,7 +95,7 @@ self.addEventListener('activate', (event) => {
 
       const oldCaches = cacheNames.filter((name) => {
 
-        return DFC_OLD_CACHE_PREFIXES.some(
+        return name!==DFC_OFFLINE_CACHE && DFC_OLD_CACHE_PREFIXES.some(
           (prefix) => name.startsWith(prefix)
         );
 

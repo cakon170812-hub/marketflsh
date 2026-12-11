@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Dominó Flash Coin · Sin internet</title>
+<style>
+*{box-sizing:border-box} [hidden]{display:none!important} html{color-scheme:dark} body{margin:0;background:#080e22;color:#f6f7ff;font:16px system-ui,sans-serif;min-height:100vh} main{max-width:900px;margin:auto;padding:12px 12px calc(16px + env(safe-area-inset-bottom))} h1{font-size:clamp(20px,4vw,30px);color:#ffe3a0;margin:4px 0} h2,h3,p{margin:8px 0} button,a,select{font:inherit} button,select,a{border-radius:10px;border:1px solid #bc9649;background:#142947;color:#fff;padding:10px 13px} button{cursor:pointer} button:disabled{opacity:.45;cursor:default} button:focus-visible,a:focus-visible,select:focus-visible{outline:3px solid #86d6ff;outline-offset:3px} a{display:inline-block;text-decoration:none} .gold{background:linear-gradient(#ffdc78,#d89826);color:#34220a;font-weight:850} .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap} .header{justify-content:space-between}.small{font-size:12px;color:#bed1ee} .card{padding:14px;background:#132544;border:1px solid #725a31;border-radius:16px;margin:12px 0}.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px} label{display:grid;gap:4px}.score{background:#0b1732;border:1px solid #a17e43;padding:6px 10px;border-radius:8px;color:#ffe5a0;font-weight:750;font-size:13px} #scores,#opponents{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin:8px 0}.opponent{padding:6px 9px;border:1px solid #9b7c42;border-radius:12px;background:#131d34;font-size:12px}.turn{border-color:#68f29d;box-shadow:0 0 9px #5efaa96b}.table{border:2px solid #b7964d;border-radius:28px;background:#1e3750 url('./images2/mesa-azul-marino-dorada.webp') center/cover no-repeat;min-height:235px;display:flex;flex-direction:column;justify-content:space-between;padding:14px 10px;gap:8px}.board{display:flex;align-items:center;gap:3px;overflow:auto;min-height:73px;padding:10px 8px;background:#071427b8;border-radius:12px;scrollbar-width:thin}.board:has(>span:only-child:not(.tile)){justify-content:center}.tiles{display:flex;flex-wrap:wrap;gap:5px;align-items:center}.tile{flex:none;background:#fff9e8;color:#202530;display:inline-flex;flex-direction:row;width:48px;height:25px;padding:1px;border:1px solid #8b6b2d;border-radius:5px;box-shadow:0 2px 2px #0009}.half{flex:1;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);gap:1px;margin:2px}.half+.half{border-left:1px solid #7a705d;padding-left:2px}.pip{background:#242b34;border-radius:50%;min-width:2px;min-height:2px} #hand{justify-content:center} #hand .tile{width:45px;height:82px;flex-direction:column;border:2px solid #e4c57b;padding:3px} #hand .half{margin:3px}.tile.chosen{outline:3px solid #60ed97;transform:translateY(-3px)} #hand .half+.half{border-left:0;border-top:1px solid #7a705d;padding:3px 0 0}.result{border-color:#e4b246;background:#15233d} #result-points{color:#ffe08c;font-size:22px;font-weight:850}.remaining-player{margin:8px 0;font-size:13px}.spacer{flex:1}.no-network{color:#8be3a9}.controls{justify-content:center} #message{text-align:center;min-height:22px;font-size:13px;color:#fff2d4;font-weight:700} #online{padding:7px 10px;font-size:12px} .notice{margin-top:12px;color:#b3c9e6;font-size:12px}
+@media(max-width:380px){#hand .tile{width:39px;height:70px}.table{padding:10px 6px;min-height:205px}main{padding-inline:8px}}
+</style></head><body><main><header class="row header"><div><h1>DOMINÓ FLASH COIN</h1><div class="small">Por puntos · Práctica local</div></div><div><div id="connection" class="small no-network">Sin conexión</div><a id="online" href="./index.html">Volver al modo en línea</a></div></header>
+<section class="card" id="setup"><h2>Jugar sin internet</h2><p class="small">No se necesitan cuenta ni saldo. Las partidas de práctica no acreditan Flash Coin ni diamantes.</p><div class="fields"><label>Jugadores<select id="players"><option value="2">Tú + 1 bot</option><option value="3">Tú + 2 bots</option><option value="4">Tú + 3 bots (parejas)</option></select></label><label>Meta de puntos<select id="target"><option>50</option><option>100</option><option>150</option><option selected>200</option><option>250</option><option>300</option></select></label></div><p><button id="start" class="gold">Comenzar partida</button></p></section>
+<section id="game" hidden><div class="row"><strong id="meta">Meta</strong><span class="spacer"></span><button id="reset">Abandonar</button><button id="resume" hidden>Continuar</button></div><div id="scores" aria-label="Puntuaciones"></div><div class="table"><div id="opponents" aria-label="Bots"></div><div id="board" class="board" aria-label="Fichas de la mesa"></div><p id="message" role="status"></p></div><h3>Tu mano</h3><div id="hand" class="tiles"></div><div class="row controls" style="margin-top:10px"><button id="pass">Pasar</button><span id="sides" class="row" hidden><button id="left">Izquierda</button><button id="right">Derecha</button></span></div>
+<section id="result" class="card result" hidden aria-live="polite"><h2 id="result-title"></h2><p id="result-points"></p><div id="remaining"></div><button class="gold" id="next">Siguiente mano</button></section></section>
+<div class="row notice"><label style="display:flex;align-items:center"><input type="checkbox" id="sound" checked> Sonidos</label><span id="save-status"></span></div><p class="notice">Solo práctica. Los puntos locales no se transfieren a cuentas, torneos o carteras. La visual utiliza la mesa azul y dorada de la aplicación.</p></main>
+<script>
+const DFCPractice=(()=>{
+ const pip=t=>t[0]+t[1];
+ const same=(a,b)=>a[0]===b[0]&&a[1]===b[1];
+ const team=(s,i)=>s.n===4?i%2:i;
+ const legal=(s,t)=>!s.board.length?['right']:[...(t.includes(s.board[0][0])?['left']:[]),...(t.includes(s.board.at(-1)[1])?['right']:[])];
+ function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+ function newHand(s){const deck=[];for(let a=0;a<=6;a++)for(let b=a;b<=6;b++)deck.push([a,b]);shuffle(deck);
+  s.hands=Array.from({length:s.n},()=>deck.splice(0,7));s.board=[];s.passes=0;s.lastPlay=null;s.result=null;s.status='playing';s.round++;
+  let best=-1;s.turn=0;for(let i=0;i<s.n;i++)for(const t of s.hands[i]){const rank=(t[0]===t[1]?100:0)+pip(t)*10+Math.max(...t);if(rank>best){best=rank;s.turn=i;}}
+  s.opening=s.hands[s.turn].reduce((a,b)=>((b[0]===b[1]?100:0)+pip(b)*10+Math.max(...b))>((a[0]===a[1]?100:0)+pip(a)*10+Math.max(...a))?b:a);
+  s.message='Nueva mano · '+name(s.turn)+' empieza';return s;
+ }
+ function name(i){return i===0?'Tú':'Bot '+i;}
+ function fresh(n,target){return newHand({version:1,n,target,scores:Array(n===4?2:n).fill(0),round:0});}
+ function award(s,winner,bonus,blocked){const points=s.hands.map(h=>h.reduce((a,t)=>a+pip(t),0));
+  const group=winner===null?null:team(s,winner);
+  const base=group===null?0:points.reduce((a,p,i)=>a+(blocked||team(s,i)!==group?p:0),0);
+  if(group!==null){if(s.scores[group]+base+bonus>=s.target)bonus=0;s.scores[group]+=base+bonus;}
+  s.result={kind:blocked?'Tranque':bonus?'Capicúa':'Dominó',winner,points,base,bonus};
+  s.status=group!==null&&s.scores[group]>=s.target?'finished':'handEnd';s.message=winner===null?'Tranque empatado · sin puntos':name(winner)+' gana la mano';return true;
+ }
+ function play(s,i,index,side){
+  if(s.status!=='playing'||s.turn!==i)return false;const t=s.hands[i][index];if(!t||!legal(s,t).includes(side))return false;
+  if(!s.board.length&&s.opening&&!same(t,s.opening))return false;
+  const cap=s.board.length>0&&s.board[0][0]!==s.board.at(-1)[1]&&legal(s,t).length===2;
+  let placed=t.slice();
+  if(s.board.length&&side==='left'){if(placed[1]!==s.board[0][0])placed.reverse();s.board.unshift(placed);}
+  else{if(s.board.length&&placed[0]!==s.board.at(-1)[1])placed.reverse();s.board.push(placed);}
+  s.hands[i].splice(index,1);s.lastPlay=i;s.passes=0;s.message=name(i)+' jugó '+t.join('–');
+  if(!s.hands[i].length)return award(s,i,cap?30:0,false);
+  s.turn=(i+1)%s.n;return true;
+ }
+ function pass(s,i){
+  if(s.status!=='playing'||s.turn!==i||!s.board.length||s.hands[i].some(t=>legal(s,t).length))return false;
+  s.passes++;s.message=name(i)+' pasa';
+  if(s.passes===s.n){
+   const sums=s.hands.map(h=>h.reduce((a,t)=>a+pip(t),0)),min=Math.min(...sums),w=sums.map((v,j)=>v===min?j:-1).filter(j=>j>=0);
+   return award(s,w.every(j=>team(s,j)===team(s,w[0]))?w[0]:null,0,true);
+  }
+  if(s.n>=3&&s.passes===s.n-1&&s.lastPlay!==null){
+   const g=team(s,s.lastPlay);if(s.scores[g]+30<s.target){s.scores[g]+=30;s.message+=' · Pase redondo +30 puntos para '+name(s.lastPlay);}
+  }
+  s.turn=(i+1)%s.n;return true;
+ }
+ function choose(s){const h=s.hands[s.turn];if(!s.board.length)return {index:h.findIndex(t=>same(t,s.opening)),side:'right'};
+  const moves=h.flatMap((t,index)=>legal(s,t).map(side=>({index,side,rank:pip(t)*2+(t[0]===t[1]?3:0)+Math.random()})));
+  moves.sort((a,b)=>b.rank-a.rank);return moves[0]||null;
+ }
+ function valid(s){
+  if(!s||s.version!==1||![2,3,4].includes(s.n)||![50,100,150,200,250,300].includes(s.target)||!Number.isInteger(s.turn)||s.turn<0||s.turn>=s.n||!['playing','handEnd','finished'].includes(s.status)||!Number.isInteger(s.round)||s.round<1||!Array.isArray(s.hands)||s.hands.length!==s.n||!Array.isArray(s.board)||!Array.isArray(s.scores)||s.scores.length!==(s.n===4?2:s.n)||s.scores.some(x=>!Number.isSafeInteger(x)||x<0)||!Number.isInteger(s.passes)||s.passes<0||s.passes>s.n)return false;
+  if(!s.hands.every(h=>Array.isArray(h)&&h.length<=7))return false;
+  const tiles=[...s.hands.flat(),...s.board],seen=new Set();
+  for(const t of tiles){if(!Array.isArray(t)||t.length!==2||t.some(x=>!Number.isInteger(x)||x<0||x>6))return false;const key=[...t].sort().join(':');if(seen.has(key))return false;seen.add(key);}
+  if(tiles.length!==s.n*7||s.board.some((t,i)=>i&&s.board[i-1][1]!==t[0]))return false;
+  if(!s.board.length&&(!Array.isArray(s.opening)||!s.hands[s.turn].some(t=>same(t,s.opening))))return false;
+  if(s.status!=='playing'&&(!s.result||!Array.isArray(s.result.points)||s.result.points.length!==s.n||!Number.isFinite(s.result.base)||!Number.isFinite(s.result.bonus)||!(s.result.winner===null||Number.isInteger(s.result.winner)&&s.result.winner>=0&&s.result.winner<s.n)))return false;
+  if(s.lastPlay!==null&&(!Number.isInteger(s.lastPlay)||s.lastPlay<0||s.lastPlay>=s.n))return false;
+  return true;
+ }
+ return {fresh,newHand,legal,play,pass,choose,valid,name,team};
+})();
+
+(()=>{'use strict';
+ const E=DFCPractice,$=id=>document.getElementById(id),key='dfc-practice-points-v1';
+ let state=null,timer=null,selected=null,ctx=null;
+ try{const saved=JSON.parse(localStorage.getItem(key)||'null');if(E.valid(saved))state=saved;}catch(_){}
+ function store(){try{localStorage.setItem(key,JSON.stringify(state));$('save-status').textContent='Partida guardada en este dispositivo.';}catch(_){$('save-status').textContent='No se pudo guardar la partida en este dispositivo.';}}
+ function sound(){if(!$('sound').checked)return;try{const Audio=window.AudioContext||window.webkitAudioContext;if(!Audio)return;ctx=ctx||new Audio();if(ctx.state==='suspended')void ctx.resume().catch(()=>{});const o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=580;g.gain.setValueAtTime(.035,ctx.currentTime);g.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+.09);o.connect(g);g.connect(ctx.destination);o.start();o.stop(ctx.currentTime+.1);}catch(_){}}
+ const patterns=[[],[4],[0,8],[0,4,8],[0,2,6,8],[0,2,4,6,8],[0,2,3,5,6,8]];
+ function domino(t,interactive=false){
+   const node=document.createElement(interactive?'button':'span');node.className='tile';if(interactive)node.type='button';node.setAttribute('aria-label',t.join(' y '));
+   for(const n of t){const half=document.createElement('span');half.className='half';for(let p=0;p<9;p++){const dot=document.createElement('i');if(patterns[n].includes(p))dot.className='pip';half.append(dot);}node.append(half);}
+   return node;
+ }
+ function msg(t){$('message').textContent=t;}
+ function draw(){clearTimeout(timer);timer=null;const s=state;$('setup').hidden=!!s;$('game').hidden=!s;$('resume').hidden=!s;if(!s)return;
+  $('meta').textContent='Meta '+s.target+' puntos · Mano '+s.round;
+  $('scores').replaceChildren();for(let i=0;i<s.scores.length;i++){const el=document.createElement('div');el.className='score';const label=s.n===4?(i===0?'Tú + Bot 2':'Bot 1 + Bot 3'):E.name(i);el.textContent=label+' · '+s.scores[i]+' pts';$('scores').append(el);}
+  $('opponents').replaceChildren();for(let i=1;i<s.n;i++){const el=document.createElement('div');el.className='opponent'+(s.status==='playing'&&s.turn===i?' turn':'');el.textContent='🤖 '+E.name(i)+' · '+s.hands[i].length+' fichas';$('opponents').append(el);}
+  const board=$('board');board.replaceChildren();s.board.forEach(t=>board.append(domino(t)));if(!s.board.length){const p=document.createElement('span');p.textContent='Mesa lista para repartir';board.append(p);}
+  $('hand').replaceChildren();s.hands[0].forEach((t,i)=>{const b=domino(t,true);const sides=E.legal(s,t);const opening=!s.board.length&&s.opening&&(t[0]!==s.opening[0]||t[1]!==s.opening[1]);b.disabled=s.status!=='playing'||s.turn!==0||!sides.length||opening;if(selected===i)b.classList.add('chosen');b.onclick=()=>{if(sides.length===1){move(i,sides[0]);}else{selected=i;$('sides').hidden=false;draw();}};$('hand').append(b);});
+  const mine=s.status==='playing'&&s.turn===0;
+  $('pass').disabled=!mine||!s.board.length||s.hands[0].some(t=>E.legal(s,t).length);
+  $('sides').hidden=selected===null||!mine;
+  $('result').hidden=s.status==='playing';$('next').hidden=s.status==='playing';
+  if(s.status!=='playing'){const r=s.result;const who=r.winner===null?'Empate':s.n===4?'Pareja '+(E.team(s,r.winner)+1):E.name(r.winner);$('result-title').textContent=r.kind+' · '+who;$('result-points').textContent='+'+(r.base+r.bonus)+' puntos'+(r.bonus?' · Bonificación +'+r.bonus:'');$('remaining').replaceChildren();
+   s.hands.forEach((h,i)=>{const card=document.createElement('div');card.className='remaining-player';const line=document.createElement('b');line.textContent=E.name(i)+' · '+r.points[i]+' puntos';card.append(line);const ts=document.createElement('div');ts.className='tiles';h.forEach(t=>ts.append(domino(t)));card.append(ts);$('remaining').append(card);});$('next').textContent=s.status==='finished'?'Nueva partida':'Siguiente mano';
+  }
+  msg(s.message+(s.status==='playing'?' · Turno: '+E.name(s.turn):s.status==='finished'?' · Meta alcanzada':''));
+  store();
+  if(s.status==='playing'&&s.turn!==0)timer=setTimeout(()=>{if(state!==s||s.status!=='playing'||s.turn===0)return;const m=E.choose(s);if(m)E.play(s,s.turn,m.index,m.side);else E.pass(s,s.turn);sound();draw();if(m?.side==='right')board.scrollLeft=board.scrollWidth;},1800);
+ }
+ function move(i,side){if(!state||!E.play(state,0,i,side))return;selected=null;sound();draw();if(side==='right')$('board').scrollLeft=$('board').scrollWidth;}
+ $('start').onclick=()=>{state=E.fresh(Number($('players').value),Number($('target').value));selected=null;draw();};
+ $('pass').onclick=()=>{if(state&&E.pass(state,0)){selected=null;sound();draw();}};
+ $('left').onclick=()=>{if(selected!==null)move(selected,'left');};$('right').onclick=()=>{if(selected!==null)move(selected,'right');};
+ $('next').onclick=()=>{if(!state||state.status==='playing')return;state=state.status==='finished'?E.fresh(state.n,state.target):E.newHand(state);selected=null;draw();};
+ $('reset').onclick=()=>{if(!confirm('¿Abandonar esta partida de práctica?'))return;clearTimeout(timer);state=null;selected=null;try{localStorage.removeItem(key);}catch(_){}draw();};
+ $('resume').onclick=()=>{if(state)draw();};function net(){$('connection').textContent=navigator.onLine?'Conexión disponible':'Sin conexión';$('online').hidden=navigator.onLine===false;}$('online').href=new URL('index.html',location.href).href;
+ addEventListener('online',net);addEventListener('offline',net);addEventListener('pagehide',()=>{clearTimeout(timer);if(state)store();});addEventListener('pageshow',e=>{if(e.persisted)draw();});document.addEventListener('visibilitychange',()=>{if(document.hidden)clearTimeout(timer);else if(state)draw();});net();draw();
+})();</script></body></html>
