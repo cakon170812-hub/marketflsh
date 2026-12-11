@@ -4669,8 +4669,8 @@ document.addEventListener('dfc:giftRedeemed', event => {
    return $('dominoCenterStatus')?.classList.contains('waiting-player')===true;
  }
  function drawSearch(){
-   const show=waiting();search.hidden=!show;panel.toggleAttribute('data-dfc-z40-search',show);
-   cancel.parentElement.hidden=!!window.dominoSpectatorMode;
+   const show=waiting();if(search.hidden===show)search.hidden=!show;panel.toggleAttribute('data-dfc-z40-search',show);
+   const spectator=!!window.dominoSpectatorMode;if(cancel.parentElement.hidden!==spectator)cancel.parentElement.hidden=spectator;
    if(!show)return;
    const p=pointState,needed=p?.allow_short_start?2:Number(p?.capacity||2);
    const missing=p?.state==='waiting'?Math.max(0,needed-(p.players?.length||0)):1;
