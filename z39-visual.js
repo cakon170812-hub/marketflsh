@@ -1414,7 +1414,7 @@ html.dfc39-electric body #dfc39-coin-notices button[data-dfc39-personality="conf
         if(generated){generatedNames.delete(control);control.removeAttribute('aria-label');}
         return;
       }
-      control.setAttribute('data-dfc39-back','');
+      if(!control.hasAttribute('data-dfc39-back'))control.setAttribute('data-dfc39-back','');
       if(!label){
         const name=names.find(name=>back.test(name))?.replace(/^[←⬅❮‹↩]\s*/,'')||'Volver';
         generatedNames.set(control,name);
@@ -1428,11 +1428,17 @@ html.dfc39-electric body #dfc39-coin-notices button[data-dfc39-personality="conf
     }
     scan(document.body);
     new MutationObserver(records=>{
+      const pending=new Set();
       for(const change of records){
         const target=(change.target.nodeType===Node.ELEMENT_NODE?change.target:change.target.parentElement)?.closest(controls);
-        if(target)mark(target);
-        if(change.type==='childList')change.addedNodes.forEach(scan);
+        if(target)pending.add(target);
+        if(change.type==='childList')for(const node of change.addedNodes){
+          if(node.nodeType!==1)continue;
+          if(node.matches(controls))pending.add(node);
+          node.querySelectorAll(controls).forEach(n=>pending.add(n));
+        }
       }
+      pending.forEach(control=>{if(control.isConnected)mark(control);});
     }).observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['title','aria-label','data-lab-back005']});
   }
 
@@ -1551,16 +1557,24 @@ html.dfc39-electric body .dfc39-notice-detail .dfc-reward-flash[data-dfc39-opene
       const visible=control.tagName==='INPUT'?control.value:control.textContent;
       const match=variants.find(v=>[visible,control.getAttribute('aria-label')].some(t=>v[1].test(clean(t))));
       if(!match){control.removeAttribute('data-dfc39-personality');control.removeAttribute('data-dfc39-personality-icon');return;}
-      control.setAttribute('data-dfc39-personality',match[0]);
+      if(control.getAttribute('data-dfc39-personality')!==match[0])control.setAttribute('data-dfc39-personality',match[0]);
       control.toggleAttribute('data-dfc39-personality-icon',control.tagName!=='INPUT'&&!control.children.length&&match[1].test((visible||'').trim()));
     }
     function scan(node){if(node.nodeType!==1)return;if(node.matches(selector))mark(node);node.querySelectorAll(selector).forEach(mark);}
     scan(document.body);
-    new MutationObserver(records=>{for(const record of records){
-      const node=record.target.nodeType===1?record.target:record.target.parentElement;
-      const control=node?.closest(selector);if(control)mark(control);
-      if(record.type==='childList')record.addedNodes.forEach(scan);
-    }}).observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['aria-label','value','data-dfc39-back']});
+    new MutationObserver(records=>{
+      const pending=new Set();
+      for(const record of records){
+        const node=record.target.nodeType===1?record.target:record.target.parentElement;
+        const control=node?.closest(selector);if(control)pending.add(control);
+        if(record.type==='childList')for(const added of record.addedNodes){
+          if(added.nodeType!==1)continue;
+          if(added.matches(selector))pending.add(added);
+          added.querySelectorAll(selector).forEach(n=>pending.add(n));
+        }
+      }
+      pending.forEach(control=>{if(control.isConnected)mark(control);});
+    }).observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['aria-label','value','data-dfc39-back']});
   }
 
   // Z40.3: reuse the stylesheet requested in the HTML head.
