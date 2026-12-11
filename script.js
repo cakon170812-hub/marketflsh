@@ -4973,21 +4973,21 @@ document.addEventListener('dfc:giftRedeemed', event => {
  $('promOnline')?.closest('.stat')?.style.setProperty('display','none','important');$('adminOnline')?.closest('.stat')?.style.setProperty('display','none','important');
  const leader=$('leaderPanel'),root=leader?.querySelector('.panel');if(!root)return;
  const box=document.createElement('section');box.id='dfcZ404Stats';box.className='card';box.hidden=true;
- box.innerHTML='<h3>Actividad en línea</h3><div class="stat-grid"><div class="stat"><b data-k="online">—</b><small>Personas conectadas</small></div><div class="stat"><b data-k="seated">—</b><small>Asientos ocupados (incluye bots)</small></div><div class="stat"><b data-k="playing">—</b><small>Asientos en manos activas (incluye bots)</small></div><div class="stat"><b data-k="bots">—</b><small>Bots activos</small></div></div><p class="tiny" data-status role="status">Consultando…</p>';
+ box.innerHTML='<h3>Actividad en línea</h3><div class="stat-grid"><div class="stat"><b data-k="online">—</b><small>Personas conectadas</small></div><div class="stat"><b data-k="seated">—</b><small>Asientos ocupados (incluye bots)</small></div><div class="stat"><b data-k="playing">—</b><small>Asientos en mesas con mano activa (incluye bots)</small></div><div class="stat"><b data-k="bots">—</b><small>Bots activos</small></div></div><p class="tiny" data-status role="status">Consultando…</p>';
  (root.querySelector('.stat-grid')||root.firstElementChild)?.after(box);
  const put=(k,v)=>{const n=box.querySelector('[data-k="'+k+'"]');if(n)n.textContent=String(v);};const status=box.querySelector('[data-status]');let busy=false,epoch=0;
  const authorized=()=>typeof me!=='undefined'&&me?.role==='leader'&&leader.classList.contains('active')&&!document.hidden;
  function reset(){epoch++;box.hidden=true;for(const k of ['online','seated','playing','bots'])put(k,'—');}
  async function refresh(){if(!authorized()){reset();return;}box.hidden=false;if(busy)return;busy=true;const token=epoch,uid=me.id;
   try{const client=typeof sb!=='undefined'?sb:window.sb;if(!client?.rpc)throw Error('Sin conexión');
-   const [l,b]=await Promise.all([client.rpc('rf_domino_get_lobby_v11'),client.rpc('rf_domino_bot_online_v197')]);if(token!==epoch||!authorized()||me.id!==uid)return;
+   const [l,b]=await Promise.all([client.rpc('dfc_z20_admin_table_catalog'),client.rpc('rf_domino_bot_online_v197')]);if(token!==epoch||!authorized()||me.id!==uid)return;
    const people=typeof onlineUsers!=='undefined'&&Array.isArray(onlineUsers)?new Set(onlineUsers.map(u=>String(u.user_id||'')).filter(Boolean)):null;
    const bots=!b.error&&Array.isArray(b.data)?new Set(b.data.map(u=>String(u.user_id||'')).filter(Boolean)):null;
    const presenceReady=typeof presenceChannel!=='undefined'&&presenceChannel?.state==='joined';
    put('online',presenceReady&&people&&bots?[...people].filter(x=>!bots.has(x)).length:'—');put('bots',bots?bots.size:'—');
    const rows=!l.error&&Array.isArray(l.data?.tables)?l.data.tables:null;
-   const valid=rows&&rows.every(t=>Number.isInteger(Number(t.players))&&Number(t.players)>=0&&Number(t.players)<=4);
-   if(valid){const unique=[...new Map(rows.map(t=>[String(t.id),t])).values()];put('seated',unique.reduce((a,t)=>a+Number(t.players),0));put('playing',unique.filter(t=>t.hand_status==='playing').reduce((a,t)=>a+Number(t.players),0));}else{put('seated','—');put('playing','—');}
+   const valid=rows&&rows.every(t=>t.id!=null&&t.occupied!=null&&Number.isInteger(Number(t.occupied))&&Number(t.occupied)>=0&&Number(t.occupied)<=4&&typeof t.playing==='boolean');
+   if(valid){const unique=[...new Map(rows.map(t=>[String(t.id),t])).values()];put('seated',unique.reduce((a,t)=>a+Number(t.occupied),0));put('playing',unique.filter(t=>t.playing).reduce((a,t)=>a+Number(t.occupied),0));}else{put('seated','—');put('playing','—');}
    status.textContent=l.error||b.error||!presenceReady?'Datos parciales · — indica sin confirmación':'Actualizado: '+new Date().toLocaleTimeString('es-DO');
   }catch(e){if(token===epoch&&authorized()){for(const k of ['online','seated','playing','bots'])put(k,'—');status.textContent='No se pudo confirmar la actividad.';}}finally{busy=false;}}
  new MutationObserver(()=>{if(authorized())void refresh();else reset();}).observe(leader,{attributes:true,attributeFilter:['class']});
