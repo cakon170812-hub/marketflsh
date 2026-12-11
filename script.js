@@ -4653,7 +4653,7 @@ document.addEventListener('dfc:giftRedeemed', event => {
  search.innerHTML='<h3>BUSCANDO JUGADORES</h3><div class="dfc-z40-orbit" aria-hidden="true"><div class="dfc-z40-tiles"><b><span>⚂</span><span>⚄</span></b><b><span>⚃</span><span>⚁</span></b></div></div><div><b data-count>0/4</b><div data-copy>Esperando jugadores</div></div><div><button type="button" aria-label="Cancelar búsqueda">×</button><small>Cancelar</small></div>';
  stage.append(search);const cancel=search.querySelector('button'),copy=search.querySelector('[data-copy]'),seatCount=search.querySelector('[data-count]');
  let pointState=null,matchBusy=false,nextMatch=0,tableKey='',snap=null,previousSnap=null,fetchBusy=false,nextFetch=0,moveQueue=[],inFlight=false,visualEpoch=0;
- const seen=new Set(),holds=new Map();
+ const seen=new Set(),holds=new Map(),resultSeen=new Set();
  const table=()=>panel.classList.contains('active')&&typeof dominoCurrentTableId!=='undefined'?Number(dominoCurrentTableId)||0:0;
  const account=()=>typeof me==='undefined'?'':String(me?.id||'');
  const db=()=>window.sb||window.dfcSupabase;
@@ -4662,12 +4662,18 @@ document.addEventListener('dfc:giftRedeemed', event => {
  const seat=id=>[...stage.querySelectorAll('#dominoSeats .domino-seat[data-seat-user]')].find(n=>String(n.dataset.seatUser)===String(id));
  const label=id=>seat(id)?.querySelector('.seat-bal');
  function active(){return table()&&!document.hidden}
- function ensureContext(){const k=account()+':'+table();if(k===tableKey)return;tableKey=k;nextFetch=0;visualEpoch++;snap=null;previousSnap=null;pointState=null;moveQueue=[];holds.clear();seen.clear();inFlight=false;document.body.removeAttribute('data-dfc-z40-fc-motion');document.querySelectorAll('.dfc-z40-fc-ball,.dfc-z40-fc-coin').forEach(x=>x.remove());}
+ function ensureContext(){const k=account()+':'+table();if(k===tableKey)return;tableKey=k;nextFetch=0;visualEpoch++;snap=null;previousSnap=null;pointState=null;moveQueue=[];holds.clear();seen.clear();resultSeen.clear();inFlight=false;document.body.removeAttribute('data-dfc-z40-fc-motion');document.querySelectorAll('.dfc-z40-fc-ball,.dfc-z40-fc-coin').forEach(x=>x.remove());}
  function resultBusy(){
-   return stage.hasAttribute('data-dfc-closing-preview')||inFlight||moveQueue.length>0||
-     ['dfcPointsResult','dfcStandardResult','dfcPointsReplay','dfcPointsTopup','dfcRoundPassNotice','dominoVictory'].some(id=>{
-       const n=$(id);return !!n&&!n.hidden&&n.getClientRects().length>0;
-     });
+   const closure=pointState?.last_hand||pointState?.visual_hand||snap?.last_result;
+   const key=closure?.id==null?'':String(closure.id);
+   const visible=id=>{const n=$(id);return !!n&&!n.hidden&&n.getClientRects().length>0;};
+   const showingResult=visible('dfcPointsResult')||visible('dfcStandardResult')||visible('dominoVictory');
+   if(showingResult&&key){resultSeen.add(key);if(resultSeen.size>40)resultSeen.delete(resultSeen.values().next().value);}
+   // A confirmed closure may precede its result panel: do not flash the waiting indicator in that gap.
+   const age=(typeof mfDominoNow==='function'?mfDominoNow():Date.now())-Date.parse(closure?.settled_at||'');
+   const pendingResult=key&&!closure?.closed&&!resultSeen.has(key)&&Number.isFinite(age)&&age>=-3000&&age<15000;
+   return !!(pendingResult||showingResult||stage.hasAttribute('data-dfc-closing-preview')||inFlight||moveQueue.length>0||
+      ['dfcPointsReplay','dfcPointsTopup','dfcRoundPassNotice'].some(visible));
  }
  function waiting(){
    if(!active()||!account()||window.dominoSpectatorMode||!snap||resultBusy())return null;
