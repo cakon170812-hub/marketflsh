@@ -1,8 +1,11 @@
 
 (() => {
+  // Compatibility with native shells that do not declare the visual script.
+  if(document.getElementById('dfc-z40-visual-script'))return;
   const base = document.currentScript?.src || location.href;
   const visual = document.createElement('script');
-  visual.src = new URL('./z39-visual.js?v=z40-cofre-buscador-03', base).href;
+  visual.id='dfc-z40-visual-script';
+  visual.src = new URL('./z39-visual.js?v=z40.3', base).href;
   document.head.append(visual);
 })();
 
@@ -4659,7 +4662,7 @@ document.addEventListener('dfc:giftRedeemed', event => {
  const seat=id=>[...stage.querySelectorAll('#dominoSeats .domino-seat[data-seat-user]')].find(n=>String(n.dataset.seatUser)===String(id));
  const label=id=>seat(id)?.querySelector('.seat-bal');
  function active(){return table()&&!document.hidden}
- function ensureContext(){const k=account()+':'+table();if(k===tableKey)return;tableKey=k;visualEpoch++;snap=null;previousSnap=null;pointState=null;moveQueue=[];holds.clear();seen.clear();inFlight=false;document.body.removeAttribute('data-dfc-z40-fc-motion');document.querySelectorAll('.dfc-z40-fc-ball,.dfc-z40-fc-coin').forEach(x=>x.remove());}
+ function ensureContext(){const k=account()+':'+table();if(k===tableKey)return;tableKey=k;nextFetch=0;visualEpoch++;snap=null;previousSnap=null;pointState=null;moveQueue=[];holds.clear();seen.clear();inFlight=false;document.body.removeAttribute('data-dfc-z40-fc-motion');document.querySelectorAll('.dfc-z40-fc-ball,.dfc-z40-fc-coin').forEach(x=>x.remove());}
  function waiting(){
    if(!active())return false;
    if(pointState?.state==='waiting'&&pointState.players?.some(p=>p.mine))return true;
@@ -4707,10 +4710,11 @@ document.addEventListener('dfc:giftRedeemed', event => {
  }
  async function fetchEvents(){
    ensureContext();if(!active()||!account()||fetchBusy||Date.now()<nextFetch||!db()?.rpc)return;
-   fetchBusy=true;nextFetch=Date.now()+1800;const key=tableKey,id=table();
+   fetchBusy=true;nextFetch=Date.now()+2800;const key=tableKey,id=table();
    try{const {data,error}=await db().rpc('dfc_z40_fc_visual_events',{p_table_id:id});if(error)throw error;
      if(key!==tableKey||id!==table())return;for(const e of data||[])enqueue(e);
-   }catch(error){console.warn('[Z40 visual FC]',error?.message||error);}finally{fetchBusy=false;}
+     if(!data?.length)nextFetch=Math.max(nextFetch,Date.now()+4000);
+   }catch(error){nextFetch=Date.now()+4000;console.warn('[Z40 visual FC]',error?.message||error);}finally{fetchBusy=false;}
  }
  function position(el){const r=el?.getBoundingClientRect();return r?.width&&r?.height?{x:r.left+r.width/2,y:r.top+r.height/2}:null;}
  async function animate(e,token){
@@ -4759,14 +4763,15 @@ document.addEventListener('dfc:giftRedeemed', event => {
    finally{if(token===visualEpoch){inFlight=false;document.body.removeAttribute('data-dfc-z40-fc-motion');}}
  }
  const prior=window.renderDominoState;
- if(typeof prior==='function')window.renderDominoState=function(st){ensureContext();previousSnap=snap;snap=st;const mv=st?.last_move;const pass=mv?.id&&['PASS','AUTO_PASS'].includes(String(mv.action).toUpperCase())&&Number(mv.amount)>0&&mv.recipient_user_id;
+ if(typeof prior==='function')window.renderDominoState=function(st){ensureContext();previousSnap=snap;snap=st;const mv=st?.last_move;
+   if(mv?.id!==previousSnap?.last_move?.id||st?.hand?.id!==previousSnap?.hand?.id||st?.last_result?.id!==previousSnap?.last_result?.id)nextFetch=0;const pass=mv?.id&&['PASS','AUTO_PASS'].includes(String(mv.action).toUpperCase())&&Number(mv.amount)>0&&mv.recipient_user_id;
    if(pass&&Date.now()-Date.parse(mv.created_at)<6500&&!seen.has('pass:'+mv.id))document.body.setAttribute('data-dfc-z40-fc-motion','');
    const r=prior.apply(this,arguments);applyHolds();drawSearch();
    if(pass&&Date.now()-Date.parse(mv.created_at)<6500)enqueue({event_key:'pass:'+mv.id,kind:'pass',source_user:mv.user_id,target_user:mv.recipient_user_id,amount:mv.amount,destination:'seat',occurred_at:mv.created_at});
    if(!inFlight)document.body.removeAttribute('data-dfc-z40-fc-motion');
    void fetchEvents();return r;
  };
- setInterval(()=>{ensureContext();drawSearch();void fetchEvents();},1800);
+ setInterval(()=>{if(!active()){ensureContext();return;}drawSearch();void fetchEvents();},1800);
 })();
 
 
