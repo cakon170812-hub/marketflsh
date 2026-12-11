@@ -27,7 +27,7 @@
 
 <!-- Domino Flash Coin 1.6.1 · REPARACION DE RECARGAS AUTOMATICAS -->
 <!-- Base: HTML 1.0.1_SONIDO. Conserva lo existente y agrega únicamente las funciones aprobadas. -->
-<html class="dfc-z29-boot-pending dfc-z40-visual-pending" data-app-build="0.12Z.40.3" lang="es">
+<html class="dfc-z29-boot-pending dfc-z40-visual-pending" data-app-build="0.12Z.39" data-web-revision="0.12Z.40.3" lang="es">
 <head>
 <!-- Z40.3: solicitar la visual definitiva en paralelo. -->
 <link id="dfc-z40-visual-style" rel="stylesheet" href="./z39-visual.css?v=z40.3">
@@ -17489,10 +17489,10 @@ function dfcZ28ShowTableText(row){
 <script id="dfc-z29-web-update-check">
 (function(){'use strict';
   // La actualización web usa GitHub Pages; no usa el ZIP Android.
-  const BUILD = () => document.querySelector('meta[name="application-version"]')?.content || document.documentElement.dataset.appBuild || 'desconocida';
+  const BUILD = () => document.documentElement.dataset.webRevision || document.querySelector('meta[name="application-version"]')?.content || document.documentElement.dataset.appBuild || 'desconocida';
   const ROOT = 'https://cakon170812-hub.github.io/marketflsh/';
   const msg = (value) => {const el=document.getElementById('dfcZ29WebCheckStatus');if(el)el.textContent=value;};
-  const marker = (html) => html.match(/<meta\s+content=["']([^"']+)["']\s+name=["']application-version["']/i)?.[1]
+  const marker = (html) => html.match(/<html[^>]*data-web-revision=["']([^"']+)["']/i)?.[1] || html.match(/<meta\s+content=["']([^"']+)["']\s+name=["']application-version["']/i)?.[1]
     || html.match(/<html[^>]*data-app-build=["']([^"']+)["']/i)?.[1]
     || 'sin identificador';
   function install(){
