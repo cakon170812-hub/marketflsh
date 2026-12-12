@@ -145,13 +145,12 @@
      pot_mode.addEventListener('change',syncPot);
      syncPot();
      formHost.replaceChildren(form);
-     saveHandler(form,'dfc_z37_admin_save_points',x=>({...x,pass_fee_fc:x.pass_mode==='paid'?Number(x.pass_fee_fc):0,enabled:table?.enabled??false,allow_short_start:x.allow_short_start==='1',bots_allowed:x.bots_allowed==='1',...(table?{id:table.id}:{}),players:Number(x.players),
+     saveHandler(form,'dfc_z37_admin_save_points',x=>({...x,pass_fee_fc:x.pass_mode==='paid'?Number(x.pass_fee_fc):0,enabled:false,allow_short_start:x.allow_short_start==='1',bots_allowed:x.bots_allowed==='1',...(table?{id:table.id}:{}),players:Number(x.players),
        target_points:Number(x.target_points),entry_fc:Number(x.entry_fc||0),entry_diamonds:Number(x.entry_diamonds||0),
        diamond_admin_pct:Number(x.diamond_admin_pct),admin_pct:Number(x.admin_pct),
        min_pass_balance_fc:Number(x.min_pass_balance_fc)}),async (id,status)=>{
-       const enabled=table?.enabled??false;
        status.textContent='Cambios guardados.';
-       notice.textContent=enabled?'Mesa visible en Por puntos.':'Mesa guardada y oculta en Por puntos.';
+       notice.textContent='Reglas guardadas sin cambiar la visibilidad.';
        await loadTables(id);
      });
    }
