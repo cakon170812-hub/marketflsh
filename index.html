@@ -12205,7 +12205,7 @@ function onState(st){
 
 window.dfc11VisibleTiles=(st,tiles)=>tiles;
 window.dfc07VisualUpdate=onState;
-window.dfc012hTest={celebrate:typeof celebrate==='function'?celebrate:undefined,onState,localBoard,renderChain,allocate};
+window.dfc012hTest={celebrate:typeof celebrate==='function'?celebrate:undefined,onState,localBoard:typeof localBoard==='function'?localBoard:undefined,renderChain:typeof renderChain==='function'?renderChain:undefined,allocate};
 })();
 </script>
 <style id="dfc012f-victory-visibility">
