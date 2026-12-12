@@ -1792,7 +1792,7 @@ const dfcRewardPackage=(()=>{
     if(action!=='archive'&&!confirm((action==='enable'?'¿Habilitar':'¿Deshabilitar')+' la mesa seleccionada? Los cambios sin guardar del formulario no se aplicarán.'))return;
     adminBusy=true;paint();adminStatus('Confirmando en Supabase…');
     try{const r=await adminRpc('dfc_z405_admin_domino_control',{p_config_id:Number(id),p_table_id:tid,p_action:action});if(r?.ok!==true)throw Error('No se confirmó el cambio');
-      await loadDominoAdminConfigs();render();adminStatus(action==='archive'?'Configuración retirada del listado.':action==='enable'?'Mesa habilitada y visible.':'Mesa deshabilitada. Reglas guardadas.');
+      await loadDominoAdminConfigs();render();window.dispatchEvent(new Event('dfc:domino-catalog-changed'));adminStatus(action==='archive'?'Configuración retirada del listado.':action==='enable'?'Mesa habilitada y visible.':'Mesa deshabilitada. Reglas guardadas.');
     }catch(err){adminStatus('No se aplicó: '+err.message);}
     finally{adminBusy=false;if(wrap.isConnected)paint();else {const root=document.getElementById('dfcZ36UnifiedEditor');if(root)render();}}
    }
