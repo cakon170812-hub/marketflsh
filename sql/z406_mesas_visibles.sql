@@ -46,7 +46,9 @@ begin
    if p_table_id is not null then raise exception 'La eliminación corresponde a la configuración guardada'; end if;
    if exists(select 1 from public.rf_domino_tables t join public.rf_domino_seats s on s.table_id=t.id where t.config_id=p_config_id)
       or exists(select 1 from public.rf_domino_tables t join public.rf_domino_hands h on h.table_id=t.id where t.config_id=p_config_id and h.status in ('playing','shuffling'))
-   then raise exception 'Hay jugadores o una mano activa. Espera a que se desocupen las mesas.';end if;
+      or exists(select 1 from public.rf_domino_tables t join public.rf_domino_012n_matches m on m.table_id=t.id where t.config_id=p_config_id and m.status='active')
+      or exists(select 1 from public.rf_domino_tables t join public.rf_domino_012r_escrow e on e.table_id=t.id where t.config_id=p_config_id and e.status in ('reserved','committed'))
+   then raise exception 'Hay jugadores, partidas o fondos pendientes. Espera a que se desocupen las mesas.';end if;
    update public.rf_domino_configs set active=false,updated_at=now() where id=p_config_id;
    insert into public.rf_domino_012o_table_modes(table_id,is_visible)
    select id,false from public.rf_domino_tables where config_id=p_config_id
@@ -79,7 +81,9 @@ begin
    if selected_id is not null then
      if exists(select 1 from public.rf_domino_seats s where s.table_id=selected_id)
        or exists(select 1 from public.rf_domino_hands h where h.table_id=selected_id and h.status in ('playing','shuffling'))
-     then raise exception 'Hay jugadores sentados o una mano activa. Espera a que se desocupe.';end if;
+       or exists(select 1 from public.rf_domino_012n_matches m where m.table_id=selected_id and m.status='active')
+       or exists(select 1 from public.rf_domino_012r_escrow e where e.table_id=selected_id and e.status in ('reserved','committed'))
+     then raise exception 'Hay jugadores, partidas o fondos pendientes. Espera a que se desocupe.';end if;
      delete from dfc_private.z406_pinned_domino_tables where table_id=selected_id;
      insert into public.rf_domino_012o_table_modes(table_id,is_visible) values(selected_id,false)
      on conflict(table_id) do update set is_visible=false,updated_at=now();
@@ -87,7 +91,9 @@ begin
    if not exists(select 1 from public.rf_domino_tables t left join public.rf_domino_012o_table_modes m on m.table_id=t.id where t.config_id=p_config_id and coalesce(m.is_visible,true) and not exists(select 1 from public.rf_domino_012r_created_tables z where z.table_id=t.id and z.retired_at is not null)) then
      if exists(select 1 from public.rf_domino_tables t join public.rf_domino_seats s on s.table_id=t.id where t.config_id=p_config_id)
        or exists(select 1 from public.rf_domino_tables t join public.rf_domino_hands h on h.table_id=t.id where t.config_id=p_config_id and h.status in ('playing','shuffling'))
-     then raise exception 'Otra mesa de esta configuración tiene jugadores.';end if;
+      or exists(select 1 from public.rf_domino_tables t join public.rf_domino_012n_matches m on m.table_id=t.id where t.config_id=p_config_id and m.status='active')
+      or exists(select 1 from public.rf_domino_tables t join public.rf_domino_012r_escrow e on e.table_id=t.id where t.config_id=p_config_id and e.status in ('reserved','committed'))
+     then raise exception 'Otra mesa de esta configuración tiene jugadores, partidas o fondos pendientes.';end if;
      update public.rf_domino_configs set active=false,updated_at=now() where id=p_config_id;
    end if;
  end if;
