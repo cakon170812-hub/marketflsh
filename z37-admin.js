@@ -28,7 +28,7 @@
   if(!await verify()){window.alert('No se pudo confirmar el acceso a la administración Z37.');return;}
   close();view=e('div',{id:'dfc-z37-admin-panel',style:'position:fixed;inset:0;background:#09192f;color:#fff;z-index:2147483651;overflow-x:hidden;overflow-y:auto;overscroll-behavior-y:contain;touch-action:pan-y;padding:clamp(12px,3vw,24px);font:14px system-ui'});
   view.addEventListener('touchmove',event=>event.stopPropagation(),{passive:true});
-  view.innerHTML='<header style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px"><span class="dfc39-art dfc39-brand" aria-hidden="true"></span><h2>Administrador</h2><button type="button" id="z37-admin-exit">✕ Salir</button></header><div style="display:flex;gap:10px;flex-wrap:wrap" id="z37-admin-tabs"></div><div id="z37-admin-body"></div><p style="font-size:12px;color:#acc0d7">Las mesas por puntos activadas aparecen en el listado público. El acceso para jugar sigue pendiente.</p>';
+  view.innerHTML='<header style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px"><span class="dfc39-art dfc39-brand" aria-hidden="true"></span><h2>Administrador</h2><button type="button" id="z37-admin-exit">✕ Salir</button></header><div style="display:flex;gap:10px;flex-wrap:wrap" id="z37-admin-tabs"></div><div id="z37-admin-body"></div><p style="font-size:12px;color:#acc0d7">Las mesas habilitadas aparecen en su modalidad. Guarda los cambios y usa el botón exclusivo para habilitar, deshabilitar o archivar.</p>';
   document.body.append(view);
   view.querySelector('#z37-admin-exit').onclick=close;
   const tabs=view.querySelector('#z37-admin-tabs');
