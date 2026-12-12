@@ -81,8 +81,8 @@
    const list=e('div');
    list.style.cssText='display:flex;flex-wrap:wrap;gap:8px;margin:12px 0';
    const picker=e('select',{'aria-label':'Seleccionar mesa por puntos'});
-   const remove=e('button',{type:'button'},'Borrar del listado');
-   remove.hidden=true;
+   const remove=e('button',{type:'button',style:'background:#942536;color:white'},'Eliminar mesa guardada');
+   const toggle=e('button',{type:'button'},'Habilitar mesa');toggle.hidden=true;remove.hidden=true;
    const formHost=e('div');
    const notice=e('p',{'aria-live':'polite'});
    const generated=e('section',{'aria-label':'Mesas generadas'});
@@ -93,13 +93,14 @@
    function showForm(table){
      selected=table?.id||null;
      picker.value=selected||'';
-     remove.hidden=!table;
+     remove.hidden=!table;toggle.hidden=!table;
+     if(table){toggle.textContent=table.enabled?'Deshabilitar mesa':'Habilitar mesa';toggle.style.background=table.enabled?'#9b651f':'#187749';toggle.style.color='white';toggle.onclick=async()=>{if(toggle.disabled||!confirm((table.enabled?'¿Deshabilitar':'¿Habilitar')+' «'+table.name+'»? Los cambios sin guardar no se aplicarán.'))return;toggle.disabled=remove.disabled=true;try{const ok=await rpc('dfc_z405_admin_points_control',{p_config:table.id,p_action:table.enabled?'disable':'enable'});if(ok!==true)throw Error('No se confirmó');notice.textContent=table.enabled?'Mesa deshabilitada.':'Mesa habilitada y visible.';await loadTables(table.id);}catch(error){notice.textContent='No se aplicó: '+error.message;}finally{toggle.disabled=remove.disabled=false;}};}
      remove.onclick=async()=>{
        if(!window.confirm('¿Borrar «'+table.name+'» de Mesas guardadas?'))return;
        remove.disabled=true;
        try{
-         const result=await rpc('dfc_z37_admin_archive_points',{p_config:table.id});
-         if(result===false||result?.ok===false)throw Error('El servidor no confirmó el borrado');
+         const result=await rpc('dfc_z405_admin_points_control',{p_config:table.id,p_action:'archive'});
+         if(result!==true)throw Error('El servidor no confirmó el borrado');
          actionFeedback('removed','Mesa retirada del listado.');
          if(!section.isConnected)return;
          notice.textContent='Mesa retirada del listado.';
@@ -124,7 +125,7 @@
        field('min_pass_balance_fc','Saldo mínimo de mesa (FC)','number',table?.min_pass_balance_fc??0,'min="0" max="10000" step="0.001" required')+
        field('admin_pct','Comisión FlashCoin (%)','number',table?.admin_pct??10,'min="0" max="50" step=".01" required')+
        field('diamond_admin_pct','Comisión diamantes (%)','number',table?.diamond_admin_pct??table?.admin_pct??10,'min="0" max="50" step=".01" required')+
-       '<label style="width:100%;display:flex;gap:8px;align-items:center"><input type="checkbox" role="switch" name="enabled" value="1" '+(table?.enabled?'checked':'')+'> Mostrar en Mesas por puntos</label>'+
+       '<p style="width:100%">'+(table?.enabled?'🟢 Mesa habilitada':'⚪ Mesa deshabilitada')+' · Usa el botón exclusivo para cambiar visibilidad.</p>'+
        '<label style="width:100%;display:flex;gap:8px;align-items:center"><input type="checkbox" role="switch" name="allow_short_start" value="1" '+(table?.allow_short_start?'checked':'')+'> Permitir inicio con 2 jugadores</label>'+
        '<label style="width:100%;display:flex;gap:8px;align-items:center"><input type="checkbox" name="bots_allowed" value="1" '+(table?.bots_allowed?'checked':'')+'> Permitir un bot asignado</label>'+
        '<div style="width:100%"><button type="submit">Guardar cambios</button><p data-status aria-live="polite"></p></div>';
@@ -144,11 +145,11 @@
      pot_mode.addEventListener('change',syncPot);
      syncPot();
      formHost.replaceChildren(form);
-     saveHandler(form,'dfc_z37_admin_save_points',x=>({...x,pass_fee_fc:x.pass_mode==='paid'?Number(x.pass_fee_fc):0,enabled:x.enabled==='1',allow_short_start:x.allow_short_start==='1',bots_allowed:x.bots_allowed==='1',...(table?{id:table.id}:{}),players:Number(x.players),
+     saveHandler(form,'dfc_z37_admin_save_points',x=>({...x,pass_fee_fc:x.pass_mode==='paid'?Number(x.pass_fee_fc):0,enabled:table?.enabled??false,allow_short_start:x.allow_short_start==='1',bots_allowed:x.bots_allowed==='1',...(table?{id:table.id}:{}),players:Number(x.players),
        target_points:Number(x.target_points),entry_fc:Number(x.entry_fc||0),entry_diamonds:Number(x.entry_diamonds||0),
        diamond_admin_pct:Number(x.diamond_admin_pct),admin_pct:Number(x.admin_pct),
        min_pass_balance_fc:Number(x.min_pass_balance_fc)}),async (id,status)=>{
-       const enabled=form.elements.enabled.checked;
+       const enabled=table?.enabled??false;
        status.textContent='Cambios guardados.';
        notice.textContent=enabled?'Mesa visible en Por puntos.':'Mesa guardada y oculta en Por puntos.';
        await loadTables(id);
@@ -170,7 +171,7 @@
          picker.append(e('option',{value:table.id},table.name+(table.enabled?' · Visible':' · Oculta')));
        }
        picker.onchange=()=>showForm(tables.find(table=>table.id===picker.value)||null);
-       list.replaceChildren(picker,add,remove);
+       list.replaceChildren(picker,add,toggle,remove);
        const names=new Map(tables.map(table=>[table.id,table.name]));
        const visibleIds=Array.isArray(ids)?ids.filter(row=>names.has(row.config_id)):null;
        generated.replaceChildren(e('h3',{},'Mesas por puntos generadas'));
@@ -197,7 +198,7 @@
        }
        const current=tables.find(table=>table.id===(selectedId||selected));
        if(current||tables[0])showForm(current||tables[0]);
-       else {remove.hidden=true;formHost.textContent='Todavía no hay mesas por puntos.';}
+       else {remove.hidden=toggle.hidden=true;formHost.textContent='Todavía no hay mesas por puntos.';}
      }catch(error){
        if(section.isConnected)notice.textContent=(selectedId?'Mesa guardada. ':'')+'No se pudo cargar el listado: '+error.message;
      }
@@ -210,9 +211,10 @@
    const section=e('section'),toolbar=e('div'),formHost=e('div'),notice=e('p',{'aria-live':'polite'});
    const picker=e('select',{'aria-label':'Seleccionar torneo'});
    const add=e('button',{type:'button'},'+ Agregar torneo');
-   const remove=e('button',{type:'button',class:'dfc39-tournament-remove',hidden:''},'Borrar torneo');
+   const remove=e('button',{type:'button',class:'dfc39-tournament-remove',hidden:''},'Eliminar torneo');
+   const toggle=e('button',{type:'button',hidden:''},'Habilitar torneo');
    toolbar.style.cssText='display:flex;flex-wrap:wrap;gap:8px;margin:12px 0';
-   toolbar.append(picker,add,remove);
+   toolbar.append(picker,add,toggle,remove);
    section.append(toolbar,notice,formHost);
    host.replaceChildren(section);
    let tournaments=[];
@@ -222,6 +224,8 @@
      if(table)picker.value=table.id;
      remove.hidden=!table;
      remove.onclick=table?()=>removeTournament(table):null;
+     toggle.hidden=!table||!['draft','open'].includes(table.state);
+     if(table){toggle.textContent=table.visible?'Deshabilitar torneo':'Habilitar visibilidad';toggle.style.background=table.visible?'#9b651f':'#187749';toggle.style.color='white';toggle.onclick=async()=>{if(toggle.disabled||!confirm((table.visible?'¿Deshabilitar':'¿Habilitar visibilidad de')+' «'+table.name+'»? No se aplicarán cambios sin guardar.'))return;toggle.disabled=remove.disabled=true;try{const ok=await rpc('dfc_z405_admin_tournament_visibility',{p_tournament:table.id,p_visible:!table.visible});if(ok!==true)throw Error('No se confirmó');notice.textContent=table.visible?'Torneo deshabilitado.':'Torneo visible; abre las inscripciones cuando corresponda.';await refresh(table.id);}catch(error){notice.textContent='No se aplicó: '+error.message;}finally{toggle.disabled=remove.disabled=false;}};}
      if(table&&table.state!=='draft'){
        formHost.textContent=table.state==='cancelled'?'Torneo cancelado por falta de jugadores. Se completaron las devoluciones y se liberó el premio reservado.'
          :table.state==='locked'?'Inscripciones cerradas. Se alcanzó el mínimo de jugadores.'
@@ -258,7 +262,7 @@
     field('card_expiry_days','Vencimiento de cofres (días)','number','30','min="1" required')+
     sel('paid_places','Puestos premiados',Array.from({length:10},(_,i)=>[String(i+1),String(i+1)]))+
     field('prize_pct','Porcentajes ganadores separados por coma','text','90','required')+
-    '<label style="width:100%"><input type="checkbox" role="switch" name="visible" value="1"> Mostrar en Torneos</label>'+
+    '<p style="width:100%">'+(table?.visible?'🟢 Visible':'⚪ Oculto')+' · Usa el botón exclusivo para cambiar visibilidad.</p>'+
     '<div style="width:100%"><button type="submit">Guardar cambios</button> <button type="submit" data-reserve>Reservar premio</button><p data-status aria-live="polite"></p></div>';
    if(table){
      for(const control of f.elements){
@@ -317,7 +321,7 @@
      const reserving=free && submitter===reserve;
      const prize=free?Number(x.guaranteed_fc):0;
      if(reserving&&prize<=0)throw Error('Indica el importe del premio en Flash Coin');
-     return {...x,visible:x.visible==='1',...(table?{id:table.id}:{draft_id:draftId}),starts_at:start.toISOString(),registration_closes_at:end.toISOString(),prize_pct:p,
+     return {...x,visible:table?.visible??false,...(table?{id:table.id}:{draft_id:draftId}),starts_at:start.toISOString(),registration_closes_at:end.toISOString(),prize_pct:p,
        entry_fc:x.entry_currency==='fc'?Number(x.entry_amount):0,
        entry_diamonds:0,
        guaranteed_fc:prize,reserve_prize:free?(reserving?true:null):false,signup_admin_pct:free?0:Number(x.signup_admin_pct),
@@ -401,7 +405,7 @@
        picker.replaceChildren(e('option',{value:''},'Seleccionar torneo'));
        for(const table of tournaments)picker.append(e('option',{value:table.id},table.name+(table.visible?' · Visible':'')));
        const current=tournaments.find(table=>table.id===id)??tournaments[0];
-       if(current)show(current);else {remove.hidden=true;formHost.textContent='Aún no hay torneos.';}
+       if(current)show(current);else {remove.hidden=toggle.hidden=true;formHost.textContent='Aún no hay torneos.';}
      }catch(err){notice.textContent='No se pudo cargar el listado: '+err.message;}
    }
    await refresh();
