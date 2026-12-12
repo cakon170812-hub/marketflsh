@@ -790,10 +790,10 @@ html.dfc39-electric body #dfc39-coin-notices button[data-dfc39-personality="conf
     for (const table of data.tables) {
       const config = configs.get(String(table.config_id));
       const rules = getRules(table.id);
-      if (!config || Number(config.id) === 7 || table.visible === false || rules?.is_visible === false) continue;
-      const gameMode = rules?.game_mode || table.game_mode || config.mode;
+      if (!config || config.active === false || [7,30000].includes(Number(config.id)) || table.is_visible === false || table.visible === false || rules?.is_visible === false) continue;
+      const gameMode = config.mode === 'paid_pass' || rules?.paid_pass ? 'paid_pass' : (rules?.game_mode || table.game_mode || config.mode);
       if (gameMode === 'points') continue;
-      const category = gameMode === 'paid_pass' || rules?.paid_pass ? 'pintintin' : 'gane';
+      const category = gameMode === 'paid_pass' ? 'pintintin' : 'gane';
       if (category !== mode) continue;
       rows.push([
         String(table.id), String(table.table_no ?? table.number ?? table.id), config.name,
@@ -1140,7 +1140,10 @@ html.dfc39-electric body #dfc39-coin-notices button[data-dfc39-personality="conf
           ? new Map(rulesResult.data.map(row => [String(row.table_id),row]))
           : null;
         const latest = lobbySignature(lobbyResult.data,mode,id=>rules ? rules.get(String(id)) : window.dfcZ16InfoFromLobby?.(id));
-        if (latest !== null) refreshTables.hidden = latest === current;
+        if (latest !== null) {
+          refreshTables.hidden = latest === current;
+          if (latest !== current) await browse(mode, true);
+        }
       } catch (error) {
         console.warn('Consulta de cambios en las mesas:', error);
       } finally {
@@ -1149,6 +1152,7 @@ html.dfc39-electric body #dfc39-coin-notices button[data-dfc39-personality="conf
     }
     setInterval(checkForLobbyUpdate,20000);
     document.addEventListener('visibilitychange',checkForLobbyUpdate);
+    window.addEventListener('dfc:domino-catalog-changed',()=>{if(canCheckLobby())void checkForLobbyUpdate();});
     window.addEventListener('online',checkForLobbyUpdate);
     rooms.querySelector('.dfc39-lobby-tools').append(refreshTables);
     const activeSeat = view.querySelector('.dfc39-seat');
@@ -1212,16 +1216,21 @@ html.dfc39-electric body #dfc39-coin-notices button[data-dfc39-personality="conf
     }
 
     function renderTables() {
-      const cards = [...lobby.querySelectorAll('.dfc012o-table-card, .dfc28-room[data-table-id]')];
+      const cards = [...lobby.querySelectorAll('.dfc012o-table-card, .dfc28-room')];
+      const physicalIds = new Set(cards.filter(c=>c.classList.contains('dfc012o-table-card')).map(c=>c.dataset.tableId));
+      const seen = new Set();
       let shown = 0;
       for (const card of cards) {
-        const config = typeof dominoLobbyData === 'undefined' ? null : dominoLobbyData?.tables?.find(row => String(row.id) === card.dataset.tableId);
-        const type = config && window.dfcZ16InfoFromLobby?.(config.id)?.game_mode;
-        const fallback = config && dominoLobbyData.configs?.find(row => String(row.id) === String(config.config_id))?.mode;
-        const mode = type || fallback;
-        const paid = mode === 'paid_pass' || (!mode && card.classList.contains('gold'));
-        const points = mode === 'points' || card.classList.contains('diamond');
-        const featured = !points && !card.classList.contains('dfc-tournament-card') && (paid ? 'pintintin' : 'gane') === lobbyMode;
+        const tableId = card.dataset.tableId;
+        const table = typeof dominoLobbyData === 'undefined' ? null : dominoLobbyData?.tables?.find(row => String(row.id) === tableId);
+        const config = table && dominoLobbyData.configs?.find(row => String(row.id) === String(table.config_id));
+        const rules = table && window.dfcZ16InfoFromLobby?.(table.id);
+        const mode = config?.mode === 'paid_pass' || rules?.paid_pass ? 'paid_pass' : (rules?.game_mode || table?.game_mode || config?.mode);
+        const paid = mode === 'paid_pass';
+        const points = mode === 'points';
+        const duplicate = !tableId || seen.has(tableId) || (!card.classList.contains('dfc012o-table-card') && physicalIds.has(tableId));
+        const featured = !duplicate && !!config && config.active !== false && table.is_visible !== false && table.visible !== false && rules?.is_visible !== false && !points && ![7,30000].includes(Number(config.id)) && !card.classList.contains('dfc-tournament-card') && (paid ? 'pintintin' : 'gane') === lobbyMode;
+        if (featured) seen.add(tableId);
         card.classList.add('dfc39-room-card', 'dfc39-card-size');
         card.dataset.art = paid ? 'table' : 'flashcoin';
         card.toggleAttribute('data-dfc39-filtered', !featured);
@@ -1267,7 +1276,7 @@ html.dfc39-electric body #dfc39-coin-notices button[data-dfc39-personality="conf
     }
     new MutationObserver(renderTables).observe(lobby, { childList: true });
 
-    async function browse(mode) {
+    async function browse(mode, background = false) {
       if (lobbyMode !== mode) {
         lobby.scrollLeft = 0;
         renderedLobby = null;
@@ -1290,7 +1299,7 @@ html.dfc39-electric body #dfc39-coin-notices button[data-dfc39-personality="conf
         refreshTables.disabled = false;
         renderTables();
         if ($('dominoRetryLobbyBtn')) refreshTables.hidden = true;
-        else void checkForLobbyUpdate();
+        else if(!background) void checkForLobbyUpdate();
       }
     }
     function catalog(mode) {
