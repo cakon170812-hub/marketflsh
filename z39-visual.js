@@ -1216,6 +1216,8 @@ html.dfc39-electric body #dfc39-coin-notices button[data-dfc39-personality="conf
     }
 
     function renderTables() {
+      // El catálogo moderno es el único propietario del carrusel visible.
+      if (lobby.parentElement !== rooms) rooms.insertBefore(lobby, roomControls);
       const cards = [...lobby.querySelectorAll('.dfc012o-table-card, .dfc28-room')];
       const physicalIds = new Set(cards.filter(c=>c.classList.contains('dfc012o-table-card')).map(c=>c.dataset.tableId));
       const seen = new Set();
