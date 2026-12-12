@@ -52,6 +52,44 @@
  }
  function wrap(html){const el=e('div');el.innerHTML=html;el.style.cssText='max-width:1100px;margin:10px auto;display:flex;flex-wrap:wrap;gap:10px';return el}
  const formStyle='width:100%;display:flex;flex-wrap:wrap;gap:10px;border:1px solid #54728e;border-radius:14px;padding:15px';
+ // One field per winning position; the hidden CSV is only a compatibility
+ // serialization for the existing form/RPC. Never require comma entry.
+ function prizePositionList(host,hidden,numberOfPlaces,getAdmin){
+   const fields=e('div',{style:'display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px'});
+   const heading=e('h4',{},'Reparto por puesto');
+   const summary=e('p',{'aria-live':'polite',style:'font-weight:700'});
+   const equal=e('button',{type:'button'},'Repartir por igual');
+   host.style.cssText+=';width:100%;padding:10px;border:1px solid #54728e;border-radius:10px';
+   host.replaceChildren(heading,fields,equal,summary);
+   let inputs=[];
+   function sync(){
+     const values=inputs.map(x=>x.value.trim()===''?'':x.value);
+     hidden.value=values.join(',');
+     const sum=values.reduce((n,v)=>n+(Number(v)||0),0)+getAdmin();
+     const units=Math.round(sum*1000);
+     const valid=values.every(v=>v!==''&&Number(v)>=0.001&&Number(v)<=100)&&Math.abs(sum-100)<0.0000001;
+     summary.textContent='Premios + Administración: '+(units/1000).toLocaleString('es-DO',{maximumFractionDigits:3})+' %'+(valid?' · Correcto':' · Debe sumar 100%');
+     summary.style.color=valid?'#96f0aa':'#ffbf9a';
+   }
+   function rebuild(n,values=hidden.value.split(',')){
+     n=Math.max(1,Math.min(10,Number(n)||1));fields.replaceChildren();inputs=[];
+     for(let i=0;i<n;i++){
+       const label=e('label',{style:'display:flex;flex-direction:column;gap:4px'},(i+1)+'.º lugar (%)');
+       const input=e('input',{type:'number',min:'.001',max:'100',step:'.001',required:'',style:'padding:9px;border-radius:8px;background:#132d49;color:white;border:1px solid #8194a9'});
+       input.value=values[i]??'';input.addEventListener('input',sync);
+       label.append(input);fields.append(label);inputs.push(input);
+     }
+     sync();
+   }
+   equal.onclick=()=>{
+     const available=Math.round((100-getAdmin())*1000);
+     if(available<inputs.length){summary.textContent='La comisión no deja un porcentaje positivo para cada puesto.';return;}
+     const quotient=Math.floor(available/inputs.length),remainder=available%inputs.length;
+     inputs.forEach((x,i)=>{x.value=String((quotient+(i<remainder?1:0))/1000);});sync();
+   };
+   rebuild(numberOfPlaces);
+   return {sync,rebuild};
+ }
  function formValues(f){return Object.fromEntries(new FormData(f).entries())}
  const actionFeedback=(kind,message)=>window.dfcTableAdminFeedback?.(kind,message);
  function saveHandler(f,rpcName,map,onSaved){
@@ -228,7 +266,10 @@
      function row(tier){
        const item=e('div',{style:'display:flex;flex-wrap:wrap;gap:8px;margin:8px 0;padding:8px;border:1px solid #54728e'});
        item.innerHTML=field('threshold','Desde monto','number',tier.threshold,'min="0" step=".001" required')+field('admin_pct','Administración %','number',tier.admin_pct,'min="0" max="100" step=".001" required')+
-         field('prize_pct','Puestos 1.º a '+table.paid_places+'.º (%) separados por coma','text',tier.prize_pct.join(', '),'required');
+         '<input type="hidden" name="prize_pct" value="'+esc(tier.prize_pct.join(','))+'"><div data-tier-prizes></div>';
+       const admin=item.querySelector('[name=admin_pct]');
+       const list=prizePositionList(item.querySelector('[data-tier-prizes]'),item.querySelector('[name=prize_pct]'),table.paid_places,()=>Number(admin.value)||0);
+       admin.addEventListener('input',list.sync);
        const remove=e('button',{type:'button'},'Quitar');remove.onclick=()=>{if(rows.children.length>1)item.remove()};item.append(remove);rows.append(item);
      }
      function loadCurrency(){
@@ -314,7 +355,7 @@
     field('rebuy_max','Máximo de paquetes por jugador','number','2','min="0" max="2" step="1" required')+
     field('card_expiry_days','Vencimiento de cofres (días)','number','30','min="1" required')+
     sel('paid_places','Puestos premiados',Array.from({length:10},(_,i)=>[String(i+1),String(i+1)]))+
-    field('prize_pct','Porcentajes ganadores separados por coma','text','90','required')+
+    '<input type="hidden" name="prize_pct" value="90"><div data-prize-list></div>'+
     '<p style="width:100%">'+(table?.visible?'🟢 Visible':'⚪ Oculto')+' · Usa el botón exclusivo para cambiar visibilidad.</p>'+
     '<div style="width:100%"><button type="submit">Guardar cambios</button> <button type="submit" data-reserve>Reservar premio</button><p data-status aria-live="polite"></p></div>';
    const source=table||template;
@@ -343,6 +384,9 @@
    diamondAmount.value=source?Number(source.entry_diamonds)||'':'100';
    amount.value = source ? Number(source.entry_fc) || '' : '10';
    reserveStatus.textContent=funded>0?'Premio reservado: '+funded.toLocaleString('es-DO')+' FC.':'Reserva el premio desde tu cartera de Administración.';
+   const prizeList=prizePositionList(f.querySelector('[data-prize-list]'),f.elements.prize_pct,f.elements.paid_places.value,()=>currency.value==='free'?0:Number(commission.value)||0);
+   f.elements.paid_places.addEventListener('change',()=>prizeList.rebuild(f.elements.paid_places.value));
+   commission.addEventListener('input',prizeList.sync);
    function syncEntry() {
      const free = currency.value==='free';
      amount.disabled=!['fc','both','either'].includes(currency.value);
@@ -358,7 +402,8 @@
    }
    currency.addEventListener('change',()=>{
      syncEntry();
-     if(Number(f.elements.paid_places.value)===1)f.elements.prize_pct.value=currency.value==='free'?100:100-Number(commission.value);
+     if(Number(f.elements.paid_places.value)===1)prizeList.rebuild(1,[currency.value==='free'?100:100-Number(commission.value)]);
+     else prizeList.sync();
    });
    syncEntry();
    formHost.replaceChildren(f);
@@ -366,6 +411,7 @@
    saveHandler(f,'dfc_z37_admin_save_tournament',(x,submitter)=>{
      const p=x.prize_pct.split(',').map(v=>Number(v.trim()));
      if(p.length!==Number(x.paid_places)||p.some(v=>!Number.isFinite(v)||v<=0))throw Error('Introduzca un porcentaje válido por puesto premiado');
+     if(Math.abs(p.reduce((sum,v)=>sum+v,0)+(x.entry_currency==='free'?0:Number(x.signup_admin_pct))-100)>0.0000001)throw Error('Premios y Administración deben sumar exactamente 100%');
      const start=new Date(x.starts_at),end=new Date(x.registration_closes_at);
      if(!Number.isFinite(start.getTime())||!Number.isFinite(end.getTime()))throw Error('Fechas inválidas');
      if(end>start)throw Error('El cierre de inscripción debe ser antes del inicio o a la misma hora.');
