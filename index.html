@@ -9632,8 +9632,8 @@ button:active,button.mf195-touched,.num:active,.domino-piece.hand-piece:active,[
   </div>
   <div class="mf17-card mf192-search-section">
    <h3>🎯 Asignar robots por ID</h3>
-   <p class="mf17-hint">Copia el ID pequeño de una mesa en Juegos → Dominó, pégalo aquí y búscala. Después selecciona de 0 a 3 robots.</p>
-   <p class="mf17-hint">Regla automática: al finalizar cada mano, sale un bot si entró otro jugador real. Siempre queda un asiento reservado para la próxima persona.</p>
+   <p class="mf17-hint">Copia el ID pequeño de una mesa en Juegos → Dominó, pégalo aquí y búscala. Después selecciona de 0 a 4 robots.</p>
+   <p class="mf17-hint">Regla automática: al finalizar cada mano, sale un bot si entró otro jugador real. Con cuatro robots la mesa puede llenarse; se dará prioridad a las personas entre manos.</p>
    <div class="mf19-search"><label for="mf19TableFind">ID de la mesa</label><input id="mf19TableFind" type="text" inputmode="numeric" placeholder="Pegar ID de mesa" maxlength="18"><button type="button" id="mf19SearchBtn">🔎 Buscar</button><button type="button" id="mf19ShowAll">Limpiar</button></div>
    <button type="button" class="action blue" data-dfc-open-table-styles="bots">Cambiar estilo de mesa</button>
    <div id="mf18Tables" aria-live="polite"><p class="mf192-table-hint">Pega el ID de la mesa y pulsa Buscar.</p></div>
@@ -9664,7 +9664,7 @@ button:active,button.mf195-touched,.num:active,.domino-piece.hand-piece:active,[
  </div>`;
  document.body.append(overlay);
  const templates=q('mf18Templates');
- for(let i=1;i<=3;i++){
+ for(let i=1;i<=4;i++){
   const box=document.createElement('div');box.className='mf18-template';
   box.innerHTML=`<b>Jugador automático ${i}</b>
    <label>Nombre</label><input id="mf18Name${i}" maxlength="36" placeholder="Nombre visible">
@@ -9761,8 +9761,8 @@ button:active,button.mf195-touched,.num:active,.domino-piece.hand-piece:active,[
    const area=document.createElement('div');area.className='mf18-table';
    const displayId=String(tid).padStart(6,'0');
    const slots=Array.isArray(t.bots)?t.bots:[];
-   const selected=Math.max(0,Math.min(3,Number(t.target_count)||0));
-   const idList=[1,2,3].map(i=>{
+   const selected=Math.max(0,Math.min(4,Number(t.target_count)||0));
+   const idList=[1,2,3,4].map(i=>{
     const b=slots.find(o=>Number(o.slot)===i);
     return `<div class="mf19-robot-ready">Robot ${i}: ${b?.public_id?('ID '+escv(b.public_id)):('Cuenta automática pendiente')}${b?.seated?' · En mesa':''}</div>`;
    }).join('');
@@ -9771,7 +9771,7 @@ button:active,button.mf195-touched,.num:active,.domino-piece.hand-piece:active,[
     <div class="mf17-row"><strong>ID de mesa: ${escv(displayId)}</strong><button type="button" class="mf19-copy-table">Copiar ID</button></div>
     ${!hasConfig?'<div class="mf17-hint danger">No se confirmó SQL 1.9: puedes copiar el ID, pero activar robots está deshabilitado.</div>':''}
     <label for="mf19Count${tid}">Cantidad de robots a activar</label>
-    <select id="mf19Count${tid}" class="mf19-count"><option value="0" ${selected===0?'selected':''}>0 robots</option><option value="1" ${selected===1?'selected':''}>1 robot</option><option value="2" ${selected===2?'selected':''}>2 robots</option><option value="3" ${selected===3?'selected':''}>3 robots</option></select>
+    <select id="mf19Count${tid}" class="mf19-count"><option value="0" ${selected===0?'selected':''}>0 robots</option><option value="1" ${selected===1?'selected':''}>1 robot</option><option value="2" ${selected===2?'selected':''}>2 robots</option><option value="3" ${selected===3?'selected':''}>3 robots</option><option value="4" ${selected===4?'selected':''}>4 robots</option></select>
     ${idList}
     <div class="mf17-row"><button type="button" class="mf19-activate" ${hasConfig?'':'disabled'}>✅ Activar / guardar cantidad</button><button type="button" class="mf19-deactivate mf17-negative" ${hasConfig?'':'disabled'}>🛑 Desactivar</button></div>`;
    area.querySelector('.mf19-copy-table').addEventListener('click',async()=>{
@@ -9780,7 +9780,7 @@ button:active,button.mf195-touched,.num:active,.domino-piece.hand-piece:active,[
    });
    async function applyCount(count){
     if(!leader()||botsBusy)return;
-    if(!Number.isInteger(count)||count<0||count>3){status('Cantidad inválida de robots.',true);return;}
+    if(!Number.isInteger(count)||count<0||count>4){status('Cantidad inválida de robots.',true);return;}
     botsBusy=true;
     const actionButton=area.querySelector(count===0?'.mf19-deactivate':'.mf19-activate');
     actionButton.disabled=true;
@@ -9901,7 +9901,7 @@ button:active,button.mf195-touched,.num:active,.domino-piece.hand-piece:active,[
   q('mf18ReceiveId').textContent=/^[0-9]{6}$/.test(received)?received:(fund?'ID pendiente de revisión':'No disponible');
   if(data){
     const speedList=speedsResult.status==='fulfilled'&&Array.isArray(speedsResult.value)?speedsResult.value:[];
-    for(const tpl of data.templates||[]){const i=Number(tpl.slot);if(i<1||i>3)continue;
+    for(const tpl of data.templates||[]){const i=Number(tpl.slot);if(i<1||i>4)continue;
       q('mf18Name'+i).value=tpl.display_name||'';
       q('mf18Avatar'+i).value=tpl.avatar_url||'';
       q('mf184Preview'+i).src=tpl.avatar_url||mf184EmptyPhoto;
