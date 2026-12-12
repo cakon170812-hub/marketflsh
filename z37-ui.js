@@ -1000,7 +1000,7 @@
        if(state.screen!==screen)return;
        if(!data||data.config_id!==config.id)throw new Error('Esta mesa cambió. Actualiza el listado y vuelve a elegirla.');
        live=data;
-       if(Number(live.capacity)!==4||!live.allow_short_start){
+       if(Number(live.capacity)!==4||(!live.allow_short_start&&!live.spectator_admission&&!['pending','seated'].includes(live.spectator_request?.status))){
          viewedTable=null;
        }else if(['pending','seated'].includes(live.spectator_request?.status)){
          status.textContent=live.spectator_request.status==='pending'
