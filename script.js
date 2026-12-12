@@ -3597,7 +3597,7 @@ const dfcRewardPackage=(()=>{
      sound(1047,.18);
      if(window.speechSynthesis&&window.SpeechSynthesisUtterance){
        try{
-         const voice=new SpeechSynthesisUtterance(kind==='capicua'?'¡Treinta, capicúa!':'¡Treinta, pase redondo!');
+         const voice=new SpeechSynthesisUtterance(kind==='capicua'?'¡Treinta, capicúa!':kind==='opening'?'¡Treinta, pase de salida!':'¡Treinta, pase redondo!');
          voice.lang='es-DO';voice.volume=1;voice.rate=1.03;voice.pitch=1.24;
          const voices=speechSynthesis.getVoices();const selected=voices.find(v=>v.lang==='es-DO')||voices.find(v=>/^es[-_]/i.test(v.lang));
          if(selected)voice.voice=selected;
@@ -3998,6 +3998,25 @@ const dfcRewardPackage=(()=>{
    const token=epoch;
    void flight.finished.then(()=>{if(token===epoch)sound(620,.13);},()=>{}).finally(()=>coin.remove());
  }
+ const passBonusQueue=[];
+ let passBonusBusy=false;
+ function showNextPassBonus(){
+   if(passBonusBusy)return;
+   const item=passBonusQueue.shift();
+   if(!item)return;
+   if(item.table!==current()||item.epoch!==epoch||item.match!==last?.match_id){showNextPassBonus();return;}
+   passBonusBusy=true;
+   stage.querySelector('#dfcRoundPassNotice')?.remove();
+   const notice=text('aside','',stage);
+   notice.id='dfcRoundPassNotice';
+   notice.setAttribute('role','status');
+   text('strong',item.kind==='opening'?'¡Pase de salida!':'¡Pase redondo!',notice);
+   const amount=text('b','+30 puntos',notice);
+   text('small',item.winner,notice);
+   celebrateThirty('pass:'+item.key,item.kind==='opening'?'opening':'pass');
+   flyBonus(amount,item.seat,30);
+   setTimeout(()=>{notice.remove();passBonusBusy=false;showNextPassBonus();},3000);
+ }
  function announceRoundPasses(data){
    const matchKey=String(data.match_id);
    const initial=!roundPassBaseline.has(matchKey);
@@ -4010,19 +4029,11 @@ const dfcRewardPackage=(()=>{
      if(shownRoundPasses.size>128)shownRoundPasses.delete(shownRoundPasses.values().next().value);
      const occurred=Date.parse(award.created_at||award.awarded_at||award.settled_at||'');
      if(initial&&(!Number.isFinite(occurred)||Math.abs(Date.now()+replayOffset-occurred)>8000))continue;
-     const winner=data.players.find(player=>player.seat===award.seat);
+     const winner=data.players.find(player=>String(player.seat)===String(award.seat));
      if(!winner)continue;
-     stage.querySelector('#dfcRoundPassNotice')?.remove();
-     const notice=text('aside','',stage);
-     notice.id='dfcRoundPassNotice';
-     notice.setAttribute('role','status');
-     text('strong','¡Pase redondo!',notice);
-     const amount=text('b','+30 puntos',notice);
-     text('small',winner.name,notice);
-     celebrateThirty('pass:'+key,'pass');
-     flyBonus(amount,award.seat,award.points);
-     setTimeout(()=>notice.remove(),3000);
+     if(passBonusQueue.length<16)passBonusQueue.push({key,match:data.match_id,table:current(),epoch,kind:award.kind,winner:winner.name,seat:award.seat});
    }
+   showNextPassBonus();
  }
  function showHand(data,hand,winner){
    result.replaceChildren();
