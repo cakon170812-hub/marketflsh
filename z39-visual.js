@@ -1371,7 +1371,17 @@ html.dfc39-electric body #dfc39-coin-notices button[data-dfc39-personality="conf
     const offline=document.createElement('a');
     offline.href=new URL('offline.html',location.href).href;
     offline.className='dfc-z404-offline-link';
-    offline.textContent='🎲 Jugar sin internet · Por puntos';
+    // Z40.5: acceso compacto, con color propio y sin ocupar todo el ancho.
+    offline.textContent='🎲 Jugar sin internet';
+    offline.setAttribute('aria-label','Jugar sin internet · Práctica por puntos');
+    Object.assign(offline.style,{
+      display:'flex',alignItems:'center',justifyContent:'center',
+      width:'fit-content',maxWidth:'100%',minHeight:'36px',
+      margin:'5px auto 3px',padding:'5px 12px',borderRadius:'9px',
+      border:'1px solid #51cabc',background:'#116b68',color:'#ffffff',
+      fontSize:'12px',fontWeight:'700',lineHeight:'1.2',
+      textDecoration:'none',textAlign:'center',boxShadow:'none'
+    });
     offline.addEventListener('click',event=>{
       if(typeof dominoCurrentTableId!=='undefined'&&dominoCurrentTableId&&navigator.onLine!==false){event.preventDefault();alert('Abandona primero tu mesa en línea para proteger tu asiento.');}
     });
