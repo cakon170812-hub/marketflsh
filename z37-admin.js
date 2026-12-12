@@ -218,6 +218,50 @@
    host.replaceChildren(section);
    let tournaments=[];
    let removing=false;
+   function payoutEditor(table){
+     const host=e('section',{style:formStyle});
+     host.innerHTML='<h3 style="width:100%">Reparto por moneda</h3><p style="width:100%">Premios y Administración deben sumar 100%. Los montos son del bote de esa moneda, antes de comisión. Los cambios en vivo se muestran a los jugadores y se liquidan al finalizar.</p>'+
+       sel('currency','Bote',[['fc','Flash Coin'],['diamonds','Diamantes']])+sel('mode','Modo',[['manual','Manual'],['automatic','Automático según monto']])+
+       '<div data-tiers style="width:100%"></div><button type="button" data-add-tier>+ Agregar escalón</button><button type="button" data-save-rules>Guardar reparto</button><p data-rule-status role="status" style="width:100%"></p><p data-rule-history style="width:100%"></p>';
+     const currency=host.querySelector('[name=currency]'),mode=host.querySelector('[name=mode]'),rows=host.querySelector('[data-tiers]'),status=host.querySelector('[data-rule-status]'),add=host.querySelector('[data-add-tier]'),save=host.querySelector('[data-save-rules]');
+     let cache=null,loading=false;
+     function row(tier){
+       const item=e('div',{style:'display:flex;flex-wrap:wrap;gap:8px;margin:8px 0;padding:8px;border:1px solid #54728e'});
+       item.innerHTML=field('threshold','Desde monto','number',tier.threshold,'min="0" step=".001" required')+field('admin_pct','Administración %','number',tier.admin_pct,'min="0" max="100" step=".001" required')+
+         field('prize_pct','Puestos 1.º a '+table.paid_places+'.º (%) separados por coma','text',tier.prize_pct.join(', '),'required');
+       const remove=e('button',{type:'button'},'Quitar');remove.onclick=()=>{if(rows.children.length>1)item.remove()};item.append(remove);rows.append(item);
+     }
+     function loadCurrency(){
+       if(!cache)return;
+       const r=cache.rules.find(x=>x.currency===currency.value),active=cache[currency.value];
+       mode.value=r?.mode||'manual';rows.replaceChildren();
+       for(const tier of r?.tiers||[{threshold:0,admin_pct:active.admin_pct,prize_pct:active.prize_pct}])row(tier);
+       add.hidden=mode.value!=='automatic';
+       status.textContent='Reparto vigente desde '+active.threshold+' · Administración '+active.admin_pct+' %';
+       const recent=cache.history.filter(x=>x.currency===currency.value).slice(0,5);
+       host.querySelector('[data-rule-history]').textContent=recent.length?'Últimos cambios: '+recent.map(x=>new Date(x.created_at).toLocaleString('es-DO')+' '+x.source).join(' · '):'Aún no hay cambios registrados.';
+     }
+     async function load(){
+       loading=true;save.disabled=add.disabled=true;status.textContent='Consultando reparto…';
+       try{cache=await rpc('dfc_z40_admin_payout_rules',{p_tournament:table.id});if(host.isConnected)loadCurrency();}
+       catch(error){status.textContent=error.message;}
+       finally{loading=false;save.disabled=add.disabled=!cache;}
+     }
+     currency.onchange=loadCurrency;
+     mode.onchange=()=>{add.hidden=mode.value!=='automatic';if(mode.value==='manual'&&rows.children.length>1){while(rows.children.length>1)rows.lastElementChild.remove();rows.firstElementChild.querySelector('[name=threshold]').value='0';}};
+     add.onclick=()=>{if(rows.children.length>=20)return;const r=rows.lastElementChild;row({threshold:Number(r.querySelector('[name=threshold]').value)+100,admin_pct:Number(r.querySelector('[name=admin_pct]').value),prize_pct:r.querySelector('[name=prize_pct]').value.split(',').map(Number)});};
+     save.onclick=async()=>{
+       if(loading||!cache)return;
+       const tiers=Array.from(rows.children,r=>({threshold:Number(r.querySelector('[name=threshold]').value),admin_pct:Number(r.querySelector('[name=admin_pct]').value),prize_pct:r.querySelector('[name=prize_pct]').value.split(',').map(x=>Number(x.trim()))}));
+       if(tiers.some(x=>x.prize_pct.length!==Number(table.paid_places)||x.prize_pct.some(v=>!Number.isFinite(v)||v<=0)||Math.abs(x.admin_pct+x.prize_pct.reduce((s,v)=>s+v,0)-100)>0.0000001)){status.textContent='Cada escalón debe sumar 100% y tener un porcentaje por puesto.';return;}
+       if(table.state!=='draft'&&!confirm('¿Actualizar el reparto provisional de este torneo en curso? Los jugadores verán los nuevos porcentajes.'))return;
+       loading=true;save.disabled=true;
+       try{await rpc('dfc_z40_admin_set_payout_rules',{p_tournament:table.id,p_currency:currency.value,p_mode:mode.value,p_tiers:tiers});await load();status.textContent+=' · Guardado.';}
+       catch(error){status.textContent=error.message;}
+       finally{loading=false;save.disabled=false;}
+     };
+     queueMicrotask(load);return host;
+   }
    function show(table,template=null){
      if(template)picker.value='';
      if(!table&&!tournaments.length){picker.value='';}
@@ -238,6 +282,7 @@
          :table.state==='locked'?'Inscripciones cerradas. Se alcanzó el mínimo de jugadores.'
          :table.state==='open'?'Inscripciones abiertas.'
          :'Este torneo ya no está en edición.';
+       if(['open','locked','running'].includes(table.state))formHost.append(payoutEditor(table));
        return;
      }
    const f=e('form',{style:formStyle});
@@ -249,8 +294,9 @@
     field('registration_closes_at','Cierre de inscripción','datetime-local','','required')+
     field('entry_minutes','Tiempo para entrar (minutos)','number','3','min="1" step="1" required')+
     field('min_players','Mínimo de jugadores','number','8','min="2" required')+
-    sel('entry_currency','Inscripción',[['fc','Flash Coin · Fondo de inscripciones'],['free','Gratis · Premio de Administración']])+
+    sel('entry_currency','Inscripción',[['fc','Solo Flash Coin'],['diamonds','Solo diamantes'],['both','Flash Coin + diamantes obligatorios'],['either','El jugador elige Flash Coin o diamantes'],['free','Gratis · Premio de Administración']])+
     field('entry_amount','Importe de inscripción (FC)','number','10','min=".01" max="1000000" step=".01" required')+
+    field('entry_diamond_amount','Importe en diamantes','number','100','min=".001" max="1000000" step=".001" required')+
     field('guaranteed_fc','Premio de Administración (FC)','number','0','min="0" max="1000000" step=".01" required')+
     '<p data-prize-reserve style="width:100%"></p>'+
     field('signup_admin_pct','Administración inscripción %','number','10','min="0" max="100" step=".01" required')+
@@ -286,19 +332,23 @@
    }
    const currency = f.elements.entry_currency;
    const amount = f.elements.entry_amount;
+   const diamondAmount=f.elements.entry_diamond_amount;
    const guarantee = f.elements.guaranteed_fc;
    const commission = f.elements.signup_admin_pct;
    const reserve = f.querySelector('[data-reserve]');
    const reserveStatus = f.querySelector('[data-prize-reserve]');
    const funded = Number(table?.funded_fc)||0;
    const draftId=table?null:crypto.randomUUID();
-   currency.value = source && !Number(source.entry_fc) && !Number(source.entry_diamonds) ? 'free' : 'fc';
+   currency.value=source?.signup_mode|| (source && !Number(source.entry_fc) && !Number(source.entry_diamonds) ? 'free' : source&&Number(source.entry_diamonds)>0?'diamonds':'fc');
+   diamondAmount.value=source?Number(source.entry_diamonds)||'':'100';
    amount.value = source ? Number(source.entry_fc) || '' : '10';
    reserveStatus.textContent=funded>0?'Premio reservado: '+funded.toLocaleString('es-DO')+' FC.':'Reserva el premio desde tu cartera de Administración.';
    function syncEntry() {
      const free = currency.value==='free';
-     amount.disabled=free;
-     amount.closest('label').style.display=free?'none':'flex';
+     amount.disabled=!['fc','both','either'].includes(currency.value);
+     amount.closest('label').style.display=amount.disabled?'none':'flex';
+     diamondAmount.disabled=!['diamonds','both','either'].includes(currency.value);
+     diamondAmount.closest('label').style.display=diamondAmount.disabled?'none':'flex';
      commission.disabled=free;
      commission.closest('label').style.display=free?'none':'flex';
      guarantee.disabled=!free;
@@ -312,6 +362,7 @@
    });
    syncEntry();
    formHost.replaceChildren(f);
+   if(table)formHost.append(payoutEditor(table));
    saveHandler(f,'dfc_z37_admin_save_tournament',(x,submitter)=>{
      const p=x.prize_pct.split(',').map(v=>Number(v.trim()));
      if(p.length!==Number(x.paid_places)||p.some(v=>!Number.isFinite(v)||v<=0))throw Error('Introduzca un porcentaje válido por puesto premiado');
@@ -331,8 +382,9 @@
      const prize=free?Number(x.guaranteed_fc):0;
      if(reserving&&prize<=0)throw Error('Indica el importe del premio en Flash Coin');
      return {...x,visible:table?.visible??false,...(table?{id:table.id}:{draft_id:draftId}),starts_at:start.toISOString(),registration_closes_at:end.toISOString(),prize_pct:p,
-       entry_fc:x.entry_currency==='fc'?Number(x.entry_amount):0,
-       entry_diamonds:0,
+       signup_mode:x.entry_currency,
+       entry_fc:['fc','both','either'].includes(x.entry_currency)?Number(x.entry_amount):0,
+       entry_diamonds:['diamonds','both','either'].includes(x.entry_currency)?Number(x.entry_diamond_amount):0,
        guaranteed_fc:prize,reserve_prize:free?(reserving?true:null):false,signup_admin_pct:free?0:Number(x.signup_admin_pct),
        entry_minutes:Number(x.entry_minutes),min_players:Number(x.min_players),diamond_initial:Number(x.diamond_initial),diamond_pass_cost:Number(x.diamond_pass_cost),
        diamond_minimum:Number(x.diamond_minimum),max_negative_diamonds:negativeLimit,
@@ -352,9 +404,8 @@
      if(!table||changed)return 'Guarda la configuración antes de abrir las inscripciones.';
      if(Math.min(Date.parse(table.registration_closes_at),Date.parse(table.starts_at))<=Date.now())
        return 'Las fechas guardadas ya pasaron. Actualiza el cierre y el inicio y vuelve a guardar.';
-     if(Number(table.entry_diamonds)>0)return 'Este borrador usa diamantes. Elige Flash Coin o entrada gratis y guarda.';
      const prize=Number(table.guaranteed_fc)||0;
-     if(Number(table.entry_fc)>0){
+     if(Number(table.entry_fc)>0||Number(table.entry_diamonds)>0){
        return funded>0||prize>0?'Guarda el torneo con el fondo de inscripciones antes de abrirlo.':'';
      }
      if(prize<=0||funded<prize)return 'Reserva el premio completo desde Administración para abrir el torneo gratis.';
