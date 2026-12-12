@@ -218,9 +218,17 @@
    host.replaceChildren(section);
    let tournaments=[];
    let removing=false;
-   function show(table){
+   function show(table,template=null){
+     if(template)picker.value='';
      if(!table&&!tournaments.length){picker.value='';}
      if(table)picker.value=table.id;
+     if(table?.archived_at){
+       remove.hidden=toggle.hidden=true;
+       const reuse=e('button',{type:'button'},'Reutilizar configuración');
+       reuse.onclick=()=>show(null,table);
+       formHost.replaceChildren(e('p',{},'Torneo archivado. Sus resultados y fondos históricos se conservan. Crea un nuevo torneo con sus reglas y fechas nuevas.'),reuse);
+       return;
+     }
      remove.hidden=!table;
      remove.onclick=table?()=>removeTournament(table):null;
      toggle.hidden=!table||!['draft','open'].includes(table.state);
@@ -263,9 +271,11 @@
     field('prize_pct','Porcentajes ganadores separados por coma','text','90','required')+
     '<p style="width:100%">'+(table?.visible?'🟢 Visible':'⚪ Oculto')+' · Usa el botón exclusivo para cambiar visibilidad.</p>'+
     '<div style="width:100%"><button type="submit">Guardar cambios</button> <button type="submit" data-reserve>Reservar premio</button><p data-status aria-live="polite"></p></div>';
-   if(table){
+   const source=table||template;
+   if(source){
      for(const control of f.elements){
-       const value=table[control.name];
+       if(template&&['starts_at','registration_closes_at'].includes(control.name))continue;
+       const value=source[control.name];
        if(value==null)continue;
        if(control.name==='visible'){control.checked=table.visible;continue;}
        if(control.type==='datetime-local'){
@@ -282,8 +292,8 @@
    const reserveStatus = f.querySelector('[data-prize-reserve]');
    const funded = Number(table?.funded_fc)||0;
    const draftId=table?null:crypto.randomUUID();
-   currency.value = table && !Number(table.entry_fc) && !Number(table.entry_diamonds) ? 'free' : 'fc';
-   amount.value = table ? Number(table.entry_fc) || '' : '10';
+   currency.value = source && !Number(source.entry_fc) && !Number(source.entry_diamonds) ? 'free' : 'fc';
+   amount.value = source ? Number(source.entry_fc) || '' : '10';
    reserveStatus.textContent=funded>0?'Premio reservado: '+funded.toLocaleString('es-DO')+' FC.':'Reserva el premio desde tu cartera de Administración.';
    function syncEntry() {
      const free = currency.value==='free';
@@ -399,11 +409,15 @@
    picker.onchange=()=>show(tournaments.find(table=>table.id===picker.value)||null);
    async function refresh(id){
      try{
-       tournaments=await rpc('dfc_z37_admin_tournaments')??[];
+       const active=await rpc('dfc_z37_admin_tournaments')??[];
+       let archived=[];
+       try{archived=await rpc('dfc_z408_admin_archived_tournaments')??[];}catch(error){notice.textContent='No se pudo consultar el archivo de torneos: '+error.message;}
+       tournaments=[...active,...archived];
        if(!section.isConnected)return;
        picker.replaceChildren(e('option',{value:''},'Seleccionar torneo'));
-       for(const table of tournaments)picker.append(e('option',{value:table.id},table.name+(table.visible?' · Visible':'')));
-       const current=tournaments.find(table=>table.id===id)??tournaments[0];
+       for(const table of active)picker.append(e('option',{value:table.id},table.name+(table.visible?' · Visible':'')));
+       if(archived.length){const group=e('optgroup',{label:'Torneos archivados'});for(const table of archived)group.append(e('option',{value:table.id},table.name+' · Archivado'));picker.append(group);}
+       const current=tournaments.find(table=>table.id===id)??active[0]??archived[0];
        if(current)show(current);else {remove.hidden=toggle.hidden=true;formHost.textContent='Aún no hay torneos.';}
      }catch(err){notice.textContent='No se pudo cargar el listado: '+err.message;}
    }
