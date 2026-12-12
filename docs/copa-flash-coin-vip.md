@@ -1,0 +1,24 @@
+# Copa Flash Coin VIP — especificación de desarrollo
+Estado: diseño, sin despliegue ni cambios de saldos. 2026-12-12.
+
+## Reglas confirmadas por Julio
+- Copa personal acumulativa de 10,000 puntos, con llenado de líquido y celebración al rebosar.
+- Por gane y Pintintín: exclusivamente el ganador de la mano obtiene la puntuación real de las fichas del resultado. Ejemplo: 5 puntos -> +5, no importe fijo. El resultado actual de la web suma los puntos restantes de las fichas de la mano; usar el mismo valor confirmado por servidor.
+- Por puntos: exclusivamente el ganador definitivo de la partida recibe su puntuación final completa, incluso si supera la meta (200 -> 220 acredita 220). No acreditar manos intermedias ni puntos de perdedores.
+- Cada copa completada habilita reclamar diamantes (ejemplo 5, editable). Conservar sobrantes, sin perder puntos.
+- VIP de copa independiente del VIP de diamantes existente; un nivel por copa completa, hasta VIP 10. Beneficio periódico VIP 10 configurable y habilitable/deshabilitable por administrador: diario, semanal, mensual o intervalo personalizado.
+- Fuente de premios: cartera administrativa de diamantes, con transacción única, auditada; sin acuñar saldo adicional.
+
+## Diseño técnico preliminar
+- Recibos de puntos inmutables por usuario y origen (mano o partida); deduplicar por ID de origen y usuario.
+- Por puntos: usar transición de partida playing -> settled y ganador definitivo, conservando total real. Nunca contabilizar eventos de mano por separado en esta modalidad.
+- Por gane/Pintintín: usar resultado settled válido del motor y suma de pips del resultado; no usar monto FC ni diamantes como puntos.
+- Excluir manos canceladas, bots y eventos sin ganador. Las pantallas solo leen resultados validados; cliente nunca envía puntajes propios.
+- Recompensa por ciclo reclamada una sola vez, con ID estable, bloqueo por usuario y validación de fondos. Si la cartera no alcanza, conservar derecho pendiente.
+- Separar puntos de copa de saldo, historial de juego, VIP antiguo y premios de torneo.
+- Revisar cálculo por equipo y alcance de torneo antes de desplegar.
+- Visual dorado con vaso transparente y líquido azul, indicador x/10,000, nivel, celebración y botón de reclamar.
+
+## Pendiente de confirmar
+- Si la pareja ganadora recibe la puntuación completa cada uno, solo el ganador principal o se divide.
+- Si Torneo queda fuera o participa y bajo qué criterio.
