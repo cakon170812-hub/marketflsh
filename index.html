@@ -27,12 +27,12 @@
 
 <!-- Domino Flash Coin 1.6.1 · REPARACION DE RECARGAS AUTOMATICAS -->
 <!-- Base: HTML 1.0.1_SONIDO. Conserva lo existente y agrega únicamente las funciones aprobadas. -->
-<html class="dfc-z29-boot-pending dfc-z40-visual-pending" data-app-build="0.12Z.39" data-web-revision="0.12Z.40.7.1" lang="es">
+<html class="dfc-z29-boot-pending dfc-z40-visual-pending" data-app-build="0.12Z.39" data-web-revision="0.12Z.40.7.2" lang="es">
 <head>
 <script>if(navigator.onLine===false){location.replace(new URL("offline.html",location.href).href);}</script>
 <!-- Z40.3: solicitar la visual definitiva en paralelo. -->
 <link id="dfc-z40-visual-style" rel="stylesheet" href="./z39-visual.css?v=z40.3">
-<link rel="preload" as="script" href="./z39-visual.js?v=z40.6">
+<link rel="preload" as="script" href="./z39-visual.js?v=z40.7.2">
 <link rel="preload" as="image" href="./images2/z39/visual-electrica.jpeg">
 <style id="dfc-z40-visual-gate-style">
 html.dfc-z40-visual-pending,html.dfc-z40-visual-pending body{background:#080e22!important;background-image:none!important}
@@ -17838,7 +17838,7 @@ body.dfc-lab-visual #dominoLobbyPanel.active{display:none!important;pointer-even
    if(!app||!rooms||!nav||!header)return;
    document.body.classList.add('dfc-lab-visual');
    const source=$('dominoLobbyModes');
-   if(source && !rooms.contains(source)){
+   if(source && !rooms.contains(source) && !$('dfc39-lobby')?.contains(source)){
      const message=document.createElement('div');message.id='dfcLabStatus';message.setAttribute('role','status');message.textContent='Las mesas se cargarán al iniciar sesión en el laboratorio.';
      rooms.appendChild(message);rooms.appendChild(source);
    }
@@ -18896,7 +18896,7 @@ body.dfc-lab-visual #appView #dfcLabCarouselCount007{font-size:11px;color:#daeff
     btn.setAttribute('aria-label',label);
    });
   }
-  if(!host||!rooms)return;
+  if(!host||!rooms||!rooms.contains(host))return;
   if(typeof window.dfcZ27Wallpaper==='string'&&window.dfcZ27Wallpaper.startsWith('data:image/')){
    host.style.setProperty('--dfc-lab-wallpaper007','url("'+window.dfcZ27Wallpaper+'")');
   }
