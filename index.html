@@ -27,7 +27,7 @@
 
 <!-- Domino Flash Coin 1.6.1 · REPARACION DE RECARGAS AUTOMATICAS -->
 <!-- Base: HTML 1.0.1_SONIDO. Conserva lo existente y agrega únicamente las funciones aprobadas. -->
-<html class="dfc-z29-boot-pending dfc-z40-visual-pending" data-app-build="0.12Z.39" data-web-revision="0.12Z.40.6" lang="es">
+<html class="dfc-z29-boot-pending dfc-z40-visual-pending" data-app-build="0.12Z.39" data-web-revision="0.12Z.40.7" lang="es">
 <head>
 <script>if(navigator.onLine===false){location.replace(new URL("offline.html",location.href).href);}</script>
 <!-- Z40.3: solicitar la visual definitiva en paralelo. -->
@@ -12205,7 +12205,7 @@ function onState(st){
 
 window.dfc11VisibleTiles=(st,tiles)=>tiles;
 window.dfc07VisualUpdate=onState;
-window.dfc012hTest={celebrate,onState,localBoard,renderChain,allocate};
+window.dfc012hTest={celebrate:typeof celebrate==='function'?celebrate:undefined,onState,localBoard,renderChain,allocate};
 })();
 </script>
 <style id="dfc012f-victory-visibility">
@@ -12998,18 +12998,21 @@ function dfc012qConsentDialog(q,amount){
  });
 }
 
-function tableAdminPanel(){
+async function tableAdminPanel(){
  const host=get('dominoAdminConfigs');if(!host)return;
+ const response=await sb.rpc('dfc_z405_admin_domino_catalog');
+ if(response.error||!Array.isArray(response.data))return;
+ const valid=new Map(response.data.flatMap(c=>(c.tables||[]).map(t=>[String(t.id),c])));
  host.querySelector('.dfc012o-settings')?.remove();host.querySelector('.dfc012p-settings')?.remove();
  const panel=document.createElement('section');panel.className='dfc012p-settings dfc012v-admin';
  panel.innerHTML='<h3>⚙️ CONFIGURACIÓN INDIVIDUAL POR MESA</h3><p class="tiny">Abre una mesa para ver juntas sus configuraciones. Todos sus cambios se guardan con un solo botón. Los ajustes heredados de la categoría solo se muestran como referencia, porque cambiarlos afectaría a otras mesas.</p>';
- const entries=Object.values(byTable).sort((a,b)=>Number(a.config_id)-Number(b.config_id)||Number(a.table_id)-Number(b.table_id));
+ const entries=Object.values(byTable).filter(t=>valid.has(String(t.table_id))).sort((a,b)=>Number(a.config_id)-Number(b.config_id)||Number(a.table_id)-Number(b.table_id));
  if(!entries.length){panel.insertAdjacentHTML('beforeend','<p class="tiny">No hay mesas físicas todavía.</p>');host.prepend(panel);return;}
  for(const t of entries){
   const paid=t.game_mode==='paid_pass'||!!t.paid_pass;
   const entry=Number(t.entry_stake)||Math.max(Number(t.config_min_entry||0),Number(t.config_hand_stake||0.030));
   const mode=paid?'paid_pass':t.game_mode==='points'?'points':'normal';
-  const card=document.createElement('details');card.className='dfc012v-detail '+(paid?'gold':mode==='points'?'diamond':'classic');
+  const card=document.createElement('details');card.dataset.z407ConfigId=String(t.config_id);card.hidden=String(t.config_id)!==document.getElementById('dfcZ36UnifiedEditor')?.dataset.card;card.className='dfc012v-detail '+(paid?'gold':mode==='points'?'diamond':'classic');
   const optionValue=(v)=>Number(v||0).toFixed(3);
   card.innerHTML=`<summary><span class="dfc012v-title">🁫 MESA #${htmlEsc(t.table_id)}</span><span>${htmlEsc(t.config_name||'Dominó')} · ${paid?'Pintintines':mode==='points'?'Por puntos':'Normal'} · ${t.is_visible!==false?'Visible':'Oculta'}</span><span class="dfc012v-chevron">⌄</span></summary>
   <div class="dfc012v-inside"><h4>Configuración de esta mesa</h4>
@@ -13048,7 +13051,7 @@ function tableAdminPanel(){
  host.prepend(panel);
 }
 const oldAdmin=typeof loadDominoAdminConfigs==='function'?loadDominoAdminConfigs:null;
-if(oldAdmin)loadDominoAdminConfigs=async function(...args){const r=await oldAdmin.apply(this,args);await fetchTableModes(true);tableAdminPanel();return r;};
+if(oldAdmin)loadDominoAdminConfigs=async function(...args){const r=await oldAdmin.apply(this,args);await fetchTableModes(true);await tableAdminPanel();return r;};
 const oldMode=window.dfc012nGetMode;
 // Original 0.12N marcador consume rf_domino_012n_match_state; SQL ahora lo resuelve por table_id.
 let currentTheme='classic';
@@ -16953,7 +16956,7 @@ body.domino-spectating #dominoTablePanel #dominoSpectatorNext{display:flex!impor
  function build(){
    if($('dfc-z20-admin-launch'))return;
    const lobby=$('dominoLobbyPanel');if(!lobby)return;
-   const btn=document.createElement('button');btn.type='button';btn.id='dfc-z20-admin-launch';btn.textContent='⚙️ Administrar mesas';btn.hidden=true;
+   const btn=document.createElement('button');btn.type='button';btn.id='dfc-z20-admin-launch';btn.textContent='⚙️ Números y tarifas de mesas';btn.hidden=true;
    btn.onclick=()=>void openAdmin();lobby.append(btn);
    const modal=document.createElement('div');modal.id='dfc-z20-admin-modal';modal.hidden=true;
    modal.innerHTML=`<div class="dfc-z20-dialog" role="dialog" aria-modal="true" aria-label="Administrar mesas"><h3>⚙️ Mesas · Panel de Líder</h3><p class="dfc-z20-note">Número visible, tarifas y visibilidad. Las manos en curso se conservan. Nunca cambia el ID interno.</p><div class="dfc-z20-fields"><label>Mesa (ID interno)<select id="dfc-z20-table"></select></label><label>Número que verá el público<input id="dfc-z20-number" type="number" min="1" max="2147483647" step="1"></label><label>Estado<select id="dfc-z20-visible"><option value="true">Visible</option><option value="false">Oculta (no admitir jugadores)</option></select></label><label>Modalidad<select id="dfc-z20-mode"><option value="normal">Por gane</option><option value="points">Por puntos (solo si ya está habilitada)</option><option value="paid_pass">Pase pagado (existente)</option></select></label><label>Entrada (FC)<input id="dfc-z20-entry" type="number" min="0.001" step="0.001"></label><label>Comisión (%)<input id="dfc-z20-percent" type="number" min="0" max="99.999" step="0.001"></label><label>Objetivo de puntos<input id="dfc-z20-target" type="number" min="10" max="50000"></label><label>Bonificación capicúa<input id="dfc-z20-capicua" type="number" min="0" max="10000"></label><label>Bono rondas<input id="dfc-z20-round" type="number" min="0" max="10000"></label><label>Cupos por puntos<input id="dfc-z20-seats" type="number" min="2" max="4"></label></div><p class="dfc-z20-note">Las tarifas y modalidades solo se guardan cuando Supabase confirma que no hay mano, asientos ni reservas pendientes. El valor por mano depende de la configuración compartida de la modalidad; esta pantalla no lo modifica.</p><div><button type="button" id="dfc-z20-rename">Guardar número</button><button type="button" id="dfc-z20-toggle">Guardar visibilidad</button><button type="button" id="dfc-z20-save">Guardar tarifas y modalidad</button><button type="button" id="dfc-z20-reload">Recargar datos</button><button type="button" id="dfc-z20-close">Cerrar</button></div><p id="dfc-z20-admin-feedback" role="status" aria-live="polite"></p></div>`;
@@ -17009,7 +17012,7 @@ body.domino-spectating #dominoTablePanel #dominoSpectatorNext{display:flex!impor
 </script>
 <script id="dfc-z27-html-ready-signal">document.dispatchEvent(new Event("dfc-z27-html-ready"));</script>
 <link rel="stylesheet" href="./style.css?v=0.12Z.31">
-<script src="./script.js?v=0.12Z.40.6" defer></script>
+<script src="./script.js?v=0.12Z.40.7" defer></script>
 <script id="dfc-z40-visual-script" src="./z39-visual.js?v=z40.6" defer></script>
 <script src="./native-bridge.js?v=0.12Z.39-pantalla" type="module"></script>
 <style id="dfc-z27-shared-home-lobby-wallpaper">
