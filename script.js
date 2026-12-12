@@ -1764,6 +1764,42 @@ const dfcRewardPackage=(()=>{
 (function dfcZ36UnifiedEditor(){
  'use strict';
  if(window.dfcZ36UnifiedEditor)return;
+ let adminBusy=false,adminCatalogPromise=null;
+ const adminRpc=async(name,args={})=>{if(typeof me==='undefined'||me?.role!=='leader')throw Error('Solo Administrador Líder');const r=await sb.rpc(name,args);if(r.error)throw Error(r.error.message||'Error de Supabase');return r.data;};
+ const adminStatus=text=>{const el=document.getElementById('dfcZ405Notice');if(el)el.textContent=text;};
+ async function catalog405(){if(!adminCatalogPromise)adminCatalogPromise=adminRpc('dfc_z405_admin_domino_catalog').finally(()=>{adminCatalogPromise=null;});return adminCatalogPromise;}
+ function addControls405(area,id){
+  const wrap=document.createElement('div');wrap.className='dfc-z405-actions';wrap.style.cssText='width:100%;display:flex;flex-wrap:wrap;align-items:center;gap:7px';wrap.textContent='Consultando estado real de la mesa…';area.append(wrap);
+  void (async()=>{try{
+   const cfg=(await catalog405()).find(c=>String(c.id)===String(id));if(!wrap.isConnected)return;
+   if(!cfg){wrap.textContent='Configuración reservada o retirada.';return;}
+   wrap.replaceChildren();
+   const select=document.createElement('select');select.className='field';select.setAttribute('aria-label','Seleccionar mesa física');
+   const rows=Array.isArray(cfg.tables)?cfg.tables:[];
+   const options=rows.length?rows:[{id:null,number:1,visible:false,occupied:0,playing:false}];
+   for(const t of options){const o=document.createElement('option');o.value=t.id??'';o.textContent=t.id==null?'Nueva mesa física (se creará al habilitar)':'Mesa '+t.number+' · ID '+t.id+' · '+(cfg.active&&t.visible?'Habilitada':'Deshabilitada')+(t.legacy_points?' · puntos antiguo':'')+(t.occupied?' · '+t.occupied+' sentados':'');select.append(o);}
+   select.value=String((rows.find(t=>cfg.active&&t.visible)||options[0]).id??'');
+   const badge=document.createElement('b');badge.style.cssText='font-size:13px;min-width:110px';
+   const toggle=document.createElement('button');toggle.type='button';
+   const del=document.createElement('button');del.type='button';del.textContent='Eliminar configuración guardada';del.style.background='#942536';
+   const chosen=()=>options.find(t=>String(t.id??'')===select.value)||options[0];
+   function paint(){const t=chosen(),enabled=!!(cfg.active&&t.visible);badge.textContent=enabled?'🟢 Habilitada':'⚪ Deshabilitada';toggle.textContent=enabled?'Deshabilitar mesa':'Habilitar mesa';toggle.style.background=enabled?'#9b651f':'#187749';toggle.disabled=adminBusy||(!enabled&&t.legacy_points)||!!(enabled&&(t.occupied||t.playing));del.disabled=adminBusy||rows.some(t=>t.occupied||t.playing);select.disabled=adminBusy;toggle.title=t.legacy_points&&!enabled?'Crea una mesa nueva en Por puntos para usar las reglas actuales.':toggle.disabled?'Espera a que se desocupe la mesa.':'';del.title=del.disabled?'Hay jugadores en esta configuración.':'';}
+   select.onchange=paint;paint();wrap.append(select,badge,toggle,del);
+   const note=document.createElement('small');note.textContent='Guardar edita las reglas. Habilitar afecta solo el ID seleccionado. Eliminar retira esta configuración y todas sus mesas físicas vacías; conserva el historial.';wrap.append(note);
+   async function act(action,tid){
+    if(adminBusy)return;
+    if(action==='archive'&&!confirm('¿Eliminar esta configuración guardada y sus '+rows.length+' mesas físicas? Se conserva todo el historial.'))return;
+    if(action!=='archive'&&!confirm((action==='enable'?'¿Habilitar':'¿Deshabilitar')+' la mesa seleccionada? Los cambios sin guardar del formulario no se aplicarán.'))return;
+    adminBusy=true;paint();adminStatus('Confirmando en Supabase…');
+    try{const r=await adminRpc('dfc_z405_admin_domino_control',{p_config_id:Number(id),p_table_id:tid,p_action:action});if(r?.ok!==true)throw Error('No se confirmó el cambio');
+      await loadDominoAdminConfigs();render();adminStatus(action==='archive'?'Configuración retirada del listado.':action==='enable'?'Mesa habilitada y visible.':'Mesa deshabilitada. Reglas guardadas.');
+    }catch(err){adminStatus('No se aplicó: '+err.message);}
+    finally{adminBusy=false;if(wrap.isConnected)paint();else {const root=document.getElementById('dfcZ36UnifiedEditor');if(root)render();}}
+   }
+   toggle.onclick=()=>{const t=chosen();void act(cfg.active&&t.visible?'disable':'enable',t.id);};
+   del.onclick=()=>void act('archive',null);
+  }catch(err){if(wrap.isConnected)wrap.textContent='No se confirmó el estado de la mesa: '+err.message;}})();
+ }
  const style=document.createElement('style');style.id='dfc-z36-unified-style';
  style.textContent=`
  #dfcZ36UnifiedEditor{padding:15px;border:1.5px solid #d7b267;border-radius:20px;background:linear-gradient(145deg,#0d1e45,#251648);color:#fff;margin:12px 0}
@@ -1790,7 +1826,7 @@ const dfcRewardPackage=(()=>{
   let root=document.getElementById('dfcZ36UnifiedEditor');
   if(!root){
    root=document.createElement('div');root.id='dfcZ36UnifiedEditor';
-   root.innerHTML='<div class="dfc-z36-logo" aria-label="Imagen de DOMINÓ FLASH COIN"></div><h3>🁫 DOMINÓ FLASH COIN · EDITAR MESAS</h3><div class="dfc-z36-grid"><button type="button" data-mode="normal">🁫 POR GANE<small>Editar reglas y tarifas</small></button><button type="button" data-z37-admin-tab="points">🎯 POR PUNTOS<small>Editar borradores</small></button><button type="button" data-mode="paid_pass">🎲 PINTINTÍN<small>Editar las mesas existentes</small></button><button type="button" data-z37-admin-tab="tournaments">🏆 TORNEO<small>Editar borradores</small></button></div><div class="dfc-z36-rooms"></div><p class="dfc-z36-note">Selecciona una modalidad para ver y configurar sus mesas.</p>';
+   root.innerHTML='<div class="dfc-z36-logo" aria-label="Imagen de DOMINÓ FLASH COIN"></div><h3>🁫 DOMINÓ FLASH COIN · EDITAR MESAS</h3><div class="dfc-z36-grid"><button type="button" data-mode="normal">🁫 POR GANE<small>Editar reglas y tarifas</small></button><button type="button" data-z37-admin-tab="points">🎯 POR PUNTOS<small>Editar borradores</small></button><button type="button" data-mode="paid_pass">🎲 PINTINTÍN<small>Editar las mesas existentes</small></button><button type="button" data-z37-admin-tab="tournaments">🏆 TORNEO<small>Editar borradores</small></button></div><div class="dfc-z36-rooms"></div><p id="dfcZ405Notice" role="status"></p><p class="dfc-z36-note">Selecciona una modalidad para ver y configurar sus mesas.</p>';
    target.before(root);
    root.append(target);
    root.querySelectorAll('button[data-mode]:not([disabled])').forEach(btn=>btn.addEventListener('click',()=>{root.dataset.selected=btn.dataset.mode;root.dataset.creating='';render()}));
@@ -1847,7 +1883,7 @@ const dfcRewardPackage=(()=>{
   target.style.display=target.hidden?'none':'';
   root.querySelectorAll('[data-mode]:not([disabled])').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===mode)));
   const cards=[...target.querySelectorAll('[data-domino-admin]')];
-  const ids=mode?cards.filter(card=>card.dataset.dominoAdmin!=='7'&&card.querySelector('.d-mode')?.value===mode):[];
+  const ids=mode?cards.filter(card=>!['7','30000'].includes(card.dataset.dominoAdmin)&&card.querySelector('.d-mode')?.value===mode):[];
   const area=root.querySelector('.dfc-z36-rooms');
   if(!ids.some(c=>c.dataset.dominoAdmin===root.dataset.card))root.dataset.card=ids[0]?.dataset.dominoAdmin||'';
   area.replaceChildren();
@@ -1858,7 +1894,7 @@ const dfcRewardPackage=(()=>{
     picker.setAttribute('aria-label','Seleccionar mesa');
     ids.forEach((card,index)=>{
      const option=document.createElement('option');option.value=card.dataset.dominoAdmin;
-     option.textContent=card.querySelector('.d-name')?.value||'Mesa '+(index+1);
+     option.textContent=(card.querySelector('.d-name')?.value||'Mesa '+(index+1))+' · Config. '+card.dataset.dominoAdmin;
      picker.append(option);
     });
     picker.value=creating?'':root.dataset.card;
@@ -1867,10 +1903,12 @@ const dfcRewardPackage=(()=>{
    }
    const add=document.createElement('button');add.type='button';add.textContent=creating?'Cancelar creación':'+ Agregar mesa';
    add.onclick=()=>{root.dataset.creating=creating?'':mode;render()};area.append(add);
+   if(!creating&&root.dataset.card)addControls405(area,root.dataset.card);
   }
   cards.forEach(c=>{
    const selected=ids.includes(c)&&c.dataset.dominoAdmin===root.dataset.card;
    c.style.display=selected?'':'none';
+   const activeField=c.querySelector('.d-active');if(activeField){activeField.disabled=true;const field=activeField.closest('label');if(field){field.hidden=true;field.style.display='none';}}
    c.querySelectorAll('.dfc012n-mode-section').forEach(n=>n.style.display='none');
   });
  }
@@ -1961,7 +1999,7 @@ const dfcRewardPackage=(()=>{
        if(previous?.open)previous.close();
        void window.dfcZ37Admin.open('tournaments');
      },true);
-     admin.src='./z37-admin.js?v=39.9-torneo-apertura-verificada';admin.onload=()=>window.dfcZ36UnifiedEditor?.refresh();admin.defer=true;admin.dataset.dfcZ37Admin='true';document.head.append(admin);
+     admin.src='./z37-admin.js?v=40.5-admin-mesas';admin.onload=()=>window.dfcZ36UnifiedEditor?.refresh();admin.defer=true;admin.dataset.dfcZ37Admin='true';document.head.append(admin);
    }
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot,{once:true});else boot();
