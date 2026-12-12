@@ -1261,7 +1261,7 @@ const dfcRewardPackage=(()=>{
       const {data,error}=await db.rpc('dfc_z32_gift_pending_dates');
       if(error)throw error;
       if(!Array.isArray(data))return;
-      const pending=data.filter(x=>x?.gift_id && Number(x.amount)>0&&!known.has(String(x.gift_id)));
+      const pending=data.filter(x=>x?.gift_id && Number(x.amount)>0&&!known.has(String(x.gift_id))&&(!x.expires_at||!Number.isFinite(Date.parse(x.expires_at))||Date.parse(x.expires_at)>Date.now()));
       const nowIds=new Set(pending.map(x=>String(x.gift_id)));
       queue=queue.filter(x=>nowIds.has(String(x.gift_id)));
       if(current && !nowIds.has(String(current.gift_id))) {
