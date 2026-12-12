@@ -42,6 +42,7 @@
   const client=typeof sb==='undefined'?window.sb:sb;
   if(!client?.rpc)return;
   const saveRules={
+    dfc_z407_admin_create_domino_config:data=>Number(data)>0,
     dfc_z37_admin_create_domino_config:data=>Number(data)>0,
     rf_domino_012v_save_table:data=>data?.ok===true,
     rf_domino_admin_save_config_v11:data=>Number(data?.id)>0,
@@ -1776,14 +1777,14 @@ const dfcRewardPackage=(()=>{
    wrap.replaceChildren();
    const select=document.createElement('select');select.className='field';select.setAttribute('aria-label','Seleccionar mesa física');
    const rows=Array.isArray(cfg.tables)?cfg.tables:[];
-   const options=rows.length?rows:[{id:null,number:1,visible:false,occupied:0,playing:false}];
+   const options=rows.length?rows:[{id:null,number:1,visible:false,occupied:0,playing:false,pinned:false}];
    for(const t of options){const o=document.createElement('option');o.value=t.id??'';o.textContent=t.id==null?'Nueva mesa física (se creará al habilitar)':'Mesa '+t.number+' · ID '+t.id+' · '+(cfg.active&&t.visible?'Habilitada':'Deshabilitada')+(t.legacy_points?' · puntos antiguo':'')+(t.occupied?' · '+t.occupied+' sentados':'');select.append(o);}
    select.value=String((rows.find(t=>cfg.active&&t.visible)||options[0]).id??'');
    const badge=document.createElement('b');badge.style.cssText='font-size:13px;min-width:110px';
    const toggle=document.createElement('button');toggle.type='button';
    const del=document.createElement('button');del.type='button';del.textContent='Eliminar configuración guardada';del.style.background='#942536';
    const chosen=()=>options.find(t=>String(t.id??'')===select.value)||options[0];
-   function paint(){const t=chosen(),enabled=!!(cfg.active&&t.visible);badge.textContent=enabled?'🟢 Habilitada':'⚪ Deshabilitada';toggle.textContent=enabled?'Deshabilitar mesa':'Habilitar mesa';toggle.style.background=enabled?'#9b651f':'#187749';toggle.disabled=adminBusy||(!enabled&&t.legacy_points)||!!(enabled&&(t.occupied||t.playing));del.disabled=adminBusy||rows.some(t=>t.occupied||t.playing);select.disabled=adminBusy;toggle.title=t.legacy_points&&!enabled?'Crea una mesa nueva en Por puntos para usar las reglas actuales.':toggle.disabled?'Espera a que se desocupe la mesa.':'';del.title=del.disabled?'Hay jugadores en esta configuración.':'';}
+   function paint(){const t=chosen(),enabled=!!(cfg.active&&t.visible);badge.textContent=enabled?(t.pinned?'🟢 Habilitada · Protegida':'🟢 Habilitada'):'⚪ Deshabilitada';toggle.textContent=enabled?'Deshabilitar mesa':'Habilitar mesa';toggle.style.background=enabled?'#9b651f':'#187749';toggle.disabled=adminBusy||(!enabled&&t.legacy_points)||!!(enabled&&(t.occupied||t.playing));del.disabled=adminBusy||rows.some(t=>t.occupied||t.playing);select.disabled=adminBusy;toggle.title=t.legacy_points&&!enabled?'Crea una mesa nueva en Por puntos para usar las reglas actuales.':toggle.disabled?'Espera a que se desocupe la mesa.':'';del.title=del.disabled?'Hay jugadores en esta configuración.':'';}
    select.onchange=paint;paint();wrap.append(select,badge,toggle,del);
    const note=document.createElement('small');note.textContent='Guardar edita las reglas. Habilitar afecta solo el ID seleccionado. Eliminar retira esta configuración y todas sus mesas físicas vacías; conserva el historial.';wrap.append(note);
    async function act(action,tid){
@@ -1817,6 +1818,7 @@ const dfcRewardPackage=(()=>{
  #mfAdmin16_domino #dominoAdminConfigs .dfc012n-mode-section{display:none!important}
  #dfc-z20-admin-modal #dfc-z20-target,#dfc-z20-admin-modal #dfc-z20-capicua,#dfc-z20-admin-modal #dfc-z20-round,#dfc-z20-admin-modal #dfc-z20-seats{pointer-events:none}
  #dfcZ36ModesButton{display:none!important}
+ #dfc-z20-toggle,#dfc-z20-admin-modal label:has(#dfc-z20-visible),#dfc-z20-admin-modal label:has(#dfc-z20-mode),#dominoAdminConfigs .dfc012v-check,#dominoAdminConfigs label:has(.p-mode),#dominoAdminConfigs [data-z407-config-id][hidden]{display:none!important}
  @media(max-width:380px){#dfcZ36UnifiedEditor .dfc-z36-grid{gap:6px}#dfcZ36UnifiedEditor button{font-size:12px;padding:8px 4px}}
  `;
  function mount(){
@@ -1851,10 +1853,12 @@ const dfcRewardPackage=(()=>{
     submit.disabled=true;status.textContent='Guardando…';
     let id;
     try{
-     const {data,error}=await sb.rpc('dfc_z37_admin_create_domino_config',{p_name:name,p_mode:mode,p_min_entry:minEntry});
+     const requestKey=JSON.stringify([name,mode,minEntry]);
+     if(form.dataset.requestKey!==requestKey||!form.dataset.requestId){form.dataset.requestKey=requestKey;form.dataset.requestId=crypto.randomUUID();}
+     const {data,error}=await sb.rpc('dfc_z407_admin_create_domino_config',{p_name:name,p_mode:mode,p_min_entry:minEntry,p_request_id:form.dataset.requestId});
      if(error)throw error;
      id=data;
-     form.reset();
+     form.reset();delete form.dataset.requestId;delete form.dataset.requestKey;
      if(root.dataset.selected===mode){root.dataset.card=String(id);root.dataset.creating='';}
      await loadDominoAdminConfigs();
      render();
@@ -1908,9 +1912,11 @@ const dfcRewardPackage=(()=>{
   cards.forEach(c=>{
    const selected=ids.includes(c)&&c.dataset.dominoAdmin===root.dataset.card;
    c.style.display=selected?'':'none';
+   const modeField=c.querySelector('.d-mode');if(modeField)modeField.disabled=true;
    const activeField=c.querySelector('.d-active');if(activeField){activeField.disabled=true;const field=activeField.closest('label');if(field){field.hidden=true;field.style.display='none';}}
    c.querySelectorAll('.dfc012n-mode-section').forEach(n=>n.style.display='none');
   });
+  target.querySelectorAll('[data-z407-config-id]').forEach(d=>d.hidden=creating||!mode||d.dataset.z407ConfigId!==root.dataset.card);
  }
  function neutralize(){
   const mode=document.getElementById('dfc-z20-mode');
@@ -1999,7 +2005,7 @@ const dfcRewardPackage=(()=>{
        if(previous?.open)previous.close();
        void window.dfcZ37Admin.open('tournaments');
      },true);
-     admin.src='./z37-admin.js?v=40.5-admin-mesas';admin.onload=()=>window.dfcZ36UnifiedEditor?.refresh();admin.defer=true;admin.dataset.dfcZ37Admin='true';document.head.append(admin);
+     admin.src='./z37-admin.js?v=40.7-admin-mesas';admin.onload=()=>window.dfcZ36UnifiedEditor?.refresh();admin.defer=true;admin.dataset.dfcZ37Admin='true';document.head.append(admin);
    }
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot,{once:true});else boot();
