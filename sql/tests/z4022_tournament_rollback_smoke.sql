@@ -5,11 +5,14 @@ DECLARE
  old_fc numeric; old_d numeric; admin_d numeric; receipt jsonb; pool jsonb; f record;
 BEGIN
  IF EXISTS(SELECT 1 FROM public.dfc_z37_tournaments WHERE state IN ('open','locked','running','settlement_pending')) THEN RAISE EXCEPTION 'No ejecutar prueba con torneos activos'; END IF;
- -- Use dedicated idle robot accounts, never a human profile.
- SELECT i.user_id INTO u1 FROM public.rf_domino_bot_instances_v18 i JOIN public.rf_profiles p ON p.id=i.user_id WHERE NOT EXISTS(SELECT 1 FROM public.rf_domino_seats s WHERE s.user_id=i.user_id) ORDER BY i.user_id LIMIT 1;
- SELECT i.user_id INTO u2 FROM public.rf_domino_bot_instances_v18 i JOIN public.rf_profiles p ON p.id=i.user_id WHERE i.user_id<>u1 AND NOT EXISTS(SELECT 1 FROM public.rf_domino_seats s WHERE s.user_id=i.user_id) ORDER BY i.user_id LIMIT 1;
- IF u1 IS NULL OR u2 IS NULL THEN RAISE EXCEPTION 'Faltan bots de prueba libres'; END IF;
+ -- Synthetic identities only, rolled back with all fixtures. Real bot wallets are swept automatically
+ -- on credits, so they cannot serve as normal-player accounting test fixtures.
  BEGIN
+   u1:=gen_random_uuid(); u2:=gen_random_uuid();
+   INSERT INTO auth.users(id,aud,role,email,raw_user_meta_data,raw_app_meta_data)
+   VALUES(u1,'authenticated','authenticated','z4022-test-'||u1||'@example.invalid','{}'::jsonb,'{}'::jsonb),
+         (u2,'authenticated','authenticated','z4022-test-'||u2||'@example.invalid','{}'::jsonb,'{}'::jsonb);
+   IF (SELECT count(*) FROM public.rf_profiles WHERE id IN (u1,u2) AND role='user')<>2 THEN RAISE EXCEPTION 'No se crearon perfiles temporales de prueba'; END IF;
    UPDATE public.rf_profiles SET balance=greatest(balance,100) WHERE id IN (u1,u2);
    INSERT INTO public.dfc_diamond_wallet_z9(user_id,balance) VALUES(u1,100),(u2,100) ON CONFLICT(user_id) DO UPDATE SET balance=greatest(public.dfc_diamond_wallet_z9.balance,100);
    SELECT balance INTO old_fc FROM public.rf_profiles WHERE id=u1;
@@ -29,7 +32,7 @@ BEGIN
      SELECT * INTO f FROM public.dfc_z37_tournament_funds WHERE tournament_id=tid;
      IF f.fc_signup_gross<>fc OR f.diamond_signup_gross<>dia THEN RAISE EXCEPTION 'Fondos duplicados o incorrectos'; END IF;
      IF dfc_private.close_tournament_registration(tid,true)<>'cancelled' THEN RAISE EXCEPTION 'Cancelación falló'; END IF;
-     IF (SELECT balance FROM public.rf_profiles WHERE id=u1)<>old_fc OR (SELECT balance FROM public.dfc_diamond_wallet_z9 WHERE user_id=u1)<>old_d THEN RAISE EXCEPTION 'Devolución incorrecta en %',mode_name; END IF;
+     IF (SELECT balance FROM public.rf_profiles WHERE id=u1)<>old_fc OR (SELECT balance FROM public.dfc_diamond_wallet_z9 WHERE user_id=u1)<>old_d THEN RAISE EXCEPTION 'Devolución incorrecta en %; diferencia FC %, diamantes %; mismo patrocinador %',mode_name,(select balance from public.rf_profiles where id=u1)-old_fc,(select balance from public.dfc_diamond_wallet_z9 where user_id=u1)-old_d,u1=u2; END IF;
    END LOOP;
    INSERT INTO public.dfc_z37_tournaments(name,artwork_key,starts_at,registration_closes_at,min_players,entry_fc,entry_diamonds,signup_mode,diamond_initial,diamond_pass_cost,diamond_minimum,paid_places,signup_admin_pct,prize_pct,state,visible)
    VALUES('Prueba liquidación rollback Z40.22','gold_blue',now()+interval '1 day',now()+interval '1 day',2,5,7,'both',100,1,10,2,10,'[60,30]'::jsonb,'open',true) RETURNING id INTO tid;
