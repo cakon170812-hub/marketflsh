@@ -1028,10 +1028,10 @@
          await openReservedTable(live);
          return;
        }else if(live.state==='playing'){
-         if(live.spectator_admission!=='next_match'||!live.spectator_terms){
+         if(!['next_match','next_hand'].includes(live.spectator_admission)||!live.spectator_terms){
            throw new Error('Esta mesa no tiene un puesto libre para reservar.');
          }
-         config={...config,name:live.table_name,terms:live.spectator_terms,admission:'next_match'};
+         config={...config,name:live.table_name,terms:live.spectator_terms,admission:live.spectator_admission};
        }else if(live.state==='waiting'&&live.can_join){
          config={...config,name:live.table_name,terms:live.entry_terms};
        }else{
@@ -1138,7 +1138,7 @@
     const watch=boards.find(row=>row.state==='playing')||boards[0];
     return '<article class="dfc-z37-tile dfc39-points-room dfc39-card-size" data-art="points"><span class="dfc39-art dfc39-room-art" aria-hidden="true"></span><h3><button type="button" class="dfc39-room-detail-trigger">'+esc(t.name)+'</button></h3>'+
      '<div class="dfc-z37-actions dfc39-room-actions"><button type="button" class="dfc-z37-btn" data-z37-watch="'+esc(watch?.table_id||'')+'" '+(watch?'':'disabled')+'>Ver mesa</button>'+
-     '<button type="button" class="dfc-z37-btn" data-z37-point-config="'+esc(t.id)+'" data-seat-table="'+esc(Number(t.players)===4&&watch?.state==='playing'?watch.table_id:'')+'">Sentarse</button><p role="status"></p></div>'+
+     '<button type="button" class="dfc-z37-btn" data-z37-point-config="'+esc(t.id)+'" data-seat-table="">Sentarse</button><p role="status"></p></div>'+
      '<p class="dfc39-point-detail">Meta '+esc(t.target_points)+' puntos</p><p class="dfc39-points-entry dfc39-point-detail">Entrada <strong>'+esc(t.entry_fc)+' FC + '+esc(t.entry_diamonds)+' diamantes</strong></p>'+
      (Number(t.pass_fee_fc)>0?'<p class="dfc39-point-detail">Cada pase: '+esc(t.pass_fee_fc)+' FlashCoin</p>':'')+
      '<p class="dfc39-point-detail">'+esc(t.players)+' jugadores</p>'+pointIdControls(boards,watch,t)+'</article>';

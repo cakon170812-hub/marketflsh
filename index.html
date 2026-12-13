@@ -27,7 +27,7 @@
 
 <!-- Domino Flash Coin 1.6.1 · REPARACION DE RECARGAS AUTOMATICAS -->
 <!-- Base: HTML 1.0.1_SONIDO. Conserva lo existente y agrega únicamente las funciones aprobadas. -->
-<html class="dfc-z29-boot-pending dfc-z40-visual-pending" data-app-build="0.12Z.39" data-web-revision="0.12Z.40.34" lang="es">
+<html class="dfc-z29-boot-pending dfc-z40-visual-pending" data-app-build="0.12Z.39" data-web-revision="0.12Z.40.35" lang="es">
 <head>
 <script>if(navigator.onLine===false){location.replace(new URL("offline.html",location.href).href);}</script>
 <script src="./tournament-identity.js?v=40.34"></script>
@@ -6060,6 +6060,7 @@ $('dominoConfirmJoinBtn').onclick=async()=>{
   dominoForceLandscape().catch(()=>{});
   $('dominoConfirmJoinBtn').disabled=true;
   msg('dominoBuyinMsg','Sentándote en la mesa…');
+  let confirmedTableId=null;
 
   try{
     const {data,error}=await sb.rpc('rf_domino_join_v11',{
@@ -6070,6 +6071,7 @@ $('dominoConfirmJoinBtn').onclick=async()=>{
     if(!data)throw new Error('Supabase no devolvió el número de mesa.');
 
     dominoCurrentTableId=Number(data);
+    confirmedTableId=dominoCurrentTableId;
 
     // 1.8.7: después de entrar, intenta compactar sin bloquear el acceso.
     // Si el servidor movió este asiento a otra mesa, recuperamos la mesa final.
@@ -6080,6 +6082,7 @@ $('dominoConfirmJoinBtn').onclick=async()=>{
         dominoLobbyData=lobbyAfterJoin.data||dominoLobbyData;
         if(lobbyAfterJoin.data?.my_table){
           dominoCurrentTableId=Number(lobbyAfterJoin.data.my_table);
+          confirmedTableId=dominoCurrentTableId;
         }
       }
     }catch(e){
@@ -6101,10 +6104,20 @@ $('dominoConfirmJoinBtn').onclick=async()=>{
     await dominoStartRealtime();
     await loadDominoState(true);
   }catch(e){
-    window.DFC_Z15?.onExit();
-    dominoCurrentTableId=null;
-    msg('dominoBuyinMsg',errText(e));
-    show('dominoBuyinPanel');
+    if(confirmedTableId){
+      // El servidor ya confirmó el asiento y su aporte. No repetir la entrada.
+      dominoCurrentTableId=confirmedTableId;
+      hide('dominoBuyinPanel');hide('dominoLobbyPanel');show('dominoTablePanel');
+      dominoSetSyncState('Asiento confirmado · reconectando…','warn');
+      window.mf19Toast?.('Asiento confirmado. Reconectando a tu mesa.','info');
+      try{dominoStartPolling();}catch(recoveryError){console.warn('Recuperación del asiento:',recoveryError);}
+      // El polling recupera el estado sin volver a cobrar el importe de entrada.
+    }else{
+      window.DFC_Z15?.onExit();
+      dominoCurrentTableId=null;
+      msg('dominoBuyinMsg',errText(e));
+      show('dominoBuyinPanel');
+    }
   }finally{
     $('dominoConfirmJoinBtn').disabled=false;
   }
@@ -17032,7 +17045,7 @@ body.domino-spectating #dominoTablePanel #dominoSpectatorNext{display:flex!impor
 <script id="dfc-z27-html-ready-signal">document.dispatchEvent(new Event("dfc-z27-html-ready"));</script>
 <link rel="stylesheet" href="./style.css?v=0.12Z.31">
 <script src="./table-pots.js?v=40.34" defer></script>
-<script src="./script.js?v=0.12Z.40.34" defer></script>
+<script src="./script.js?v=0.12Z.40.35" defer></script>
 <script id="dfc-z40-visual-script" src="./z39-visual.js?v=z40.34-tournament-id" defer></script>
 <script src="./native-bridge.js?v=0.12Z.39-pantalla" type="module"></script>
 <style id="dfc-z27-shared-home-lobby-wallpaper">
