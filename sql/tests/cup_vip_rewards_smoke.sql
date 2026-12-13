@@ -7,6 +7,7 @@ BEGIN
   INSERT INTO auth.users(id,aud,role,email,raw_user_meta_data,raw_app_meta_data)
   VALUES(a,'authenticated','authenticated','cup-test-'||a||'@example.invalid','{}','{}'),
         (b,'authenticated','authenticated','cup-test-'||b||'@example.invalid','{}','{}');
+  UPDATE dfc_private.cup_feature_control SET enabled=true WHERE id=1;
   UPDATE dfc_private.cup_reward_config SET cup_reward=5,cup_claims_enabled=true,
    vip_bonus_enabled=true,vip_bonus=7,interval_unit='day',interval_count=1 WHERE id=1;
   PERFORM dfc_private.cup_credit_score(a,'hand','test-open','normal',9900);
