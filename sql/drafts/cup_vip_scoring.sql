@@ -1,10 +1,10 @@
--- Draft for feature/copa-flash-coin-vip. Do not deploy before tournament scope
--- and prize/claim integration are confirmed. No historical backfill.
+-- Draft for feature/copa-flash-coin-vip. Pending integrated tests and UI.
+-- No historical backfill.
 CREATE TABLE dfc_private.cup_score_events (
  user_id uuid NOT NULL REFERENCES public.rf_profiles(id) ON DELETE CASCADE,
  source_kind text NOT NULL CHECK (source_kind IN ('hand','match')),
  source_id text NOT NULL,
- game_mode text NOT NULL CHECK (game_mode IN ('normal','paid_pass','points')),
+ game_mode text NOT NULL CHECK (game_mode IN ('normal','paid_pass','points','tournament')),
  points integer NOT NULL CHECK (points > 0),
  earned_at timestamptz NOT NULL DEFAULT clock_timestamp(),
  PRIMARY KEY(user_id,source_kind,source_id)
@@ -40,15 +40,17 @@ BEGIN
  IF NEW.status<>'settled' OR OLD.status IS NOT DISTINCT FROM NEW.status
   OR NEW.winner_user_id IS NULL OR coalesce(NEW.winner_reason,'') NOT IN
     ('ULTIMA_FICHA','CAPICUA','TRANQUE_MENOS_PUNTOS') THEN RETURN NEW; END IF;
- -- Tournament scope is intentionally not enabled in this draft.
- IF EXISTS(SELECT 1 FROM public.dfc_z39_tournament_tables WHERE engine_table_id=NEW.table_id)
- OR EXISTS(SELECT 1 FROM public.dfc_z37_points_matches WHERE engine_table_id=NEW.table_id AND state IN ('playing','settled'))
+ IF EXISTS(SELECT 1 FROM public.dfc_z37_points_matches WHERE engine_table_id=NEW.table_id AND state IN ('playing','settled'))
  OR EXISTS(SELECT 1 FROM public.rf_domino_012n_matches WHERE table_id=NEW.table_id AND status='active')
  THEN RETURN NEW; END IF;
+ IF EXISTS(SELECT 1 FROM public.dfc_z39_tournament_tables WHERE engine_table_id=NEW.table_id) THEN
+   v_mode:='tournament';
+ ELSE
  SELECT coalesce(m.game_mode,c.mode) INTO v_mode
  FROM public.rf_domino_tables t JOIN public.rf_domino_configs c ON c.id=t.config_id
  LEFT JOIN public.rf_domino_012o_table_modes m ON m.table_id=t.id WHERE t.id=NEW.table_id;
- IF v_mode IS NULL OR v_mode NOT IN ('normal','paid_pass') THEN RETURN NEW; END IF;
+ END IF;
+ IF v_mode IS NULL OR v_mode NOT IN ('normal','paid_pass','tournament') THEN RETURN NEW; END IF;
  SELECT count(*),max(seat_no) FILTER(WHERE user_id=NEW.winner_user_id),
  coalesce(sum(public.rf_domino_tiles_pips_v11(tiles)),0)
  INTO v_count,v_seat,v_points FROM public.rf_domino_hand_players WHERE hand_id=NEW.id;
@@ -56,7 +58,7 @@ BEGIN
  -- Four-player winners are opposite seats (1/3 or 2/4). Both receive full points.
  FOR v_user IN SELECT user_id FROM public.rf_domino_hand_players
  WHERE hand_id=NEW.id AND (user_id=NEW.winner_user_id OR
- (v_count=4 AND seat_no=CASE v_seat WHEN 1 THEN 3 WHEN 3 THEN 1 WHEN 2 THEN 4 WHEN 4 THEN 2 END))
+ (v_mode<>'tournament' AND v_count=4 AND seat_no=CASE v_seat WHEN 1 THEN 3 WHEN 3 THEN 1 WHEN 2 THEN 4 WHEN 4 THEN 2 END))
  ORDER BY user_id
  LOOP PERFORM dfc_private.cup_credit_score(v_user,'hand',NEW.id::text,v_mode,v_points); END LOOP;
  RETURN NEW;
