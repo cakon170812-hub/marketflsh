@@ -5,7 +5,7 @@
   const base = document.currentScript?.src || location.href;
   const visual = document.createElement('script');
   visual.id='dfc-z40-visual-script';
-  visual.src = new URL('./z39-visual.js?v=z40.3', base).href;
+  visual.src = new URL('./z39-visual.js?v=z40.30-cup', base).href;
   document.head.append(visual);
 })();
 
@@ -2005,7 +2005,7 @@ const dfcRewardPackage=(()=>{
        if(previous?.open)previous.close();
        void window.dfcZ37Admin.open('tournaments');
      },true);
-     admin.src='./z37-admin.js?v=40.23-listado-puestos';admin.onload=()=>window.dfcZ36UnifiedEditor?.refresh();admin.defer=true;admin.dataset.dfcZ37Admin='true';document.head.append(admin);
+     admin.src='./z37-admin.js?v=40.30-cup';admin.onload=()=>window.dfcZ36UnifiedEditor?.refresh();admin.defer=true;admin.dataset.dfcZ37Admin='true';document.head.append(admin);
    }
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot,{once:true});else boot();
