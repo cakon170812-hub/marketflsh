@@ -7,7 +7,7 @@ Estado: diseño, sin despliegue ni cambios de saldos. 2026-12-12.
 - Por puntos: exclusivamente el ganador definitivo de la partida recibe su puntuación final completa, incluso si supera la meta (200 -> 220 acredita 220). No acreditar manos intermedias ni puntos de perdedores.
 - Cada copa completada habilita reclamar diamantes (ejemplo 5, editable). Conservar sobrantes, sin perder puntos.
 - VIP de copa independiente del VIP de diamantes existente; un nivel por copa completa, hasta VIP 10. Beneficio periódico VIP 10 configurable y habilitable/deshabilitable por administrador: diario, semanal, mensual o intervalo personalizado.
-- Fuente de premios: cartera administrativa de diamantes, con transacción única, auditada; sin acuñar saldo adicional.
+- Administración elige independientemente para cada copa y el VIP 10: diamantes, Flash Coin directo o Cofre Flash Coin, con importe editable. Se usa la cartera administrativa correspondiente, con transacción única, auditada; sin acuñar saldo adicional. Los cofres se reservan al emitir, se reclaman en el sistema existente y devuelven la reserva a Administración si vencen. Cada copa ya obtenida conserva su importe y tipo de premio.
 
 - Parejas de cuatro jugadores: cada miembro ganador recibe íntegra la misma puntuación (por ejemplo, 220 para cada uno), nunca se divide y los perdedores reciben cero.
 
