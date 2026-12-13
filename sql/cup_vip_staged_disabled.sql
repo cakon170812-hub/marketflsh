@@ -193,7 +193,7 @@ REVOKE ALL ON FUNCTION dfc_private.cup_pay_diamonds(uuid,numeric,text) FROM PUBL
 -- FC direct and funded chest use the existing administrative wallet. Chest
 -- creation delegates reservation to z40_fund_campaign; expiration uses z40_refund_cards.
 CREATE FUNCTION dfc_private.cup_pay_reward(p_user uuid,p_amount numeric,p_currency text,p_event text,p_sponsor uuid)
-RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $
+RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
 DECLARE v_after numeric; v_wallet numeric; v_card uuid; v_campaign uuid; v_public_id text;
 BEGIN
  IF p_currency='diamonds' THEN
@@ -223,7 +223,7 @@ BEGIN
    VALUES(v_card,v_campaign,p_user,p_amount,'Copa Flash Coin VIP','Premio de Copa · '||CASE WHEN p_event LIKE 'DFC-CUP-VIP:%' THEN 'VIP 10' ELSE 'Copa completada' END);
    RETURN v_card;
  ELSE RAISE EXCEPTION 'Tipo de recompensa no permitido'; END IF;
-END $;
+END $$;
 REVOKE ALL ON FUNCTION dfc_private.cup_pay_reward(uuid,numeric,text,text,uuid) FROM PUBLIC,anon,authenticated;
 
 CREATE FUNCTION dfc_private.cup_bonus_due(p_user uuid,p_unit text,p_count integer)
