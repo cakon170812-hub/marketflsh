@@ -33,3 +33,9 @@ Estado: diseño, sin despliegue ni cambios de saldos. 2026-12-12.
 - Franja superior: logotipo moderno DOMINÓ FLASH COIN, marcador de diamantes con réplica del tarro y su líquido, moneda Flash Coin con saldo, y marcador de puntos con copa de cristal y VIP. Los tres marcadores flotan directamente sobre el arte del portal, sin rectángulos, bordes ni fondos propios. Usa los saldos ya consultados por la app, sin crear otras carteras. Cada marcador abre su acción original.
 - Cartera, notificaciones y acceso administrativo agrupados al lado de la franja; mantener los accesos laterales y el carrusel.
 - Barra inferior de cuatro botones a todo el ancho, pegada al borde inferior y lateral respetando las áreas seguras del teléfono. Conservar colores y navegación. Ajustar al modo vertical/horizontal.
+
+## Z40.32 — solicitud 13 de diciembre
+- Misma copa de cristal en Inicio y mesa; líquido proporcional al progreso histórico. El importe de puntos disponibles es independiente de los históricos y del nivel VIP. Al detectar un aumento confirmado durante el juego, mostrar bola y explosión hacia la copa antes de actualizar el marcador. La animación no concede puntos.
+- Panel compacto de espera y carga compartido entre las modalidades, sin superponer resultados; conserva los estados y reglas del motor.
+- Tienda virtual: precio por diamante editable, mínimo, paquetes editables y canje personalizado. El servidor valida el precio, bloquea el saldo, reserva diamantes de Administración y crea una única tarjeta en el sistema existente; el usuario reclama desde Inicio o Notificaciones. Historial administrativo y transacciones idempotentes. La compra no reinicia la copa ni el VIP.
+- SQL incremental en sql/cup_shop_staged_disabled.sql, pendiente de comprobar el esquema vivo y ejecutar pruebas de permisos, canje simultáneo, cofres y notificaciones. La tienda permanece desactivada hasta que se configure y verifique.

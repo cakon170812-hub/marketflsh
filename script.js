@@ -5,7 +5,7 @@
   const base = document.currentScript?.src || location.href;
   const visual = document.createElement('script');
   visual.id='dfc-z40-visual-script';
-  visual.src = new URL('./z39-visual.js?v=z40.31-glass', base).href;
+  visual.src = new URL('./z39-visual.js?v=z40.32-cup-shop', base).href;
   document.head.append(visual);
 })();
 
@@ -4695,7 +4695,15 @@ document.addEventListener('dfc:giftRedeemed', event => {
  #dfcZ40Search .dfc-z40-tiles b:last-child{transform:translate(31%,19%) rotate(36deg)}
  #dfcZ40Search button{background:linear-gradient(#df5d62,#950e23);border:1px solid #ffbf8c;color:#fff;border-radius:50%;width:22px;aspect-ratio:1;font:900 15px/1 system-ui;cursor:pointer;padding:0}
  #dfcZ40Search small{display:block;color:#ffe4a4;font-size:.8em;margin-top:3px}
- #dominoTablePanel[data-dfc-z40-search] #dominoCenterStatus.waiting-player,#dominoTablePanel[data-dfc-z40-search] #dfcPointsWaitingStatus{visibility:hidden!important;pointer-events:none!important}
+ #dominoTablePanel[data-dfc-z40-search] #dominoCenterStatus,#dominoTablePanel[data-dfc-z40-search] #dfcPointsWaitingStatus{visibility:hidden!important;pointer-events:none!important}
+ #dfcDominoEntryLoading{background:transparent!important;pointer-events:auto!important;align-items:flex-start!important;padding-top:clamp(48px,18vh,110px)!important}
+ #dfcDominoEntryLoading .dfc-loading-card{pointer-events:auto;max-width:220px!important;padding:8px!important;border:1px solid #e9ba50!important;border-radius:12px!important;background:linear-gradient(145deg,#193a82ed,#091638ed 68%,#0c255aed)!important;box-shadow:0 2px 8px #0006!important;font:700 12px system-ui!important;display:grid;grid-template-columns:24px minmax(0,1fr);align-items:center;gap:4px}
+ #dfcDominoEntryLoading .dfc-loading-card strong{color:#ffe086}#dfcDominoEntryLoading .dfc-loading-card p{grid-column:2;margin:0}
+ #dfcDominoEntryLoading .dfc-z40-orbit{grid-row:1/3;position:relative;width:24px;height:24px;border:3px solid #1269be;border-top-color:#76eaff;border-right-color:#22c9ff;border-radius:50%;box-shadow:0 0 8px #11adff}
+ #dfcDominoEntryLoading .dfc-z40-tiles{position:absolute;inset:2px;display:grid;place-items:center;animation:dfcZ40Orbit 3.5s linear infinite}
+ #dfcDominoEntryLoading .dfc-z40-tiles b{position:absolute;background:#efba45;border-radius:2px;color:#352006;font-size:6px;line-height:1;display:grid}
+ #dfcDominoEntryLoading .dfc-z40-tiles b:first-child{transform:translateX(-3px) rotate(-35deg)}#dfcDominoEntryLoading .dfc-z40-tiles b:last-child{transform:translateX(3px) rotate(35deg)}
+ @media(prefers-reduced-motion:reduce){#dfcDominoEntryLoading .dfc-z40-tiles{animation:none}}
  @keyframes dfcZ40Orbit{to{transform:rotate(360deg)}}
  @media(prefers-reduced-motion:reduce){#dfcZ40Search .dfc-z40-tiles,#dfcZ40Search .dfc-z40-orbit:before{animation:none}}
  .dfc-z40-fc-ball{position:fixed;z-index:2147483645;pointer-events:none;display:grid;place-items:center;transform:translate(-50%,-50%);width:clamp(78px,20vmin,120px);aspect-ratio:1;border:3px solid #fff0a0;border-radius:50%;background:radial-gradient(circle at 32% 28%,#fff6b5,#efa92c 60%,#a8640a);color:#422200;box-shadow:0 0 24px #ffcb36;font:950 clamp(14px,4vmin,25px)/1 system-ui;text-align:center}
@@ -4704,6 +4712,8 @@ document.addEventListener('dfc:giftRedeemed', event => {
  body[data-dfc-z40-fc-motion] .domino-win-coin,body[data-dfc-z40-fc-motion] .dfc012j-real-coin{visibility:hidden!important}
  `;
  document.head.append(css);
+ const entryLoading=$('dfcDominoEntryLoading');
+ if(entryLoading){const card=entryLoading.querySelector('.dfc-loading-card'),loader=card?.querySelector('.dfc-loading-spin');if(loader){loader.className='dfc-z40-orbit';loader.innerHTML='<div class="dfc-z40-tiles"><b><span>⚂</span><span>⚄</span></b><b><span>⚃</span><span>⚁</span></b></div>';}}
  const search=document.createElement('section');search.id='dfcZ40Search';search.hidden=true;search.setAttribute('role','status');
  search.innerHTML='<h3>BUSCANDO JUGADORES</h3><div class="dfc-z40-orbit" aria-hidden="true"><div class="dfc-z40-tiles"><b><span>⚂</span><span>⚄</span></b><b><span>⚃</span><span>⚁</span></b></div></div><div><b data-count>0/4</b><div data-copy>Esperando jugadores</div></div><div><button type="button" aria-label="Cancelar búsqueda">×</button><small>Cancelar</small></div>';
  stage.append(search);const cancel=search.querySelector('button'),copy=search.querySelector('[data-copy]'),seatCount=search.querySelector('[data-count]');
@@ -4734,16 +4744,20 @@ document.addEventListener('dfc:giftRedeemed', event => {
    if(!active()||!account()||window.dominoSpectatorMode||!snap||resultBusy())return null;
    const seats=Array.isArray(snap.seats)?snap.seats.filter(s=>s.user_id&&s.state==='active'):[];
    if(!seats.some(s=>String(s.user_id)===account())||!seat(account())||!seat(account()).getClientRects().length)return null;
-   if(snap.hand&&['playing','shuffling'].includes(String(snap.hand.status)))return null;
+   if(snap.hand?.status==='playing'&&snap.hand.me_in_hand!==false)return null;
    if(panel.hasAttribute('data-dfc-points-mode')||pointState){
      const p=pointState;
-     if(!p||p.state!=='waiting'||!p.players?.some(x=>x.mine))return null;
+     if(!p||!p.players?.some(x=>x.mine))return null;
+     if(p.state!=='waiting'&&snap.hand?.status!=='shuffling'&&!(snap.hand?.status==='playing'&&snap.hand.me_in_hand===false))return null;
      const capacity=Math.min(4,Math.max(2,Number(p.capacity)||4)),n=Math.min(capacity,p.players.length);
      const needed=p.allow_short_start?2:capacity;
-     return {n,capacity,msg:p.verifying_contributions?'Verificando aportes…':n>=needed?'Preparando reparto…':'Esperando jugadores'};
+     return {n,capacity,msg:p.verifying_contributions?'Verificando aportes…':snap.hand?.status==='playing'?'Esperando la próxima mano…':n>=needed||snap.hand?.status==='shuffling'?'Preparando reparto…':'Esperando jugadores'};
    }
    const n=Math.min(4,seats.length);
-   if(snap.hand||n===0||n>=2)return null;
+   if(n===0)return null;
+   if(snap.hand?.status==='playing'&&snap.hand.me_in_hand===false)return {n,capacity:4,msg:'Esperando la próxima mano…'};
+   if(snap.hand?.status==='shuffling'||(!snap.hand&&n>=2))return {n,capacity:4,msg:'Preparando reparto…'};
+   if(snap.hand)return null;
    return {n,capacity:4,msg:'Esperando jugadores'};
  }
  function drawSearch(){

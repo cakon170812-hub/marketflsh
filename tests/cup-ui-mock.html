@@ -1,9 +1,13 @@
 <!doctype html><meta charset="utf-8"><span id="dfc161Name">Julio de prueba</span><span id="dfc161Avatar"><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"></span><div id="dfc39-app"><header class="dfc39-header"><span class="dfc39-brand" role="img"></span><div class="dfc39-header-actions"><button>Cartera</button><button>Notificaciones</button></div></header><div id="dfc39-home"><h1>Inicio</h1></div><nav class="dfc39-nav"><button class="dfc39-nav-item">Inicio</button><button class="dfc39-nav-item">Mesas</button><button class="dfc39-nav-item">Torneos</button><button class="dfc39-nav-item">Perfil</button></nav></div><button id="dfc-z9-open"><span class="dfc-z9-jar"><span class="dfc-z9-gem-liquid" id="dfc-z9-gem-liquid" style="height:0.2%"><span class="dfc-z9-gem-grid"></span></span></span><span id="dfc-z9-total">10.000</span></button><button id="balanceBtn"><strong id="balanceTop">250.000 FC</strong></button><div id="dominoTablePanel" class="active"><div id="dominoStage"><div class="domino-live-top-controls"></div></div></div><div id="admin"></div><pre id="result">PENDING</pre>
 <script>
-const calls=[];let enabled=true,claimed=false;
+const calls=[];let enabled=true,claimed=false,available=100120,exchangeCount=0;
 window.sb={auth:{getSession:async()=>({data:{session:{user:{id:"test-user"}}}})},rpc:async(name,args)=>{
  calls.push([name,args]);
  if(name==='dfc_cup_score_status')return {data:{enabled,progress:120,target:10000,completed_cups:10,total_points:100120,vip:10,pending_rewards:claimed?[]:[{cycle_no:1,amount:5,currency:'fc_chest'}],cup_claims_enabled:true,vip_bonus_enabled:true,vip_bonus_claimable:true,vip_bonus:7,vip_currency:'diamonds'}};
+ if(name==='dfc_cup_shop_status')return {data:{enabled:true,available_points:available,points_per_diamond:1000,minimum_points:1000,packages:[{id:'c5fd1149-294f-4fa9-b8f4-43e0d9839f0a',points:5000,diamonds:6}]}};
+ if(name==='dfc_cup_shop_admin')return {data:{enabled:true,points_per_diamond:1000,minimum_points:1000,packages:[]}};
+ if(name==='dfc_cup_shop_history')return {data:[]};
+ if(name==='dfc_cup_shop_exchange'){exchangeCount++;available-=args.p_points;return {data:{ok:true,points:args.p_points,diamonds:args.p_expected_diamonds,card_id:'mock',available_points:available}}}
  if(name==='dfc_cup_claim_cycle'){claimed=true;return {data:{amount:5,currency:'fc_chest',gift_id:'test'}}}
  if(name==='dfc_cup_admin_config')return {data:{cup_reward:5,cup_currency:'fc_chest',cup_claims_enabled:true,vip_bonus_enabled:true,vip_currency:'diamonds',vip_bonus:7,interval_unit:'day',interval_count:1}};
  return {error:{message:'unexpected '+name}}
@@ -24,15 +28,26 @@ const check=(ok,m)=>{if(!ok)throw Error(m)};
  check(document.querySelector('.dfc-cup-modern-brand svg'),'modern logo');
  check(document.querySelectorAll('#dfc-z9-gem-liquid').length===1,'no duplicate IDs');
  check(document.querySelector('#dfc-cup-table-counter')?.textContent.includes('100,120 pts'),'table total');
+ check(document.querySelector('#dfc-cup-table-counter .dfc-cup-glass svg'),'table glass trophy');
+ check(document.querySelector('#dfc-cup-table-counter .dfc-cup-glass').style.getPropertyValue('--dfc-cup-fill')==='0.012','table trophy fill');
+ check(getComputedStyle(document.querySelector('#dfc-cup-table-counter')).backgroundImage==='none','table no background');
+ check(new Set([...document.querySelectorAll('.dfc-cup-glass [id]')].map(n=>n.id)).size===document.querySelectorAll('.dfc-cup-glass [id]').length,'unique SVG ids');
  document.querySelector('#dfc-cup-entry').click();await pause();
  check(document.querySelector('.dfc-cup-panel')?.innerText.includes('VIP 10'),'VIP');
  check(document.querySelector('.dfc-cup-panel')?.innerText.includes('120 / 10,000'),'progress');
  const claim=[...document.querySelectorAll('.dfc-cup-btn')].find(x=>x.textContent.includes('en cofre'));check(claim,'chest button');claim.click();await pause();
  check(document.querySelector('.dfc-cup-panel').innerText.includes('Cofre disponible'),'chest receipt');
  check(calls.filter(x=>x[0]==='dfc_cup_claim_cycle').length===1,'duplicate');
+ const shop=[...document.querySelectorAll('.dfc-cup-panel button')].find(x=>x.textContent.includes('Tienda de diamantes'));shop.click();await pause();
+ check(document.querySelector('.dfc-cup-shop').innerText.includes('100,120 pts'),'shop balance');
+ const packageBtn=document.querySelector('.dfc-cup-package');packageBtn.click();
+ const send=[...document.querySelectorAll('.dfc-cup-panel button')].find(x=>x.textContent==='Canjear puntos');send.click();send.click();await pause();
+ check(exchangeCount===1&&available===95120,'single purchase');
+ check(document.querySelector('.dfc-cup-panel').innerText.includes('6 diamantes'),'chest receipt');
+ document.querySelector('.dfc-cup-panel button').click();await pause();
  document.querySelector('.dfc-cup-panel button').click();
  await window.dfcCupVIP.renderAdmin(document.getElementById('admin'));
- let selects=document.querySelectorAll('#admin select');check(selects.length===3,'admin currency selectors');
+ await pause();let selects=document.querySelectorAll('#admin select');check(selects.length===3,'admin currency selectors');
  selects[0].value='fc';selects[1].value='fc_chest';selects[2].value='month';
  document.querySelector('#admin form').requestSubmit();await pause();
  const save=calls.filter(x=>x[0]==='dfc_cup_admin_config'&&x[1]?.p_input).at(-1);
