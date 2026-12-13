@@ -787,6 +787,7 @@
          return;
        }
        if(error||!Array.isArray(data?.ranking)||(requestedHistory&&!Array.isArray(data.history)))throw Error(error?.message);
+       window.dfcTablePots?.syncRanking(tournamentId,data,accountId());
        eliminatedCount.textContent='Eliminados ('+signupFormat.format(data.eliminated)+')';
        if(requestedView!==view)return;
        if(view==='prizes'){
@@ -1403,6 +1404,7 @@
    try{
      const {data,error}=await rpc('dfc_z39_tournament_entry_catalog');
      if(error||!Array.isArray(data)||account!==accountId()||!tableOpen())return;
+     window.dfcTablePots?.syncCatalog(data,account);
      const t=data.find(t=>{
        const now=Date.parse(t.server_now);
        return t.my_registered&&!t.entry_missed&&!t.entry_closed_at&&['open','locked'].includes(t.state)&&

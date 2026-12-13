@@ -1,0 +1,29 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Prueba Z40.33 · botes</title>
+<style>body{font:16px system-ui;padding:12px;color:#e7f8ff;background:#0d2336}#dominoStage{position:relative;min-height:320px;width:100%;max-width:800px;background:#15413b;border:2px solid #ad9954;container-type:size}.domino-inside-pot{position:absolute;top:18%;left:50%;transform:translateX(-50%)}#dominoStage.dfc012n-points-mode .domino-inside-pot{display:none!important}#dominoStage .domino-inside-pot[data-dfc-points-pot]>:not(#dfcPointsPots){display:none!important}</style>
+<h1>Prueba de botes · datos simulados</h1><p id="result">PENDING</p><div id="dominoTablePanel" class="active"><div id="dominoStage"><div class="domino-inside-pot"><span>Bote anterior</span><b id="dominoPotBadge">999 FC</b><div id="dfcPointsPots">999 diamantes</div></div></div></div>
+<script src="../table-pots.js?v=40.33"></script><script>
+const check=(bool,msg)=>{if(!bool)throw Error(msg)};
+const box=()=>document.querySelector('#dfcUnifiedPots'),text=()=>box().innerText;
+const state=(s,id=1,uid='u')=>dfcTablePots.syncState(s,id,uid,false);
+try{
+ state({config:{mode:'paid_pass'},hand:{status:'playing',pot:0.75,pot_diamonds:3}});
+ check(text().includes('0.75 FC')&&text().includes('3 diamantes'),'paid pass');
+ check(getComputedStyle(document.querySelector('#dominoPotBadge')).display==='none','legacy hidden');
+ state({config:{mode:'paid_pass'},last_result:{pot:2,pot_diamonds:0}});
+ check(text().includes('Último bote')&&text().includes('0 diamantes'),'last pot and zero');
+ state({config:{mode:'normal'},hand:{status:'playing',pot:1}},2);
+ check(text().includes('— diamantes')&&!text().includes('3 diamantes'),'new table clears');
+ document.querySelector('#dominoStage').classList.add('dfc012n-points-mode');
+ document.querySelector('.domino-inside-pot').setAttribute('data-dfc-points-pot','');
+ dfcTablePots.syncPoints({match_id:'x',state:'playing',live_pot_fc:15,live_pot_diamonds:250},2,'u');
+ check(text().includes('250 diamantes')&&box().getClientRects().length,'points visible against old CSS');
+ state({config:{id:30000},tournament:{id:'t',diamonds:-5}},3);
+ dfcTablePots.syncCatalog([{id:'other',prize_pool:{total_fc:999,total_diamonds:999}}],'u');
+ check(!text().includes('999')&&text().includes('Tus diamantes: -5'),'no wrong pool or personal as pot');
+ dfcTablePots.syncCatalog([{id:'t',prize_pool:{total_fc:25,total_diamonds:150}}],'u');
+ check(text().includes('25.00 FC')&&text().includes('150 diamantes'),'catalog pool');
+ state({config:{id:30000},tournament:{id:'t',diamonds:8}},3,'v');
+ check(!text().includes('150 diamantes'),'account change clears');
+ document.getElementById('result').textContent='PASS Z40.33 · botes unificados';
+}catch(e){document.getElementById('result').textContent='FAIL '+e.message}
+</script>

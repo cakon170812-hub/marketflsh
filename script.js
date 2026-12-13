@@ -1993,7 +1993,7 @@ const dfcRewardPackage=(()=>{
  function boot(){
    if(document.querySelector('script[data-dfc-z37-ui]'))return;
    const s=document.createElement('script');
-   s.src='./z37-ui.js?v=40.22-torneos';s.defer=true;s.dataset.dfcZ37Ui='true';
+   s.src='./z37-ui.js?v=40.33-botes';s.defer=true;s.dataset.dfcZ37Ui='true';
    s.onerror=()=>console.warn('[DFC Z37] modulo visual no disponible');
    document.head.append(s);
    if(!document.querySelector('script[data-dfc-z37-admin]')){
@@ -3661,6 +3661,7 @@ const dfcRewardPackage=(()=>{
    diamondPot.textContent=format.format((settled?data.pot_diamonds:data.live_pot_diamonds)??0)+' diamantes';
    basePot?.setAttribute('data-dfc-points-pot','');
    pots.hidden=false;
+   window.dfcTablePots?.syncPoints(data,current(),typeof me!=='undefined'?me?.id:'');
    if(data.state==='waiting'&&Number(data.capacity)===3){
      const missing=Math.max(0,3-data.players.length);
      if(missing)labels.unshift(missing===1?'Esperando 1 jugador':'Esperando '+missing+' jugadores');
@@ -4866,6 +4867,7 @@ document.addEventListener('dfc:giftRedeemed', event => {
    if(mv?.id!==previousSnap?.last_move?.id||st?.hand?.id!==previousSnap?.hand?.id||st?.last_result?.id!==previousSnap?.last_result?.id)nextFetch=0;const pass=mv?.id&&['PASS','AUTO_PASS'].includes(String(mv.action).toUpperCase())&&Number(mv.amount)>0&&mv.recipient_user_id;
    if(pass&&Date.now()-Date.parse(mv.created_at)<6500&&!seen.has('pass:'+mv.id))document.body.setAttribute('data-dfc-z40-fc-motion','');
    const r=prior.apply(this,arguments);applyHolds();drawSearch();
+   if(table())window.dfcTablePots?.syncState(st,table(),account(),window.dfc012rIsPointTable?.(table())===true||panel.hasAttribute('data-dfc-points-mode'));else window.dfcTablePots?.reset();
    if(pass&&Date.now()-Date.parse(mv.created_at)<6500)enqueue({event_key:'pass:'+mv.id,kind:'pass',source_user:mv.user_id,target_user:mv.recipient_user_id,amount:mv.amount,destination:'seat',occurred_at:mv.created_at});
    if(!inFlight)document.body.removeAttribute('data-dfc-z40-fc-motion');
    void fetchEvents();return r;
