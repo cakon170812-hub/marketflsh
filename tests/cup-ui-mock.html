@@ -1,7 +1,7 @@
-<!doctype html><meta charset="utf-8"><div id="dfc39-home"><h1>Inicio</h1></div><div id="admin"></div><pre id="result">PENDING</pre>
+<!doctype html><meta charset="utf-8"><span id="dfc161Name">Julio de prueba</span><span id="dfc161Avatar"><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"></span><div id="dfc39-home"><h1>Inicio</h1></div><div id="dominoTablePanel" class="active"><div id="dominoStage"><div class="domino-live-top-controls"></div></div></div><div id="admin"></div><pre id="result">PENDING</pre>
 <script>
 const calls=[];let enabled=true,claimed=false;
-window.sb={auth:{getSession:async()=>({data:{session:{}}})},rpc:async(name,args)=>{
+window.sb={auth:{getSession:async()=>({data:{session:{user:{id:"test-user"}}}})},rpc:async(name,args)=>{
  calls.push([name,args]);
  if(name==='dfc_cup_score_status')return {data:{enabled,progress:120,target:10000,completed_cups:10,total_points:100120,vip:10,pending_rewards:claimed?[]:[{cycle_no:1,amount:5,currency:'fc_chest'}],cup_claims_enabled:true,vip_bonus_enabled:true,vip_bonus_claimable:true,vip_bonus:7,vip_currency:'diamonds'}};
  if(name==='dfc_cup_claim_cycle'){claimed=true;return {data:{amount:5,currency:'fc_chest',gift_id:'test'}}}
@@ -12,6 +12,10 @@ window.sb={auth:{getSession:async()=>({data:{session:{}}})},rpc:async(name,args)
 const pause=()=>new Promise(r=>setTimeout(r,100));
 const check=(ok,m)=>{if(!ok)throw Error(m)};
 (async()=>{try{
+ await pause();
+ check(document.querySelector('#dfc-cup-entry')?.innerText.includes('100,120 puntos acumulados'),'home total');
+ check(document.querySelector('#dfc-cup-entry img'),'home avatar');
+ check(document.querySelector('#dfc-cup-table-counter')?.textContent.includes('100,120 pts'),'table total');
  document.querySelector('#dfc-cup-entry').click();await pause();
  check(document.querySelector('.dfc-cup-panel')?.innerText.includes('VIP 10'),'VIP');
  check(document.querySelector('.dfc-cup-panel')?.innerText.includes('120 / 10,000'),'progress');
@@ -25,7 +29,7 @@ const check=(ok,m)=>{if(!ok)throw Error(m)};
  document.querySelector('#admin form').requestSubmit();await pause();
  const save=calls.filter(x=>x[0]==='dfc_cup_admin_config'&&x[1]?.p_input).at(-1);
  check(save?.[1].p_input.cup_currency==='fc'&&save?.[1].p_input.vip_currency==='fc_chest'&&save?.[1].p_input.interval_unit==='month','save currency');
- enabled=false;document.querySelector('#dfc-cup-entry').click();await pause();
+ enabled=false;window.dfcCupVIP.open();await pause();
  check(document.querySelector('.dfc-cup-panel').innerText.includes('próximamente'),'disabled message');
  document.getElementById('result').textContent='PASS cup UI';
 }catch(e){document.getElementById('result').textContent='FAIL '+e.message}})();
