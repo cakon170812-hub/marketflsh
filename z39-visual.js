@@ -1642,3 +1642,6 @@ html.dfc39-electric body .dfc39-notice-detail .dfc-reward-flash[data-dfc39-opene
   if(!existingStyle)document.head.append(styles);
   else if(styles.sheet)whenReady();
 })();
+
+/* Copa VIP feature branch: load independent module after home renderer. */
+(()=>{if(document.getElementById('dfc-cup-module'))return;const script=document.createElement('script');script.id='dfc-cup-module';script.src='./cup-vip.js?v=1';document.head.append(script);})();
