@@ -315,7 +315,7 @@
        formHost.replaceChildren(e('p',{},'Torneo archivado. Sus resultados y fondos históricos se conservan. Crea un nuevo torneo con sus reglas y fechas nuevas.'),reuse);
        return;
      }
-     remove.hidden=!table;
+     remove.hidden=!table||['running','settlement_pending'].includes(table.state);
      remove.onclick=table?()=>removeTournament(table):null;
      toggle.hidden=!table||!['draft','open'].includes(table.state);
      if(table){toggle.textContent=table.visible?'Deshabilitar torneo':'Habilitar visibilidad';toggle.style.background=table.visible?'#9b651f':'#187749';toggle.style.color='white';toggle.onclick=async()=>{if(toggle.disabled||!confirm((table.visible?'¿Deshabilitar':'¿Habilitar visibilidad de')+' «'+table.name+'»? No se aplicarán cambios sin guardar.'))return;toggle.disabled=remove.disabled=true;try{const ok=await rpc('dfc_z405_admin_tournament_visibility',{p_tournament:table.id,p_visible:!table.visible});if(ok!==true)throw Error('No se confirmó');notice.textContent=table.visible?'Torneo deshabilitado.':'Torneo visible; abre las inscripciones cuando corresponda.';await refresh(table.id);}catch(error){notice.textContent='No se aplicó: '+error.message;}finally{toggle.disabled=remove.disabled=false;}};}
@@ -481,9 +481,11 @@
    }
    async function removeTournament(table){
      if(removing)return;
+     if(['running','settlement_pending'].includes(table.state)){
+       notice.textContent='El torneo está en curso o liquidación. Espera a que termine para archivarlo.';return;
+     }
      const effect=table.state==='draft'?'El borrador saldrá del listado y se liberará el premio si está reservado.'
        :['open','locked'].includes(table.state)?'Se cancelará el torneo y se devolverán las inscripciones y el premio reservado.'
-       :['running','settlement_pending'].includes(table.state)?'Se retirará del listado público. Los inscritos podrán completar el torneo y recibir sus premios.'
        :'Se retirará del listado. Los resultados y los movimientos se conservarán.';
      if(!window.confirm('¿Borrar «'+table.name+'»? '+effect))return;
      removing=true;
