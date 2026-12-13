@@ -18,8 +18,8 @@ Estado: diseño, sin despliegue ni cambios de saldos. 2026-12-12.
 - Excluir manos canceladas, bots y eventos sin ganador. Las pantallas solo leen resultados validados; cliente nunca envía puntajes propios.
 - Recompensa por ciclo reclamada una sola vez, con ID estable, bloqueo por usuario y validación de fondos. Si la cartera no alcanza, conservar derecho pendiente.
 - Separar puntos de copa de saldo, historial de juego, VIP antiguo y premios de torneo.
-- Usar el puntaje íntegro del equipo ganador para cada miembro de la pareja; queda por definir el alcance de torneo antes de desplegar.
+- Usar el puntaje íntegro del equipo ganador para cada miembro de la pareja; incluir los torneos por ganador individual.
 - Visual dorado con vaso transparente y líquido azul, indicador x/10,000, nivel, celebración y botón de reclamar.
 
-## Pendiente de confirmar
-- Si Torneo queda fuera o participa y bajo qué criterio.
+## Torneos confirmados
+- Los torneos también aportan puntos: acreditar el total real de fichas de cada mano ganada al vencedor individual, no saldos de diamantes ni posiciones. La modalidad de torneo clasifica por jugador, no por pareja.
