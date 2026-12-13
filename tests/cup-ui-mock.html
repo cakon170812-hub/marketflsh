@@ -12,7 +12,7 @@ window.sb={auth:{getSession:async()=>({data:{session:{user:{id:"test-user"}}}})}
  if(name==='dfc_cup_admin_config')return {data:{cup_reward:5,cup_currency:'fc_chest',cup_claims_enabled:true,vip_bonus_enabled:true,vip_currency:'diamonds',vip_bonus:7,interval_unit:'day',interval_count:1}};
  return {error:{message:'unexpected '+name}}
 }};
-</script><script src="../cup-vip.js?v=4-table-shop"></script><script>
+</script><script src="../cup-vip.js?v=4.1-table-shop"></script><script>
 const pause=()=>new Promise(r=>setTimeout(r,100));
 const check=(ok,m)=>{if(!ok)throw Error(m)};
 (async()=>{try{

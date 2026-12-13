@@ -5,7 +5,7 @@
   const base = document.currentScript?.src || location.href;
   const visual = document.createElement('script');
   visual.id='dfc-z40-visual-script';
-  visual.src = new URL('./z39-visual.js?v=z40.32-cup-shop', base).href;
+  visual.src = new URL('./z39-visual.js?v=z40.32-offline-left', base).href;
   document.head.append(visual);
 })();
 

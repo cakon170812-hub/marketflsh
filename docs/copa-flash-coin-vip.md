@@ -39,3 +39,5 @@ Estado: diseño, sin despliegue ni cambios de saldos. 2026-12-12.
 - Panel compacto de espera y carga compartido entre las modalidades, sin superponer resultados; conserva los estados y reglas del motor.
 - Tienda virtual: precio por diamante editable, mínimo, paquetes editables y canje personalizado. El servidor valida el precio, bloquea el saldo, reserva diamantes de Administración y crea una única tarjeta en el sistema existente; el usuario reclama desde Inicio o Notificaciones. Historial administrativo y transacciones idempotentes. La compra no reinicia la copa ni el VIP.
 - SQL incremental en sql/cup_shop_staged_disabled.sql, pendiente de comprobar el esquema vivo y ejecutar pruebas de permisos, canje simultáneo, cofres y notificaciones. La tienda permanece desactivada hasta que se configure y verifique.
+
+- Acceso compacto Jugar sin internet alineado a la izquierda inmediatamente sobre el carrusel de modalidades, en vertical y horizontal. Mantener la protección de asiento en línea.

@@ -1387,8 +1387,8 @@ html.dfc39-electric body #dfc39-coin-notices button[data-dfc39-personality="conf
     offline.setAttribute('aria-label','Jugar sin internet · Práctica por puntos');
     Object.assign(offline.style,{
       display:'flex',alignItems:'center',justifyContent:'center',
-      width:'fit-content',maxWidth:'100%',minHeight:'36px',
-      margin:'5px auto 3px',padding:'5px 12px',borderRadius:'9px',
+      width:'fit-content',maxWidth:'100%',minHeight:'30px',
+      margin:'0',padding:'4px 9px',borderRadius:'9px',
       border:'1px solid #51cabc',background:'#116b68',color:'#ffffff',
       fontSize:'12px',fontWeight:'700',lineHeight:'1.2',
       textDecoration:'none',textAlign:'center',boxShadow:'none'
@@ -1396,7 +1396,9 @@ html.dfc39-electric body #dfc39-coin-notices button[data-dfc39-personality="conf
     offline.addEventListener('click',event=>{
       if(typeof dominoCurrentTableId!=='undefined'&&dominoCurrentTableId&&navigator.onLine!==false){event.preventDefault();alert('Abandona primero tu mesa en línea para proteger tu asiento.');}
     });
-    home.append(offline,shortcuts);
+    const offlineRow=document.createElement('div');offlineRow.className='dfc39-offline-row';
+    Object.assign(offlineRow.style,{display:'flex',alignItems:'flex-end',justifyContent:'flex-start',minWidth:'0',marginBottom:'4px'});
+    offlineRow.append(offline);rail.before(offlineRow);home.append(shortcuts);
     const sideLayout = window.matchMedia('(min-width:1000px), (orientation:landscape) and (min-width:570px)');
     function arrangeHome() {
       homeCards.hidden = sideLayout.matches;
@@ -1409,6 +1411,10 @@ html.dfc39-electric body #dfc39-coin-notices button[data-dfc39-personality="conf
         homeCards.append(flash,diamonds);
         dots.after(play);
       }
+      // Siempre en la esquina izquierda inmediatamente encima del carrusel.
+      rail.before(offlineRow);
+      rail.style.marginTop='0px';
+      offlineRow.style.minHeight=sideLayout.matches?'max(30px,var(--dfc39-carousel-drop,30px))':'30px';
     }
     sideLayout.addEventListener('change',arrangeHome);
     arrangeHome();
@@ -1644,4 +1650,4 @@ html.dfc39-electric body .dfc39-notice-detail .dfc-reward-flash[data-dfc39-opene
 })();
 
 /* Copa VIP feature branch: load independent module after home renderer. */
-(()=>{if(document.getElementById('dfc-cup-module'))return;const script=document.createElement('script');script.id='dfc-cup-module';script.src='./cup-vip.js?v=4-table-shop';document.head.append(script);})();
+(()=>{if(document.getElementById('dfc-cup-module'))return;const script=document.createElement('script');script.id='dfc-cup-module';script.src='./cup-vip.js?v=4.1-table-shop';document.head.append(script);})();
