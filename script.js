@@ -1050,7 +1050,7 @@
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refresh(true);else render();});
  document.addEventListener('click',()=>{if(onScreen())void refresh(false);},{passive:true});
  document.addEventListener('dfc:z32:capicua-settled',()=>void refresh(true));
- setInterval(()=>void refresh(false),14000);
+ setInterval(()=>{if(!document.hidden&&navigator.onLine!==false)void refresh(false)},30000);
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>void refresh(true),{once:true});
  else void refresh(true);
 })();
@@ -1300,7 +1300,7 @@ const dfcRewardPackage=(()=>{
   window.addEventListener('pageshow',()=>void refresh());
   document.addEventListener('dfc:z32:gift-sent',()=>void refresh());
   document.addEventListener('dfc:flashcoin:received',()=>void refresh());
-  pollTimer=setInterval(()=>void refresh(),6000);
+  pollTimer=setInterval(()=>{if(!document.hidden&&navigator.onLine!==false)void refresh()},12000);
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>void refresh(),{once:true});
   else void refresh();
 })();
@@ -4678,7 +4678,7 @@ document.addEventListener('dfc:giftRedeemed', event => {
   document.addEventListener('dfc:giftStateChanged',()=>void refresh());
   document.addEventListener('visibilitychange',()=>void refresh());
   document.addEventListener('click',e=>{if(e.target.closest?.('#dfcLabGiftCard018,.dfc39-home-flash'))setTimeout(()=>void refresh(),100);});
-  setInterval(()=>void refresh(),5000);
+  setInterval(()=>{if(!document.hidden&&navigator.onLine!==false&&activeRoot())void refresh()},30000);
   connect();
 })();
 
