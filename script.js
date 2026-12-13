@@ -5,7 +5,7 @@
   const base = document.currentScript?.src || location.href;
   const visual = document.createElement('script');
   visual.id='dfc-z40-visual-script';
-  visual.src = new URL('./z39-visual.js?v=z40.32-offline-left', base).href;
+  visual.src = new URL('./z39-visual.js?v=z40.34-tournament-id', base).href;
   document.head.append(visual);
 })();
 
@@ -897,7 +897,7 @@
     const reason=String(closure?.winner_reason||'');
     if(table()&&closure?.id&&age>=-3000&&age<10000&&String(closure.id)!==closedHand){
       closedHand=String(closure.id);
-      window.dfcZ32UniversalGiftAnnouncement?.beginHand(table(),closure);
+      if(!dfcIsTournamentState(state))window.dfcZ32UniversalGiftAnnouncement?.beginHand(table(),closure);
       const kind=/CAPIC[UÚ]A/i.test(reason)?'capicua':/TRANQUE/i.test(reason)?'trancazo':reason==='ULTIMA_FICHA'?'domino':'';
       const points=panel.hasAttribute('data-dfc-points-mode')||window.dfc012rIsPointTable?.(Number(table()))===true;
       if(kind&&hand?.status!=='playing'&&!points){
@@ -909,7 +909,10 @@
     }
     const result=previous.apply(this,arguments);
     const tournament=state?.tournament;
-    stage.toggleAttribute('data-dfc-tournament-engine',Boolean(tournament));
+    const tournamentEngine=window.dfcTournamentIdentity?.isState(state)??dfcIsTournamentState(state);
+    stage.toggleAttribute('data-dfc-tournament-engine',tournamentEngine);
+    stage.toggleAttribute('data-tournament',tournamentEngine);
+    panel.toggleAttribute('data-tournament',tournamentEngine);
     window.dfcZ37UI?.syncTournamentRebuy?.(tournament,state?.me,stage);
     window.dfcZ37UI?.syncTournamentRanking?.(tournament,stage);
     window.dfcZ37UI?.syncTournamentHandFee?.(tournament,stage);
@@ -929,11 +932,11 @@
     active?.render();
     if(hand?.status==='shuffling'){
       if(!active&&document.getElementById('dfcStandardResult')?.hidden)stage.removeAttribute('data-dfc-result-managed');
-      window.dfcZ32UniversalGiftAnnouncement?.onShuffle(table(),hand.id);
+      if(!tournamentEngine)window.dfcZ32UniversalGiftAnnouncement?.onShuffle(table(),hand.id);
     }else if(hand?.status==='playing'){
       const standard=document.getElementById('dfcStandardResult');
       if(String(hand.id)!==closedHand&&standard){standard.hidden=true;delete standard.dataset.handKey;}
-      window.dfcZ32UniversalGiftAnnouncement?.onPlaying(table(),hand.id);
+      if(!tournamentEngine)window.dfcZ32UniversalGiftAnnouncement?.onPlaying(table(),hand.id);
     }
     return result;
   };
@@ -1887,7 +1890,7 @@ const dfcRewardPackage=(()=>{
   target.style.display=target.hidden?'none':'';
   root.querySelectorAll('[data-mode]:not([disabled])').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===mode)));
   const cards=[...target.querySelectorAll('[data-domino-admin]')];
-  const ids=mode?cards.filter(card=>!['7','30000'].includes(card.dataset.dominoAdmin)&&card.querySelector('.d-mode')?.value===mode):[];
+  const ids=mode?cards.filter(card=>!dfcIsTournamentConfig(card.dataset.dominoAdmin)&&card.querySelector('.d-mode')?.value===mode):[];
   const area=root.querySelector('.dfc-z36-rooms');
   if(!ids.some(c=>c.dataset.dominoAdmin===root.dataset.card))root.dataset.card=ids[0]?.dataset.dominoAdmin||'';
   area.replaceChildren();
@@ -1993,7 +1996,7 @@ const dfcRewardPackage=(()=>{
  function boot(){
    if(document.querySelector('script[data-dfc-z37-ui]'))return;
    const s=document.createElement('script');
-   s.src='./z37-ui.js?v=40.33-botes';s.defer=true;s.dataset.dfcZ37Ui='true';
+   s.src='./z37-ui.js?v=40.34-tournament-id';s.defer=true;s.dataset.dfcZ37Ui='true';
    s.onerror=()=>console.warn('[DFC Z37] modulo visual no disponible');
    document.head.append(s);
    if(!document.querySelector('script[data-dfc-z37-admin]')){
@@ -3862,8 +3865,9 @@ const dfcRewardPackage=(()=>{
    const winner=state.seats?.find(seat=>String(seat.user_id)===String(hand.winner_user_id));
    const name=winner?.full_name||winner?.name||hand.winner_name||'Jugador ganador';
    const title=kind==='capicua'?'Capicúa':kind==='trancazo'?'Tranque':'Dominó';
+   const tournament=dfcIsTournamentState(state);
    const amount=Math.max(0,Number(hand.pot)-Number(hand.commission||0));
-   const share=Number(hand.player_count)===4?Math.round(amount*500)/1000:amount;
+   const share=tournament?null:Number(hand.player_count)===4?Math.round(amount*500)/1000:amount;
    recordInfo(tableId,null,hand,state.seats||[],title,{...winner,name},kind!=='trancazo'&&Number.isFinite(share)?{fc:share}:{});
    const client=window.sb||window.dfcSupabase;
    let remaining=[],verifiedAmount=null,ready=false,closed=false,awardPending=true,standardBurstStarted=false;
@@ -3881,7 +3885,7 @@ const dfcRewardPackage=(()=>{
      void Promise.resolve(remainingTiles).then(rows=>{
        if(Array.isArray(rows)){remaining=rows;updateDetails();}
      });
-     if(kind==='trancazo'&&!window.dominoSpectatorMode){
+     if(!tournament&&kind==='trancazo'&&!window.dominoSpectatorMode){
        void (async()=>{
          for(let attempt=0;attempt<3&&stillCurrent()&&!closed;attempt++){
            try{
@@ -3916,7 +3920,7 @@ const dfcRewardPackage=(()=>{
      closed=true;
      clearTimeout(timer);
      standardResult.hidden=true;
-     void window.dfcZ32UniversalGiftAnnouncement?.finishHand(tableId,hand.id);
+     if(!tournament)void window.dfcZ32UniversalGiftAnnouncement?.finishHand(tableId,hand.id);
    }
    function draw(){
      standardResult.replaceChildren();
@@ -3930,7 +3934,8 @@ const dfcRewardPackage=(()=>{
      text('strong',(winnerProfile?.full_name||name)+' ganó la mano',identity);
      if(kind==='domino')winningTile(closingTile,identity);
      const shownAward=kind==='trancazo'?verifiedAmount:share;
-     if(Number.isFinite(shownAward)){
+     if(tournament){text('small','Mano del torneo · clasificación y diamantes según el servidor.',summary);}
+     else if(Number.isFinite(shownAward)){
        const gain=text('div','',summary);
        gain.className='dfc-hand-result-gain';
        const label=kind==='trancazo'?'Tu premio':Number(hand.player_count)===4?'Premio por jugador de la pareja':'Premio de la mano';
@@ -4319,7 +4324,7 @@ const dfcRewardPackage=(()=>{
      window.dfcZ37UI?.syncSpectator(null,id);
      reset(id);
    }
-   if(!id||pending||Date.now()<retryAfter||document.hidden)return;
+   if(!id||pending||Date.now()<retryAfter||document.hidden||stage.hasAttribute('data-tournament'))return;
    if(last?.state==='settled'&&last.victory_auto&&!window.dominoSpectatorMode)return;
    const client=window.sb||window.dfcSupabase;
    if(!client?.rpc)return;
@@ -4327,7 +4332,7 @@ const dfcRewardPackage=(()=>{
    const requestStarted=Date.now();
    try{
      const {data,error}=await client.rpc('dfc_points_scoreboard_victory',{p_table_id:id});
-     if(token!==epoch||current()!==id)return;
+     if(token!==epoch||current()!==id||stage.hasAttribute('data-tournament'))return;
      if(error){console.warn('[Z40 puntos] No se pudo actualizar el marcador:',error.message||error);retryAfter=Date.now()+1000;return;}
      if(!data){
        window.dfcZ37UI?.syncSpectator(null,id);
@@ -4809,7 +4814,7 @@ document.addEventListener('dfc:giftRedeemed', event => {
    drawSearch();void drain();
  }
  async function fetchEvents(){
-   ensureContext();if(!active()||!account()||fetchBusy||Date.now()<nextFetch||!db()?.rpc)return;
+   ensureContext();if(!active()||!account()||fetchBusy||Date.now()<nextFetch||!db()?.rpc||dfcIsTournamentState(snap))return;
    fetchBusy=true;nextFetch=Date.now()+2800;const key=tableKey,id=table();
    try{const {data,error}=await db().rpc('dfc_z40_fc_visual_events',{p_table_id:id});if(error)throw error;
      if(key!==tableKey||id!==table())return;for(const e of data||[])enqueue(e);
@@ -4864,7 +4869,7 @@ document.addEventListener('dfc:giftRedeemed', event => {
  }
  const prior=window.renderDominoState;
  if(typeof prior==='function')window.renderDominoState=function(st){ensureContext();previousSnap=snap;snap=st;const mv=st?.last_move;
-   if(mv?.id!==previousSnap?.last_move?.id||st?.hand?.id!==previousSnap?.hand?.id||st?.last_result?.id!==previousSnap?.last_result?.id)nextFetch=0;const pass=mv?.id&&['PASS','AUTO_PASS'].includes(String(mv.action).toUpperCase())&&Number(mv.amount)>0&&mv.recipient_user_id;
+   if(mv?.id!==previousSnap?.last_move?.id||st?.hand?.id!==previousSnap?.hand?.id||st?.last_result?.id!==previousSnap?.last_result?.id)nextFetch=0;const pass=!dfcIsTournamentState(st)&&mv?.id&&['PASS','AUTO_PASS'].includes(String(mv.action).toUpperCase())&&Number(mv.amount)>0&&mv.recipient_user_id;
    if(pass&&Date.now()-Date.parse(mv.created_at)<6500&&!seen.has('pass:'+mv.id))document.body.setAttribute('data-dfc-z40-fc-motion','');
    const r=prior.apply(this,arguments);applyHolds();drawSearch();
    if(table())window.dfcTablePots?.syncState(st,table(),account(),window.dfc012rIsPointTable?.(table())===true||panel.hasAttribute('data-dfc-points-mode'));else window.dfcTablePots?.reset();

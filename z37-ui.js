@@ -355,11 +355,11 @@
  let openingTournamentTable=false;
  let attemptedTournamentTable=null;
  function assignedTableKey(t){
-   return t.id+':'+t.entry_engine_table_id;
+   return window.dfcTournamentIdentity?.assignedKey(accountId(),t.id,t.entry_engine_table_id)||accountId()+':'+t.id+':'+t.entry_engine_table_id;
  }
  async function openAssignedTournamentTable(t,screen,retry=false){
-   const tableId=Number(t?.entry_engine_table_id);
-   const canOpen=()=>screen&&state.screen===screen&&!state.infoOpen&&!document.hidden&&
+   const tableId=Number(t?.entry_engine_table_id),account=accountId();
+   const canOpen=()=>account&&account===accountId()&&screen&&state.screen===screen&&!state.infoOpen&&!document.hidden&&
      !window.dominoSpectatorMode&&!$('#dominoTablePanel')?.classList.contains('active');
    if(!tableId||openingTournamentTable||!canOpen())return;
    const key=assignedTableKey(t);

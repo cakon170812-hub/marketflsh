@@ -1,0 +1,22 @@
+const assert=require('node:assert/strict');
+const identity=require('../tournament-identity.js');
+const {isConfig,isState,isTable,publicTables,assignedKey}=identity;
+let count=0;
+function test(name,fn){try{fn();count++}catch(e){throw Error(name+': '+e.message)}}
+test('reserved legacy numeric',()=>assert.equal(isConfig(7),true));
+test('actual engine numeric',()=>assert.equal(isConfig(30000),true));
+test('actual engine string',()=>assert.equal(isConfig('30000'),true));
+test('config object',()=>assert.equal(isConfig({id:30000,mode:'normal'}),true));
+test('ordinary modes unaffected',()=>{for(const i of [1,53,54,73,0,null,undefined,'normal',{name:'Torneo',id:12}])assert.equal(isConfig(i),false)});
+test('table ID is not config ID',()=>assert.equal(isTable({id:30000,config_id:53}),false));
+test('physical engine identified despite normal mode',()=>assert.equal(isTable({id:120,config_id:30000,game_mode:'normal'}),true));
+test('server mapping overrides legacy normal',()=>assert.equal(isTable({id:120,config_id:53,tournament_id:'event-id'}),true));
+test('tournament payload overrides config',()=>assert.equal(isState({config:{id:53},tournament:{id:'event-id'}}),true));
+test('tournament final and elimination without config',()=>{assert.equal(isState({tournament_result:{place:3}}),true);assert.equal(isState({tournament_eliminated:true}),true)});
+test('ordinary state remains ordinary',()=>assert.equal(isState({config:{id:53,mode:'normal'},tournament:null,tournament_eliminated:false}),false));
+test('public spectator list excludes both engines and mapped tournament',()=>{const l={configs:[{id:7},{id:30000},{id:53}],tables:[{id:1,config_id:7},{id:2,config_id:30000},{id:3,config_id:53},{id:4,config_id:53,tournament_id:'t'}]};assert.deepEqual(publicTables(l).map(t=>t.id),[3])});
+test('empty lobby',()=>assert.deepEqual(publicTables(null),[]));
+test('assigned-key account separation',()=>assert.notEqual(assignedKey('a','t',12),assignedKey('b','t',12)));
+test('assigned-key table separation',()=>assert.notEqual(assignedKey('a','t',12),assignedKey('a','t',13)));
+test('invalid assignment',()=>{assert.equal(assignedKey('','t',12),'');assert.equal(assignedKey('a','t',0),'');assert.equal(assignedKey('a','t',1.5),'')});
+console.log('PASS Z40.34 — '+count+' tournament identity scenarios');

@@ -27,12 +27,13 @@
 
 <!-- Domino Flash Coin 1.6.1 · REPARACION DE RECARGAS AUTOMATICAS -->
 <!-- Base: HTML 1.0.1_SONIDO. Conserva lo existente y agrega únicamente las funciones aprobadas. -->
-<html class="dfc-z29-boot-pending dfc-z40-visual-pending" data-app-build="0.12Z.39" data-web-revision="0.12Z.40.30" lang="es">
+<html class="dfc-z29-boot-pending dfc-z40-visual-pending" data-app-build="0.12Z.39" data-web-revision="0.12Z.40.34" lang="es">
 <head>
 <script>if(navigator.onLine===false){location.replace(new URL("offline.html",location.href).href);}</script>
+<script src="./tournament-identity.js?v=40.34"></script>
 <!-- Z40.3: solicitar la visual definitiva en paralelo. -->
 <link id="dfc-z40-visual-style" rel="stylesheet" href="./z39-visual.css?v=z40.3">
-<link rel="preload" as="script" href="./z39-visual.js?v=z40.32-offline-left">
+<link rel="preload" as="script" href="./z39-visual.js?v=z40.34-tournament-id">
 <link rel="preload" as="image" href="./images2/z39/visual-electrica.jpeg">
 <style id="dfc-z40-visual-gate-style">
 html.dfc-z40-visual-pending,html.dfc-z40-visual-pending body{background:#080e22!important;background-image:none!important}
@@ -6006,14 +6007,18 @@ async function openDominoLobby(){
   }
 }
 window.openDominoLobby=openDominoLobby;
-function dfcIsTournamentConfig(config){return Number(config?.id)===7;}
+function dfcIsTournamentConfig(config){return window.dfcTournamentIdentity?.isConfig(config)??[7,30000].includes(Number(config?.id??config));}
+function dfcIsTournamentState(state){return window.dfcTournamentIdentity?.isState(state)??(dfcIsTournamentConfig(state?.config)||!!state?.tournament?.id||!!state?.tournament_result||state?.tournament_eliminated===true);}
+function dfcIsTournamentTable(table){return window.dfcTournamentIdentity?.isTable(table)??(dfcIsTournamentConfig(table?.config_id)||!!table?.tournament_id);}
+function dfcOpenTournamentCatalog(){if(window.dfcZ37UI?.open){void window.dfcZ37UI.open('tournament');}else if(typeof msg==='function')msg('dominoLobbyMsg','Abre Torneos para consultar tu asignación.');}
 function renderDominoLobby(){
  const host=$('dominoLobbyModes');if(!host)return;
  const configs=dominoLobbyData?.configs||[], tables=dominoLobbyData?.tables||[];
  const myTable=dominoLobbyData?.my_table,myState=dominoLobbyData?.my_state;
  const cards=[];
  for(const c of configs){
-   const tt=tables.filter(t=>Number(t.config_id)===Number(c.id) && t.visible!==false);
+   if(dfcIsTournamentConfig(c))continue;
+   const tt=tables.filter(t=>Number(t.config_id)===Number(c.id) && t.visible!==false&&!dfcIsTournamentTable(t));
    for(const t of tt){
      const qty=Math.max(0,Number(t.players||0));
      const no=t.table_no??t.number??t.id;
@@ -6032,6 +6037,7 @@ function renderDominoLobby(){
 
 function openDominoBuyin(configId){
   const c=(dominoLobbyData?.configs||[]).find(x=>Number(x.id)===Number(configId));if(!c)return;
+  if(dfcIsTournamentConfig(c)){dominoJoinConfig=null;hide('dominoBuyinPanel');return dfcOpenTournamentCatalog();}
   dominoJoinConfig=c;$('dominoBuyinTitle').textContent=c.name+' · Sentarse';
   const bal=Number(me?.balance||0),min=Number(c.min_entry||0.3),max=Math.max(min,bal);
   $('dominoBuyinRange').min=String(min);$('dominoBuyinRange').max=String(max);$('dominoBuyinRange').step='0.001';$('dominoBuyinRange').value=String(Math.min(max,Math.max(min,min)));
@@ -6042,6 +6048,7 @@ $('dominoBuyinRange').addEventListener('input',()=>{$('dominoBuyinInput').value=
 $('dominoBuyinInput').addEventListener('input',()=>{const v=Number($('dominoBuyinInput').value||0);$('dominoBuyinValue').textContent=dominoMoney(v)+' FC';if(Number.isFinite(v))$('dominoBuyinRange').value=String(v)});
 $('dominoConfirmJoinBtn').onclick=async()=>{
   if(!dominoJoinConfig)return;
+  if(dfcIsTournamentConfig(dominoJoinConfig))return msg('dominoBuyinMsg','Las mesas de torneo requieren asignación desde Torneos.');
   const amount=Number($('dominoBuyinInput').value);
   const min=Number(dominoJoinConfig.min_entry||0);
   const available=Number(me?.balance||0);
@@ -6167,6 +6174,7 @@ function dominoInitials(name,id){
 function dominoResetTableEffects(){
   dominoPreviousTurn=null;
   $('dominoStage')?.removeAttribute('data-tournament');
+  $('dominoStage')?.removeAttribute('data-dfc-tournament-engine');
   $('dominoTablePanel')?.removeAttribute('data-tournament');
   dfcZ28SeenReactionTable=0;dfcZ28ReactionPrimed=false;dfcZ28SeenReactionKeys.clear();
   dominoSelectedTile=null;dominoDragState=null;dominoLastMoveId=null;dominoMoveEffectsPrimed=false;dominoClearEndHighlights();dominoUserMessageCache.clear();
@@ -6816,7 +6824,7 @@ function renderDominoState(st){
     const tile=st?.last_move?.side==='left'?h.board[0]:h.board.at(-1);
     window.dfcClosingPreview?.show(closure.id,tile,'domino');
   }
-  const tournament=dfcIsTournamentConfig(c);
+  const tournament=dfcIsTournamentState(st);
   $('dominoStage')?.toggleAttribute('data-tournament',tournament);
   $('dominoTablePanel')?.toggleAttribute('data-tournament',tournament);
   $('dominoTableTitle').textContent=c.name||'Dominó Flash Coin';
@@ -6889,7 +6897,7 @@ function renderDominoState(st){
   if($('dominoChatPanel')?.classList.contains('active'))loadDominoChat().catch(()=>{});
   // Una celebracion por mano y usuario, sin repetir un premio viejo al reconectar.
   const lr=st?.last_result;
-  if(lr && !window.dfcClosingPreview && (String(lr.id)!==String(dominoLastWinnerHand) || (lr.winner_reason==='TRANQUE_MENOS_PUNTOS' && !(function(){try{return sessionStorage.getItem('mf-domino-victory-v15-'+String(uid)+'-'+String(lr.id))==='1'}catch(_){return false}})()))){
+  if(!tournament && lr && !window.dfcClosingPreview && (String(lr.id)!==String(dominoLastWinnerHand) || (lr.winner_reason==='TRANQUE_MENOS_PUNTOS' && !(function(){try{return sessionStorage.getItem('mf-domino-victory-v15-'+String(uid)+'-'+String(lr.id))==='1'}catch(_){return false}})()))){
     dominoLastWinnerHand=lr.id;
     const mySeat=seats.find(x=>String(x.user_id)===String(uid));
     const winSeat=seats.find(x=>String(x.user_id)===String(lr.winner_user_id));
@@ -8506,7 +8514,7 @@ body.domino-spectating .domino-seat.mine{box-shadow:none!important}
 
   const mainBalance=()=>Math.max(0,Number(me?.balance||0));
   const noMainBalance=()=>mainBalance()<=0.0004;
-  const liveTables=(lobby=dominoLobbyData)=>(lobby?.tables||[]); // Espectador puede mirar también mesa esperando jugadores.
+  const liveTables=(lobby=dominoLobbyData)=>window.dfcTournamentIdentity?.publicTables(lobby)??(lobby?.tables||[]).filter(t=>!dfcIsTournamentTable(t)); // Espectador puede mirar también mesa esperando jugadores.
   const tableLabel=t=>{
     const c=(dominoLobbyData?.configs||[]).find(x=>Number(x.id)===Number(t?.config_id));
     return `${c?.name||'Dominó'} · Mesa ${t?.table_no||t?.id}`;
@@ -8572,6 +8580,7 @@ body.domino-spectating .domino-seat.mine{box-shadow:none!important}
           }
           const config=(fresh.configs||[]).find(c=>Number(c.id)===Number(observed.config_id));
           if(!config)throw new Error('No se pudo identificar la modalidad de esta mesa.');
+          if(dfcIsTournamentConfig(config)||dfcIsTournamentTable(observed))throw new Error('Las mesas de torneo se asignan desde Torneos.');
           const minimum=Number(config.min_entry||0);
           if(!Number.isFinite(minimum)||minimum<=0)
             throw new Error('La entrada mínima de esta mesa no está disponible.');
@@ -8620,7 +8629,9 @@ body.domino-spectating .domino-seat.mine{box-shadow:none!important}
     const sit=document.getElementById('mf110SpectatorSit');
     const config=(dominoLobbyData?.configs||[]).find(c=>Number(c.id)===Number(t?.config_id))||dominoState?.config;
     if(sit){
-      const busy=sit.dataset.busy==='1';
+      const privateTable=dfcIsTournamentConfig(config)||dfcIsTournamentTable(t)||dfcIsTournamentState(dominoState);
+      sit.hidden=privateTable;
+      const busy=sit.dataset.busy==='1'||privateTable;
       // No dejar un botón mudo/desactivado por saldo desactualizado: al tocarlo
       // volvemos a consultar el saldo y avisamos de cualquier impedimento.
       sit.disabled=busy;
@@ -8657,6 +8668,7 @@ body.domino-spectating .domino-seat.mine{box-shadow:none!important}
 
   async function enterSpectator(tableId){
     if(!tableId)return false;
+    if(dfcIsTournamentTable((dominoLobbyData?.tables||[]).find(t=>Number(t.id)===Number(tableId)))){window.mf19Toast?.('Mesa reservada del torneo. Abre Torneos.','info');return false;}
     const button=document.querySelector('#dominoLobbyModes .domino-join-mode.spectator');
     if(button){button.disabled=true;button.textContent='ABRIENDO MESA…';}
     let snapshot;
@@ -8666,6 +8678,7 @@ body.domino-spectating .domino-seat.mine{box-shadow:none!important}
       if(button){button.disabled=false;button.textContent='VER MESA MÁS LLENA';}
       return false;
     }
+    if(dfcIsTournamentState(snapshot)){window.mf19Toast?.('Mesa reservada del torneo. Abre Torneos.','info');if(button){button.disabled=false;button.textContent='VER MESA MÁS LLENA';}return false;}
     spectatorMode=true;window.dominoSpectatorMode=true;
     document.body.classList.add('domino-spectating');
     dominoCurrentTableId=Number(tableId);dominoResetTableEffects();
@@ -8687,7 +8700,7 @@ body.domino-spectating .domino-seat.mine{box-shadow:none!important}
     const active=liveTables(lobby).sort((a,b)=>Number(b.players||0)-Number(a.players||0)||Number(a.table_no||0)-Number(b.table_no||0));
     spectatorTables=[...active].sort((a,b)=>Number(a.config_id)-Number(b.config_id)||Number(a.table_no)-Number(b.table_no));
     if(!active.length){
-      const config=(lobby.configs||[])[0];
+      const config=(lobby.configs||[]).find(c=>!dfcIsTournamentConfig(c));
       if(!config){window.mf19Toast?.('No hay modalidades de dominó disponibles','error');return false}
       return enterSpectatorForConfig(Number(config.id));
     }
@@ -8695,13 +8708,14 @@ body.domino-spectating .domino-seat.mine{box-shadow:none!important}
   }
 
   async function enterSpectatorForConfig(configId){
+    if(dfcIsTournamentConfig(configId)){dfcOpenTournamentCatalog();return false;}
     let lobby=dominoLobbyData||{};
     try{
       const latest=await sb.rpc('rf_domino_get_lobby_v11');
       if(latest.error)throw latest.error;
       lobby=latest.data||{};dominoLobbyData=lobby;
     }catch(e){window.mf19Toast?.('No fue posible consultar las mesas: '+errText(e),'error');return false;}
-    const choices=(lobby.tables||[]).filter(t=>Number(t.config_id)===Number(configId))
+    const choices=liveTables(lobby).filter(t=>Number(t.config_id)===Number(configId))
       .sort((a,b)=>Number(b.players||0)-Number(a.players||0)||Number(a.table_no||0)-Number(b.table_no||0));
     spectatorTables=liveTables(lobby).sort((a,b)=>Number(a.config_id)-Number(b.config_id)||Number(a.table_no)-Number(b.table_no));
     if(!choices.length){
@@ -8727,6 +8741,7 @@ body.domino-spectating .domino-seat.mine{box-shadow:none!important}
     const nextId=Number(spectatorTables[i].id);
     try{
       const snapshot=await spectatorRequest(nextId);
+      if(dfcIsTournamentState(snapshot))throw Error('Mesa reservada del torneo');
       dominoCurrentTableId=nextId;dominoResetTableEffects();
       await dominoStopRealtime().catch(()=>{});renderDominoState(snapshot);updateSpectatorBar();
       dominoStartRealtime().catch(()=>{});
@@ -8753,10 +8768,10 @@ body.domino-spectating .domino-seat.mine{box-shadow:none!important}
     const configs=(dominoLobbyData?.configs||[]),tables=dominoLobbyData?.tables||[],myTable=dominoLobbyData?.my_table,myState=dominoLobbyData?.my_state;
     host.innerHTML=configs.map((c,idx)=>{
       const tournament=dfcIsTournamentConfig(c);
-      if(tournament&&!tables.some(t=>Number(t.config_id)===Number(c.id)&&t.is_visible!==false))return '';
+      if(tournament)return '';
       const minimum=Number(c.min_entry||0);
       const insufficientBalance=!myTable && (noMainBalance() || mainBalance()+0.0000001<minimum);
-      const tt=tables.filter(t=>Number(t.config_id)===Number(c.id));
+      const tt=tables.filter(t=>Number(t.config_id)===Number(c.id)&&!dfcIsTournamentTable(t));
       const players=tt.reduce((a,t)=>a+Number(t.players||0),0);
       const active=tt.filter(t=>['playing','shuffling'].includes(String(t.hand_status||''))&&Number(t.players||0)>0);
       const full=tt.length>0&&tt.every(t=>Number(t.players||0)>=4);
@@ -8806,13 +8821,14 @@ body.domino-spectating .domino-seat.mine{box-shadow:none!important}
   },true);
 
   const originalOpenBuyin=window.openDominoBuyin;
-  if(typeof originalOpenBuyin==='function')window.openDominoBuyin=function(configId){const c=(dominoLobbyData?.configs||[]).find(x=>Number(x.id)===Number(configId));const ts=(dominoLobbyData?.tables||[]).filter(t=>Number(t.config_id)===Number(configId));const full=ts.length>0&&ts.every(t=>Number(t.players||0)>=4);if(!dominoLobbyData?.my_table && c && (noMainBalance()||mainBalance()+0.0000001<Number(c.min_entry||0)||full))return enterSpectatorForConfig(configId);return originalOpenBuyin(configId)};
+  if(typeof originalOpenBuyin==='function')window.openDominoBuyin=function(configId){if(dfcIsTournamentConfig(configId))return dfcOpenTournamentCatalog();const c=(dominoLobbyData?.configs||[]).find(x=>Number(x.id)===Number(configId));const ts=(dominoLobbyData?.tables||[]).filter(t=>Number(t.config_id)===Number(configId));const full=ts.length>0&&ts.every(t=>Number(t.players||0)>=4);if(!dominoLobbyData?.my_table && c && (noMainBalance()||mainBalance()+0.0000001<Number(c.min_entry||0)||full))return enterSpectatorForConfig(configId);return originalOpenBuyin(configId)};
 
   // Confirmar entrada desde espectador SIN cambiar arbitrariamente de mesa.
   // La operación del servidor es atómica y nunca cobra una mesa llena.
   const mf110RegularJoin=$('dominoConfirmJoinBtn')?.onclick;
   if($('dominoConfirmJoinBtn'))$('dominoConfirmJoinBtn').onclick=async function(){
     if(!spectatorMode)return mf110RegularJoin?.call(this);
+    if(dfcIsTournamentState(dominoState)||dfcIsTournamentConfig(dominoJoinConfig))return msg('dominoBuyinMsg','Mesa reservada del torneo.');
     const button=this,tableId=Number(dominoCurrentTableId);
     const amount=Number($('dominoBuyinInput')?.value||0);
     const minimum=Number(dominoJoinConfig?.min_entry||0);
@@ -8969,6 +8985,7 @@ body.domino-spectating .domino-seat.mine{box-shadow:none!important}
 
   ensureSpectatorBar();
   window.dfc28OpenSpectatorFromLobby=async function(configId,tableId){
+    if(dfcIsTournamentConfig(configId)){dfcOpenTournamentCatalog();return false;}
     if(tableId && Number(tableId)>0) return enterSpectator(Number(tableId));
     return enterSpectatorForConfig(Number(configId));
   };
@@ -12826,11 +12843,11 @@ function buildPhysicalLobby(){
  const host=get('dominoLobbyModes');if(!host)return;
  // El modo, el costo y la ocupación se identifican por el ID físico de mesa.
  host.querySelectorAll('.dfc012o-table-card').forEach(x=>x.remove());host.querySelector('#dfc012p-empty-tables')?.remove();
- const tables=physicalRows().filter(t=>Number(t.id)>0 && byTable[Number(t.id)]?.is_visible!==false),myTable=dominoLobbyData?.my_table;
+ const tables=physicalRows().filter(t=>Number(t.id)>0 && !dfcIsTournamentTable(t) && byTable[Number(t.id)]?.is_visible!==false),myTable=dominoLobbyData?.my_table;
  if(!tables.length){const anyPhysical=physicalRows().some(t=>Number(t.id)>0);host.querySelectorAll('[data-config-card]').forEach(x=>x.classList.toggle('dfc012o-hidden-category',anyPhysical));let note=host.querySelector('#dfc012p-empty-tables');if(anyPhysical){if(!note){note=document.createElement('p');note.id='dfc012p-empty-tables';note.textContent='No hay mesas disponibles por el momento.';host.append(note);}}else note?.remove();return;}
  host.querySelectorAll('.domino-choice-card:not(.dfc012o-table-card)').forEach(x=>{if(x.dataset.configCard)x.classList.add('dfc012o-hidden-category')});
  for(const t of tables){
-  const conf=configRows().find(c=>Number(c.id)===Number(t.config_id));if(!conf)continue;
+  const conf=configRows().find(c=>Number(c.id)===Number(t.config_id));if(!conf||dfcIsTournamentConfig(conf))continue;
   const info=byTable[Number(t.id)]||{game_mode:conf.mode==='paid_pass'?'paid_pass':'normal',points_target:100},theme=kind(info);
   const tournament=dfcIsTournamentConfig(conf);
   const roomLabel=tournament?'🏆 TORNEO':label(info);
@@ -12874,6 +12891,7 @@ function buildPhysicalLobby(){
        await fetchTableModes(true);
        const chosen=physicalRows().find(x=>Number(x.id)===selectedId);
        if(!chosen)throw Error('La nueva mesa todavía no está visible. Pulsa otra vez Sentarse.');
+       if(dfcIsTournamentTable(chosen))throw Error('El asiento pertenece a un torneo y requiere asignación.');
        targetTable=selectedId;
        try{if(dominoSoundPreferenceEnabled()&&typeof armAudioFromGesture==='function')armAudioFromGesture(false);}catch(_){}
        if(typeof openDominoBuyin==='function')openDominoBuyin(Number(chosen.config_id));
@@ -12912,6 +12930,7 @@ if(joinButton)joinButton.onclick=async function(...args){
  if(!String(get('dominoBuyinTitle')?.textContent||'').includes('ID '+targetTable)) {targetTable=0;return baseJoin?.apply(this,args);}
  const tid=targetTable,amount=Number(get('dominoBuyinInput')?.value||0);
  const chosen=physicalRows().find(t=>Number(t.id)===tid);const conf=configRows().find(c=>Number(c.id)===Number(chosen?.config_id));
+ if(dfcIsTournamentConfig(conf)||dfcIsTournamentTable(chosen)){targetTable=0;return msg('dominoBuyinMsg','Las mesas de torneo no utilizan la entrada normal.');}
  const mode=byTable[tid];const requiredBuyin=mode?.game_mode==='points'?Math.max(Number(conf?.min_entry||0),Number(mode?.entry_stake||0)):Number(conf?.min_entry||0);
  if(!conf||mode?.is_visible===false||!Number.isFinite(amount)||amount<requiredBuyin||amount>Number(me?.balance||0)){
   if(typeof msg==='function')msg('dominoBuyinMsg','Monto insuficiente para sentarte en esta mesa.');return;
@@ -17012,9 +17031,9 @@ body.domino-spectating #dominoTablePanel #dominoSpectatorNext{display:flex!impor
 </script>
 <script id="dfc-z27-html-ready-signal">document.dispatchEvent(new Event("dfc-z27-html-ready"));</script>
 <link rel="stylesheet" href="./style.css?v=0.12Z.31">
-<script src="./table-pots.js?v=40.33" defer></script>
-<script src="./script.js?v=0.12Z.40.33" defer></script>
-<script id="dfc-z40-visual-script" src="./z39-visual.js?v=z40.32-offline-left" defer></script>
+<script src="./table-pots.js?v=40.34" defer></script>
+<script src="./script.js?v=0.12Z.40.34" defer></script>
+<script id="dfc-z40-visual-script" src="./z39-visual.js?v=z40.34-tournament-id" defer></script>
 <script src="./native-bridge.js?v=0.12Z.39-pantalla" type="module"></script>
 <style id="dfc-z27-shared-home-lobby-wallpaper">
 #appView.bg.dfc09-view,

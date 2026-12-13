@@ -1,7 +1,7 @@
 <!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Prueba Z40.33 · botes</title>
 <style>body{font:16px system-ui;padding:12px;color:#e7f8ff;background:#0d2336}#dominoStage{position:relative;min-height:320px;width:100%;max-width:800px;background:#15413b;border:2px solid #ad9954;container-type:size}.domino-inside-pot{position:absolute;top:18%;left:50%;transform:translateX(-50%)}#dominoStage.dfc012n-points-mode .domino-inside-pot{display:none!important}#dominoStage .domino-inside-pot[data-dfc-points-pot]>:not(#dfcPointsPots){display:none!important}</style>
 <h1>Prueba de botes · datos simulados</h1><p id="result">PENDING</p><div id="dominoTablePanel" class="active"><div id="dominoStage"><div class="domino-inside-pot"><span>Bote anterior</span><b id="dominoPotBadge">999 FC</b><div id="dfcPointsPots">999 diamantes</div></div></div></div>
-<script src="../table-pots.js?v=40.33"></script><script>
+<script src="../tournament-identity.js?v=40.34"></script><script src="../table-pots.js?v=40.34"></script><script>
 const check=(bool,msg)=>{if(!bool)throw Error(msg)};
 const box=()=>document.querySelector('#dfcUnifiedPots'),text=()=>box().innerText;
 const state=(s,id=1,uid='u')=>dfcTablePots.syncState(s,id,uid,false);

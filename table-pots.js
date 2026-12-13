@@ -7,8 +7,9 @@
   const n=Number(value);return Number.isFinite(n)&&n>=0?n:null;
  };
  const diamondAmount=record=>amount(record?.pot_diamonds??record?.diamond_pot);
+ const identity=root?.dfcTournamentIdentity||(typeof module==='object'&&module.exports?require('./tournament-identity.js'):null);
  function select(state,points,pool,pointHint=false){
-  if(state?.tournament?.id||[7,30000].includes(Number(state?.config?.id))){
+  if(identity?.isState(state)??(root?.dfcIsTournamentState?.(state)===true)){
    return {kind:'tournament',title:'Bote del torneo',fc:amount(pool?.total_fc),diamonds:amount(pool?.total_diamonds),personalKnown:state?.tournament?.diamonds!=null&&String(state.tournament.diamonds).trim()!==''&&Number.isFinite(Number(state.tournament.diamonds)),personalValue:state?.tournament?.diamonds};
   }
   if(points||pointHint){

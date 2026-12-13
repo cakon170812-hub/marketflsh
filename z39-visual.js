@@ -790,7 +790,7 @@ html.dfc39-electric body #dfc39-coin-notices button[data-dfc39-personality="conf
     for (const table of data.tables) {
       const config = configs.get(String(table.config_id));
       const rules = getRules(table.id);
-      if (!config || config.active === false || [7,30000].includes(Number(config.id)) || table.is_visible === false || table.visible === false || rules?.is_visible === false) continue;
+      if (!config || config.active === false || dfcIsTournamentConfig(config) || dfcIsTournamentTable(table) || table.is_visible === false || table.visible === false || rules?.is_visible === false) continue;
       const gameMode = config.mode === 'paid_pass' || rules?.paid_pass ? 'paid_pass' : (rules?.game_mode || table.game_mode || config.mode);
       if (gameMode === 'points') continue;
       const category = gameMode === 'paid_pass' ? 'pintintin' : 'gane';
@@ -1231,7 +1231,7 @@ html.dfc39-electric body #dfc39-coin-notices button[data-dfc39-personality="conf
         const paid = mode === 'paid_pass';
         const points = mode === 'points';
         const duplicate = !tableId || seen.has(tableId) || (!card.classList.contains('dfc012o-table-card') && physicalIds.has(tableId));
-        const featured = !duplicate && !!config && config.active !== false && table.is_visible !== false && table.visible !== false && rules?.is_visible !== false && !points && ![7,30000].includes(Number(config.id)) && !card.classList.contains('dfc-tournament-card') && (paid ? 'pintintin' : 'gane') === lobbyMode;
+        const featured = !duplicate && !!config && config.active !== false && table.is_visible !== false && table.visible !== false && rules?.is_visible !== false && !points && !dfcIsTournamentConfig(config) && !dfcIsTournamentTable(table) && !card.classList.contains('dfc-tournament-card') && (paid ? 'pintintin' : 'gane') === lobbyMode;
         if (featured) seen.add(tableId);
         card.classList.add('dfc39-room-card', 'dfc39-card-size');
         card.dataset.art = paid ? 'table' : 'flashcoin';
