@@ -1,0 +1,3 @@
+-- Borrador histórico reemplazado por la migración única comprobada:
+-- sql/cup_vip_staged_disabled.sql
+-- No ejecutar por separado. Las pruebas correspondientes están en sql/tests/.

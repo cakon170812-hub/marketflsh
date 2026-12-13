@@ -36,7 +36,7 @@
    for(const button of tabs.children)button.setAttribute('aria-pressed',String(button.dataset.tab===id));
    return render(id);
   }
-  [['points','⚄ Mesas'],['tournaments','🏆 Torneos'],['updates','↻ Actualizaciones'],['funds','💰 Premios y fondos'],['cards','🎁 Tarjetas'],['status','▤ Supervisión']].forEach(([id,name])=>{
+  [['points','⚄ Mesas'],['tournaments','🏆 Torneos'],['updates','↻ Actualizaciones'],['funds','💰 Premios y fondos'],['cup','🏆 Copa VIP'],['cards','🎁 Tarjetas'],['status','▤ Supervisión']].forEach(([id,name])=>{
    const button=e('button',{type:'button','data-tab':id,'aria-pressed':'false'},name);
    button.style.cssText='background:#1e486d;color:white;border:1px solid #81a1c5;border-radius:10px;padding:9px 12px';
    button.onclick=()=>selectTab(id);
@@ -536,6 +536,9 @@
   }else if(tab==='updates'){
    host.innerHTML='<h3>Actualización Web y Android</h3><p>Consulta la versión disponible para Android y revisa la nueva versión web antes de publicarla. El panel indica si ya está disponible o si falta verificar la conexión con GitHub.</p><p>El icono instalado de la APK requiere reconstruir el proyecto nativo y firmarlo con el certificado original; las OTA web no modifican iconos nativos.</p><button type="button" id="z37-back-to-admin">Abrir publicación Android</button>';
    host.querySelector('#z37-back-to-admin').onclick=()=>{close();document.getElementById('dfcOTAAdminLaunch')?.click();};
+  }else if(tab==='cup'){
+   if(window.dfcCupVIP?.renderAdmin)await window.dfcCupVIP.renderAdmin(host);
+   else host.textContent='Copa VIP todavía no está disponible. Vuelve a abrir el panel.';
   }else if(tab==='funds'){
    host.innerHTML='<h3>Premios y fondos</h3><p>Configura el porcentaje que va al bote en el borrador de cada torneo. El resto de las recompras corresponde a Administración.</p>';
   }else{
