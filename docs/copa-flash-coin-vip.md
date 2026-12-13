@@ -28,3 +28,8 @@ Estado: diseño, sin despliegue ni cambios de saldos. 2026-12-12.
 - Inicio: foto y nombre del jugador, VIP, puntos históricos y avance hacia la próxima copa.
 - Mesa: indicador compacto personal con puntos históricos confirmados, separado del marcador de la partida. Actualización aproximada cada 3 segundos en juego, 12 en Inicio, al cambiar de pantalla y al volver a la aplicación. Oculto en modo espectador y cuando la Copa está desactivada.
 - No mostrar puntos de otra cuenta: borrar el estado al cambiar la sesión. No enviar puntuación desde el cliente.
+
+## Rediseño superior e inferior (solicitado por Julio)
+- Franja superior: logotipo moderno DOMINÓ FLASH COIN, marcador de diamantes con réplica del tarro y su líquido, moneda Flash Coin con saldo, y marcador de puntos con foto y VIP. Usa los saldos ya consultados por la app, sin crear otras carteras. Cada marcador abre su acción original.
+- Cartera, notificaciones y acceso administrativo agrupados al lado de la franja; mantener los accesos laterales y el carrusel.
+- Barra inferior de cuatro botones a todo el ancho, pegada al borde inferior y lateral respetando las áreas seguras del teléfono. Conservar colores y navegación. Ajustar al modo vertical/horizontal.
