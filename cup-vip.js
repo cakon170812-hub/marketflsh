@@ -3,6 +3,7 @@
 if(window.dfcCupVIP)return;
 const db=()=>[window.sb,window.dfcSupabase,window.supabaseClient,window.rfSupabase].find(x=>x?.rpc&&x?.auth?.getSession);
 const rpc=async(name,args={})=>{const c=db();if(!c)throw Error('Sin conexión');const {data,error}=await c.rpc(name,args);if(error)throw Error(error.message);return data;};
+const rewardLabel=(amount,currency)=>fmt(amount)+(currency==='fc'?' Flash Coin':currency==='fc_chest'?' Flash Coin en cofre':' diamantes');
 const fmt=n=>Number(n||0).toLocaleString('es-DO',{maximumFractionDigits:3});
 const el=(tag,txt,cls)=>{const e=document.createElement(tag);if(txt!=null)e.textContent=txt;if(cls)e.className=cls;return e;};
 const btn=(txt,fn)=>{const e=el('button',txt,'dfc-cup-btn');e.type='button';e.onclick=fn;return e;};
@@ -41,16 +42,16 @@ async function refresh(){
   const msg=el('p');msg.setAttribute('aria-live','polite');current.append(msg);
   async function claim(name,args,button){
    if(busy||panel!==current)return;busy=true;button.disabled=true;
-   try{const r=await rpc(name,args);if(panel===current){await refresh();const notice=panel?.querySelector('[aria-live]');if(notice)notice.textContent='¡Recibiste '+fmt(r.amount)+' diamantes!';}document.dispatchEvent(new CustomEvent('dfc:giftStateChanged'));}
+   try{const r=await rpc(name,args);if(panel===current){await refresh();const notice=panel?.querySelector('[aria-live]');if(notice)notice.textContent=r.currency==='fc_chest'?'¡Cofre disponible en Cofre Flash Coin!':'¡Recibiste '+rewardLabel(r.amount,r.currency)+'!';}document.dispatchEvent(new CustomEvent('dfc:giftStateChanged'));}
    catch(err){msg.textContent=err.message;button.disabled=false;}finally{busy=false;}
   }
   if(full){const box=el('div',null,'dfc-cup-reward');box.append(el('h3','¡Copa completada!'));
-   for(const reward of pending){const b=btn('💎 Reclamar '+fmt(reward.amount)+' diamantes · Copa '+reward.cycle_no,()=>claim('dfc_cup_claim_cycle',{p_cycle:reward.cycle_no},b));b.disabled=!data.cup_claims_enabled;box.append(b);}
+   for(const reward of pending){const b=btn((reward.currency==='fc_chest'?'🎁 ':reward.currency==='fc'?'⚡ ':'💎 ')+'Reclamar '+rewardLabel(reward.amount,reward.currency)+' · Copa '+reward.cycle_no,()=>claim('dfc_cup_claim_cycle',{p_cycle:reward.cycle_no},b));b.disabled=!data.cup_claims_enabled;box.append(b);}
    if(!data.cup_claims_enabled)box.append(el('p','Reclamos pausados por Administración. Tus premios se conservan.'));
    current.append(box);
   }
   if(Number(data.vip)===10){const box=el('div',null,'dfc-cup-reward');box.append(el('h3','👑 Beneficio VIP 10'));
-   if(data.vip_bonus_claimable){let request=null;const b=btn('💎 Reclamar '+fmt(data.vip_bonus)+' diamantes',()=>{if(!request)request=crypto.randomUUID();return claim('dfc_cup_claim_vip',{p_request:request},b)});box.append(b);}
+   if(data.vip_bonus_claimable){let request=null;const b=btn((data.vip_currency==='fc_chest'?'🎁 ':data.vip_currency==='fc'?'⚡ ':'💎 ')+'Reclamar '+rewardLabel(data.vip_bonus,data.vip_currency),()=>{if(!request)request=crypto.randomUUID();return claim('dfc_cup_claim_vip',{p_request:request},b)});box.append(b);}
    else box.append(el('p',data.vip_bonus_enabled&&data.vip_bonus_due?'Disponible: '+new Date(data.vip_bonus_due).toLocaleString('es-DO',{timeZone:'America/Santo_Domingo'}):'Bonificación temporalmente desactivada.'));
    current.append(box);
   }
@@ -62,15 +63,18 @@ async function renderAdmin(host){
   const cfg=await rpc('dfc_cup_admin_config');if(!host.isConnected)return;
   const form=el('form',null,'dfc-cup-admin');const fields={};
   function field(name,title,type,value){const label=el('label',title);const input=el('input');input.type=type;if(type==='checkbox')input.checked=Boolean(value);else{input.value=value;input.required=true;input.min=type==='number'?'0.001':'';input.step='.001';}fields[name]=input;label.append(input);form.append(label);}
-  field('cup_reward','Diamantes por copa','number',cfg.cup_reward);
+  function currencyField(name,title,value){const label=el('label',title);const select=el('select');for(const [v,t] of [['diamonds','💎 Diamantes'],['fc','⚡ Flash Coin directo'],['fc_chest','🎁 Cofre Flash Coin']]){const o=el('option',t);o.value=v;select.append(o);}select.value=value||'diamonds';fields[name]=select;label.append(select);form.append(label);}
+  currencyField('cup_currency','Premio por copa',cfg.cup_currency);
+  field('cup_reward','Importe por copa','number',cfg.cup_reward);
   field('cup_claims_enabled','Permitir reclamos de copas','checkbox',cfg.cup_claims_enabled);
   field('vip_bonus_enabled','Activar bonificación VIP 10','checkbox',cfg.vip_bonus_enabled);
-  field('vip_bonus','Diamantes por bonificación','number',cfg.vip_bonus);
+  currencyField('vip_currency','Premio VIP 10',cfg.vip_currency);
+  field('vip_bonus','Importe por bonificación','number',cfg.vip_bonus);
   const label=el('label','Frecuencia');const unit=el('select');for(const [v,t] of [['day','Días'],['week','Semanas'],['month','Meses']]){const o=el('option',t);o.value=v;unit.append(o);}unit.value=cfg.interval_unit;label.append(unit);form.append(label);
   field('interval_count','Cada cuántas unidades','number',cfg.interval_count);fields.interval_count.min=1;fields.interval_count.max=365;fields.interval_count.step=1;
   const save=el('button','Guardar configuración','dfc-cup-btn');save.type='submit';const message=el('p');message.setAttribute('aria-live','polite');
   form.append(save,message);
-  form.onsubmit=async ev=>{ev.preventDefault();save.disabled=true;try{const p={interval_unit:unit.value};for(const [name,input] of Object.entries(fields))p[name]=input.type==='checkbox'?input.checked:Number(input.value);await rpc('dfc_cup_admin_config',{p_input:p});message.textContent='Configuración guardada.';}catch(err){message.textContent=err.message;}finally{save.disabled=false;}};
+  form.onsubmit=async ev=>{ev.preventDefault();save.disabled=true;try{const p={interval_unit:unit.value};for(const [name,input] of Object.entries(fields))p[name]=input.tagName==='SELECT'?input.value:input.type==='checkbox'?input.checked:Number(input.value);await rpc('dfc_cup_admin_config',{p_input:p});message.textContent='Configuración guardada.';}catch(err){message.textContent=err.message;}finally{save.disabled=false;}};
   host.replaceChildren(el('h3','🏆 Copa Flash Coin VIP'),form);
  }catch(err){host.textContent='Configuración no disponible: '+err.message;}
 }
