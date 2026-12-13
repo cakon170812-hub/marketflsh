@@ -28,6 +28,65 @@ const style=el('style');style.textContent=`
 .dfc-cup-admin{display:grid;gap:12px;max-width:560px}.dfc-cup-admin label{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.dfc-cup-admin input,.dfc-cup-admin select{color:white;background:#173753;border:1px solid #8194a9;border-radius:8px;padding:8px;max-width:100%}
 .dfc-cup-full{animation:dfcCupGlow 1.2s ease-in-out 3}.dfc-cup-overflow{animation:dfcCupPour .8s ease-out 3;transform-origin:center top}
 @keyframes dfcCupGlow{50%{filter:drop-shadow(0 0 15px #ffdb67)}}@keyframes dfcCupPour{50%{opacity:.5;transform:translateY(8px)}}@media(prefers-reduced-motion:reduce){.dfc-cup-full,.dfc-cup-overflow{animation:none}}
+/* Header: exact existing balances, no duplicate wallet operations. */
+#dfc39-app .dfc39-header{box-sizing:border-box;display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+#dfc39-app .dfc39-header>.dfc39-brand.dfc-cup-modern-brand{background:none!important;display:flex!important;align-items:center;gap:4px;width:auto!important;aspect-ratio:auto!important;flex:0 0 auto;color:#fff3b3;text-shadow:0 1px 3px #000;font-weight:900}
+.dfc-cup-modern-brand svg{width:34px;height:34px;flex:none;filter:drop-shadow(0 0 3px #35ccfd)}
+.dfc-cup-modern-brand .dfc-cup-logo-text{display:grid;line-height:.95;letter-spacing:.06em;white-space:nowrap;font:900 11px/1.08 system-ui,sans-serif}
+.dfc-cup-modern-brand .dfc-cup-logo-text b{color:#f8d35d;font-style:italic;font-size:10px}
+#dfc39-app .dfc-cup-header-strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;flex:1 1 100%;min-width:0;order:3}
+#dfc39-app .dfc-cup-header-strip[hidden]{display:none!important}
+#dfc39-app .dfc-cup-header-strip .dfc-cup-header-marker{margin:0!important;display:flex!important;align-items:center;justify-content:center;gap:4px;min-width:0;min-height:38px;padding:3px 4px!important;box-sizing:border-box;width:100%!important;border-radius:9px!important;border:1px solid #6bcaff!important;background:linear-gradient(160deg,#183f67,#10203b)!important;color:#e6faff!important;text-align:left;box-shadow:0 2px 6px #07182b88!important;cursor:pointer}
+#dfc39-app .dfc-cup-header-strip .dfc-cup-header-marker[data-kind="fc"]{border-color:#f6ca63!important;background:linear-gradient(145deg,#624517,#261a0d)!important;color:#fff2c3!important}
+#dfc39-app .dfc-cup-header-strip .dfc-cup-header-marker[data-kind="points"]{border-color:#cba2fb!important;background:linear-gradient(145deg,#473166,#221c40)!important;color:#f4eaff!important}
+#dfc39-app .dfc-cup-header-strip .dfc-cup-header-marker:disabled{opacity:.75!important}
+.dfc-cup-header-marker .dfc-cup-marker-copy,.dfc-cup-header-marker .dfc-cup-home-copy{display:grid;gap:1px;min-width:0;flex:1;line-height:1.05}
+.dfc-cup-header-marker .dfc-cup-marker-label,.dfc-cup-header-marker .dfc-cup-home-name{font:750 clamp(8px,1.8vmin,11px)/1.12 system-ui!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:inherit}
+.dfc-cup-header-marker .dfc-cup-marker-value,.dfc-cup-header-marker .dfc-cup-home-total{font:850 clamp(10px,2.6vmin,14px)/1.1 system-ui!important;font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:inherit}
+.dfc-cup-header-marker .dfc-cup-marker-detail,.dfc-cup-header-marker .dfc-cup-home-progress{font:700 clamp(7px,1.6vmin,9px)/1.1 system-ui!important;font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:inherit;opacity:.90}
+.dfc-cup-header-marker .dfc-cup-avatar{width:26px!important;height:26px!important;flex:0 0 26px!important;border-width:1px!important;font-size:15px!important}
+.dfc-cup-header-marker .dfc-cup-avatar img{width:100%;height:100%;object-fit:cover}
+.dfc-cup-header-marker .dfc-cup-coin{display:block;width:27px;height:27px;flex:0 0 27px;background:var(--fc-coin-image) center/contain no-repeat!important;border:0;filter:drop-shadow(0 1px 2px #ffcf64)}
+.dfc-cup-header-marker .dfc-z9-jar{width:23px!important;height:32px!important;flex:0 0 23px!important;border-width:1.5px!important;border-radius:5px 5px 7px 7px!important;box-shadow:inset 0 0 5px #fff4!important}
+.dfc-cup-header-marker .dfc-z9-jar::before{left:3px!important;width:2px!important;top:2px!important}
+.dfc-cup-header-marker .dfc-z9-jar::after{left:3px!important;right:3px!important;top:-1px!important;border-width:1px!important}
+.dfc-cup-header-marker .dfc-z9-gem-liquid{background:linear-gradient(#70dfffbb,#1174cae8);min-height:0}
+.dfc-cup-header-marker .dfc-z9-gem-liquid[data-positive="true"]{min-height:1px}
+.dfc-cup-header-marker .dfc-z9-gem-liquid[data-debt="1"]{background:linear-gradient(#f5707e,#9a1a36)}
+.dfc-cup-header-marker .dfc-z9-gem-grid{height:30px!important;padding:1px!important;gap:0!important}
+.dfc-cup-header-marker .dfc-z9-gem svg{height:4px!important}
+#dfc39-app .dfc39-header-actions{gap:3px!important;flex-wrap:nowrap!important;align-items:center;justify-content:flex-end;min-width:0;order:2}
+#dfc39-app .dfc39-header-actions>button,#dfc39-app .dfc39-header>.dfc39-home-access>button{min-height:33px!important;padding:3px 5px!important;font-size:10px!important;white-space:nowrap;margin:0!important}
+#dfc39-app .dfc39-header>.dfc39-home-access{order:2;flex:none}
+#dfc39-app .dfc39-header>#dfc39-header-actions{margin:0!important}
+@media (min-width:1000px),(orientation:landscape) and (min-width:570px){
+ #dfc39-app .dfc39-header{width:calc(100vw - max(8px,env(safe-area-inset-left)) - max(8px,env(safe-area-inset-right)))!important;position:relative;left:50%;transform:translateX(-50%);flex-wrap:nowrap;justify-content:space-between;gap:4px;min-height:40px!important}
+ #dfc39-app .dfc-cup-header-strip{order:1;flex:1 1 285px;max-width:560px;grid-template-columns:repeat(3,minmax(0,1fr))}
+ #dfc39-app .dfc39-header-actions{order:3;flex:none}
+ #dfc39-app .dfc-cup-modern-brand svg{width:28px;height:28px}
+ #dfc39-app .dfc-cup-modern-brand .dfc-cup-logo-text{font-size:9px}
+ #dfc39-app .dfc-cup-modern-brand .dfc-cup-logo-text b{font-size:9px}
+}
+@media (max-width:620px) and (orientation:landscape){
+ #dfc39-app .dfc39-header{gap:2px}
+ #dfc39-app .dfc-cup-header-strip{gap:2px}
+ #dfc39-app .dfc-cup-header-strip .dfc-cup-header-marker{gap:2px;padding:3px!important}
+ #dfc39-app .dfc39-header-actions>button,#dfc39-app .dfc39-header>.dfc39-home-access>button{font-size:9px!important;padding-inline:3px!important}
+ #dfc39-app .dfc-cup-modern-brand svg{width:24px;height:24px}
+ .dfc-cup-header-marker .dfc-cup-coin,.dfc-cup-header-marker .dfc-cup-avatar{width:20px!important;height:20px!important;flex-basis:20px!important}
+}
+@media (orientation:portrait),(max-width:569px){
+ #dfc39-app .dfc39-header{justify-content:space-between}
+ #dfc39-app .dfc-cup-header-strip{width:100%;margin-block:2px}
+ #dfc39-app .dfc-cup-header-marker .dfc-cup-marker-value,#dfc39-app .dfc-cup-header-marker .dfc-cup-home-total{font-size:12px!important}
+}
+/* Full-width navigation, keep original modality colors and actions. */
+#dfc39-app .dfc39-nav{width:100%!important;max-width:none!important;box-sizing:border-box;justify-self:stretch!important;margin:0!important;padding:3px env(safe-area-inset-right) max(2px,env(safe-area-inset-bottom)) env(safe-area-inset-left)!important;gap:2px!important;border-radius:0!important;border-width:1px 0 0!important}
+#dfc39-app .dfc39-nav>.dfc39-nav-item{width:100%!important;min-width:0!important;margin:0!important;padding:5px 2px!important;min-height:50px!important;border-radius:8px!important;font-weight:800!important;box-sizing:border-box}
+#dfc39-app .dfc39-nav>.dfc39-nav-item:first-child{border-top-left-radius:0!important;border-bottom-left-radius:0!important}
+#dfc39-app .dfc39-nav>.dfc39-nav-item:last-child{border-top-right-radius:0!important;border-bottom-right-radius:0!important}
+@media(orientation:landscape) and (max-height:480px){#dfc39-app .dfc39-nav>.dfc39-nav-item{min-height:40px!important;padding-block:3px!important}}
+
 `;document.head.append(style);
 let overlay=null, panel=null, busy=false, lastFocus=null;
 function trophy(progress,full){
@@ -100,13 +159,49 @@ function syncAvatar(button){
  if(url){if(present?.getAttribute('src')!==url){const img=el('img');img.src=url;img.alt='';avatar.replaceChildren(img);}}
  else if(present||!avatar.textContent)avatar.replaceChildren(document.createTextNode('♙'));
 }
+function marker(kind,label,action,icon){
+ const b=btn('',action);b.classList.add('dfc-cup-header-marker');b.dataset.kind=kind;
+ const copy=el('span',null,'dfc-cup-marker-copy');copy.append(el('small',label,'dfc-cup-marker-label'),el('strong','—','dfc-cup-marker-value'),el('small','—','dfc-cup-marker-detail'));b.append(icon,copy);return b;
+}
+function modernizeBrand(header){
+ const brand=header.querySelector(':scope > .dfc39-brand');if(!brand||brand.classList.contains('dfc-cup-modern-brand'))return;
+ brand.classList.add('dfc-cup-modern-brand');brand.setAttribute('aria-label','Dominó Flash Coin');
+ brand.innerHTML='<svg viewBox="0 0 52 52" aria-hidden="true"><defs><linearGradient id="dfcLogoGold" x2="1" y2="1"><stop stop-color="#fff9c5"/><stop offset=".55" stop-color="#efb52d"/><stop offset="1" stop-color="#9c5a0a"/></linearGradient></defs><g transform="rotate(-24 20 24)"><rect x="6" y="6" width="20" height="34" rx="5" fill="#f4f8ff" stroke="#55e4ff" stroke-width="2"/><path d="M8 23H24" stroke="#173456" stroke-width="1.5"/><g fill="#18345b"><circle cx="12" cy="12" r="2"/><circle cx="20" cy="18" r="2"/><circle cx="12" cy="29" r="2"/><circle cx="20" cy="35" r="2"/></g></g><circle cx="34" cy="30" r="16" fill="url(#dfcLogoGold)" stroke="#fff1a5" stroke-width="2"/><circle cx="34" cy="30" r="12" fill="none" stroke="#a56818" stroke-width="1.2"/><path d="M37 17L26 32H33L30 43L42 27H35Z" fill="#143b67" stroke="#68eaff" stroke-width=".7"/></svg><span class="dfc-cup-logo-text">DOMINÓ<b>FLASH COIN</b></span>';
+}
+function syncHeaderAssets(strip){
+ const jar=strip.querySelector('[data-kind="diamonds"]');const value=document.getElementById('dfc-z9-total');const source=document.getElementById('dfc-z9-gem-liquid');
+ const original=document.querySelector('#dfc-z9-open .dfc-z9-jar');
+ if(jar&&original&&!jar.querySelector('.dfc-z9-jar[data-cup-mirror]')){
+  const clone=original.cloneNode(true);clone.removeAttribute('id');clone.querySelectorAll('[id]').forEach(n=>n.removeAttribute('id'));clone.dataset.cupMirror='1';clone.setAttribute('aria-hidden','true');
+  jar.querySelector('.dfc-z9-jar')?.replaceWith(clone);
+ }
+ const liquid=jar?.querySelector('.dfc-z9-gem-liquid');const percent=Math.max(0,Math.min(100,parseFloat(source?.style.height)||0));
+ if(liquid){const height=percent+'%';if(liquid.style.height!==height)liquid.style.height=height;liquid.dataset.debt=source?.dataset.debt||'0';liquid.dataset.positive=String(percent>0);}
+ if(jar){const amount=cupUid&&value?value.textContent.trim():'—';put(jar.querySelector('.dfc-cup-marker-value'),amount);
+  put(jar.querySelector('.dfc-cup-marker-detail'),cupUid&&source?(source.dataset.debt==='1'?'Deuda · ':'')+percent.toLocaleString('es-DO',{maximumFractionDigits:3})+' %':'—');
+  jar.setAttribute('aria-label','Abrir tarro de diamantes · '+amount);
+ }
+ const fc=strip.querySelector('[data-kind="fc"]');const balance=document.getElementById('balanceTop');
+ if(fc){const amount=cupUid&&balance?balance.textContent.trim():'—';put(fc.querySelector('.dfc-cup-marker-value'),amount.replace(/\s*FC\s*$/i,''));put(fc.querySelector('.dfc-cup-marker-detail'),'Saldo Flash Coin');fc.setAttribute('aria-label','Abrir cartera Flash Coin · '+amount);}
+}
 function attach(){
- const home=document.getElementById('dfc39-home');let b=document.getElementById('dfc-cup-entry');
- if(home&&!b){
-  b=btn('',open);b.id='dfc-cup-entry';b.hidden=true;
-  const avatar=el('span','♙','dfc-cup-avatar');avatar.setAttribute('aria-hidden','true');
-  const copy=el('span',null,'dfc-cup-home-copy');copy.append(el('span','Copa Flash Coin','dfc-cup-home-name'),el('strong','Consultando…','dfc-cup-home-total'),el('small','','dfc-cup-home-progress'));
-  b.append(avatar,copy);const title=home.querySelector('h1');if(title)title.after(b);else home.prepend(b);
+ const home=document.getElementById('dfc39-home');const header=document.querySelector('#dfc39-app .dfc39-header');let b=document.getElementById('dfc-cup-entry');
+ if(home&&header){
+  modernizeBrand(header);
+  let strip=document.getElementById('dfc-cup-header-strip');
+  if(!strip){
+   strip=el('div',null,'dfc-cup-header-strip');strip.id='dfc-cup-header-strip';strip.setAttribute('role','group');strip.setAttribute('aria-label','Mis diamantes, Flash Coin y puntos');
+   const jarIcon=el('span',null,'dfc-z9-jar');jarIcon.setAttribute('aria-hidden','true');jarIcon.append(el('span',null,'dfc-z9-gem-liquid'),el('span',null,'dfc-z9-zero-line'));
+   const jar=marker('diamonds','Diamantes',()=>document.getElementById('dfc-z9-open')?.click(),jarIcon);
+   const coin=el('span',null,'dfc-cup-coin');coin.setAttribute('aria-hidden','true');
+   const fc=marker('fc','Flash Coin',()=>document.getElementById('balanceBtn')?.click(),coin);
+   b=btn('',open);b.id='dfc-cup-entry';b.classList.add('dfc-cup-header-marker');b.dataset.kind='points';
+   const avatar=el('span','♙','dfc-cup-avatar');avatar.setAttribute('aria-hidden','true');
+   const copy=el('span',null,'dfc-cup-home-copy');copy.append(el('span','Copa VIP','dfc-cup-home-name'),el('strong','— pts','dfc-cup-home-total'),el('small','—','dfc-cup-home-progress'));
+   b.append(avatar,copy);strip.append(jar,fc,b);
+   const brand=header.querySelector(':scope > .dfc39-brand');if(brand)brand.after(strip);else header.prepend(strip);
+  }
+  strip.hidden=home.hidden;syncHeaderAssets(strip);
  }
  const stage=document.getElementById('dominoStage');
  // Reuse the existing table control strip, never paint another overlay over the tiles.
@@ -115,12 +210,12 @@ function attach(){
  if(controls&&!meter){meter=btn('🏆 — pts',open);meter.id='dfc-cup-table-counter';meter.hidden=true;controls.append(meter);}
  if(b){
   const ready=!!cupSnapshot&&cupSnapshot.enabled!==false&&!!cupUid;
-  b.hidden=!ready;
-  if(ready){syncAvatar(b);put(b.querySelector('.dfc-cup-home-name'),(document.getElementById('dfc161Name')?.textContent?.trim()||'Mi perfil')+' · Copa VIP '+cupSnapshot.vip);
-   put(b.querySelector('.dfc-cup-home-total'),'🏆 '+fmt(cupSnapshot.total_points)+' puntos acumulados');
-   put(b.querySelector('.dfc-cup-home-progress'),fmt(cupSnapshot.progress)+' / '+fmt(cupSnapshot.target)+' para la próxima copa');
+  b.hidden=false;b.disabled=!cupUid;
+  if(ready){syncAvatar(b);put(b.querySelector('.dfc-cup-home-name'),'Copa VIP '+cupSnapshot.vip);
+   put(b.querySelector('.dfc-cup-home-total'),fmt(cupSnapshot.total_points)+' pts');
+   put(b.querySelector('.dfc-cup-home-progress'),fmt(cupSnapshot.progress)+' / '+fmt(cupSnapshot.target));
    b.setAttribute('aria-label','Abrir Copa Flash Coin, '+fmt(cupSnapshot.total_points)+' puntos acumulados, VIP '+cupSnapshot.vip);
-  }
+  }else{put(b.querySelector('.dfc-cup-home-name'),'Puntos Copa');put(b.querySelector('.dfc-cup-home-total'),'— pts');put(b.querySelector('.dfc-cup-home-progress'),cupSnapshot?.enabled===false?'Próximamente':'Consultando');if(cupUid)syncAvatar(b);else{const avatar=b.querySelector('.dfc-cup-avatar');if(avatar&&(avatar.querySelector('img')||avatar.textContent!=='♙'))avatar.replaceChildren(document.createTextNode('♙'));}}
  }
  if(meter){
   if(controls&&meter.parentElement!==controls)controls.append(meter);
