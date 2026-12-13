@@ -37,6 +37,7 @@ async function refresh(){
  current.replaceChildren(btn('✕ Cerrar',close),el('h2','🏆 Copa Flash Coin'),el('p','Consultando progreso…'));
  try{
   const data=await rpc('dfc_cup_score_status');if(panel!==current)return;
+  if(data.enabled===false){current.replaceChildren(btn('✕ Cerrar',close),el('h2','🏆 Copa Flash Coin'),el('p','La Copa estará disponible próximamente.'));return;}
   const pending=data.pending_rewards||[];const full=pending.length>0;
   current.replaceChildren(btn('✕ Cerrar',close),el('h2','🏆 Copa Flash Coin'),trophy(full?10000:data.progress,full),el('strong','VIP '+data.vip),el('p',fmt(data.progress)+' / '+fmt(data.target)+' puntos hacia la próxima copa'),el('p',fmt(data.completed_cups)+' copas completadas · '+fmt(data.total_points)+' puntos históricos'));
   const msg=el('p');msg.setAttribute('aria-live','polite');current.append(msg);
