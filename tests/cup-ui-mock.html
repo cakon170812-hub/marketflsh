@@ -14,7 +14,10 @@ const check=(ok,m)=>{if(!ok)throw Error(m)};
 (async()=>{try{
  await pause();
  check(document.querySelector('#dfc-cup-entry')?.innerText.includes('100,120 pts'),'home total');
- check(document.querySelector('#dfc-cup-entry img'),'home avatar');
+ check(!document.querySelector('#dfc-cup-entry img'),'no home avatar');
+ check(document.querySelector('#dfc-cup-entry .dfc-cup-glass svg'),'glass trophy');
+ check(document.querySelector('#dfc-cup-entry .dfc-cup-glass').style.getPropertyValue('--dfc-cup-fill')==='0.012','cup level');
+ for(const marker of document.querySelectorAll('.dfc-cup-header-marker')){const css=getComputedStyle(marker);check(css.backgroundColor==='rgba(0, 0, 0, 0)'&&css.backgroundImage==='none'&&css.borderTopWidth==='0px'&&css.boxShadow==='none','transparent marker '+marker.dataset.kind);}
  check(document.querySelector('#dfc-cup-header-strip [data-kind=diamonds]').innerText.includes('10.000'),'diamond balance');
  check(document.querySelector('#dfc-cup-header-strip [data-kind=diamonds] .dfc-z9-gem-liquid').style.height==='0.2%','jar level');
  check(document.querySelector('#dfc-cup-header-strip [data-kind=fc]').innerText.includes('250.000'),'FC balance');

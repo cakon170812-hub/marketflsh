@@ -10,8 +10,6 @@ const btn=(txt,fn)=>{const e=el('button',txt,'dfc-cup-btn');e.type='button';e.on
 const style=el('style');style.textContent=`
 #dfc-cup-entry{margin:8px auto;display:flex;align-items:center;justify-content:center;gap:10px;width:min(100%,340px);box-sizing:border-box;color:#fff3bd;background:linear-gradient(125deg,#754609,#bd8a26,#50300a);border:1px solid #ffcf55;border-radius:14px;padding:9px 12px;font-weight:800;text-align:left}
 #dfc-cup-entry[hidden],#dfc-cup-table-counter[hidden]{display:none!important}
-#dfc-cup-entry .dfc-cup-avatar{width:40px;height:40px;display:grid;place-items:center;flex:none;overflow:hidden;border:2px solid #ffdc78;border-radius:50%;background:#263859;font-size:22px}
-#dfc-cup-entry .dfc-cup-avatar img{width:100%;height:100%;object-fit:cover}
 #dfc-cup-entry .dfc-cup-home-copy{display:grid;flex:1;min-width:0;gap:3px}
 #dfc-cup-entry .dfc-cup-home-name{font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #dfc-cup-entry .dfc-cup-home-total{font-size:15px;line-height:1.2;font-variant-numeric:tabular-nums}
@@ -36,24 +34,33 @@ const style=el('style');style.textContent=`
 .dfc-cup-modern-brand .dfc-cup-logo-text b{color:#f8d35d;font-style:italic;font-size:10px}
 #dfc39-app .dfc-cup-header-strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;flex:1 1 100%;min-width:0;order:3}
 #dfc39-app .dfc-cup-header-strip[hidden]{display:none!important}
-#dfc39-app .dfc-cup-header-strip .dfc-cup-header-marker{margin:0!important;display:flex!important;align-items:center;justify-content:center;gap:4px;min-width:0;min-height:38px;padding:3px 4px!important;box-sizing:border-box;width:100%!important;border-radius:9px!important;border:1px solid #6bcaff!important;background:linear-gradient(160deg,#183f67,#10203b)!important;color:#e6faff!important;text-align:left;box-shadow:0 2px 6px #07182b88!important;cursor:pointer}
-#dfc39-app .dfc-cup-header-strip .dfc-cup-header-marker[data-kind="fc"]{border-color:#f6ca63!important;background:linear-gradient(145deg,#624517,#261a0d)!important;color:#fff2c3!important}
-#dfc39-app .dfc-cup-header-strip .dfc-cup-header-marker[data-kind="points"]{border-color:#cba2fb!important;background:linear-gradient(145deg,#473166,#221c40)!important;color:#f4eaff!important}
+/* Floating balances directly on the portal artwork, without card chrome. */
+#dfc39-app #dfc-cup-header-strip .dfc-cup-header-marker{
+ margin:0!important;display:flex!important;align-items:center;justify-content:center;gap:5px;min-width:0;min-height:44px;
+ padding:2px 2px!important;box-sizing:border-box;width:100%!important;border-radius:0!important;border:0!important;
+ background:transparent!important;color:#e7faff!important;text-align:left;box-shadow:none!important;cursor:pointer;
+ text-shadow:0 1px 2px #000,0 0 5px #071126,0 0 9px #071126;
+}
+#dfc39-app #dfc-cup-header-strip .dfc-cup-header-marker[data-kind="fc"]{color:#fff0b7!important}
+#dfc39-app #dfc-cup-header-strip .dfc-cup-header-marker[data-kind="points"]{color:#f8ecff!important}
+#dfc39-app #dfc-cup-header-strip .dfc-cup-header-marker::before,#dfc39-app #dfc-cup-header-strip .dfc-cup-header-marker::after{content:none!important}
+#dfc39-app #dfc-cup-header-strip .dfc-cup-header-marker:focus-visible{outline:2px solid #79e7ff!important;outline-offset:2px;border-radius:5px!important}
+.dfc-cup-header-marker .dfc-cup-glass{display:block;width:37px;height:43px;flex:0 0 37px;overflow:visible;filter:drop-shadow(0 2px 2px #071126)}
+.dfc-cup-glass .dfc-cup-liquid{transform:scaleY(var(--dfc-cup-fill,0));transform-origin:30px 43px;transition:transform .5s ease}
+@media(prefers-reduced-motion:reduce){.dfc-cup-glass .dfc-cup-liquid{transition:none}}
 #dfc39-app .dfc-cup-header-strip .dfc-cup-header-marker:disabled{opacity:.75!important}
 .dfc-cup-header-marker .dfc-cup-marker-copy,.dfc-cup-header-marker .dfc-cup-home-copy{display:grid;gap:1px;min-width:0;flex:1;line-height:1.05}
 .dfc-cup-header-marker .dfc-cup-marker-label,.dfc-cup-header-marker .dfc-cup-home-name{font:750 clamp(8px,1.8vmin,11px)/1.12 system-ui!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:inherit}
 .dfc-cup-header-marker .dfc-cup-marker-value,.dfc-cup-header-marker .dfc-cup-home-total{font:850 clamp(10px,2.6vmin,14px)/1.1 system-ui!important;font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:inherit}
 .dfc-cup-header-marker .dfc-cup-marker-detail,.dfc-cup-header-marker .dfc-cup-home-progress{font:700 clamp(7px,1.6vmin,9px)/1.1 system-ui!important;font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:inherit;opacity:.90}
-.dfc-cup-header-marker .dfc-cup-avatar{width:26px!important;height:26px!important;flex:0 0 26px!important;border-width:1px!important;font-size:15px!important}
-.dfc-cup-header-marker .dfc-cup-avatar img{width:100%;height:100%;object-fit:cover}
-.dfc-cup-header-marker .dfc-cup-coin{display:block;width:27px;height:27px;flex:0 0 27px;background:var(--fc-coin-image) center/contain no-repeat!important;border:0;filter:drop-shadow(0 1px 2px #ffcf64)}
-.dfc-cup-header-marker .dfc-z9-jar{width:23px!important;height:32px!important;flex:0 0 23px!important;border-width:1.5px!important;border-radius:5px 5px 7px 7px!important;box-shadow:inset 0 0 5px #fff4!important}
+.dfc-cup-header-marker .dfc-cup-coin{display:block;width:36px;height:36px;flex:0 0 36px;background:var(--fc-coin-image) center/contain no-repeat!important;border:0;filter:drop-shadow(0 1px 2px #ffcf64)}
+.dfc-cup-header-marker .dfc-z9-jar{width:29px!important;height:39px!important;flex:0 0 29px!important;border-width:1.5px!important;border-radius:5px 5px 7px 7px!important;box-shadow:inset 0 0 5px #fff4!important}
 .dfc-cup-header-marker .dfc-z9-jar::before{left:3px!important;width:2px!important;top:2px!important}
 .dfc-cup-header-marker .dfc-z9-jar::after{left:3px!important;right:3px!important;top:-1px!important;border-width:1px!important}
 .dfc-cup-header-marker .dfc-z9-gem-liquid{background:linear-gradient(#70dfffbb,#1174cae8);min-height:0}
 .dfc-cup-header-marker .dfc-z9-gem-liquid[data-positive="true"]{min-height:1px}
 .dfc-cup-header-marker .dfc-z9-gem-liquid[data-debt="1"]{background:linear-gradient(#f5707e,#9a1a36)}
-.dfc-cup-header-marker .dfc-z9-gem-grid{height:30px!important;padding:1px!important;gap:0!important}
+.dfc-cup-header-marker .dfc-z9-gem-grid{height:37px!important;padding:1px!important;gap:0!important}
 .dfc-cup-header-marker .dfc-z9-gem svg{height:4px!important}
 #dfc39-app .dfc39-header-actions{gap:3px!important;flex-wrap:nowrap!important;align-items:center;justify-content:flex-end;min-width:0;order:2}
 #dfc39-app .dfc39-header-actions>button,#dfc39-app .dfc39-header>.dfc39-home-access>button{min-height:33px!important;padding:3px 5px!important;font-size:10px!important;white-space:nowrap;margin:0!important}
@@ -73,14 +80,22 @@ const style=el('style');style.textContent=`
  #dfc39-app .dfc-cup-header-strip .dfc-cup-header-marker{gap:2px;padding:3px!important}
  #dfc39-app .dfc39-header-actions>button,#dfc39-app .dfc39-header>.dfc39-home-access>button{font-size:9px!important;padding-inline:3px!important}
  #dfc39-app .dfc-cup-modern-brand svg{width:24px;height:24px}
- .dfc-cup-header-marker .dfc-cup-coin,.dfc-cup-header-marker .dfc-cup-avatar{width:20px!important;height:20px!important;flex-basis:20px!important}
+ .dfc-cup-header-marker .dfc-cup-coin{width:25px!important;height:25px!important;flex-basis:25px!important}
+ .dfc-cup-header-marker .dfc-cup-glass{width:27px;height:33px;flex-basis:27px}
+ .dfc-cup-header-marker .dfc-z9-jar{width:21px!important;height:29px!important;flex-basis:21px!important}
+ .dfc-cup-header-marker .dfc-z9-gem-grid{height:27px!important}
 }
 @media (orientation:portrait),(max-width:569px){
  #dfc39-app .dfc39-header{justify-content:space-between}
  #dfc39-app .dfc-cup-header-strip{width:100%;margin-block:2px}
  #dfc39-app .dfc-cup-header-marker .dfc-cup-marker-value,#dfc39-app .dfc-cup-header-marker .dfc-cup-home-total{font-size:12px!important}
 }
-/* Full-width navigation, keep original modality colors and actions. */
+@media(orientation:portrait) and (max-width:440px){
+ #dfc39-app #dfc-cup-header-strip .dfc-cup-header-marker{flex-direction:column;gap:2px;text-align:center;justify-content:flex-start;padding:1px!important}
+ #dfc39-app #dfc-cup-header-strip .dfc-cup-marker-copy,#dfc39-app #dfc-cup-header-strip .dfc-cup-home-copy{width:100%;flex:none;text-align:center}
+ #dfc39-app #dfc-cup-header-strip .dfc-cup-marker-value,#dfc39-app #dfc-cup-header-strip .dfc-cup-home-total{white-space:normal;overflow-wrap:anywhere;overflow:visible}
+}
+ /* Full-width navigation, keep original modality colors and actions. */
 #dfc39-app .dfc39-nav{width:100%!important;max-width:none!important;box-sizing:border-box;justify-self:stretch!important;margin:0!important;padding:3px env(safe-area-inset-right) max(2px,env(safe-area-inset-bottom)) env(safe-area-inset-left)!important;gap:2px!important;border-radius:0!important;border-width:1px 0 0!important}
 #dfc39-app .dfc39-nav>.dfc39-nav-item{width:100%!important;min-width:0!important;margin:0!important;padding:5px 2px!important;min-height:50px!important;border-radius:8px!important;font-weight:800!important;box-sizing:border-box}
 #dfc39-app .dfc39-nav>.dfc39-nav-item:first-child{border-top-left-radius:0!important;border-bottom-left-radius:0!important}
@@ -152,12 +167,17 @@ async function renderAdmin(host){
 let cupSnapshot=null,cupUid='',scoreBusy=false,scoreNext=0,scoreEpoch=0,authClient=null,lastTotal=null,wasTable=false;
 const put=(node,value)=>{if(node&&node.textContent!==value)node.textContent=value;};
 function tableActive(){return !!document.getElementById('dominoTablePanel')?.classList.contains('active')&&!window.dominoSpectatorMode;}
-function syncAvatar(button){
- const avatar=button.querySelector('.dfc-cup-avatar');const photo=document.querySelector('#dfc161Avatar img');const url=photo?.getAttribute('src')||'';
- if(!avatar)return;
- const present=avatar.querySelector('img');
- if(url){if(present?.getAttribute('src')!==url){const img=el('img');img.src=url;img.alt='';avatar.replaceChildren(img);}}
- else if(present||!avatar.textContent)avatar.replaceChildren(document.createTextNode('♙'));
+function homeTrophy(){
+ const icon=el('span',null,'dfc-cup-glass');icon.setAttribute('aria-hidden','true');
+ icon.innerHTML='<svg viewBox="0 0 60 64" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="dfcHomeCupGold" x2="1" y2="1"><stop stop-color="#fff9c6"/><stop offset=".43" stop-color="#d89827"/><stop offset=".74" stop-color="#ffec9c"/><stop offset="1" stop-color="#92550f"/></linearGradient><linearGradient id="dfcHomeCupGlass"><stop stop-color="#e4faff" stop-opacity=".5"/><stop offset=".48" stop-color="#b5eaff" stop-opacity=".07"/><stop offset="1" stop-color="#98c5ff" stop-opacity=".3"/></linearGradient><linearGradient id="dfcHomeCupWater" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#7df6ff"/><stop offset=".45" stop-color="#23a8f5"/><stop offset="1" stop-color="#1854d3"/></linearGradient><clipPath id="dfcHomeCupBowl"><path d="M15 8H45L42 25Q39 37 30 43Q21 37 18 25Z"/></clipPath></defs><path d="M15 12H7Q2 12 4 21Q7 30 20 32M45 12H53Q58 12 56 21Q53 30 40 32" fill="none" stroke="url(#dfcHomeCupGold)" stroke-width="3" stroke-linecap="round"/><path d="M15 8H45L42 25Q39 37 30 43Q21 37 18 25Z" fill="url(#dfcHomeCupGlass)" stroke="url(#dfcHomeCupGold)" stroke-width="2"/><g clip-path="url(#dfcHomeCupBowl)"><rect class="dfc-cup-liquid" x="12" y="8" width="36" height="35" fill="url(#dfcHomeCupWater)"/><path d="M20 12L23 28" stroke="#fff" stroke-opacity=".6" stroke-width="2" stroke-linecap="round"/></g><path d="M14 7H46M30 43V54M21 57H39" fill="none" stroke="url(#dfcHomeCupGold)" stroke-width="4" stroke-linecap="round"/><rect x="18" y="58" width="24" height="3" rx="1.5" fill="url(#dfcHomeCupGold)"/></svg>';
+ return icon;
+}
+function syncHomeTrophy(button,snapshot){
+ const icon=button.querySelector('.dfc-cup-glass');if(!icon)return;
+ const target=Number(snapshot?.target),progress=Number(snapshot?.progress);
+ const fraction=target>0&&Number.isFinite(progress)?Math.max(0,Math.min(1,progress/target)):0;
+ const value=String(fraction);
+ if(icon.style.getPropertyValue('--dfc-cup-fill')!==value)icon.style.setProperty('--dfc-cup-fill',value);
 }
 function marker(kind,label,action,icon){
  const b=btn('',action);b.classList.add('dfc-cup-header-marker');b.dataset.kind=kind;
@@ -175,8 +195,8 @@ function syncHeaderAssets(strip){
   const clone=original.cloneNode(true);clone.removeAttribute('id');clone.querySelectorAll('[id]').forEach(n=>n.removeAttribute('id'));clone.dataset.cupMirror='1';clone.setAttribute('aria-hidden','true');
   jar.querySelector('.dfc-z9-jar')?.replaceWith(clone);
  }
- const liquid=jar?.querySelector('.dfc-z9-gem-liquid');const percent=Math.max(0,Math.min(100,parseFloat(source?.style.height)||0));
- if(liquid){const height=percent+'%';if(liquid.style.height!==height)liquid.style.height=height;liquid.dataset.debt=source?.dataset.debt||'0';liquid.dataset.positive=String(percent>0);}
+ const liquid=jar?.querySelector('.dfc-z9-gem-liquid');const percent=cupUid?Math.max(0,Math.min(100,parseFloat(source?.style.height)||0)):0;
+ if(liquid){const height=percent+'%';if(liquid.style.height!==height)liquid.style.height=height;liquid.dataset.debt=cupUid?(source?.dataset.debt||'0'):'0';liquid.dataset.positive=String(percent>0);}
  if(jar){const amount=cupUid&&value?value.textContent.trim():'—';put(jar.querySelector('.dfc-cup-marker-value'),amount);
   put(jar.querySelector('.dfc-cup-marker-detail'),cupUid&&source?(source.dataset.debt==='1'?'Deuda · ':'')+percent.toLocaleString('es-DO',{maximumFractionDigits:3})+' %':'—');
   jar.setAttribute('aria-label','Abrir tarro de diamantes · '+amount);
@@ -196,9 +216,9 @@ function attach(){
    const coin=el('span',null,'dfc-cup-coin');coin.setAttribute('aria-hidden','true');
    const fc=marker('fc','Flash Coin',()=>document.getElementById('balanceBtn')?.click(),coin);
    b=btn('',open);b.id='dfc-cup-entry';b.classList.add('dfc-cup-header-marker');b.dataset.kind='points';
-   const avatar=el('span','♙','dfc-cup-avatar');avatar.setAttribute('aria-hidden','true');
+   const cupIcon=homeTrophy();
    const copy=el('span',null,'dfc-cup-home-copy');copy.append(el('span','Copa VIP','dfc-cup-home-name'),el('strong','— pts','dfc-cup-home-total'),el('small','—','dfc-cup-home-progress'));
-   b.append(avatar,copy);strip.append(jar,fc,b);
+   b.append(cupIcon,copy);strip.append(jar,fc,b);
    const brand=header.querySelector(':scope > .dfc39-brand');if(brand)brand.after(strip);else header.prepend(strip);
   }
   strip.hidden=home.hidden;syncHeaderAssets(strip);
@@ -211,11 +231,11 @@ function attach(){
  if(b){
   const ready=!!cupSnapshot&&cupSnapshot.enabled!==false&&!!cupUid;
   b.hidden=false;b.disabled=!cupUid;
-  if(ready){syncAvatar(b);put(b.querySelector('.dfc-cup-home-name'),'Copa VIP '+cupSnapshot.vip);
+  if(ready){syncHomeTrophy(b,cupSnapshot);put(b.querySelector('.dfc-cup-home-name'),'Copa VIP '+cupSnapshot.vip);
    put(b.querySelector('.dfc-cup-home-total'),fmt(cupSnapshot.total_points)+' pts');
    put(b.querySelector('.dfc-cup-home-progress'),fmt(cupSnapshot.progress)+' / '+fmt(cupSnapshot.target));
    b.setAttribute('aria-label','Abrir Copa Flash Coin, '+fmt(cupSnapshot.total_points)+' puntos acumulados, VIP '+cupSnapshot.vip);
-  }else{put(b.querySelector('.dfc-cup-home-name'),'Puntos Copa');put(b.querySelector('.dfc-cup-home-total'),'— pts');put(b.querySelector('.dfc-cup-home-progress'),cupSnapshot?.enabled===false?'Próximamente':'Consultando');if(cupUid)syncAvatar(b);else{const avatar=b.querySelector('.dfc-cup-avatar');if(avatar&&(avatar.querySelector('img')||avatar.textContent!=='♙'))avatar.replaceChildren(document.createTextNode('♙'));}}
+  }else{put(b.querySelector('.dfc-cup-home-name'),'Puntos Copa');put(b.querySelector('.dfc-cup-home-total'),'— pts');put(b.querySelector('.dfc-cup-home-progress'),cupSnapshot?.enabled===false?'Próximamente':'Consultando');syncHomeTrophy(b,null);}
  }
  if(meter){
   if(controls&&meter.parentElement!==controls)controls.append(meter);
