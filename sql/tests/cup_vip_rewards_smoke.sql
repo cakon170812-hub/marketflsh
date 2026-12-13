@@ -1,7 +1,7 @@
 -- Run after both draft SQL files in an isolated database. All fixture writes roll back.
 DO $test$
 DECLARE a uuid:=gen_random_uuid(); b uuid:=gen_random_uuid(); req uuid:=gen_random_uuid();
-  r jsonb; first_claim jsonb; initial_vault numeric; initial_wallet numeric;
+  r jsonb; first_claim jsonb; initial_vault numeric; initial_wallet numeric; fc_before numeric; fc_user_before numeric; card uuid;
 BEGIN
  BEGIN
   INSERT INTO auth.users(id,aud,role,email,raw_user_meta_data,raw_app_meta_data)
@@ -46,6 +46,28 @@ BEGIN
    IF SQLERRM<>'Premio pendiente: saldo administrativo insuficiente' THEN RAISE; END IF;
   END;
   IF (SELECT claimed_at FROM dfc_private.cup_cycle_rewards WHERE user_id=a AND cycle_no=2) IS NOT NULL THEN RAISE EXCEPTION 'Lost pending reward'; END IF;
+  -- Verify that already-earned diamond rewards are immutable after a currency change.
+  UPDATE dfc_private.cup_reward_config SET cup_currency='fc',cup_reward=12,updated_by=b WHERE id=1;
+  PERFORM dfc_private.cup_credit_score(a,'hand','test-fc','normal',10000);
+  IF (SELECT currency FROM dfc_private.cup_cycle_rewards WHERE user_id=a AND cycle_no=2)<>'diamonds' THEN RAISE EXCEPTION 'Changed previously earned reward'; END IF;
+  UPDATE public.rf_admin_wallet SET balance=100 WHERE id=1;
+  SELECT balance INTO fc_user_before FROM public.rf_profiles WHERE id=a;
+  first_claim:=public.dfc_cup_claim_cycle(11);
+  r:=public.dfc_cup_claim_cycle(11);
+  IF first_claim IS DISTINCT FROM r OR r->>'currency'<>'fc' OR (SELECT balance FROM public.rf_admin_wallet WHERE id=1)<>88
+   OR (SELECT balance FROM public.rf_profiles WHERE id=a)<>fc_user_before+12 THEN RAISE EXCEPTION 'Direct FC wrong or double'; END IF;
+  UPDATE dfc_private.cup_reward_config SET cup_currency='fc_chest',cup_reward=8,updated_by=b WHERE id=1;
+  PERFORM dfc_private.cup_credit_score(a,'hand','test-chest','paid_pass',10000);
+  first_claim:=public.dfc_cup_claim_cycle(12);
+  r:=public.dfc_cup_claim_cycle(12);
+  card:=(r->>'gift_id')::uuid;
+  IF first_claim IS DISTINCT FROM r OR card IS NULL OR (SELECT balance FROM public.rf_admin_wallet WHERE id=1)<>80
+   OR (SELECT balance FROM public.rf_profiles WHERE id=a)<>fc_user_before+12 THEN RAISE EXCEPTION 'Chest reservation wrong'; END IF;
+  IF NOT EXISTS(SELECT 1 FROM public.dfc_z31_gift_cards g JOIN dfc_private.z40_funded_campaign c ON c.campaign_id=g.campaign_id WHERE g.id=card AND g.amount=8 AND c.funded=8) THEN RAISE EXCEPTION 'Missing funded chest'; END IF;
+  r:=public.dfc_lab_gift_redeem_v008(card);
+  IF NOT (r->>'ok')::boolean OR (SELECT balance FROM public.rf_profiles WHERE id=a)<>fc_user_before+20 THEN RAISE EXCEPTION 'Chest redemption wrong'; END IF;
+  PERFORM public.dfc_lab_gift_redeem_v008(card);
+  IF (SELECT balance FROM public.rf_profiles WHERE id=a)<>fc_user_before+20 THEN RAISE EXCEPTION 'Chest duplicated'; END IF;
   RAISE SQLSTATE 'DF999' USING MESSAGE='Rollback all fixture rows';
  EXCEPTION WHEN SQLSTATE 'DF999' THEN NULL;
  END;
