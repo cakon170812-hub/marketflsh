@@ -23,3 +23,8 @@ Estado: diseño, sin despliegue ni cambios de saldos. 2026-12-12.
 
 ## Torneos confirmados
 - Los torneos también aportan puntos: acreditar el total real de fichas de cada mano ganada al vencedor individual, no saldos de diamantes ni posiciones. La modalidad de torneo clasifica por jugador, no por pareja.
+
+## Contadores personales
+- Inicio: foto y nombre del jugador, VIP, puntos históricos y avance hacia la próxima copa.
+- Mesa: indicador compacto personal con puntos históricos confirmados, separado del marcador de la partida. Actualización aproximada cada 3 segundos en juego, 12 en Inicio, al cambiar de pantalla y al volver a la aplicación. Oculto en modo espectador y cuando la Copa está desactivada.
+- No mostrar puntos de otra cuenta: borrar el estado al cambiar la sesión. No enviar puntuación desde el cliente.
