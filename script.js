@@ -5,7 +5,7 @@
   const base = document.currentScript?.src || location.href;
   const visual = document.createElement('script');
   visual.id='dfc-z40-visual-script';
-  visual.src = new URL('./z39-visual.js?v=z40.34-tournament-id', base).href;
+  visual.src = new URL('./z39-visual.js?v=z40.36-points-mode', base).href;
   document.head.append(visual);
 })();
 
@@ -1996,7 +1996,7 @@ const dfcRewardPackage=(()=>{
  function boot(){
    if(document.querySelector('script[data-dfc-z37-ui]'))return;
    const s=document.createElement('script');
-   s.src='./z37-ui.js?v=40.35-seat-recovery';s.defer=true;s.dataset.dfcZ37Ui='true';
+   s.src='./z37-ui.js?v=40.36-points-mode';s.defer=true;s.dataset.dfcZ37Ui='true';
    s.onerror=()=>console.warn('[DFC Z37] modulo visual no disponible');
    document.head.append(s);
    if(!document.querySelector('script[data-dfc-z37-admin]')){
@@ -2008,7 +2008,7 @@ const dfcRewardPackage=(()=>{
        if(previous?.open)previous.close();
        void window.dfcZ37Admin.open('tournaments');
      },true);
-     admin.src='./z37-admin.js?v=40.30-cup';admin.onload=()=>window.dfcZ36UnifiedEditor?.refresh();admin.defer=true;admin.dataset.dfcZ37Admin='true';document.head.append(admin);
+     admin.src='./z37-admin.js?v=40.36-points-mode';admin.onload=()=>window.dfcZ36UnifiedEditor?.refresh();admin.defer=true;admin.dataset.dfcZ37Admin='true';document.head.append(admin);
    }
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot,{once:true});else boot();
@@ -3224,7 +3224,7 @@ const dfcRewardPackage=(()=>{
      drawFundingStrip(replayStrip,replayExtra,minimum,maximum,locked);
      const passFee=Number(terms.pass_fee_fc)||0;
      const passPrice=passFee>0?money.format(passFee)+' FlashCoin por pase':'Pase normal';
-     replayTerms.textContent=passPrice+' · Comisión '+format.format(terms.admin_pct)+' % FC / '+format.format(terms.diamond_admin_pct)+' % diamantes';
+     replayTerms.textContent=(terms.scoring_mode==='individual'?'Individual':'Unido')+' · '+passPrice+' · Comisión '+format.format(terms.admin_pct)+' % FC / '+format.format(terms.diamond_admin_pct)+' % diamantes';
    }
    replayProgress.hidden=needsFunding;
    replayProgress.value=Math.max(0,Math.min(10,(deadline-now)/1000));
@@ -4056,7 +4056,7 @@ const dfcRewardPackage=(()=>{
      text('strong',matchWinnerTitle(champions),identity);
    }
    const remaining=new Map((hand.remaining||[]).map(row=>[row.seat,row]));
-   const teams=Number(data.capacity)===4;
+   const teams=data.points_are_paired??(Number(data.capacity)===4&&data.players.length===4&&data.scoring_mode!=='individual');
    const awarded=Number(hand.points);
    const handPoints=data.players
      .filter(entry=>kind==='trancazo'||(!teams?entry.seat!==winner.seat:entry.team!==winner.team))
@@ -4266,7 +4266,7 @@ const dfcRewardPackage=(()=>{
    const winner=data.players.find(p=>String(p.seat)===String(hand.seat));if(!winner)return;
    const values=new Map(),starts=new Map(),ends=new Map(),amount=Number(hand.points);
    for(const p of data.players){
-     const eligible=String(p.seat)===String(winner.seat)||(Number(data.capacity)===4&&p.team===winner.team);
+     const eligible=String(p.seat)===String(winner.seat)||((data.points_are_paired??(Number(data.capacity)===4&&data.players.length===4&&data.scoring_mode!=='individual'))&&p.team===winner.team);
      const end=Number(p.points);if(!eligible||!Number.isFinite(end))continue;
      const start=Math.max(0,end-amount);
      values.set(String(p.seat),start);starts.set(String(p.seat),start);ends.set(String(p.seat),end);

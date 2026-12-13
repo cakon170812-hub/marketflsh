@@ -14,7 +14,7 @@
  };
  const tournamentCover=new URL('./images2/z37/trofeo-torneos-z39.webp',scriptUrl).href;
  Object.values(artwork).forEach(src=>{const image=new Image();image.src=src});
- const state={screen:null,slide:0,timer:null,items:[],pointTables:[],mode:'tournament',lastInteraction:0,infoOpen:false,catalogStatus:'loading',pendingSlide:false};
+ const state={screen:null,slide:0,timer:null,items:[],pointTables:[],mode:'tournament',pointsMode:'unido',lastInteraction:0,infoOpen:false,catalogStatus:'loading',pendingSlide:false};
  const previewStyles=[['Azul y oro','gold_blue'],['Morado neón','purple_neon'],['Campeonato rojo','red_championship'],['Verde esmeralda','emerald_green']].map(([name,artwork_key])=>({name,artwork_key,state:'Vista previa',preview:true}));
  const accents={gold_blue:'#cfaf60',purple_neon:'#bb82ef',red_championship:'#e57d6b',emerald_green:'#88d5ac'};
  function style(){
@@ -27,7 +27,7 @@
  body:has(#dfc-z37-shortcuts[data-dfc-z37-bound="1"]) #dominoLobbyModes > [data-dfc-z36-future]{display:none!important}
  #dfc-z37-shortcuts button{min-height:36px;min-width:clamp(82px,13vw,132px);font:800 clamp(11px,1.5vw,15px) system-ui;color:white;padding:8px 13px;border-radius:12px;border:2px solid #f0d089;box-shadow:0 4px 14px #0008;background:linear-gradient(120deg,#805416,#21162e);cursor:pointer;white-space:nowrap}
  #dfc-z37-shortcuts button[data-z37]{background:linear-gradient(90deg,#080d23f2 5%,#080d2366 75%),var(--z37-art) center 54%/cover no-repeat,#101a2e;text-align:left;text-shadow:0 1px 5px #000;min-height:44px}
- #dfc-z37-shortcuts button[data-z37="points"]{border-color:#64dfd1}
+ #dfc-z37-shortcuts button:is([data-z37="points"],[data-z37="points-individual"],[data-z37="points-unido"]){border-color:#64dfd1}
  #dfc-z37-screen{position:fixed;inset:0;z-index:2147483650;background:linear-gradient(180deg,#100a239e,#100a235e 35%,#100a23db),var(--z37-art) center/cover no-repeat,#08162d;color:#fff;display:flex;flex-direction:column;gap:12px;font:14px/1.4 system-ui;overflow-x:hidden;overflow-y:auto;overscroll-behavior-y:contain;touch-action:pan-y;box-sizing:border-box;padding:max(12px,env(safe-area-inset-top)) max(12px,3vw,env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) max(12px,3vw,env(safe-area-inset-left))}
  .dfc-z37-header{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px}
  .dfc-z37-header h1{margin:0;font-size:clamp(20px,4vw,40px);line-height:1.15;text-shadow:0 2px 10px #000}
@@ -238,7 +238,7 @@
    state.catalogStatus=result.error || !Array.isArray(result.data)?'error':'ready';
    const items=state.catalogStatus==='ready'?result.data:[];
    if(isPoints){
-     state.pointTables=items.map(row=>({...row.terms,id:row.id,name:row.name,terms:row.terms}));
+     state.pointTables=items.filter(row=>(row.terms?.scoring_mode||'unido')===state.pointsMode).map(row=>({...row.terms,id:row.id,name:row.name,terms:row.terms}));
      drawPoints();
    }else{
      const visibleId=state.items[state.slide]?.id;
@@ -272,13 +272,13 @@
  }
  function buttons(){
    let host=$('#dfc-z37-shortcuts');
-   if(!host){host=document.createElement('div');host.id='dfc-z37-shortcuts';host.innerHTML='<button type="button" data-z37="tournament">Torneos</button><button type="button" data-z37="points">Por puntos</button>'; document.body.append(host);}
+   if(!host){host=document.createElement('div');host.id='dfc-z37-shortcuts';host.innerHTML='<button type="button" data-z37="tournament">Torneos</button><button type="button" data-z37="points-individual">Mesa por puntos individual</button><button type="button" data-z37="points-unido">Mesa por puntos unido</button>'; document.body.append(host);}
    if(host.parentElement!==document.body)document.body.append(host);
    ['position','top','right','z-index'].forEach(property=>host.style.removeProperty(property));
    if(host.dataset.dfcZ37Bound!=='1'){
      host.querySelectorAll('button[data-z37]').forEach(button=>{
-       button.style.setProperty('--z37-art','url("'+artwork[button.dataset.z37]+'")');
-       button.textContent=button.dataset.z37==='points'?'Por puntos':'Torneos';
+       button.style.setProperty('--z37-art','url("'+artwork[button.dataset.z37==='tournament'?'tournament':'points']+'")');
+       button.textContent=button.dataset.z37==='tournament'?'Torneos':button.dataset.z37==='points-individual'?'Mesa por puntos individual':'Mesa por puntos unido';
      });
    }
    host.dataset.dfcZ37Bound='1';
@@ -919,7 +919,7 @@
    dialog.id='dfcPointsEntry';
    dialog.setAttribute('aria-labelledby','dfcPointsEntryTitle');
    dialog.innerHTML=`<h2 id="dfcPointsEntryTitle">Nuevo aporte</h2>
-     <p>${esc(config.name)} · ${esc(terms.players)} jugadores · Meta de ${esc(terms.target_points)} puntos</p>
+     <p>${esc(config.name)} · ${esc(terms.players)} jugadores · Meta de ${esc(terms.target_points)} puntos · ${terms.scoring_mode==='individual'?'Individual':'Unido'}</p>
      <div class="dfc-entry-grid"><dl>
        <div><dt>Aporte de la partida</dt><dd>${fc(entry)}</dd></div>
        <div><dt>Recarga al saldo de mesa</dt><dd data-recharge></dd></div>
@@ -1020,7 +1020,7 @@
        if(state.screen!==screen)return;
        if(!data||data.config_id!==config.id)throw new Error('Esta mesa cambió. Actualiza el listado y vuelve a elegirla.');
        live=data;
-       if(Number(live.capacity)!==4||(!live.allow_short_start&&!live.spectator_admission&&!['pending','seated'].includes(live.spectator_request?.status))){
+       if(![3,4].includes(Number(live.capacity))||(!live.allow_short_start&&!live.spectator_admission&&!['pending','seated'].includes(live.spectator_request?.status))){
          viewedTable=null;
        }else if(['pending','seated'].includes(live.spectator_request?.status)){
          status.textContent=live.spectator_request.status==='pending'
@@ -1128,7 +1128,7 @@
    return boards.map(row=>'<p>ID de mesa <code style="user-select:all;-webkit-user-select:all">'+esc(row.table_id)+'</code> '+
      '<button type="button" class="dfc-z37-btn" data-copy-table-id="'+esc(row.table_id)+'">Copiar ID</button>'+
      (row.state==='playing'&&row!==primaryBoard?' <button type="button" class="dfc-z37-btn" data-z37-watch="'+esc(row.table_id)+'">Ver mesa #'+esc(row.table_id)+'</button>':'')+
-     (row.state==='playing'&&row!==primaryBoard&&Number(config.players)===4?' <button type="button" class="dfc-z37-btn" data-z37-point-config="'+esc(config.id)+'" data-seat-table="'+esc(row.table_id)+'">Sentarse #'+esc(row.table_id)+'</button><span role="status"></span>':'')+
+     (row.state==='playing'&&row!==primaryBoard&&[3,4].includes(Number(config.players))?' <button type="button" class="dfc-z37-btn" data-z37-point-config="'+esc(config.id)+'" data-seat-table="'+esc(row.table_id)+'">Sentarse #'+esc(row.table_id)+'</button><span role="status"></span>':'')+
      '</p>').join('');
  }
  function drawPoints(){
@@ -1141,7 +1141,7 @@
      '<button type="button" class="dfc-z37-btn" data-z37-point-config="'+esc(t.id)+'" data-seat-table="">Sentarse</button><p role="status"></p></div>'+
      '<p class="dfc39-point-detail">Meta '+esc(t.target_points)+' puntos</p><p class="dfc39-points-entry dfc39-point-detail">Entrada <strong>'+esc(t.entry_fc)+' FC + '+esc(t.entry_diamonds)+' diamantes</strong></p>'+
      (Number(t.pass_fee_fc)>0?'<p class="dfc39-point-detail">Cada pase: '+esc(t.pass_fee_fc)+' FlashCoin</p>':'')+
-     '<p class="dfc39-point-detail">'+esc(t.players)+' jugadores</p>'+pointIdControls(boards,watch,t)+'</article>';
+     '<p class="dfc39-point-detail">'+esc(t.players)+' jugadores · '+(t.scoring_mode==='individual'?'Individual':'Unido')+'</p>'+pointIdControls(boards,watch,t)+'</article>';
   }).join('');
   e.innerHTML=catalogNotice()+(tiles?'<div class="dfc-z37-points-carousel dfc39-card-carousel" aria-label="Mesas por puntos" tabindex="0">'+tiles+'</div>'+
     (state.pointTables.length>1?'<nav class="dfc-z37-points-nav" aria-label="Cambiar de mesa"><button type="button" class="dfc-z37-btn" data-step="-1">‹ Anterior</button><button type="button" class="dfc-z37-btn" data-step="1">Siguiente ›</button></nav>':''):
@@ -1306,8 +1306,7 @@
    button.disabled=!(data.can_join||admission);
    const full=Number(data.capacity)>0&&data.players?.length>=Number(data.capacity);
    const message=request?.status==='failed'?'No se pudo conservar el asiento. Revisa tu saldo y vuelve a intentar.':
-     fourPlayerReservation?'Puedes reservar el puesto y entrar al terminar esta partida.':
-     admission==='next_match'?'Hay un puesto de bot disponible al terminar esta partida.':
+     admission==='next_match'?'Puedes reservar el puesto y recibir fichas al comenzar la siguiente partida.':
      data.can_join||admission?'':full?'Mesa llena. Espera a que se libere un puesto.':
      data.state==='playing'||data.state==='settled'?'Podrás volver a intentar cuando se habilite un puesto.':'';
    if(message||status.dataset.availability===status.textContent)status.textContent=message;
@@ -1341,13 +1340,14 @@
    state.items=[];
    state.pointTables=[];
    pointIds=[];
-   if(mode==='points'){
-     shell('Mesas por puntos','points');
+   if(['points','points-individual','points-unido'].includes(mode)){
+     state.pointsMode=mode==='points-individual'?'individual':'unido';
+     shell(state.pointsMode==='individual'?'Mesa por puntos individual':'Mesa por puntos unido','points');
      drawPoints();
-   }else{
-     showTournament();
+     return refresh('points',state.screen);
    }
-   return refresh(mode,state.screen);
+   showTournament();
+   return refresh('tournament',state.screen);
  }
 
  // Tournament invitations are scoped to the signed-in player and only appear during the entry window.

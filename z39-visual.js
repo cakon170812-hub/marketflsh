@@ -94,7 +94,8 @@
 
   const modes = [
     ['gane', 'Por gane', 'flashcoin'],
-    ['points', 'Por puntos', 'points'],
+    ['points-individual', 'Mesa por puntos individual', 'points'],
+    ['points-unido', 'Mesa por puntos unido', 'points'],
     ['pintintin', 'Pintintín', 'table'],
     ['tournament', 'Torneos', 'trophy'],
   ];
@@ -1182,6 +1183,7 @@ html.dfc39-electric body #dfc39-coin-notices button[data-dfc39-personality="conf
     modes.forEach(([mode, label, art], index) => {
       const slide = button(label, () => openMode(mode), 'dfc39-slide dfc39-card-size');
       slide.dataset.art = art;
+      slide.dataset.mode = mode;
       const labelNode = document.createElement('strong');
       labelNode.textContent = label;
       const artNode = document.createElement('span');
@@ -1309,13 +1311,14 @@ html.dfc39-electric body #dfc39-coin-notices button[data-dfc39-personality="conf
       document.querySelector('#dfc-z37-shortcuts [data-z37="' + mode + '"]')?.click();
     }
     function openMode(mode) {
-      if (mode === 'points' || mode === 'tournament') void catalog(mode);
+      if (['points','points-individual','points-unido','tournament'].includes(mode)) void catalog(mode);
       else void browse(mode);
     }
     for (const [mode, label, emoji] of [
       ['gane', 'Por gane', '🏆'],
       ['pintintin', 'Pintintín', '💎'],
-      ['points', 'Por puntos', '🎯'],
+      ['points-individual', 'Mesa por puntos individual', '🎯'],
+      ['points-unido', 'Mesa por puntos unido', '🤝'],
     ]) {
       const tab = button(label, () => openMode(mode));
       const icon = document.createElement('span');

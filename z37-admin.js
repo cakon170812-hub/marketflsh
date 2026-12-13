@@ -153,7 +153,8 @@
      const form=e('form',{style:formStyle});
      form.innerHTML='<h3 style="width:100%">'+(table?'Editar mesa por puntos':'Crear mesa por puntos')+'</h3>'+
        field('name','Nombre','text',table?.name??'','required maxlength="160"')+
-       sel('players','Cupo máximo',[['2','2 jugadores'],['3','3 jugadores'],['4','4 jugadores (parejas)']])+
+       sel('players','Cupo máximo',[['2','2 jugadores'],['3','3 jugadores'],['4','4 jugadores']])+
+       '<label style="width:100%;display:flex;gap:8px;align-items:center"><input type="checkbox" role="switch" name="scoring_unido" value="1" '+((table?.scoring_mode??'unido')==='unido'?'checked':'')+'> Puntos unidos (apagado: individual)</label>'+
        field('target_points','Meta de puntos','number',table?.target_points??200,'min="1" required')+
        sel('pot_mode','Tipo de bote',[['free','Gratis'],['fc','Solo FlashCoin'],['diamonds','Solo diamantes'],['both','FlashCoin y diamantes']])+ 
        field('entry_fc','Entrada FC','number',table?.entry_fc??10,'min="0" step=".01" required')+
@@ -183,7 +184,7 @@
      pot_mode.addEventListener('change',syncPot);
      syncPot();
      formHost.replaceChildren(form);
-     saveHandler(form,'dfc_z37_admin_save_points',x=>({...x,pass_fee_fc:x.pass_mode==='paid'?Number(x.pass_fee_fc):0,enabled:false,allow_short_start:x.allow_short_start==='1',bots_allowed:x.bots_allowed==='1',...(table?{id:table.id}:{}),players:Number(x.players),
+     saveHandler(form,'dfc_z37_admin_save_points',x=>({...x,scoring_mode:x.scoring_unido==='1'?'unido':'individual',pass_fee_fc:x.pass_mode==='paid'?Number(x.pass_fee_fc):0,enabled:false,allow_short_start:x.allow_short_start==='1',bots_allowed:x.bots_allowed==='1',...(table?{id:table.id}:{}),players:Number(x.players),
        target_points:Number(x.target_points),entry_fc:Number(x.entry_fc||0),entry_diamonds:Number(x.entry_diamonds||0),
        diamond_admin_pct:Number(x.diamond_admin_pct),admin_pct:Number(x.admin_pct),
        min_pass_balance_fc:Number(x.min_pass_balance_fc)}),async (id,status)=>{
@@ -205,7 +206,7 @@
        add.onclick=()=>showForm(null);
        picker.replaceChildren(e('option',{value:''},'Mesas guardadas'));
        for(const table of tables){
-         picker.append(e('option',{value:table.id},table.name+(table.enabled?' · Visible':' · Oculta')));
+         picker.append(e('option',{value:table.id},table.name+(table.scoring_mode==='individual'?' · Individual':' · Unido')+(table.enabled?' · Visible':' · Oculta')));
        }
        picker.onchange=()=>showForm(tables.find(table=>table.id===picker.value)||null);
        list.replaceChildren(picker,add,toggle,remove);

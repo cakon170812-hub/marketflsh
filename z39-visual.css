@@ -497,7 +497,11 @@ html.dfc39-electric body #dfc39-lobby #dominoLobbyModes > :not(.dfc39-room-card)
 #dfc39-app .dfc39-filters button > span { margin-inline-end:.32em; }
 #dfc39-app .dfc39-filters button[data-mode="gane"] { --dfc39-button-edge:#e1b95d; }
 #dfc39-app .dfc39-filters button[data-mode="pintintin"] { --dfc39-button-edge:#ad82f2; }
-#dfc39-app .dfc39-filters button[data-mode="points"] { --dfc39-button-edge:#47c6db; }
+#dfc39-app .dfc39-filters button:is([data-mode="points"],[data-mode="points-individual"]) { --dfc39-button-edge:#47c6db; }
+#dfc39-app .dfc39-filters button[data-mode="points-unido"] { --dfc39-button-edge:#ad82f2; }
+#dfc39-app .dfc39-slide[data-mode="points-individual"] { border-color:#47c6db; }
+#dfc39-app .dfc39-slide[data-mode="points-unido"] { border-color:#ad82f2; }
+#dfc39-app #dfc39-home .dfc39-slide:is([data-mode="points-individual"],[data-mode="points-unido"]) strong {font-size:clamp(12px,3.5vmin,21px);white-space:normal;overflow-wrap:break-word;}
 
 html.dfc39-electric :is(#dfc-z37-screen,#dfc-z37-admin-panel) {
   max-height:var(--mf-vh,100dvh);
