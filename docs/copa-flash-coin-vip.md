@@ -9,6 +9,8 @@ Estado: diseño, sin despliegue ni cambios de saldos. 2026-12-12.
 - VIP de copa independiente del VIP de diamantes existente; un nivel por copa completa, hasta VIP 10. Beneficio periódico VIP 10 configurable y habilitable/deshabilitable por administrador: diario, semanal, mensual o intervalo personalizado.
 - Fuente de premios: cartera administrativa de diamantes, con transacción única, auditada; sin acuñar saldo adicional.
 
+- Parejas de cuatro jugadores: cada miembro ganador recibe íntegra la misma puntuación (por ejemplo, 220 para cada uno), nunca se divide y los perdedores reciben cero.
+
 ## Diseño técnico preliminar
 - Recibos de puntos inmutables por usuario y origen (mano o partida); deduplicar por ID de origen y usuario.
 - Por puntos: usar transición de partida playing -> settled y ganador definitivo, conservando total real. Nunca contabilizar eventos de mano por separado en esta modalidad.
@@ -16,9 +18,8 @@ Estado: diseño, sin despliegue ni cambios de saldos. 2026-12-12.
 - Excluir manos canceladas, bots y eventos sin ganador. Las pantallas solo leen resultados validados; cliente nunca envía puntajes propios.
 - Recompensa por ciclo reclamada una sola vez, con ID estable, bloqueo por usuario y validación de fondos. Si la cartera no alcanza, conservar derecho pendiente.
 - Separar puntos de copa de saldo, historial de juego, VIP antiguo y premios de torneo.
-- Revisar cálculo por equipo y alcance de torneo antes de desplegar.
+- Usar el puntaje íntegro del equipo ganador para cada miembro de la pareja; queda por definir el alcance de torneo antes de desplegar.
 - Visual dorado con vaso transparente y líquido azul, indicador x/10,000, nivel, celebración y botón de reclamar.
 
 ## Pendiente de confirmar
-- Si la pareja ganadora recibe la puntuación completa cada uno, solo el ganador principal o se divide.
 - Si Torneo queda fuera o participa y bajo qué criterio.
