@@ -53,6 +53,37 @@ async function points({admission,fail=false}={}){
   }
   assert.equal(calls.filter(c=>/join_with_balance|request_spectator_seat/.test(c.name)).length,1);
 }
+
+async function spectatorControl(){
+  const status={textContent:'',dataset:{}};
+  const button={disabled:false,dataset:{},nextElementSibling:status};
+  const panel={watching:false,toggleAttribute(name,value){assert.equal(name,'data-dfc-points-viewer');this.watching=value;},append(node){host=node;}};
+  let host=null,current=397;
+  const calls=[];
+  const ctx={pointsViewerId:0,joiningTrial:false,resumingSeat:false,resumeAfter:Infinity,Date,
+    $:selector=>selector==='#dominoTablePanel'?panel:host,
+    document:{createElement:()=>({hidden:true,querySelector:()=>button})},
+    isWatchingTable:id=>current===Number(id),syncWaitingStatus(){},syncReservedProfiles(){},
+    joinPoints:(b,c,id)=>calls.push({id,config:c}),seatMessage:timing=>timing,resumeReservedSeat(){},
+    rpc:async(name,args)=>{calls.push({name,args});return {data:true};}};
+  vm.runInNewContext(between(ui,' function syncSpectator(',' function showTournament(')+'\nthis.sync=syncSpectator;',ctx);
+  const live={config_id:'config',table_name:'MEDUZA',capacity:4,state:'playing',players:[{},{}],spectator_admission:'next_match',spectator_terms:config.terms};
+  ctx.sync(live,397);
+  assert.equal(panel.watching,true);assert.equal(host.hidden,false);
+  assert.equal(button.textContent,'SENTARME · CONFIRMAR');assert.equal(button.dataset.action,'join');
+  button.onclick();assert.equal(calls[0].id,397);assert.equal(calls[0].config.admission,'next_match');assert.equal(calls[0].config.terms,config.terms);
+  ctx.sync({...live,spectator_request:{status:'pending',timing:'next_match'}},397);
+  assert.equal(button.dataset.action,'cancel');await button.onclick();assert.equal(calls[1].name,'dfc_points_cancel_spectator_seat');
+  ctx.sync({...live,spectator_request:{status:'seated'}},397);assert.equal(button.dataset.action,'resume');
+  ctx.sync({...live,state:'waiting',spectator_admission:null,can_join:true,entry_terms:config.terms},397);
+  button.onclick();assert.equal(calls[2].id,397);assert.equal(calls[2].config.admission,null);
+  ctx.sync({...live,spectator_admission:null,can_join:false},397);assert.equal(button.disabled,true);assert.equal(button.onclick,null);
+  ctx.sync(null,397);assert.equal(panel.watching,true);assert.equal(host.hidden,true);
+  current=100;ctx.sync(null,100);assert.equal(panel.watching,false);
+  assert.ok(ui.includes('body.domino-spectating #dominoTablePanel.active[data-dfc-points-viewer] > #mf110SpectatorSit{display:none!important}'));
+  assert.ok(ui.includes('animation:dfcPointsSeatPulse 1.65s ease-in-out infinite'));
+  assert.ok(ui.includes('prefers-reduced-motion:reduce'));
+}
 async function regular({reject=false,refreshFails=false}={}){
   const elements={dominoConfirmJoinBtn:{disabled:false},dominoBuyinInput:{value:'1.000'}};
   const calls=[],visible={},messages=[];
@@ -72,6 +103,7 @@ async function regular({reject=false,refreshFails=false}={}){
   else{assert.equal(ctx.dominoCurrentTableId,430);assert.equal(visible.dominoTablePanel,true);assert.equal(visible.dominoBuyinPanel,false);assert.equal(exits,0);assert.equal(poll,1);}
 }
 (async()=>{
+  await spectatorControl();console.log('PASS: control unificado, reserva, cancelación y ocultación del botón antiguo');
   await points();console.log('PASS: entrada general por puntos sin forzar tablero ocupado');
   await points({admission:'next_match'});console.log('PASS: reserva explícita durante partida');
   await points({admission:'next_hand'});console.log('PASS: interfaz conserva admisión de próxima mano del servidor');

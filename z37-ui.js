@@ -120,7 +120,31 @@
  .dfc-z37-points-carousel>.dfc-z37-tile{flex:0 0 min(82%,360px);scroll-snap-align:start}
  .dfc-z37-points-nav{display:flex;gap:8px}
  #dominoTablePanel[data-dfc-points-viewer] :is(#mf110SpectatorSit,#dominoSpectatorPrev,#dominoSpectatorNext){display:none!important}
- #dfcPointsSpectatorJoin:not([hidden]){position:absolute;right:max(3%,env(safe-area-inset-right));bottom:6%;z-index:190;max-width:44%;color:#fff}
+ /* Z40: the legacy normal-table button must never cover the points seat flow. */
+ body.domino-spectating #dominoTablePanel.active[data-dfc-points-viewer] > #mf110SpectatorSit{display:none!important}
+ #dfcPointsSpectatorJoin[hidden]{display:none!important}
+ #dominoTablePanel[data-dfc-points-viewer] > #dfcPointsSpectatorJoin:not([hidden]){
+   box-sizing:border-box;position:fixed;right:max(15px,env(safe-area-inset-right));bottom:max(15px,env(safe-area-inset-bottom));
+   left:auto;top:auto;z-index:15000;display:flex;flex-direction:column-reverse;align-items:flex-end;gap:5px;
+   width:max-content;max-width:min(48vw,300px);color:#fff;pointer-events:none
+ }
+ #dfcPointsSpectatorJoin > p{margin:0;padding:5px 8px;border-radius:8px;background:#09253be8;font:650 clamp(10px,1.25vw,13px)/1.2 system-ui;text-align:right;max-width:100%;overflow-wrap:anywhere}
+ #dfcPointsSpectatorJoin > p:empty{display:none}
+ #dominoTablePanel[data-dfc-points-viewer] #dfcPointsSpectatorJoin > button{
+   box-sizing:border-box;display:flex;align-items:center;justify-content:center;pointer-events:auto;touch-action:manipulation;
+   min-width:174px;max-width:100%;min-height:48px;margin:0;padding:10px 15px;border:2px solid #9bfeb0;border-radius:15px;
+   background:linear-gradient(145deg,#238e42,#07642d);color:#fff;font:900 clamp(12px,1.5vw,16px)/1.12 system-ui,sans-serif;
+   white-space:normal;text-align:center;cursor:pointer;box-shadow:0 6px 16px #0009;appearance:none
+ }
+ #dominoTablePanel[data-dfc-points-viewer] #dfcPointsSpectatorJoin > button[data-action="join"]:not(:disabled){animation:dfcPointsSeatPulse 1.65s ease-in-out infinite}
+ @keyframes dfcPointsSeatPulse{0%,100%{box-shadow:0 6px 16px #0009,0 0 0 0 #7dff9c40}50%{box-shadow:0 6px 16px #0009,0 0 18px 4px #65ff93a8}}
+ #dominoTablePanel[data-dfc-points-viewer] #dfcPointsSpectatorJoin > button:disabled{animation:none;opacity:.7;cursor:default;filter:saturate(.5)}
+ #dominoTablePanel[data-dfc-points-viewer] #dfcPointsSpectatorJoin > button[data-action="cancel"]{background:linear-gradient(145deg,#48536d,#283347);border-color:#a5b0c3}
+ @media(max-width:700px),(max-height:430px){
+   #dominoTablePanel[data-dfc-points-viewer] > #dfcPointsSpectatorJoin:not([hidden]){right:max(11px,env(safe-area-inset-right));bottom:max(11px,env(safe-area-inset-bottom));max-width:min(47vw,260px)}
+   #dominoTablePanel[data-dfc-points-viewer] #dfcPointsSpectatorJoin > button{min-width:min(150px,100%);min-height:43px;padding:8px 10px;font-size:12px;border-radius:12px}
+ }
+ @media(prefers-reduced-motion:reduce){#dominoTablePanel[data-dfc-points-viewer] #dfcPointsSpectatorJoin > button[data-action="join"]:not(:disabled){animation:none}}
  #dfcPointsWaitingStatus:not([hidden]){position:absolute;inset:auto 0 16%;z-index:190;margin:auto;width:max-content;max-width:80%;padding:6px 12px;border-radius:9px;background:#102841;color:#fff;font:700 13px system-ui;text-align:center;pointer-events:none}
  #dominoSeats .domino-seat.empty[data-dfc-reserved-seat]{opacity:1!important}
  #dominoSeats .domino-seat[data-dfc-reserved-seat] > :not(.dfc-reserved-profile){visibility:hidden}
@@ -128,8 +152,6 @@
  #dominoSeats .dfc-reserved-profile img{width:clamp(18px,6vmin,40px);aspect-ratio:1;object-fit:cover;border-radius:50%}
  #dominoSeats .dfc-reserved-profile b{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
  #dominoSeats .dfc-reserved-profile small{color:#ffdf75}
- #dfcPointsSpectatorJoin{font-size:clamp(13px,3.4vmin,18px)}
- #dfcPointsSpectatorJoin button{font-size:inherit;background:#15345a;color:#fff;border:1px solid #d2bc79;border-radius:9px;padding:8px 12px}
  .dfc-z37-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:9px;margin-top:12px}
  .dfc-z37-tile{padding:16px;border:1px solid #e7b97769;border-radius:12px;background:#1c132bd1;color:white;text-align:left;min-height:80px}
  .dfc-z37-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;padding:12px;border:1px solid #607b9d;border-radius:15px}
@@ -1287,7 +1309,8 @@
    syncWaitingStatus(panel,data);
    syncReservedProfiles(panel,data?.reserved_profiles||[]);
    let host=$('#dfcPointsSpectatorJoin',panel);
-   pointsViewerId=data&&isWatchingTable(tableId)?tableId:0;
+   // Keep the normal-table control hidden during temporary scoreboard gaps on the same points board.
+   pointsViewerId=isWatchingTable(tableId)&&(data||Number(pointsViewerId)===Number(tableId))?Number(tableId):0;
    const watching=Boolean(pointsViewerId);
    panel.toggleAttribute('data-dfc-points-viewer',watching);
    if(!watching||!data?.config_id){
@@ -1297,7 +1320,7 @@
    if(!host){
      host=document.createElement('div');
      host.id='dfcPointsSpectatorJoin';
-     host.innerHTML='<button type="button">Sentarme</button><p role="status"></p>';
+     host.innerHTML='<button type="button" data-action="join">SENTARME · CONFIRMAR</button><p role="status"></p>';
      panel.append(host);
    }
    host.hidden=false;
@@ -1308,6 +1331,7 @@
    const admission=data.spectator_admission;
    if(request?.status==='seated'){
      button.disabled=resumingSeat;
+     button.dataset.action='resume';
      button.textContent='Abrir mi asiento';
      button.onclick=()=>void resumeReservedSeat(status,tableId);
      if(!resumingSeat&&Date.now()>=resumeAfter)void resumeReservedSeat(status,tableId);
@@ -1315,6 +1339,7 @@
    }
    if(request?.status==='pending'){
      button.disabled=false;
+     button.dataset.action='cancel';
      button.textContent='Cancelar solicitud';
      status.textContent=seatMessage(request.timing);
      button.onclick=async()=>{
@@ -1328,8 +1353,8 @@
      };
      return;
    }
-   const fourPlayerReservation=Number(data.capacity)===4&&admission==='next_match';
-   button.textContent=admission==='next_match'&&!fourPlayerReservation?'Solicitar asiento':'Sentarme';
+   button.dataset.action='join';
+   button.textContent='SENTARME · CONFIRMAR';
    button.disabled=!(data.can_join||admission);
    const full=Number(data.capacity)>0&&data.players?.length>=Number(data.capacity);
    const message=request?.status==='failed'?'No se pudo conservar el asiento. Revisa tu saldo y vuelve a intentar.':
