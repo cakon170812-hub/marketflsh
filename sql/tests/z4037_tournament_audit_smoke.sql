@@ -81,7 +81,7 @@ BEGIN
   -- An occupied seat is never silently charged twice or destroyed.
   UPDATE public.dfc_z37_tournaments SET starts_at=now()-interval '5 minutes',registration_closes_at=now()-interval '6 minutes' WHERE id=entry_evt;
   PERFORM dfc_private.close_tournament_entry(entry_evt);
-  IF (SELECT balance FROM public.rf_profiles WHERE id=u[1])<>original_wallet OR NOT EXISTS(SELECT 1 FROM public.rf_domino_seats WHERE user_id=u[1] AND table_id=eng) THEN RAISE EXCEPTION 'No conservó asiento y devolvió inscripción'; END IF;
+  IF (SELECT balance FROM public.rf_profiles WHERE id=u[1])<>original_wallet-1 OR NOT EXISTS(SELECT 1 FROM public.rf_domino_seats WHERE user_id=u[1] AND table_id=eng) OR EXISTS(SELECT 1 FROM public.dfc_z37_tournament_players WHERE tournament_id=entry_evt AND user_id=u[1] AND signup_cancelled_at IS NOT NULL) THEN RAISE EXCEPTION 'No conservó asiento e inscripción confirmada'; END IF;
   IF has_function_privilege('anon','public.dfc_z40_tournament_invitation_status()','execute') THEN RAISE EXCEPTION 'Invitación accesible a anónimo'; END IF;
   RAISE SQLSTATE 'DF999' USING MESSAGE='Revertir todos los casos';
  EXCEPTION WHEN SQLSTATE 'DF999' THEN NULL;

@@ -437,11 +437,11 @@
    const started=now>=Date.parse(t.starts_at);
    const assigned=Boolean(t.entry_engine_table_id);
    const failed=assigned&&attemptedTournamentTable?.key===assignedTableKey(t)&&attemptedTournamentTable.failed;
-   const canRelease=Boolean(t.entry_other_table&&!t.entry_missed&&!t.entry_closed_at&&started&&seconds>0);
+   const canRelease=Boolean(t.entry_other_table&&!t.entry_confirmed_at&&!t.entry_missed&&!t.entry_closed_at&&started&&seconds>0);
    const inactive=Boolean((t.entry_confirmed_at&&!canRelease)||t.entry_missed||t.entry_closed_at||t.entry_eliminated_at||['running','settlement_pending','settled'].includes(t.state));
    button.hidden=!assigned&&inactive;
    button.disabled=assigned?openingTournamentTable:inactive||!started||seconds===0||entryRequests.has(t.id);
-   const label=assigned?'Abrir mi mesa':canRelease?(t.entry_confirmed_at?'Liberar asiento':'Entrar y liberar asiento'):'Entrar';
+   const label=assigned?'Abrir mi mesa':canRelease?'Confirmar entrada':'Entrar';
    if(button.textContent!==label)button.textContent=label;
    let message;
    if(t.state==='settled'&&t.final_position){
@@ -457,11 +457,11 @@
      message=openingTournamentTable?'Abriendo tu mesa '+t.entry_table_no+'…':
        failed?'Tu asiento sigue asignado. Puedes volver a abrir la mesa.':'Mesa '+t.entry_table_no+' lista.';
    }else if(t.entry_other_table){
-     message=(t.entry_confirmed_at?'Entrada confirmada. ':'Estás sentado en otra partida. ')+'Si tu asiento no se libera antes del cierre de entrada, se devolverá tu inscripción.';
+     message=t.entry_confirmed_at?'Entrada confirmada. Termina tu partida actual, recibe tus premios y te llevaremos al torneo.':'Estás jugando en otra mesa. Confirma para entrar al torneo cuando finalice tu partida (por puntos, al alcanzar la meta).';
    }else if(t.entry_table_no){
      message='Mesa '+t.entry_table_no+' asignada. Preparando el inicio.';
    }else if(t.entry_confirmed_at&&t.entry_closed_at){
-     message='Entrada confirmada. Aún no tienes una mesa asignada.';
+     message='Entrada confirmada. Tu plaza está reservada; entrarás automáticamente cuando tu mesa esté lista.';
    }else if(t.entry_confirmed_at){
      message='Entrada confirmada. Se asignarán las mesas al cerrar la entrada.';
    }else if(seconds===0 || t.entry_closed_at){
@@ -475,7 +475,7 @@
  }
  async function confirmTournamentEntry(t,button){
    if(button.disabled||entryRequests.has(t.id))return;
-   if(t.entry_other_table&&!window.confirm('¿Solicitar salida de la otra mesa para entrar al torneo? Si la partida por puntos debe terminar primero, se conservarán tus aportes y se devolverá la inscripción si vence el plazo.'))return;
+   if(t.entry_other_table&&!window.confirm('¿Confirmar entrada al torneo? Terminarás tu partida vigente, recibirás tus premios y pasarás automáticamente al torneo. En Por puntos, terminarás la meta completa.'))return;
    const screen=state.screen;
    const feedback=button.closest('[data-tournament-entry]').querySelector('[role="status"]');
    entryRequests.add(t.id);
@@ -490,22 +490,12 @@
      }
      if(data?.status!=='confirmed')throw Error('El servidor no confirmó la entrada');
      t.entry_confirmed_at=data.confirmed_at;
-     if(t.entry_other_table){
-       const currentSeat=await rpc('rf_domino_012r_my_seat');
-       if(currentSeat.error)throw Error(currentSeat.error.message);
-       if(currentSeat.data?.table_id){
-         const release=await rpc('rf_domino_exit_now_v11',{p_table_id:Number(currentSeat.data.table_id)});
-         if(release.error)throw Error(release.error.message);
-       }
-       const checked=await rpc('rf_domino_012r_my_seat');
-       if(checked.error)throw Error(checked.error.message);
-       t.entry_other_table=Boolean(checked.data?.table_id);
-     }
+     rememberTournamentEntry(accountId(),true);
      if(state.screen===screen){
        const current=state.items.find(item=>item.id===t.id);
        if(current){current.entry_confirmed_at=t.entry_confirmed_at;current.entry_other_table=t.entry_other_table;}
      }
-     feedback.textContent=t.entry_other_table?'Solicitud registrada. Esperando que se libere el asiento.':'';
+     feedback.textContent=t.entry_other_table?'Entrada confirmada. Finaliza tu partida; tu plaza está reservada.':'';
    }catch(error){
      feedback.textContent=error.message||'No se pudo confirmar la entrada';
    }finally{
@@ -1377,7 +1367,7 @@
     const t=state.items[state.slide];
     updateTournamentEntry(t);
     const waitingForTable=state.items.some(t=>t.entry_confirmed_at&&!t.entry_missed&&!t.entry_engine_table_id&&
-      ['open','locked'].includes(t.state)&&Date.now()+(t.clockOffset||0)>=Date.parse(t.entry_deadline));
+      ['open','locked','running'].includes(t.state)&&Date.now()+(t.clockOffset||0)>=Date.parse(t.entry_deadline));
     const refreshAfter=waitingForTable?5000:15000;
     if(!document.hidden&&!refreshing&&!entryRequests.size&&!signupPending.size&&Date.now()-lastRefresh>=refreshAfter){
       lastRefresh=Date.now();
@@ -1406,6 +1396,30 @@
  let invitationBusy=false, invitationPolling=false, invitationKey='', invitationDone=new Set(), invitationAccount='';
  const tableOpen=()=>$('#dominoTablePanel')?.classList.contains('active')&&!window.dominoSpectatorMode&&
    typeof dominoCurrentTableId!=='undefined'&&!!dominoCurrentTableId;
+ function rememberTournamentEntry(account,pending){if(!account)return;try{if(pending)localStorage.setItem('dfc-tournament-pending:'+account,'1');else localStorage.removeItem('dfc-tournament-pending:'+account)}catch(_){}}
+ function hasPendingTournamentEntry(account){try{return localStorage.getItem('dfc-tournament-pending:'+account)==='1'}catch(_){return false}}
+ let lastAwayInvitationPoll=0;
+ async function followTournamentSeat(t,account){
+   const id=Number(t?.entry_engine_table_id);
+   if(!id||openingTournamentTable||account!==accountId()||document.hidden)return;
+   if(tableOpen()&&Number(dominoCurrentTableId)===id){rememberTournamentEntry(account,false);return;}
+   openingTournamentTable=true;
+   try{
+     const {error}=await rpc('rf_domino_resume_v11',{p_table_id:id});
+     if(error)throw error;
+     if(account!==accountId()||document.hidden)return;
+     dominoStopPolling();
+     await dominoStopRealtime();
+     if(account!==accountId())return;
+     window.dominoSpectatorMode=false;
+     dominoCurrentTableId=id;dominoViewAway=false;dominoResetTableEffects();
+     hide('dominoMenuPanel');hide('dominoExitConfirmPanel');hide('gamesPanel');hide('dominoLobbyPanel');
+     show('dominoTablePanel');cleanup();
+     dominoAcquireWakeLock().catch(()=>{});dominoForceLandscape().catch(()=>{});
+     dominoStartPolling();await dominoHeartbeat(true);await dominoStartRealtime();await loadDominoState(true);
+     rememberTournamentEntry(account,false);
+   }finally{openingTournamentTable=false;}
+ }
  const accountId=()=>typeof me!=='undefined'&&me?.id?String(me.id):'';
  function removeInvitation(){ $('#dfc-z40-invitation')?.remove(); invitationKey=''; }
  function showInvitation(t,account){
@@ -1417,7 +1431,7 @@
    panel.style.cssText='position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;background:#071329b5;padding:14px;color:#fff;font:600 16px system-ui';
    const card=document.createElement('div');
    card.style.cssText='width:min(100%,420px);box-sizing:border-box;padding:22px;border:2px solid #e7c56c;border-radius:20px;background:linear-gradient(145deg,#253861,#10172e);text-align:center;box-shadow:0 8px 40px #0008';
-   card.innerHTML='<h2 style="margin:0;color:#ffe39a;font-size:23px">¿Entrar al torneo?</h2><p data-name></p><p style="font-size:14px">Sí: abandonar tu mesa actual y entrar al torneo. No: cancelar tu inscripción y recibir la devolución correspondiente.</p><div style="display:flex;gap:12px;justify-content:center"><button type="button" data-yes style="background:#147448;color:white;border:1px solid #5ed6a0;border-radius:12px;padding:12px 34px;font:inherit">Sí</button><button type="button" data-no style="background:#a02d42;color:white;border:1px solid #f78b9d;border-radius:12px;padding:12px 34px;font:inherit">No</button></div><p role="status" style="font-size:13px"></p>';
+   card.innerHTML='<h2 style="margin:0;color:#ffe39a;font-size:23px">¿Entrar al torneo?</h2><p data-name></p><p style="font-size:14px">Sí: termina tu mano actual (en Por puntos, la meta completa), recibe tus premios y entra automáticamente al torneo. No: cancela tu inscripción y recibe la devolución correspondiente.</p><div style="display:flex;gap:12px;justify-content:center"><button type="button" data-yes style="background:#147448;color:white;border:1px solid #5ed6a0;border-radius:12px;padding:12px 34px;font:inherit">Sí</button><button type="button" data-no style="background:#a02d42;color:white;border:1px solid #f78b9d;border-radius:12px;padding:12px 34px;font:inherit">No</button></div><p role="status" style="font-size:13px"></p>';
    card.querySelector('[data-name]').textContent=t.name;
    panel.append(card);document.body.append(panel);
    const yes=card.querySelector('[data-yes]'),no=card.querySelector('[data-no]'),status=card.querySelector('[role=status]');
@@ -1435,12 +1449,7 @@
          return;
        }
        if(!accept||data?.status!=='confirmed')throw Error('El servidor no confirmó la decisión');
-       if(tableOpen()){
-         if(typeof dominoAbandonTable!=='function')throw Error('No se puede liberar la mesa todavía.');
-         await dominoAbandonTable();
-         if(tableOpen()||(typeof dominoCurrentTableId!=='undefined'&&dominoCurrentTableId))throw Error('La mesa aún no confirmó tu salida. Inténtalo antes de que termine el plazo.');
-       }
-       if(accountId()===account){invitationDone.add(key);removeInvitation();await open('tournament')}
+       if(accountId()===account){rememberTournamentEntry(account,true);invitationDone.add(key);removeInvitation();}
      }catch(error){status.textContent=error?.message||'No se pudo completar la decisión. Inténtalo de nuevo.'}
      finally{invitationBusy=false;yes.disabled=no.disabled=false}
    }
@@ -1448,15 +1457,24 @@
  }
  async function pollTournamentInvitation(){
    const account=accountId();
-   if(invitationAccount!==account){invitationAccount=account;invitationDone.clear();removeInvitation()}
+   if(invitationAccount!==account){invitationAccount=account;invitationDone.clear();lastAwayInvitationPoll=0;removeInvitation()}
    if(invitationBusy||invitationPolling)return;
-   if(!account||!tableOpen()){removeInvitation();return}
-   if(document.hidden)return;
+   if(!account||document.hidden){removeInvitation();return}
+   if(!tableOpen()){
+     removeInvitation();
+     if(!hasPendingTournamentEntry(account)||Date.now()-lastAwayInvitationPoll<15000)return;
+     lastAwayInvitationPoll=Date.now();
+   }
    invitationPolling=true;
    try{
      const {data,error}=await rpc('dfc_z40_tournament_invitation_status');
-     if(error||!data||account!==accountId()||!tableOpen())return;
-     if(data.active)window.dfcTablePots?.syncCatalog([data.active],account);
+     if(error||!data||account!==accountId())return;
+     if(data.pending)rememberTournamentEntry(account,true);
+     if(data.active){
+       window.dfcTablePots?.syncCatalog([data.active],account);
+       if(hasPendingTournamentEntry(account)||tableOpen())await followTournamentSeat(data.active,account);
+     }else if(!data.pending)rememberTournamentEntry(account,false);
+     if(!tableOpen())return;
      const t=data.invitation&&!invitationDone.has(account+':'+data.invitation.id)?data.invitation:null;
      if(t)showInvitation(t,account);else removeInvitation();
    }catch(error){console.warn('[DFC torneo] No se pudo consultar la invitación',error)}
