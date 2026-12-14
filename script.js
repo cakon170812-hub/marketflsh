@@ -3177,7 +3177,8 @@ const dfcRewardPackage=(()=>{
    const opens=Date.parse(replayState.replay_opens);
    if(now<opens){replay.hidden=true;return;}
    const needsFunding=replayState.replay_funding_required===true;
-   const choosing=needsFunding||now<deadline;
+   const manualChoice=replayState.victory_manual===true&&!replayState.victory_auto&&replayState.config_id!=='b3abde40-ea42-4a52-ab24-0ce93c090200';
+   const choosing=manualChoice||needsFunding||now<deadline;
    if(replaySoundMatch!==replayState.match_id&&choosing&&!replayState.replay_seat_released){
      replaySoundMatch=replayState.match_id;
      playPanelSound('replay');
@@ -3215,7 +3216,7 @@ const dfcRewardPackage=(()=>{
      const passPrice=passFee>0?money.format(passFee)+' FlashCoin por pase':'Pase normal';
      replayTerms.textContent=(terms.scoring_mode==='individual'?'Individual':'Unido')+' · '+passPrice+' · Comisión '+format.format(terms.admin_pct)+' % FC / '+format.format(terms.diamond_admin_pct)+' % diamantes';
    }
-   replayProgress.hidden=needsFunding;
+   replayProgress.hidden=needsFunding||manualChoice;
    replayProgress.value=Math.max(0,Math.min(10,(deadline-now)/1000));
    replayButton.hidden=!canConfirm||confirmed||!choosing||seatReleased;
    exitButton.hidden=confirmed||!choosing||seatReleased;
@@ -3225,7 +3226,7 @@ const dfcRewardPackage=(()=>{
    exitButton.disabled=confirming;
    const status=replayError||(confirmed?'Aporte confirmado · Esperando a los demás':
      !canConfirm?(replayState.replay_closed_reason==='capacity'?'Cambió el cupo · Revancha cerrada':'Mesa desactivada · Revancha cerrada'):
-     needsFunding?'':seconds?seconds+' s para decidir':'Cerrando la revancha…');
+     needsFunding?'':manualChoice?'Elige Confirmar o Abandonar.':seconds?seconds+' s para decidir':'Cerrando la revancha…');
    const message=funding&&shortfall>0&&!confirmed&&!replayError&&choosing
      ?[status,'Te faltan '+fc(shortfall)+' en tu saldo personal.'].filter(Boolean).join(' · '):status;
    if(replayText.textContent!==message)replayText.textContent=message;
