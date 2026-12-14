@@ -419,6 +419,7 @@
    formHost.replaceChildren(f);
    if(table)formHost.append(payoutEditor(table));
    saveHandler(f,'dfc_z37_admin_save_tournament',(x,submitter)=>{
+     if(Number(x.min_players)<Number(x.paid_places))throw Error('El mínimo de jugadores debe ser igual o mayor que los puestos premiados.');
      const p=x.prize_pct.split(',').map(v=>Number(v.trim()));
      if(p.length!==Number(x.paid_places)||p.some(v=>!Number.isFinite(v)||v<=0))throw Error('Introduzca un porcentaje válido por puesto premiado');
      if(Math.abs(p.reduce((sum,v)=>sum+v,0)+(x.entry_currency==='free'?0:Number(x.signup_admin_pct))-100)>0.0000001)throw Error('Premios y Administración deben sumar exactamente 100%');
