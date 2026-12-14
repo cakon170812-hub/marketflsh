@@ -1,3 +1,27 @@
+window.dfcLeaveConfirmedTable=async function(expectedTable){
+   const client=window.sb||window.dfcSupabase;
+   if(!expectedTable||(Number(dominoCurrentTableId)||0)!==expectedTable)throw Error('La mesa cambió. Comprueba tu asiento actual.');
+   const {data:seat,error}=await client.rpc('rf_domino_012r_my_seat');
+   if((Number(dominoCurrentTableId)||0)!==expectedTable)throw Error('La mesa cambió. Comprueba tu asiento actual.');
+   if(error||seat?.ok!==true||seat.state!=='free'||Number(seat.table_id||0)||Number(seat.waiting_table_id||0))throw Error(error?.message||'El servidor aún no confirma el asiento libre. Reintenta Abandonar.');
+   // The server has confirmed that both the seat and waiting reservation are free.
+   const releasedTable=Number(dominoCurrentTableId)||0;
+   dominoCurrentTableId=null;dominoViewAway=false;dominoState=null;dominoJoinConfig=null;
+   dominoStopPolling();
+   hide('dominoMenuPanel');hide('dominoExitConfirmPanel');hide('dominoChatPanel');hide('dominoTablePanel');hide('dominoLobbyPanel');hide('gamesPanel');
+   if(typeof dominoLobbyData!=='undefined'&&dominoLobbyData){
+     dominoLobbyData={...dominoLobbyData,my_table:null,my_state:null};
+   }
+   const resume=document.getElementById('dominoResumeTableBtn');
+   if(resume){resume.disabled=true;resume.onclick=null;(resume.closest('.dfc28-resume')||resume).remove();}
+   try{if(typeof renderDominoLobby==='function'&&dominoLobbyData)renderDominoLobby();}catch(error){console.warn('Actualizar listado tras abandonar:',error.message);}
+   window.dispatchEvent(new CustomEvent('dfc:points-seat-released',{detail:{table_id:releasedTable}}));
+   await dominoStopRealtime().catch(()=>{});await dominoReleaseWakeLock().catch(()=>{});
+   window.DFC_Z15?.onExit();
+   dominoResetTableEffects();dominoReleaseLandscape();
+   try{await loadMe();renderMe();}catch(error){console.warn('Saldo después de abandonar:',error.message);}
+   document.getElementById('appView')?.scrollTo({top:0});
+};
 
 (() => {
   // Compatibility with native shells that do not declare the visual script.
@@ -877,17 +901,11 @@
       :state?.tournament_eliminated?window.dfcZ37UI?.showTournamentElimination:null;
     if(showTournamentEnd&&table()){
       clear();
+      const expectedTable=Number(table());
       showTournamentEnd(async()=>{
-        dominoStopPolling();
-        dominoCurrentTableId=null;
-        dominoViewAway=false;
-        dominoResetTableEffects();
-        hide('dominoTablePanel');
-        hide('dominoMenuPanel');
-        hide('dominoExitConfirmPanel');
-        window.DFC_Z15?.onExit();
-        dominoReleaseLandscape();
-        await Promise.allSettled([dominoStopRealtime(),dominoReleaseWakeLock()]);
+        if(state.tournament_result?.state==='settlement_pending')
+          throw Error('Los premios se están liquidando. Espera un momento antes de abandonar.');
+        await window.dfcLeaveConfirmedTable(expectedTable);
       },state.tournament_result);
       return;
     }
@@ -1996,7 +2014,7 @@ const dfcRewardPackage=(()=>{
  function boot(){
    if(document.querySelector('script[data-dfc-z37-ui]'))return;
    const s=document.createElement('script');
-   s.src='./z37-ui.js?v=40.38-deferred-tournament';s.defer=true;s.dataset.dfcZ37Ui='true';
+   s.src='./z37-ui.js?v=40.41-confirmed-exit';s.defer=true;s.dataset.dfcZ37Ui='true';
    s.onerror=()=>console.warn('[DFC Z37] modulo visual no disponible');
    document.head.append(s);
    if(!document.querySelector('script[data-dfc-z37-admin]')){
@@ -3272,28 +3290,7 @@ const dfcRewardPackage=(()=>{
    }
  }
  async function leaveFinishedPoints(){
-   const client=window.sb||window.dfcSupabase;
-   const expectedTable=Number(dominoCurrentTableId)||0;
-   const {data:seat,error}=await client.rpc('rf_domino_012r_my_seat');
-   if((Number(dominoCurrentTableId)||0)!==expectedTable)return;
-   if(error||seat?.ok!==true||seat.state!=='free'||Number(seat.table_id||0)||Number(seat.waiting_table_id||0))throw Error(error?.message||'El servidor aún no confirma el asiento libre. Reintenta Abandonar.');
-   // The server has confirmed that both the seat and waiting reservation are free.
-   const releasedTable=Number(dominoCurrentTableId)||0;
-   dominoCurrentTableId=null;dominoViewAway=false;dominoState=null;dominoJoinConfig=null;
-   dominoStopPolling();
-   hide('dominoMenuPanel');hide('dominoExitConfirmPanel');hide('dominoChatPanel');hide('dominoTablePanel');hide('dominoLobbyPanel');hide('gamesPanel');
-   if(typeof dominoLobbyData!=='undefined'&&dominoLobbyData){
-     dominoLobbyData={...dominoLobbyData,my_table:null,my_state:null};
-   }
-   const resume=document.getElementById('dominoResumeTableBtn');
-   if(resume){resume.disabled=true;resume.onclick=null;(resume.closest('.dfc28-resume')||resume).remove();}
-   try{if(typeof renderDominoLobby==='function'&&dominoLobbyData)renderDominoLobby();}catch(error){console.warn('Actualizar listado tras abandonar:',error.message);}
-   window.dispatchEvent(new CustomEvent('dfc:points-seat-released',{detail:{table_id:releasedTable}}));
-   await dominoStopRealtime().catch(()=>{});await dominoReleaseWakeLock().catch(()=>{});
-   window.DFC_Z15?.onExit();
-   dominoResetTableEffects();dominoReleaseLandscape();
-   try{await loadMe();renderMe();}catch(error){console.warn('Saldo después de Por puntos:',error.message);}
-   document.getElementById('appView')?.scrollTo({top:0});
+   await window.dfcLeaveConfirmedTable(Number(dominoCurrentTableId)||0);
  }
  replayButton.onclick=()=>chooseReplay('confirm');
  exitButton.onclick=()=>{if(!confirming)void chooseReplay('exit');};

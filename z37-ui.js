@@ -699,7 +699,7 @@
    button.onclick=()=>openTournamentRebuy(tournament,user,button);
  }
  function showTournamentElimination(onClose){
-   showTournamentEnd(onClose,'Has perdido','Te quedaste sin los diamantes necesarios para continuar. Tu asiento fue liberado.');
+   showTournamentEnd(onClose,'Has perdido','Ya no participas en este torneo. Puedes abandonar y volver a Inicio.');
  }
  function showTournamentResult(onClose,result){
    const pending=result.state==='settlement_pending';
@@ -713,6 +713,7 @@
    if(current){
      $('h2',current).textContent=title;
      $('p',current).textContent=message;
+     current.dfcConfirmExit=onClose;
      return;
    }
    $('#dfcTournamentRanking[open]')?.close();
@@ -722,18 +723,29 @@
    dialog.id='dfcTournamentEliminated';
    dialog.setAttribute('aria-labelledby','dfcTournamentEliminatedTitle');
    dialog.innerHTML='<h2 id="dfcTournamentEliminatedTitle"></h2><p></p>'+
-     '<button type="button" data-confirm>Confirmar</button><button type="button" data-close>Cerrar</button>';
+     '<p role="status" data-exit-status></p><button type="button" data-confirm>Confirmar</button><button type="button" data-close>Abandonar</button>';
+   dialog.dfcConfirmExit=onClose;
    $('h2',dialog).textContent=title;
    $('p',dialog).textContent=message;
    let exiting=false;
    const exit=async()=>{
      if(exiting)return;
      exiting=true;
-     dialog.close();
-     try{await onClose();}finally{dialog.remove();}
+     const buttons=Array.from(dialog.querySelectorAll('button'));
+     const feedback=$('[data-exit-status]',dialog);
+     buttons.forEach(button=>button.disabled=true);
+     feedback.textContent='Comprobando la liquidación y el asiento…';
+     try{
+       await dialog.dfcConfirmExit();
+       dialog.close();dialog.remove();
+     }catch(error){
+       feedback.textContent=error?.message||'No se pudo confirmar la salida. Intenta de nuevo.';
+       exiting=false;
+       buttons.forEach(button=>button.disabled=false);
+     }
    };
    dialog.querySelectorAll('button').forEach(button=>button.onclick=exit);
-   dialog.addEventListener('cancel',event=>{event.preventDefault();void exit()});
+   dialog.addEventListener('cancel',event=>event.preventDefault());
    document.body.append(dialog);
    dialog.showModal();
  }
