@@ -17,7 +17,7 @@ BEGIN
    INSERT INTO public.dfc_z39_tournament_tables(tournament_id,table_no,engine_table_id) VALUES(evt,j,eng) RETURNING id INTO tbl;
    IF j=1 THEN
      first_eng:=eng;
-     INSERT INTO public.rf_domino_hands(table_id,status,pot,commission,settled_at) VALUES(eng,'settled',0,0,now()-interval '20 seconds') RETURNING id INTO hand;
+     INSERT INTO public.rf_domino_hands(table_id,status,pot,commission,settled_at) VALUES(eng,'settled',0,0,now()-interval '35 seconds') RETURNING id INTO hand;
    END IF;
    FOR i IN 1..4 LOOP
     idx:=(j-1)*4+i; uid:=u[idx];
@@ -53,7 +53,7 @@ BEGIN
   PERFORM dfc_private.advance_tournament_final(evt);
   SELECT hand_id INTO tie_hand FROM dfc_private.tournament_finals WHERE tournament_id=evt;
   IF tie_hand IS NULL OR (SELECT count(*) FROM public.rf_domino_hand_players WHERE hand_id=tie_hand)<>2 THEN RAISE EXCEPTION 'No creó mano de desempate'; END IF;
-  UPDATE public.rf_domino_hands SET status='settled',winner_user_id=u[3],settled_at=now()-interval '20 seconds' WHERE id=tie_hand;
+  UPDATE public.rf_domino_hands SET status='settled',winner_user_id=u[3],settled_at=now()-interval '35 seconds' WHERE id=tie_hand;
   PERFORM dfc_private.advance_tournament_final(evt);
   SELECT array_agg(final_position ORDER BY final_position) INTO positions FROM public.dfc_z37_tournament_players WHERE tournament_id=evt;
   IF positions IS DISTINCT FROM ARRAY[1,2,3,4,5,6,7,8,9,10,11,12] OR (SELECT final_position FROM public.dfc_z37_tournament_players WHERE tournament_id=evt AND user_id=u[1])<>12 OR (SELECT final_position FROM public.dfc_z37_tournament_players WHERE tournament_id=evt AND user_id=u[2])<>11 OR (SELECT final_position FROM public.dfc_z37_tournament_players WHERE tournament_id=evt AND user_id=u[3])<>1 THEN RAISE EXCEPTION 'Clasificación incorrecta: %',positions; END IF;
