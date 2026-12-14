@@ -154,7 +154,7 @@
      form.innerHTML='<h3 style="width:100%">'+(table?'Editar mesa por puntos':'Crear mesa por puntos')+'</h3>'+
        field('name','Nombre','text',table?.name??'','required maxlength="160"')+
        sel('players','Cupo máximo',[['2','2 jugadores'],['3','3 jugadores'],['4','4 jugadores']])+
-       '<label style="width:100%;display:flex;gap:8px;align-items:center"><input type="checkbox" role="switch" name="scoring_unido" value="1" '+((table?.scoring_mode??'unido')==='unido'?'checked':'')+'> Puntos unidos (apagado: individual)</label>'+
+       '<fieldset style="width:100%;box-sizing:border-box;border:1px solid #54728e;border-radius:12px;padding:10px;margin:0"><legend style="font-weight:800">Modalidad de puntuación</legend><label style="display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap"><span data-score-individual>Individual</span><input type="checkbox" role="switch" name="scoring_unido" aria-label="Puntos por equipos; apagado: individual" value="1" '+((table?.scoring_mode??'unido')==='unido'?'checked':'')+' style="appearance:none!important;-webkit-appearance:none!important;width:52px!important;height:28px!important;flex:0 0 52px;min-width:52px!important;padding:0!important;margin:0!important;border:1px solid #a9c8d7!important;border-radius:20px!important;cursor:pointer;outline-offset:3px"><span data-score-team>Por equipos</span></label><p data-scoring-note aria-live="polite" style="margin:8px 0 0;text-align:center;font-size:12px"></p></fieldset>'+
        field('target_points','Meta de puntos','number',table?.target_points??200,'min="1" required')+
        sel('pot_mode','Tipo de bote',[['free','Gratis'],['fc','Solo FlashCoin'],['diamonds','Solo diamantes'],['both','FlashCoin y diamantes']])+ 
        field('entry_fc','Entrada FC','number',table?.entry_fc??10,'min="0" step=".01" required')+
@@ -169,6 +169,15 @@
        '<label style="width:100%;display:flex;gap:8px;align-items:center"><input type="checkbox" name="bots_allowed" value="1" '+(table?.bots_allowed?'checked':'')+'> Permitir un bot asignado</label>'+
        '<div style="width:100%"><button type="submit">Guardar cambios</button><p data-status aria-live="polite"></p></div>';
      form.elements.players.value=String(table?.players??2);
+      const scoreSwitch=form.elements.scoring_unido;
+      const syncScoring=()=>{
+        const team=scoreSwitch.checked;
+        scoreSwitch.style.setProperty('background',team?'radial-gradient(circle at 38px 50%, white 0 9px, transparent 10px) #168a46':'radial-gradient(circle at 13px 50%, white 0 9px, transparent 10px) #536780','important');
+        form.querySelector('[data-score-individual]').style.color=team?'#b9c6d5':'#9bffb3';
+        form.querySelector('[data-score-team]').style.color=team?'#9bffb3':'#b9c6d5';
+        form.querySelector('[data-scoring-note]').textContent=team?'Por equipos (unido): con cuatro jugadores, los compañeros suman sus puntos.':'Individual: cada jugador suma sus propios puntos.';
+      };
+      scoreSwitch.addEventListener('change',syncScoring);syncScoring();
      const {pot_mode,entry_fc,entry_diamonds,pass_mode,pass_fee_fc}=form.elements;
      pass_mode.value=Number(table?.pass_fee_fc)>0?'paid':'normal';
      const syncPass=()=>{pass_fee_fc.disabled=pass_mode.value!=='paid';};
@@ -206,7 +215,7 @@
        add.onclick=()=>showForm(null);
        picker.replaceChildren(e('option',{value:''},'Mesas guardadas'));
        for(const table of tables){
-         picker.append(e('option',{value:table.id},table.name+(table.scoring_mode==='individual'?' · Individual':' · Unido')+(table.enabled?' · Visible':' · Oculta')));
+         picker.append(e('option',{value:table.id},table.name+(table.scoring_mode==='individual'?' · Individual':' · Por equipos (unido)')+(table.enabled?' · Visible':' · Oculta')));
        }
        picker.onchange=()=>showForm(tables.find(table=>table.id===picker.value)||null);
        list.replaceChildren(picker,add,toggle,remove);

@@ -297,6 +297,7 @@
       if(session?.data?.session?.user?.id!==owner)return;
       await clearRewardNotification(owner,key);
       if(broadcast)rewardChannel?.postMessage({owner,key});
+      else document.dispatchEvent(new CustomEvent('dfc:reward-remote-settled',{detail:{owner,key}}));
       void refreshNoticeBadge();
       if(coinNoticeDialog?.open&&!document.querySelector('.dfc39-notice-detail[open]'))void refreshCoinNotices();
     }catch(_){}
@@ -352,7 +353,7 @@
     detail.className='dfc39-notice-detail';
     detail.setAttribute('aria-label','Detalle de la notificación');
     const title=document.createElement('h2');
-    title.textContent=card.kind==='flash'?'Cofre Flash Coin':card.kind==='diamond'?(card.prize_id?'Premio de diamantes':'Paquete de diamantes'):'Flash Coin recibido';
+    title.textContent=card.kind==='flash'?'Cofre Flash Coin':card.kind==='diamond'?(card.prize_id?'Premio de diamantes':'Cofre de diamantes'):'Flash Coin recibido';
     const amount=new Intl.NumberFormat('es-DO',{minimumFractionDigits:2,maximumFractionDigits:3}).format(Number(card.amount));
     const dates=['Recibido: '+coinNoticeDate(card.created_at)];
     if(card.kind!=='transfer')dates.push(card.expires_at===null?'Sin vencimiento':'Caducidad: '+coinNoticeDate(card.expires_at));
@@ -442,6 +443,7 @@
           if(result.error)throw result.error;
           if(result.data?.redeemed!==true){
             if(result.data?.redeemed===false){
+              settleNotice(owner,noticeKey(card));
               finished=true;detail.close();
               document.dispatchEvent(new CustomEvent('dfc:diamondStateChanged'));
               void refreshCoinNotices();void refreshNoticeBadge();
@@ -615,7 +617,7 @@
         const copy=document.createElement('div');
         copy.className='dfc39-notice-copy';
         const label=document.createElement('strong');
-        label.textContent=card.kind==='diamond'?'Paquete de diamantes':card.kind==='transfer'?'Flash Coin recibido':'Cofre Flash Coin';
+        label.textContent=card.kind==='diamond'?'Cofre de diamantes':card.kind==='transfer'?'Flash Coin recibido':'Cofre Flash Coin';
         if(card.kind==='transfer') art.textContent='⚡';
         const value=document.createElement('span');
         value.className='dfc39-notice-amount';
@@ -1040,7 +1042,7 @@ html.dfc39-electric body #dfc39-coin-notices button[data-dfc39-personality="conf
     const flash = button('', () => clickExisting('dfcLabGiftCard018'), 'dfc39-home-card dfc39-home-flash');
     const diamonds = button('', () => clickExisting('dfcDiamondFlashcardHome'), 'dfc39-home-card dfc39-home-diamonds');
     flash.innerHTML = '<strong><span class="dfc39-home-label-full">Cofre Flash Coin</span><span class="dfc39-home-label-compact" aria-hidden="true">Cofre FC</span></strong><small hidden></small>';
-    diamonds.innerHTML = '<strong><span class="dfc39-home-label-full">Paquetes de diamantes</span><span class="dfc39-home-label-compact" aria-hidden="true">Diamantes</span></strong><small hidden></small>';
+    diamonds.innerHTML = '<strong><span class="dfc39-home-label-full">Cofres de diamantes</span><span class="dfc39-home-label-compact" aria-hidden="true">Diamantes</span></strong><small hidden></small>';
     const homeCards = home.querySelector('.dfc39-home-cards');
     const flashGiftTitle = $('dfcLabGiftOverlay008')?.querySelector('.dfc-lab-gift-top strong');
     if(flashGiftTitle){
@@ -1159,16 +1161,36 @@ html.dfc39-electric body #dfc39-coin-notices button[data-dfc39-personality="conf
     const activeSeat = view.querySelector('.dfc39-seat');
     const seatStatus = document.createElement('span');
     seatStatus.setAttribute('role', 'status');
-    const resume = button('Volver a mi mesa', () => clickExisting('dominoResumeTableBtn'), 'dfc39-primary');
+    const resume = button('Volver a mi mesa', async () => {
+      if(resume.disabled)return;
+      resume.disabled=true;
+      try{
+        const client=window.dfcSupabase || (typeof sb==='undefined'?null:sb);
+        if(!client)throw Error('Sin conexión');
+        const {data,error}=await client.rpc('rf_domino_012r_my_seat');
+        if(error||data?.ok!==true)throw error||Error('No se pudo confirmar el asiento.');
+        if(!Number(data.table_id)){
+          if(typeof dominoLobbyData!=='undefined'&&dominoLobbyData)dominoLobbyData={...dominoLobbyData,my_table:null,my_state:null};
+          const control=$('dominoResumeTableBtn');
+          if(control){control.disabled=true;control.onclick=null;(control.closest('.dfc28-resume')||control).remove();}
+          syncSeat();return;
+        }
+        if(Number(dominoLobbyData?.my_table)!==Number(data.table_id))await window.openDominoLobby?.();
+        clickExisting('dominoResumeTableBtn');
+      }catch(error){seatStatus.textContent=error.message||'Vuelve a consultar tu asiento.';}
+      finally{resume.disabled=false;}
+    }, 'dfc39-primary');
     activeSeat.append(seatStatus, resume);
     function syncSeat() {
       const resumeControl = $('dominoResumeTableBtn');
       const legacySeat = lobby.querySelector('.dfc28-resume');
-      const pending = Boolean(legacySeat && !resumeControl);
-      activeSeat.hidden = !resumeControl && !pending;
-      resume.hidden = !resumeControl;
+      const hasSeat=Boolean(typeof dominoLobbyData!=='undefined'&&dominoLobbyData?.my_table);
+      const pending = Boolean(hasSeat&&legacySeat && !resumeControl);
+      activeSeat.hidden = !(hasSeat&&resumeControl) && !pending;
+      resume.hidden = !(hasSeat&&resumeControl);
       seatStatus.textContent = pending ? 'Salida de mesa pendiente de finalización.' : 'Tu asiento sigue activo.';
     }
+    window.addEventListener('dfc:points-seat-released',syncSeat);
     const slides = [], selectors = [];
     function select(index) {
       active = index;
@@ -1548,34 +1570,34 @@ html.dfc39-electric body .dfc39-notice-detail{width:min(94vw,460px);max-height:c
 .dfc39-notice-detail [role="button"]{cursor:pointer;position:relative}
 .dfc39-notice-detail [aria-disabled="true"]{cursor:wait}
 .dfc39-notice-detail [role="button"]:focus-visible{outline:2px solid #ffe08b;outline-offset:3px}
-/* Z39: todo el contenido del cofre Flash Coin sobre el mismo arte. */
-html.dfc39-electric body #dfcLabGiftOverlay008 #dfcLabGiftUser008 > button.dfc-z31-gift-choice.dfc-reward-flash,
-html.dfc39-electric body #dfcZ32GiftFullScreen .dfc-reward-flash,
-html.dfc39-electric body .dfc39-notice-detail .dfc-reward-flash{
+/* Z39: todo el contenido de ambos cofres sobre el mismo arte. */
+html.dfc39-electric body #dfcLabGiftOverlay008 #dfcLabGiftUser008 > button.dfc-z31-gift-choice:is(.dfc-reward-flash,.dfc-reward-diamonds),
+html.dfc39-electric body :is(#dfcZ32GiftFullScreen,#dfcDiamondFlashcardPanel) :is(.dfc-reward-flash,.dfc-reward-diamonds),
+html.dfc39-electric body .dfc39-notice-detail :is(.dfc-reward-flash,.dfc-reward-diamonds){
  position:relative!important;display:grid!important;grid-template-rows:minmax(0,1fr)!important;aspect-ratio:3/2!important;
  max-width:390px!important;height:auto!important;overflow:visible!important;
  background-size:100% 100%!important;background-position:center!important;
 }
-html.dfc39-electric body :is(#dfcLabGiftOverlay008 #dfcLabGiftUser008,#dfcZ32GiftFullScreen,.dfc39-notice-detail) .dfc-reward-flash::before{
+html.dfc39-electric body :is(#dfcLabGiftOverlay008 #dfcLabGiftUser008,#dfcZ32GiftFullScreen,#dfcDiamondFlashcardPanel,.dfc39-notice-detail) :is(.dfc-reward-flash,.dfc-reward-diamonds)::before{
  content:'';grid-area:1/1!important;display:block;width:100%;aspect-ratio:3/2;pointer-events:none;
 }
-html.dfc39-electric body #dfcLabGiftOverlay008 #dfcLabGiftUser008 > button.dfc-z31-gift-choice.dfc-reward-flash .dfc-reward-label,
-html.dfc39-electric body #dfcZ32GiftFullScreen .dfc-reward-flash .dfc-reward-label,
-html.dfc39-electric body .dfc39-notice-detail .dfc-reward-flash .dfc-reward-label{
+html.dfc39-electric body #dfcLabGiftOverlay008 #dfcLabGiftUser008 > button.dfc-z31-gift-choice:is(.dfc-reward-flash,.dfc-reward-diamonds) .dfc-reward-label,
+html.dfc39-electric body :is(#dfcZ32GiftFullScreen,#dfcDiamondFlashcardPanel) :is(.dfc-reward-flash,.dfc-reward-diamonds) .dfc-reward-label,
+html.dfc39-electric body .dfc39-notice-detail :is(.dfc-reward-flash,.dfc-reward-diamonds) .dfc-reward-label{
  grid-area:1/1!important;position:absolute!important;inset:48% 25% 17% 27%!important;width:auto!important;height:auto!important;
  margin:0!important;padding:2px 4px!important;display:flex!important;flex-direction:column!important;justify-content:center!important;
  align-items:center!important;gap:1px!important;overflow:auto!important;min-height:0!important;z-index:2;
  background:transparent!important;color:#422500!important;border:0!important;box-shadow:none!important;text-shadow:none!important;
  font:750 clamp(6px,2.55cqw,11px)/1.08 system-ui,sans-serif!important;text-align:center;overflow-wrap:anywhere;
 }
-html.dfc39-electric body #dfcLabGiftOverlay008 #dfcLabGiftUser008 > button.dfc-z31-gift-choice.dfc-reward-flash .dfc-reward-label > .dfc-reward-amount,
-html.dfc39-electric body #dfcZ32GiftFullScreen .dfc-reward-flash .dfc-reward-label > .dfc-reward-amount,
-html.dfc39-electric body .dfc39-notice-detail .dfc-reward-flash .dfc-reward-label > .dfc-reward-amount{
+html.dfc39-electric body #dfcLabGiftOverlay008 #dfcLabGiftUser008 > button.dfc-z31-gift-choice:is(.dfc-reward-flash,.dfc-reward-diamonds) .dfc-reward-label > .dfc-reward-amount,
+html.dfc39-electric body :is(#dfcZ32GiftFullScreen,#dfcDiamondFlashcardPanel) :is(.dfc-reward-flash,.dfc-reward-diamonds) .dfc-reward-label > .dfc-reward-amount,
+html.dfc39-electric body .dfc39-notice-detail :is(.dfc-reward-flash,.dfc-reward-diamonds) .dfc-reward-label > .dfc-reward-amount{
  position:static!important;inset:auto!important;order:-1;flex:none;width:100%!important;max-width:none!important;
  margin:0!important;padding:0!important;background:transparent!important;border:0!important;
  font:950 clamp(11px,5cqw,21px)/1.05 system-ui,sans-serif!important;color:#4a2700!important;text-shadow:none!important;
 }
-html.dfc39-electric body :is(#dfcLabGiftOverlay008 #dfcLabGiftUser008,#dfcZ32GiftFullScreen,.dfc39-notice-detail) .dfc-reward-flash .dfc-reward-label > :not(.dfc-reward-amount){
+html.dfc39-electric body :is(#dfcLabGiftOverlay008 #dfcLabGiftUser008,#dfcZ32GiftFullScreen,#dfcDiamondFlashcardPanel,.dfc39-notice-detail) :is(.dfc-reward-flash,.dfc-reward-diamonds) .dfc-reward-label > :not(.dfc-reward-amount){
  flex:none;max-width:100%;font:inherit!important;color:inherit!important;white-space:normal!important;overflow-wrap:anywhere!important;
 }
 .dfc39-notice-detail [data-dfc39-closed]::after{
