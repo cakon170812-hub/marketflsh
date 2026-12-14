@@ -9,7 +9,7 @@ async function exit(seat,free){
  const ctx={dominoCurrentTableId:397,dominoViewAway:true,dominoState:{},dominoJoinConfig:{},dominoLobbyData:{my_table:397,my_state:'active'},
  window:{sb:{rpc:async()=>({data:seat})},dispatchEvent:e=>events.push(e.type)},document:{getElementById:id=>id==='dominoResumeTableBtn'?resume:null},
  CustomEvent:class{constructor(type){this.type=type}},hide:id=>hidden.push(id),dominoStopPolling(){stopped=true},dominoStopRealtime:async()=>{},dominoReleaseWakeLock:async()=>{},dominoResetTableEffects(){},dominoReleaseLandscape(){},loadMe:async()=>{},renderMe(){},renderDominoLobby(){rendered=true},console};
- vm.runInNewContext(between(script,' async function leaveFinishedPoints(){',' replayButton.onclick=')+'\nthis.leave=leaveFinishedPoints;',ctx);
+ vm.runInNewContext(between(script,'window.dfcLeaveConfirmedTable=','(() => {')+'\n'+between(script,' async function leaveFinishedPoints(){',' replayButton.onclick=')+'\nthis.leave=leaveFinishedPoints;',ctx);
  if(free){
    await ctx.leave();assert.equal(ctx.dominoCurrentTableId,null);assert.equal(ctx.dominoState,null);assert.equal(ctx.dominoLobbyData.my_table,null);
    assert.ok(removed&&rendered&&stopped&&events.includes('dfc:points-seat-released'));
