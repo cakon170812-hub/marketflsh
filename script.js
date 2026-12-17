@@ -2021,7 +2021,7 @@ const dfcRewardPackage=(()=>{
  function boot(){
    if(document.querySelector('script[data-dfc-z37-ui]'))return;
    const s=document.createElement('script');
-   s.src='./z37-ui.js?v=40.41-confirmed-exit';s.defer=true;s.dataset.dfcZ37Ui='true';
+   s.src='./z37-ui.js?v=40.43-tournament-confirm';s.defer=true;s.dataset.dfcZ37Ui='true';
    s.onerror=()=>console.warn('[DFC Z37] modulo visual no disponible');
    document.head.append(s);
    if(!document.querySelector('script[data-dfc-z37-admin]')){
@@ -3591,17 +3591,17 @@ const dfcRewardPackage=(()=>{
    layer.setAttribute('aria-hidden','true');
    layer.style.cssText='position:fixed;inset:0;z-index:2147483001;pointer-events:none;overflow:hidden;display:grid;place-items:center';
    document.body.append(layer);
-   const label=document.createElement('strong');label.textContent='+30 PUNTOS';
+   const label=document.createElement('strong');label.textContent=kind==='capicua'?'¡CAPICÚA! +30 PUNTOS':'+30 PUNTOS';
    label.style.cssText='color:#ffe58a;font:900 clamp(24px,7vmin,55px) system-ui;text-shadow:0 2px 6px #111,0 0 18px #f4b933';layer.append(label);
    if(!reduce()&&typeof label.animate==='function'){
-     label.animate([{opacity:0,transform:'scale(.4)'},{opacity:1,transform:'scale(1.1)',offset:.25},{opacity:1,transform:'scale(1)',offset:.75},{opacity:0,transform:'scale(.7)'}],{duration:2500,fill:'both'});
+     label.animate([{opacity:0,transform:'scale(.4)'},{opacity:1,transform:'scale(1.1)',offset:.25},{opacity:1,transform:'scale(1)',offset:.75},{opacity:0,transform:'scale(.7)'}],{duration:kind==='capicua'?1500:2500,fill:'both'});
      for(let i=0;i<42;i++){
        const gem=document.createElement('span');gem.textContent='💎';gem.style.cssText='position:absolute;left:50%;top:50%;font-size:'+ (12+i%4*5)+'px;filter:drop-shadow(0 0 7px #6ce8ff)';
        layer.append(gem);const angle=i*2.39996,dx=Math.cos(angle)*innerWidth*.47,dy=Math.sin(angle)*innerHeight*.45;
-       gem.animate([{transform:'translate(-50%,-50%) scale(.1)',opacity:0},{transform:'translate('+dx+'px,'+dy+'px) scale(1.15)',opacity:1,offset:.38},{transform:'translate('+dx*.8+'px,'+dy*.8+'px) scale(.8)',opacity:1,offset:.68},{transform:'translate(-50%,-50%) scale(.1)',opacity:0}],{duration:2300,delay:i%5*35,easing:'ease-in-out',fill:'both'});
+       gem.animate([{transform:'translate(-50%,-50%) scale(.1)',opacity:0},{transform:'translate('+dx+'px,'+dy+'px) scale(1.15)',opacity:1,offset:.38},{transform:'translate('+dx*.8+'px,'+dy*.8+'px) scale(.8)',opacity:1,offset:.68},{transform:'translate(-50%,-50%) scale(.1)',opacity:0}],{duration:kind==='capicua'?1350:2300,delay:i%5*35,easing:'ease-in-out',fill:'both'});
      }
    }
-   setTimeout(()=>{layer.remove();if(bonusLayer===layer)bonusLayer=null;},2500);
+   setTimeout(()=>{layer.remove();if(bonusLayer===layer)bonusLayer=null;},kind==='capicua'?1500:2500);
    if(!window.dfcVoiceRecording&&typeof dominoSoundIsEnabled==='function'&&dominoSoundIsEnabled()&&window.dfc012lAudioPrefs?.().celebration!==false){
      sound(1047,.18);
      if(window.speechSynthesis&&window.SpeechSynthesisUtterance){
@@ -4141,7 +4141,7 @@ const dfcRewardPackage=(()=>{
      if((kind==='domino'||kind==='capicua')&&data.state==='settled'&&closureAge<10000)
        window.dfcClosingPreview?.settledBurst(hand.id,hand.deciding_tile,winnerTile,kind);
    }
-   if(kind==='capicua'&&Number(hand.bonus_points)===30&&Date.now()+replayOffset-Date.parse(hand.settled_at)<20000)celebrateThirty('cap:'+data.match_id+':'+hand.id,'capicua');
+
    // The unified burst includes the bonus once.
  }
  function showVictory(data,hand,champions){
@@ -4178,7 +4178,7 @@ const dfcRewardPackage=(()=>{
      }
    }
    const bonus=describeHandBonus(hand,facts);
-   if(hand?.id&&handKind(hand)==='capicua'&&Number(hand.bonus_points)===30&&Date.now()+replayOffset-Date.parse(hand.settled_at)<20000)celebrateThirty('cap:'+data.match_id+':'+hand.id,'capicua');
+
    if(hand?.bonus_points!=null)text('small','Puntos de la mano: +'+format.format(hand.points),facts);
    let winnerTile=null;
    if(hand?.deciding_tile){
@@ -4372,6 +4372,10 @@ const dfcRewardPackage=(()=>{
        replayOffset=serverTime-(requestStarted+Date.now())/2;
      }
      const visualHand=data.last_hand||data.visual_hand;
+     if(visualHand?.id&&!visualHand.closed&&handKind(visualHand)==='capicua'&&Number(visualHand.bonus_points)===30){
+       const age=Date.now()+replayOffset-Date.parse(visualHand.settled_at);
+       if(age>=-3000&&age<6000)celebrateThirty('cap:'+data.match_id+':'+visualHand.id,'capicua');
+     }
      if(pointFlow&&(pointFlow.match!==data.match_id||Date.now()>pointFlow.expires))releasePointFlow(pointFlow);
      if(visualHand)preparePointFlow(data,visualHand);
      last=data;
@@ -4714,7 +4718,8 @@ document.addEventListener('dfc:giftRedeemed', event => {
    return {n,capacity:4,msg:'Esperando jugadores'};
  }
  function drawSearch(){
-   const status=waiting(),visible=!!status;
+   const status=navigator.onLine===false||window.dfc012jReadFailed?null:waiting();
+   const visible=status?.msg==='Esperando jugadores';
    if(search.hidden===visible)search.hidden=!visible;
    panel.toggleAttribute('data-dfc-z40-search',visible);
    if(cancel.parentElement.hidden)cancel.parentElement.hidden=false;
