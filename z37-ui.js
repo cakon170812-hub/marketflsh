@@ -349,12 +349,30 @@
      document.body.append(dialog);dialog.showModal();
    });
  }
+ function signupPanel(t,terms,success=false){
+   return new Promise(resolve=>{
+     const box=document.createElement('dialog');
+     box.style.cssText='width:min(92vw,440px);max-height:84vh;overflow:auto;box-sizing:border-box;padding:20px;border-radius:20px;background:linear-gradient(145deg,#401775,#140b31);border:2px solid #ffd76c;color:white;text-align:center;font:600 15px system-ui';
+     const title=success?'✓ Inscripción confirmada':'Confirmar inscripción';
+     box.setAttribute('aria-label',title);
+     const date=new Date(t.starts_at);
+     box.innerHTML='<h2 style="color:#ffda73;margin:0">'+title+'</h2><h3>'+esc(t.name)+'</h3><p>Entrada · '+esc(terms.label)+'</p>'+
+       (success?'':'<p>Inscritos · '+esc(t.registered_count??0)+' · Mínimo '+esc(t.min_players??'—')+'</p><p>Inicio · '+esc(isNaN(date)?'Por definir':date.toLocaleString('es-DO'))+'</p><p>Recompras · '+esc(t.rebuy_max??2)+' máximo · '+esc(t.rebuy_fc??'—')+' FC cada una</p><button type="button" style="background:#a81d43;color:white;padding:12px;border:0;border-radius:12px;margin:4px">Cancelar</button>')+
+       '<button type="button" style="background:#41ecab;color:#062537;padding:12px;border:0;border-radius:12px;margin:4px;font-weight:bold">'+(success?'Ver torneo':'Confirmar')+'</button>';
+     let ok=false,timer;
+     box.lastElementChild.onclick=()=>{ok=true;box.close()};
+     if(!success)box.querySelector('button').onclick=()=>box.close();
+     box.onclose=()=>{clearTimeout(timer);box.remove();resolve(ok)};
+     document.body.append(box);box.showModal();
+     if(success)timer=setTimeout(()=>{if(box.open){ok=true;box.close()}},1500);
+   });
+ }
  async function registerTournament(t, control, status){
    if (!t.can_register || t.my_registered || signupPending.has(t.id)) return;
    signupPending.add(t.id);control.disabled=true;
    try{
      const terms=await chooseSignup(t);
-     if(!terms||!window.confirm('¿Confirmar inscripción en '+t.name+'? '+(terms.currency==='free'?'Entrada gratis.':'Aporte: '+terms.label+'.')))return;
+     if(!terms||!await signupPanel(t,terms)||!control.isConnected||t.my_registered||!t.can_register)return;
      status.textContent='Registrando inscripción…';
      const {data,error}=await rpc('dfc_z40_register_tournament_multi',{p_tournament:t.id,p_currency:terms.currency,p_fc:terms.fc,p_diamonds:terms.diamonds});
      if(error)throw Error(error.message);
@@ -364,13 +382,18 @@
      const current=state.items.find(item=>item.id===t.id);
      if(current)Object.assign(current,receipt);
      if(current&&state.items[state.slide]===current&&!state.infoOpen){
-       drawSlide();$('#dfc-z37-content .dfc-z37-signup-status').textContent='Inscripción confirmada.';
+       drawSlide();
+       const screen=state.screen;
+       if(await signupPanel(current,signupTerms(current),true)&&state.screen===screen&&state.items[state.slide]?.id===t.id){
+         info(current);
+         void refresh('tournament',screen).catch(()=>{});
+       }
      }
    }catch(error){status.textContent=error.message||'No se pudo confirmar la inscripción';}
    finally{
      signupPending.delete(t.id);
      const currentControl=$('#dfc-z37-screen [data-z37-action="join"]');
-     if(currentControl?.dataset.tournamentId===t.id)currentControl.disabled=t.my_registered || !t.can_register;
+     if(currentControl?.dataset.tournamentId===t.id)currentControl.disabled=!t.my_registered && !t.can_register;
    }
  }
  const entryRequests = new Set();
@@ -540,7 +563,7 @@
    '<div><h2 class="dfc-z37-title">'+esc(t.name)+'</h2>'+(t.description?'<p class="dfc-z37-tournament-desc">'+esc(t.description)+'</p>':'')+'</div>'+
    (!cancelled&&Number(t.guaranteed_fc)>0?'<aside class="dfc-z37-guaranteed-prize"><strong>'+esc(t.prize_funded?'Premio garantizado':'Premio previsto')+' · '+esc(signupFormat.format(t.guaranteed_fc))+' FC</strong><span> '+(t.prize_funded?'Aportado por Administración':'Aporte de Administración pendiente de reserva')+'</span></aside>':'')+
    facts+
-   '<div class="dfc-z37-actions">'+(entry?'<button type="button" class="dfc-z37-btn dfc-z37-primary" data-entry-action>Entrar</button>':cancelled?'':'<button class="dfc-z37-btn dfc-z37-primary" data-z37-action="join" data-tournament-id="'+esc(t.id||'')+'" '+(t.can_register&&!t.my_registered&&!signupPending.has(t.id)?'':'disabled')+'>'+(t.my_registered?'Ya estás inscrito':'Registrarse')+'</button>')+'<button class="dfc-z37-btn" data-z37-action="info">Ver información</button></div>'+((!entry&&note)||t.preview?'<p class="dfc-z37-note">'+esc(note||'Inscripciones aún cerradas.')+'</p>':'')+'<p class="dfc-z37-signup-status" role="status"></p>'+
+   '<div class="dfc-z37-actions">'+(entry?'<button type="button" class="dfc-z37-btn dfc-z37-primary" data-entry-action>Entrar</button>':cancelled?'':'<button class="dfc-z37-btn dfc-z37-primary" data-z37-action="join" data-tournament-id="'+esc(t.id||'')+'" '+(t.my_registered||(t.can_register&&!signupPending.has(t.id))?'':'disabled')+'>'+(t.my_registered?'Ver torneo':'Registrarse')+'</button>')+'<button class="dfc-z37-btn" data-z37-action="info">Reglas y premios</button></div>'+((!entry&&note)||t.preview?'<p class="dfc-z37-note">'+esc(note||'Inscripciones aún cerradas.')+'</p>':'')+'<p class="dfc-z37-signup-status" role="status"></p>'+
    (entry?'<p data-entry-time></p>':'')+'</div></article>'+
    '<nav class="dfc-z37-controls" aria-label="Carrusel de torneos"><button type="button" class="dfc-z37-btn" data-z37-nav="-1">❮ Anterior</button><div class="dfc-z37-dots">'+slides.map((slide,i)=>'<button type="button" aria-label="'+esc(slide.name)+'" aria-current="'+(i===state.slide)+'" data-z37-nav="'+(i-state.slide)+'"></button>').join('')+'</div><button type="button" class="dfc-z37-btn" data-z37-nav="1">Siguiente ❯</button></nav>';
   host.querySelectorAll('.dfc-z37-controls > button').forEach(b=>{b.disabled=slides.length<2});
@@ -561,7 +584,7 @@
     };
   }
   const join=host.querySelector('[data-z37-action=join]');
-  if(join)join.onclick=()=>registerTournament(t,join,host.querySelector('.dfc-z37-signup-status'));
+  if(join)join.onclick=()=>t.my_registered?info(t):registerTournament(t,join,host.querySelector('.dfc-z37-signup-status'));
   host.querySelector('[data-z37-action=info]').onclick=()=>info(t);
  }
  function info(t){
