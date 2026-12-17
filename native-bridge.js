@@ -1,12 +1,13 @@
-
+if(window.Capacitor?.isNativePlatform?.() && window.Capacitor?.getPlatform?.()==='android'){
+(async()=>{
  // DOMINÓ FLASH COIN · PUENTE ANDROID OTA · ADAPTACIÓN INMERSIVA Z32
  // Solo recursos web del APK Capacitor; NO actualiza el binario Android.
  // Descargar durante una partida está permitido; activar exige estado seguro.
- import { Capacitor } from '@capacitor/core';
- import { App } from '@capacitor/app';
- import { ScreenOrientation } from '@capacitor/screen-orientation';
- import { StatusBar } from '@capacitor/status-bar';
- import { CapacitorUpdater } from '@capgo/capacitor-updater';
+ const { Capacitor } = await import('@capacitor/core');
+ const { App } = await import('@capacitor/app');
+ const { ScreenOrientation } = await import('@capacitor/screen-orientation');
+ const { StatusBar } = await import('@capacitor/status-bar');
+ const { CapacitorUpdater } = await import('@capgo/capacitor-updater');
 
  const ANDROID = Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android';
  if (ANDROID) {
@@ -276,3 +277,6 @@
    window.addEventListener('online',()=>void check());
    document.addEventListener('visibilitychange',()=>{button();if(!document.hidden)void check();});
  }
+
+})().catch(e=>console.error('[DFC] Error al iniciar el puente Android',e));
+}
