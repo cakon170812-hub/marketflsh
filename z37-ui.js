@@ -1671,7 +1671,7 @@ function startOrbit(){
  }
  orbitHandles=id=>rows.some(t=>t.id===id)||hidden.has(id);
  function tick(){
-  if(owner!==accountId()){owner=accountId();rows=[];hidden.clear();mini.clear();zero.clear();render();void sync()}
+  if(owner!==accountId()){owner=accountId();rows=[];dlg.close?.();event.replaceChildren?.();settings=[];hidden.clear();mini.clear();zero.clear();render();void sync()}
   if(document.hidden||busy)return;
   const due=rows.filter(t=>!seconds(t)&&!zero.has(t.id));
   if(due.length){for(const t of due){zero.add(t.id);mini.delete(t.id)}current=due[0].id;tone(350,1200,.65);render();void sync()}
@@ -1681,7 +1681,7 @@ function startOrbit(){
  addEventListener('resize',()=>{if(compact)position()});
 }
 
- function boot(){style();buttons();startOrbit();setInterval(()=>void pollTournamentInvitation(),5000);void pollTournamentInvitation();document.addEventListener('click',event=>{const button=event.target.closest?.('#dfc-z37-shortcuts button[data-z37]');if(!button)return;event.preventDefault();event.stopImmediatePropagation();void open(button.dataset.z37)},true);const observer=new MutationObserver(buttons);['#appView','#dominoTablePanel','#leaderPanel','#leaderGatePanel','#mfAdmin16_domino'].forEach(id=>{const panel=$(id);if(panel)observer.observe(panel,{attributes:true,attributeFilter:['class']})});}
+ function boot(){style();buttons();startOrbit();const lab=document.createElement('script');lab.src='./dfc-lab.js';lab.onload=()=>window.dfcStartLab?.({db,rpc,accountId});document.head.append(lab);setInterval(()=>void pollTournamentInvitation(),5000);void pollTournamentInvitation();document.addEventListener('click',event=>{const button=event.target.closest?.('#dfc-z37-shortcuts button[data-z37]');if(!button)return;event.preventDefault();event.stopImmediatePropagation();void open(button.dataset.z37)},true);const observer=new MutationObserver(buttons);['#appView','#dominoTablePanel','#leaderPanel','#leaderGatePanel','#mfAdmin16_domino'].forEach(id=>{const panel=$(id);if(panel)observer.observe(panel,{attributes:true,attributeFilter:['class']})});}
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot,{once:true});else boot();
  window.dfcZ37UI=Object.freeze({open,syncSpectator,syncTournamentRebuy,syncTournamentRanking,syncTournamentHandFee,
    showTournamentElimination,showTournamentResult,refresh:()=>refresh(state.screen?.dataset.mode,state.screen)});
