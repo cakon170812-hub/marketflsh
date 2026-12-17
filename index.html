@@ -22059,6 +22059,81 @@ html body #dfcLabGiftOverlay008 .dfc-z32-card-date{
 </style>
 <link rel="stylesheet" href="./domino-table-styles.css?v=53fdf4b">
 <script src="./domino-table-styles.js?v=z39-voz-sobre-mesa" defer></script>
+<style id="dfc-admin-skins">
+html[data-dfc-skin="ocean"]{--da-bg:#03192f;--da-pane:#063457;--da-line:#169aca;--da-hi:#24ecf4;--da-ok:#45efac;--da-light:#b7efff;--da-r:13px;--da-font:system-ui,sans-serif}
+html[data-dfc-skin="real"]{--da-bg:#220735;--da-pane:#560966;--da-line:#cb9345;--da-hi:#ffe08b;--da-ok:#58ed78;--da-light:#ffeac1;--da-r:18px;--da-font:Georgia,serif}
+html[data-dfc-skin="club"]{--da-bg:#031d17;--da-pane:#084431;--da-line:#b48848;--da-hi:#ffda68;--da-ok:#ffcc35;--da-light:#ffefcf;--da-r:22px;--da-font:Georgia,serif}
+html[data-dfc-skin] :is(.dfc-skin-host,#dfcSkinPicker):is(div,dialog,section){
+ background:radial-gradient(ellipse at top left,var(--da-pane),var(--da-bg) 75%)!important;color:white!important;color-scheme:dark;font-family:system-ui,sans-serif}
+html[data-dfc-skin] .dfc-skin-host :is(h2,h3,h4){color:var(--da-hi)!important;font-family:var(--da-font)!important}
+html[data-dfc-skin] .dfc-skin-host :is(label,small,.tiny,.mf17-hint){color:var(--da-light)!important}
+html[data-dfc-skin] .dfc-skin-host :is(fieldset,.section,.mf17-card,.dfc-z36-grid,.mf19-search,form,#z37-admin-body>div){background:var(--da-bg)!important;border-color:var(--da-line)!important;border-radius:var(--da-r)!important}
+html[data-dfc-skin] .dfc-skin-host :is(input,select,textarea){accent-color:var(--da-ok)!important}
+html[data-dfc-skin] .dfc-skin-host :is(input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=image]),select,textarea){background:var(--da-bg)!important;border:1px solid var(--da-line)!important;border-radius:10px!important;color:white!important;min-height:36px;max-width:100%;box-sizing:border-box}
+html[data-dfc-skin] .dfc-skin-host :is(button,.dfc-skin-open):not(.close,[role=switch],[aria-checked]),#dfcSkinPicker button{
+ background:linear-gradient(155deg,var(--da-pane),var(--da-bg))!important;color:white!important;border:1px solid var(--da-line)!important;border-radius:var(--da-r)!important;box-shadow:inset 0 1px 1px #ffffff38,0 2px 5px #0004!important;font-weight:750;cursor:pointer;touch-action:manipulation}
+html[data-dfc-skin] .dfc-skin-host button:is(.active,[aria-selected=true],[aria-pressed=true],[data-dfc-tone=save],[data-dfc-tone=danger],[data-dfc-tone=view],.dfc-skin-open):not(:disabled):not(.close){
+ background:linear-gradient(155deg,var(--da-btn,var(--da-hi)),color-mix(in srgb,var(--da-btn,var(--da-hi)) 80%,black))!important;background-color:var(--da-btn,var(--da-hi))!important;color:var(--da-ink,#031929)!important;border-color:var(--da-btn,var(--da-hi))!important;text-shadow:none!important}
+.dfc-skin-host [data-dfc-tone=save]{--da-btn:var(--da-ok)}
+.dfc-skin-host [data-dfc-tone=danger]{--da-btn:#ce2842;--da-ink:white}
+.dfc-skin-host [data-dfc-tone=view]{--da-btn:#0869c4;--da-ink:white}
+.dfc-skin-host button:disabled{opacity:.56;cursor:default}
+.dfc-skin-host button:focus-visible,#dfcSkinPicker button:focus-visible{outline:3px solid white!important;outline-offset:2px}
+.dfc-skin-host .dfc-skin-open{position:relative!important;display:block!important;width:fit-content!important;max-width:95%!important;min-height:40px!important;margin:8px auto!important;padding:8px 15px!important;font:700 14px system-ui!important;white-space:normal!important}
+#dfcSkinPicker{width:min(92vw,540px);max-height:84vh;overflow:auto;box-sizing:border-box;padding:18px;border:1px solid var(--da-line);border-radius:20px;margin:auto;box-shadow:0 18px 75px #000a}
+#dfcSkinPicker::backdrop{background:#010817ca}
+#dfcSkinPicker h2{font:800 21px var(--da-font);margin:0;color:var(--da-hi)}
+#dfcSkinPicker p{font:14px system-ui;margin:8px 0 14px;color:var(--da-light)}
+#dfcSkinPicker button{width:100%;min-height:44px;margin:4px 0;padding:9px 12px;font:700 16px system-ui;display:flex;align-items:center;gap:10px}
+#dfcSkinPicker button[data-key]{background:var(--sample)!important;border-color:var(--swatch)!important}
+#dfcSkinPicker button[data-key]::before{content:"";width:32px;height:22px;border-radius:7px;background:linear-gradient(120deg,var(--swatch) 52%,var(--confirm) 53%)}
+#dfcSkinPicker button[aria-pressed=true]::after{content:"✓ Actual";margin-left:auto;color:var(--swatch);font-size:13px}
+</style>
+<script>
+(()=>{
+ const key='dfc.tableAdmin.skin.v1',names={real:'Real',ocean:'Océano',club:'Club'};
+ const targets='#mfAdmin16_domino > .panel,#mfBots17Panel > .mf17-panel,#dfc-z20-admin-modal > .dfc-z20-dialog,#dfc-z37-admin-panel,#dfcZ36UnifiedEditor';
+ const picker=document.createElement('dialog');picker.id='dfcSkinPicker';picker.setAttribute('aria-labelledby','dfcSkinTitle');
+ picker.innerHTML='<h2 id="dfcSkinTitle">Diseño de administración</h2><p>Aplica a todas las mesas, los torneos y los robots de este dispositivo.</p><button type="button" data-key="real" style="--sample:#48095d;--swatch:#ffdc78;--confirm:#58ed78">1 · Real</button><button type="button" data-key="ocean" style="--sample:#063457;--swatch:#24ecf4;--confirm:#45efac">2 · Océano</button><button type="button" data-key="club" style="--sample:#084431;--swatch:#ffda68;--confirm:#ffb41a">3 · Club</button><button type="button">Cerrar</button>';
+ document.body.append(picker);
+ let skin='ocean';
+ function apply(value){
+   skin=Object.prototype.hasOwnProperty.call(names,value)?value:'ocean';
+   document.documentElement.dataset.dfcSkin=skin;
+   for(const b of document.querySelectorAll('.dfc-skin-open'))b.textContent='◈ Diseño · '+names[skin]+' ▾';
+   for(const b of picker.querySelectorAll('[data-key]'))b.setAttribute('aria-pressed',String(b.dataset.key===skin));
+ }
+ try{skin=localStorage.getItem(key)}catch{}
+ apply(skin);
+ window.addEventListener('storage',e=>{if(e.key===key)apply(e.newValue)});
+ picker.onclick=e=>{
+   const b=e.target.closest('button');if(!b)return;
+   if(b.dataset.key){apply(b.dataset.key);try{localStorage.setItem(key,skin)}catch{picker.querySelector('p').textContent='Diseño aplicado solo durante esta sesión.';return}}
+   picker.close();
+ };
+ function setup(host){
+   if(host.id==='dfcZ36UnifiedEditor'&&host.closest('#mfAdmin16_domino')||host.id==='dominoAdminConfigs'&&host.closest('#dfcZ36UnifiedEditor'))return;
+   if(!host.classList.contains('dfc-skin-host'))host.classList.add('dfc-skin-host');
+   if(!host.querySelector('.dfc-skin-open')){
+     const b=document.createElement('button');b.type='button';b.className='dfc-skin-open';b.setAttribute('aria-haspopup','dialog');
+     b.textContent='◈ Diseño · '+names[skin]+' ▾';
+     b.onclick=e=>{e.stopPropagation();picker.showModal()};
+     const title=host.querySelector(':scope > header,:scope > h2,:scope > h3');
+     if(title)title.after(b);else host.prepend(b);
+   }
+   for(const b of host.querySelectorAll('button:not(.dfc-skin-open)')){
+     const t=b.textContent.trim().replace(/^[^a-záéíóú]+/iu,'');
+     const tone=/^(guardar|confirmar|publicar|crear|aplicar|activar)\b/i.test(t)?'save':/^(cancelar|borrar|eliminar|desactivar|retirar|salir)\b/i.test(t)?'danger':/^(ver|vista previa|consultar|editar)\b/i.test(t)?'view':'';
+     if(tone!== (b.dataset.dfcTone||'')){if(tone)b.dataset.dfcTone=tone;else delete b.dataset.dfcTone;}
+   }
+ }
+ const scan=()=>document.querySelectorAll(targets).forEach(setup);
+ scan();
+ new MutationObserver(records=>{
+  if(records.some(r=>r.target.closest?.('.dfc-skin-host')||[...r.addedNodes].some(n=>n.nodeType===1&&(n.matches(targets)||n.querySelector(targets)||n.id==='dominoAdminConfigs'))))scan();
+ }).observe(document.body,{childList:true,subtree:true});
+})();
+</script>
 </body>
 
 </html>
