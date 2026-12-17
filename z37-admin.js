@@ -313,7 +313,16 @@
      };
      queueMicrotask(load);return host;
    }
+   const refBox=document.createElement('details');
+   const refValue=document.createElement('code');
+   refValue.style.cssText='display:block;overflow-wrap:anywhere;padding:10px;user-select:all';
+   refBox.append(e('summary',{},'Ver ID del torneo'),refValue);
+   refBox.hidden=true;
+   formHost.before(refBox);
    function show(table,template=null){
+     refBox.open=false;
+     refBox.hidden=!table?.id;
+     refValue.textContent=table?.id||'';
      if(template)picker.value='';
      if(!table&&!tournaments.length){picker.value='';}
      if(table)picker.value=table.id;
