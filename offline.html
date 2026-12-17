@@ -26,7 +26,7 @@ const DFCPractice=(()=>{
  function award(s,winner,bonus,blocked){const points=s.hands.map(h=>h.reduce((a,t)=>a+pip(t),0));
   const group=winner===null?null:team(s,winner);
   const base=group===null?0:points.reduce((a,p,i)=>a+(blocked||team(s,i)!==group?p:0),0);
-  if(group!==null){if(s.scores[group]+base+bonus>=s.target)bonus=0;s.scores[group]+=base+bonus;}
+  if(group!==null){s.scores[group]+=base+bonus;}
   s.result={kind:blocked?'Tranque':bonus?'Capicúa':'Dominó',winner,points,base,bonus};
   s.status=group!==null&&s.scores[group]>=s.target?'finished':'handEnd';s.message=winner===null?'Tranque empatado · sin puntos':name(winner)+' gana la mano';return true;
  }
@@ -44,6 +44,9 @@ const DFCPractice=(()=>{
  function pass(s,i){
   if(s.status!=='playing'||s.turn!==i||!s.board.length||s.hands[i].some(t=>legal(s,t).length))return false;
   s.passes++;s.message=name(i)+' pasa';
+  if(s.passes===1&&s.board.length===1&&same(s.board[0],[6,6])&&s.lastPlay!==null){
+   const g=team(s,s.lastPlay);if(s.scores[g]+30<s.target){s.scores[g]+=30;s.message+=' · Salida doble seis +30 para '+name(s.lastPlay);}
+  }
   if(s.passes===s.n){
    const sums=s.hands.map(h=>h.reduce((a,t)=>a+pip(t),0)),min=Math.min(...sums),w=sums.map((v,j)=>v===min?j:-1).filter(j=>j>=0);
    return award(s,w.every(j=>team(s,j)===team(s,w[0]))?w[0]:null,0,true);
