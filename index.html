@@ -5791,27 +5791,32 @@ function dominoMoney(v){return Number(v||0).toFixed(3)}
 async function dominoAcquireWakeLock(){ return window.dfcScreenAwake?.sync(); }
 async function dominoReleaseWakeLock(){ /* Exiting the table leaves the app visible. */ }
 function dominoSetSyncState(text,state='warn'){
+  if(state==='ok'&&!dfcLive){text=navigator.onLine===false?'Sin conexión · esperando internet':'Sincronizando · respaldo activo';state='warn';}
   const el=$('dominoSyncState');if(!el)return;
   el.textContent=text;el.className='domino-sync-state '+state;
 }
 async function dominoHeartbeat(force=false){
-  if(!dominoCurrentTableId||dominoHeartbeatBusy||document.hidden)return;
+  if(!dominoCurrentTableId||dominoHeartbeatBusy||document.hidden||navigator.onLine===false)return;
   if(!$('dominoTablePanel')?.classList.contains('active'))return;
   const now=Date.now();
   if(!force&&now-dominoHeartbeatLast<2500)return;
+  const token=dfcChannelEpoch, tid=dominoCurrentTableId;
+  const current=()=>token===dfcChannelEpoch&&tid===dominoCurrentTableId;
   dominoHeartbeatBusy=true;
   try{
     const {data,error}=await sb.rpc('rf_domino_heartbeat_v184',{p_table_id:dominoCurrentTableId});
+    if(!current())return;
     if(error)throw error;
     if(data===false){
       const oldTable=Number(dominoCurrentTableId);
       const lobby=await sb.rpc('rf_domino_get_lobby_v11');
+      if(!current())return;
       if(!lobby.error&&lobby.data?.my_table&&Number(lobby.data.my_table)!==oldTable){
         dominoLobbyData=lobby.data;
         dominoCurrentTableId=Number(lobby.data.my_table);
         dominoResetTableEffects();
         await dominoStartRealtime();
-        dominoSetSyncState('Mesa reorganizada · conectado','ok');
+        return;
       }
     }
     dominoHeartbeatLast=now;
@@ -5848,7 +5853,7 @@ function dominoStartPolling(){
   dominoHeartbeatLast=0;
   dominoHeartbeat(true).catch(()=>{});
   dominoPollTimer=setInterval(()=>{
-    if(!dominoCurrentTableId||document.hidden)return;
+    if(!dominoCurrentTableId||document.hidden||navigator.onLine===false)return;
     syncDominoTableMessages().catch(()=>{});
     dominoHeartbeat(false).catch(()=>{});
     dfcZ12SyncClock().catch(()=>{});
@@ -5871,41 +5876,98 @@ function dominoStopPolling(){
   dominoHeartbeatLast=0;
 }
 let dfcZ21RealtimeDebounce=null,dfcZ21LastEventAt=0,dfcZ21LastBackgroundRefresh=0;
-async function dominoStopRealtime(){
-  if(dfcZ21RealtimeDebounce){clearTimeout(dfcZ21RealtimeDebounce);dfcZ21RealtimeDebounce=null;}
-  dfcZ21LastEventAt=0;
-  if(dominoRealtimeChannel){try{await sb.removeChannel(dominoRealtimeChannel)}catch(e){}dominoRealtimeChannel=null}
+let dfcChannelEpoch=0, dfcLive=false, dfcTarget=0, dfcRetry=null, dfcAttempt=0;
+function dfcCancelRetry(){
+  clearTimeout(dfcRetry);
+  dfcRetry=null;
 }
-async function dominoStartRealtime(){
-  await dominoStopRealtime();
-  if(!dominoCurrentTableId||!sb?.channel){
-    dominoSetSyncState('Sincronización por respaldo cada 1 s','warn');
-    return;
-  }
+async function dominoStopRealtime(){
+  ++dfcChannelEpoch;
+  dfcTarget=0;
+  dfcLive=false;
+  dfcAttempt=0;
+  dfcCancelRetry();
+  clearTimeout(dfcZ21RealtimeDebounce);
+  dfcZ21RealtimeDebounce=null;
+  dfcZ21LastEventAt=0;
+  const old=dominoRealtimeChannel;
+  dominoRealtimeChannel=null;
+  if(old)try{await sb.removeChannel(old)}catch(e){}
+}
+function dfcWakeTable(){
+  if(!dfcTarget||dfcTarget!==Number(dominoCurrentTableId)||document.hidden||navigator.onLine===false)return;
+  if(!dfcLive)void dominoStartRealtime(true);
+  else if(!mfDominoPlayPending)void loadDominoState(false,true).catch(()=>{});
+}
+window.addEventListener('online',dfcWakeTable);
+window.addEventListener('offline',()=>{
+  if(!dfcTarget)return;
+  dfcLive=false;
+  dfcCancelRetry();
+  dominoSetSyncState('Sin conexión · esperando internet','warn');
+});
+document.addEventListener('visibilitychange',dfcWakeTable);
+async function dominoStartRealtime(retry=false){
   const tid=Number(dominoCurrentTableId);
+  const attempts=retry===true?dfcAttempt:0;
+  const closing=dominoStopRealtime();
+  const token=dfcChannelEpoch;
+  dfcTarget=tid;
+  dfcAttempt=attempts;
+  const current=()=>token===dfcChannelEpoch && tid===Number(dominoCurrentTableId);
+  await closing;
+  if(!tid||!current())return;
+  function recover(){
+    if(!current())return;
+    dfcLive=false;
+    window.dfc012jReadFailed=true;
+    dfcZ21LastEventAt=0;
+    dominoSetSyncState(navigator.onLine===false?'Sin conexión · esperando internet':'Reconectando · respaldo activo','warn');
+    if(dfcRetry!==null||document.hidden||navigator.onLine===false)return;
+    const delay=Math.min(30000,2000*2**Math.min(4,dfcAttempt++));
+    dfcRetry=setTimeout(()=>{
+      if(!current())return;
+      dfcRetry=null;
+      if(!document.hidden&&!dfcLive)void dominoStartRealtime(true);
+    },delay);
+  }
+  if(!sb?.channel||navigator.onLine===false){recover();return;}
   dominoSetSyncState('Conectando en tiempo real…','warn');
-  dominoRealtimeChannel=sb.channel('domino-table-'+tid)
+  try{
+    const channel=sb.channel('domino-table-'+tid+'-'+token);
+    dominoRealtimeChannel=channel;
+    let watchdog=setTimeout(()=>{if(current()&&!dfcLive)recover()},12000);
+    channel
     .on('postgres_changes',{event:'INSERT',schema:'public',table:'rf_domino_events',filter:`table_id=eq.${tid}`},()=>{
-      if(document.hidden||Number(dominoCurrentTableId)!==tid)return;
+      if(document.hidden||!current())return;
       dfcZ21LastEventAt=Date.now();
       // Los avisos de una jugada llegan agrupados: una lectura por ráfaga.
       if(dfcZ21RealtimeDebounce)return;
       dfcZ21RealtimeDebounce=setTimeout(async()=>{
         dfcZ21RealtimeDebounce=null;
-        if(dominoRealtimeBusy||Number(dominoCurrentTableId)!==tid)return;
+        if(dominoRealtimeBusy||!current())return;
         dominoRealtimeBusy=true;
         try{
           window.dfc012qRequestPoints?.();
           await loadDominoState(false,true); // no ejecutar motor de turno por cada evento
-        }catch(e){dominoSetSyncState('Reconectando…','warn');}
+        }catch(e){if(current())dominoSetSyncState('Reconectando…','warn');}
         finally{dominoRealtimeBusy=false;}
       },450);
     })
     .subscribe(status=>{
-      if(status==='SUBSCRIBED')dominoSetSyncState('● En línea · tiempo real','ok');
-      else if(status==='CHANNEL_ERROR'||status==='TIMED_OUT')dominoSetSyncState('Respaldo activo · cada 1 s','warn');
-      else if(status==='CLOSED')dominoSetSyncState('Reconectando…','warn');
+      if(!current())return;
+      clearTimeout(watchdog);
+      if(status==='SUBSCRIBED'&&navigator.onLine!==false){
+        const refresh=!dfcLive;
+        dfcLive=true;
+        dfcAttempt=0;
+        dfcCancelRetry();
+        dominoSetSyncState('● En línea · tiempo real','ok');
+        if(refresh&&!mfDominoPlayPending&&!document.hidden)
+          void loadDominoState(false,true).catch(()=>{if(current())window.dfc012jReadFailed=true});
+      }else if(['CHANNEL_ERROR','TIMED_OUT','CLOSED'].includes(status))recover();
     });
+  }catch(e){recover();}
 }
 function dominoConfigModeLabel(m){return m==='paid_pass'?'Pases pagados':'Clásico'}
 
@@ -6999,21 +7061,30 @@ async function loadDominoState(force,skipTick=false){
   // pg_cron y los workers existentes mantienen el progreso de las partidas.
   window.dfc012jTickFailed=false;
 
-  let stateResult=await dfcReadDominoState(dominoCurrentTableId);
+  let expected=dominoCurrentTableId, epoch=dfcChannelEpoch;
+  const current=()=>expected===dominoCurrentTableId&&epoch===dfcChannelEpoch;
+  let stateResult=await dfcReadDominoState(expected);
+  if(!current())return;
 
   // Si la compactación movió el asiento, seguir la mesa nueva automáticamente.
   if(stateResult.error){
     try{
       const lobby=await sb.rpc('rf_domino_get_lobby_v11');
+      if(!current())return;
       const movedTo=Number(lobby.data?.my_table||0);
       if(!lobby.error&&movedTo&&movedTo!==Number(dominoCurrentTableId)){
         dominoLobbyData=lobby.data||dominoLobbyData;
         dominoCurrentTableId=movedTo;
         dominoResetTableEffects();
-        await dominoStartRealtime();
+        expected=dominoCurrentTableId;
+        const starting=dominoStartRealtime();
+        epoch=dfcChannelEpoch;
+        await starting;
+        if(!current())return;
         stateResult=await dfcReadDominoState(dominoCurrentTableId);
+        if(!current())return;
       }
-    }catch(e){}
+    }catch(e){if(!current())return;}
   }
 
   // 1.9.8: si una compactación anterior movió al usuario, también seguirlo
@@ -7023,15 +7094,21 @@ async function loadDominoState(force,skipTick=false){
      !stateResult.data.seats.some(s=>String(s.user_id)===String(stateResult.data.me))){
     try{
       const lobby=await sb.rpc('rf_domino_get_lobby_v11');
+      if(!current())return;
       const actual=Number(lobby.data?.my_table||0);
       if(!lobby.error && actual && actual!==Number(dominoCurrentTableId)){
         dominoLobbyData=lobby.data||dominoLobbyData;
         dominoCurrentTableId=actual;dominoResetTableEffects();
-        await dominoStartRealtime();
+        expected=dominoCurrentTableId;
+        const starting=dominoStartRealtime();
+        epoch=dfcChannelEpoch;
+        await starting;
+        if(!current())return;
         stateResult=await dfcReadDominoState(actual);
+        if(!current())return;
         dominoSetSyncState('Asiento sincronizado con la mesa correcta','ok');
       }
-    }catch(e){console.warn('Sincronizar asiento Dominó:',e)}
+    }catch(e){return;}
   }
 
   if(stateResult.error){
@@ -7045,7 +7122,7 @@ async function loadDominoState(force,skipTick=false){
   if(window.dfc012jReadFailed){
     window.dfc012jReadFailed=false;
     dominoSetSyncState('● En línea · mesa recuperada','ok');
-  } else if(!window.dfc012jTickFailed){dominoSetSyncState(dominoRealtimeChannel?'● En línea · mesa sincronizada':'● En línea · respaldo cada 1 s','ok');}
+  } else if(!window.dfc012jTickFailed)dominoSetSyncState('● En línea · mesa sincronizada','ok');
   if(dominoDragState?.active&&!force)return;
 
   try{
@@ -14257,11 +14334,13 @@ window.dfcZ9Refresh=()=>refresh(true);
     busy=true;el.disabled=true;el.textContent='Reconectando mesa…';
     try{
       if(typeof dominoCurrentTableId==='undefined'||!dominoCurrentTableId)throw new Error('No se encontró una mesa abierta');
-      if(typeof dominoStopRealtime==='function')await limited(dominoStopRealtime(),3500,'Cerrar canal anterior');
+      const requestedTable=dominoCurrentTableId;
       if(typeof dominoStartRealtime==='function')await limited(dominoStartRealtime(),6000,'Suscribir canal');
+      if(requestedTable!==dominoCurrentTableId)return;
       // Recuperar la vista usando el renderizador original. Si ya hay una lectura activa,
       // su cola de actualización se ejecutará después; NO liberar el lock artificialmente.
       if(typeof loadDominoState==='function')await limited(loadDominoState(true,true),9000,'Actualizar mesa');
+      if(requestedTable!==dominoCurrentTableId)return;
       if(typeof dominoHeartbeat==='function')Promise.resolve(dominoHeartbeat(true)).catch(()=>{});
       el.textContent='Recuperación solicitada';
       setTimeout(visible,500);
