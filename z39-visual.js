@@ -1460,25 +1460,24 @@ html.dfc39-electric body #dfc39-coin-notices button[data-dfc39-personality="conf
 
   function unifyBackButtons(){
     const controls='button,a[href],a[role="button"]';
-    const known='#dominoBackBtn,#dfc-z37-back,#z37-admin-exit,[data-lab-back005],.dfc-lab-close006,.mf192-back,.mf-admin-return';
-    const back=/^(?:[←⬅❮‹↩]\s*)?(?:atrás|retroceder|regresar|volver)(?:\s+(?:a|al)\s+(?:la pantalla anterior|inicio|el inicio|menú|juegos|las mesas|administrador|historial|(?:panel\s+)?bots))?$/i;
+    const known='#dfc-z37-back,#z37-admin-exit,[data-lab-back005],.dfc-lab-close006,.mf192-back,.mf-admin-return';
+    const back=/^(?:[←⬅❮‹↩]\s*)?(?:atr[áa]s|retroceder|regresar|volver)(?:\s+(?:a|al)\s+(?:la pantalla anterior|inicio|el inicio|menú|juegos|las mesas|administrador|historial|(?:panel\s+)?bots))?$/i;
     const generatedNames=new WeakMap();
     function mark(control){
       const label=control.getAttribute('aria-label');
       const generated=label&&generatedNames.get(control)===label;
       const names=[generated?null:label,control.getAttribute('title'),control.textContent]
         .map(value=>value?.trim().replace(/\s+/g,' ')||'');
-      if(!control.matches(known)&&!names.some(name=>back.test(name))){
+      if(control.id==='dominoBackBtn'||(!(generated&&control.textContent==='× Salir')&&!control.matches(known)&&!names.some(name=>back.test(name)))){
         control.removeAttribute('data-dfc39-back');
         if(generated){generatedNames.delete(control);control.removeAttribute('aria-label');}
         return;
       }
       if(!control.hasAttribute('data-dfc39-back'))control.setAttribute('data-dfc39-back','');
-      if(!label){
-        const name=names.find(name=>back.test(name))?.replace(/^[←⬅❮‹↩]\s*/,'')||'Volver';
-        generatedNames.set(control,name);
-        control.setAttribute('aria-label',name);
-      }
+      const name='Salir · Volver atrás';
+      generatedNames.set(control,name);
+      if(label!==name)control.setAttribute('aria-label',name);
+      if(control.children.length||control.textContent!=='× Salir')control.textContent='× Salir';
     }
     function scan(node){
       if(node.nodeType!==Node.ELEMENT_NODE)return;

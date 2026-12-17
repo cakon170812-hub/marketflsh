@@ -1812,7 +1812,7 @@ const dfcRewardPackage=(()=>{
    const toggle=document.createElement('button');toggle.type='button';
    const del=document.createElement('button');del.type='button';del.textContent='Eliminar configuración guardada';del.style.background='#942536';
    const chosen=()=>options.find(t=>String(t.id??'')===select.value)||options[0];
-   function paint(){const t=chosen(),enabled=!!(cfg.active&&t.visible);badge.textContent=enabled?(t.pinned?'🟢 Habilitada · Protegida':'🟢 Habilitada'):'⚪ Deshabilitada';toggle.textContent=enabled?'Deshabilitar mesa':'Habilitar mesa';toggle.style.background=enabled?'#9b651f':'#187749';toggle.disabled=adminBusy||(!enabled&&t.legacy_points)||!!(enabled&&(t.occupied||t.playing));del.disabled=adminBusy||rows.some(t=>t.occupied||t.playing);select.disabled=adminBusy;toggle.title=t.legacy_points&&!enabled?'Crea una mesa nueva en Por puntos para usar las reglas actuales.':toggle.disabled?'Espera a que se desocupe la mesa.':'';del.title=del.disabled?'Hay jugadores en esta configuración.':'';}
+   function paint(){const t=chosen(),enabled=!!(cfg.active&&t.visible);badge.textContent=enabled?(t.pinned?'🟢 Habilitada · Protegida':'🟢 Habilitada'):'⚪ Deshabilitada';toggle.setAttribute('role','switch');toggle.setAttribute('aria-label','Mesa visible para usuarios');toggle.setAttribute('aria-checked',String(!!enabled));toggle.classList.add('dfc-public-switch');toggle.textContent=enabled?'Visible para usuarios':'Oculta para usuarios';toggle.style.background=enabled?'#087653':'#465368';toggle.disabled=adminBusy||(!enabled&&t.legacy_points)||!!(enabled&&(t.occupied||t.playing));del.disabled=adminBusy||rows.some(t=>t.occupied||t.playing);select.disabled=adminBusy;toggle.title=t.legacy_points&&!enabled?'Crea una mesa nueva en Por puntos para usar las reglas actuales.':toggle.disabled?'Espera a que se desocupe la mesa.':'';del.title=del.disabled?'Hay jugadores en esta configuración.':'';}
    select.onchange=paint;paint();wrap.append(select,badge,toggle,del);
    const note=document.createElement('small');note.textContent='Guardar edita las reglas. Habilitar afecta solo el ID seleccionado. Eliminar retira esta configuración y todas sus mesas físicas vacías; conserva el historial.';wrap.append(note);
    async function act(action,tid){
@@ -2033,7 +2033,7 @@ const dfcRewardPackage=(()=>{
        if(previous?.open)previous.close();
        void window.dfcZ37Admin.open('tournaments');
      },true);
-     admin.src='./z37-admin.js?v=40.44-admin';admin.onload=()=>window.dfcZ36UnifiedEditor?.refresh();admin.defer=true;admin.dataset.dfcZ37Admin='true';document.head.append(admin);
+     admin.src='./z37-admin.js?v=40.45-admin';admin.onload=()=>window.dfcZ36UnifiedEditor?.refresh();admin.defer=true;admin.dataset.dfcZ37Admin='true';document.head.append(admin);
    }
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot,{once:true});else boot();
