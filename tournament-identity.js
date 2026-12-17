@@ -2,7 +2,7 @@
 (function(root){
  'use strict';
  const engineIds=Object.freeze([7,30000]);
- const hasId=value=>typeof value==='number'&&Number.isSafeInteger(value)&&value>0||typeof value==='string'&&value.trim()!=='';
+ const hasId=value=>typeof value==='number'&&Number.isSafeInteger(value)&&value>0||typeof value==='string'&&value.trim()!==''&&!/^0+$/.test(value.trim());
  const isConfig=config=>engineIds.includes(Number(typeof config==='object'&&config!==null?config.id:config));
  const isTable=table=>!!table&&(isConfig(table.config_id)||hasId(table.tournament_id)||table.game_mode==='tournament');
  const isState=state=>!!state&&(isConfig(state.config)||isTable(state.table)||hasId(state.tournament?.id)||!!state.tournament_result||state.tournament_eliminated===true);
