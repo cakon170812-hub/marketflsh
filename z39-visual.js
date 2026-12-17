@@ -353,7 +353,7 @@
     detail.className='dfc39-notice-detail';
     detail.setAttribute('aria-label','Detalle de la notificación');
     const title=document.createElement('h2');
-    title.textContent=card.kind==='flash'?'Cofre Flash Coin':card.kind==='diamond'?(card.prize_id?'Premio de diamantes':'Cofre de diamantes'):'Flash Coin recibido';
+    title.textContent=card.is_refund?'Devolución de torneo':card.kind==='flash'?'Cofre Flash Coin':card.kind==='diamond'?(card.prize_id?(card.origin==='Tienda de la copa'?card.origin:'Premio de diamantes'):'Cofre de diamantes'):'Flash Coin recibido';
     const amount=new Intl.NumberFormat('es-DO',{minimumFractionDigits:2,maximumFractionDigits:3}).format(Number(card.amount));
     const dates=['Recibido: '+coinNoticeDate(card.created_at)];
     if(card.kind!=='transfer')dates.push(card.expires_at===null?'Sin vencimiento':'Caducidad: '+coinNoticeDate(card.expires_at));
@@ -525,7 +525,7 @@
       all.partial=true;return all;
     }
     const sources=await Promise.allSettled([
-      rows('dfc_z32_gift_pending_dates'),
+      rows('dfc_gifts_with_origin','dfc_z32_gift_pending_dates'),
       rows('dfc_diamond_flashcards_pending_v1'),
       rows('dfc_z37_diamond_prizes_pending'),
       transfers()
@@ -617,7 +617,7 @@
         const copy=document.createElement('div');
         copy.className='dfc39-notice-copy';
         const label=document.createElement('strong');
-        label.textContent=card.kind==='diamond'?'Cofre de diamantes':card.kind==='transfer'?'Flash Coin recibido':'Cofre Flash Coin';
+        label.textContent=card.is_refund?'Devolución de torneo':card.kind==='diamond'?'Cofre de diamantes':card.kind==='transfer'?'Flash Coin recibido':'Cofre Flash Coin';
         if(card.kind==='transfer') art.textContent='⚡';
         const value=document.createElement('span');
         value.className='dfc39-notice-amount';
@@ -1674,4 +1674,4 @@ html.dfc39-electric body .dfc39-notice-detail .dfc-reward-flash[data-dfc39-opene
 })();
 
 /* Copa VIP feature branch: load independent module after home renderer. */
-(()=>{if(document.getElementById('dfc-cup-module'))return;const script=document.createElement('script');script.id='dfc-cup-module';script.src='./cup-vip.js?v=4.1-table-shop';document.head.append(script);})();
+(()=>{if(document.getElementById('dfc-cup-module'))return;const script=document.createElement('script');script.id='dfc-cup-module';script.src='./cup-vip.js?v=40.46';document.head.append(script);})();
