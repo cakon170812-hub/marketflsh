@@ -9789,7 +9789,29 @@ button:active,button.mf195-touched,.num:active,.domino-piece.hand-piece:active,[
    <div class="mf195-speed-hint"><span>Rápido · 1 s</span><span>Lento · 10 s</span></div>
    <button type="button" id="mf18SaveTemplate${i}">Guardar robot ${i}</button>`;
   templates.append(box);
-  q('mf18Level'+i).addEventListener('input',()=>q('mf18LevelLabel'+i).textContent=q('mf18Level'+i).value+'%');
+  const range=q('mf18Level'+i);
+  range.setAttribute('aria-label','Dificultad del robot '+i);
+  const levels=document.createElement('div');
+  levels.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(64px,1fr));gap:5px;margin:6px 0 14px';
+  range.after(levels);
+  function syncLevel(){
+    q('mf18LevelLabel'+i).textContent=range.value+'%';
+    for(const b of levels.children){
+      const selected=Number(range.value)===Number(b.value);
+      b.setAttribute('aria-pressed',String(selected));
+      b.style.setProperty('background',b.dataset.color,'important');
+      b.style.setProperty('color','white','important');
+      b.style.outline=selected?'3px solid var(--da-hi,#24ecf4)':'none';
+      b.style.opacity=selected?'1':'.77';
+    }
+  }
+  for(const [name,value,color] of [['Fácil',25,'#087244'],['Media',50,'#115eaf'],['Alta',75,'#a84506'],['🔥 FULL',100,'#a82634']]){
+    const b=document.createElement('button');b.type='button';b.value=value;b.textContent=name;b.dataset.color=color;
+    b.style.cssText='min-height:42px;padding:5px;font-size:13px';
+    b.onclick=()=>{if(!range.disabled){range.value=b.value;syncLevel()}};
+    levels.append(b);
+  }
+  range.addEventListener('input',syncLevel);syncLevel();
   q('mf195Speed'+i).addEventListener('input',()=>q('mf195SpeedLabel'+i).textContent=q('mf195Speed'+i).value+' s');
   q('mf18SaveTemplate'+i).addEventListener('click',()=>saveTemplate(i));
   q('mf184Pick'+i).addEventListener('click',()=>q('mf184File'+i).click());
@@ -10014,7 +10036,7 @@ button:active,button.mf195-touched,.num:active,.domino-piece.hand-piece:active,[
       q('mf18Avatar'+i).value=tpl.avatar_url||'';
       q('mf184Preview'+i).src=tpl.avatar_url||mf184EmptyPhoto;
       q('mf18Level'+i).value=Number(tpl.difficulty??50);
-      q('mf18LevelLabel'+i).textContent=q('mf18Level'+i).value+'%';
+      q('mf18Level'+i).dispatchEvent(new Event('input'));
       const speed=Number(speedList.find(x=>Number(x.slot)===i)?.play_delay_seconds??3);
       q('mf195Speed'+i).value=String(Math.max(1,Math.min(10,speed)));
       q('mf195SpeedLabel'+i).textContent=q('mf195Speed'+i).value+' s';
@@ -17125,7 +17147,7 @@ body.domino-spectating #dominoTablePanel #dominoSpectatorNext{display:flex!impor
 <script id="dfc-z27-html-ready-signal">document.dispatchEvent(new Event("dfc-z27-html-ready"));</script>
 <link rel="stylesheet" href="./style.css?v=0.12Z.31">
 <script src="./table-pots.js?v=40.34" defer></script>
-<script src="./script.js?v=0.12Z.40.43" defer></script>
+<script src="./script.js?v=0.12Z.40.44" defer></script>
 <script id="dfc-z40-visual-script" src="./z39-visual.js?v=z40.36-points-mode" defer></script>
 <script src="./native-bridge.js?v=0.12Z.39-pantalla" type="module"></script>
 <style id="dfc-z27-shared-home-lobby-wallpaper">
