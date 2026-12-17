@@ -135,12 +135,12 @@ async function open(){
 async function refresh(){
  if(!panel)return;
  const current=panel,token=++viewToken;
- current.replaceChildren(btn('✕ Cerrar',close),el('h2','🏆 Copa Flash Coin'),el('p','Consultando progreso…'));
+ current.replaceChildren(btn('× Salir',close),el('h2','🏆 Copa Flash Coin'),el('p','Consultando progreso…'));
  try{
   const data=await rpc('dfc_cup_score_status');if(panel!==current||token!==viewToken)return;
-  if(data.enabled===false){current.replaceChildren(btn('✕ Cerrar',close),el('h2','🏆 Copa Flash Coin'),el('p','La Copa estará disponible próximamente.'));return;}
+  if(data.enabled===false){current.replaceChildren(btn('× Salir',close),el('h2','🏆 Copa Flash Coin'),el('p','La Copa estará disponible próximamente.'));return;}
   const pending=data.pending_rewards||[];const full=pending.length>0;
-  current.replaceChildren(btn('✕ Cerrar',close),el('h2','🏆 Copa Flash Coin'),trophy(full?10000:data.progress,full),el('strong','VIP '+data.vip),el('p',fmt(data.progress)+' / '+fmt(data.target)+' puntos hacia la próxima copa'),el('p',fmt(data.completed_cups)+' copas completadas · '+fmt(data.total_points)+' puntos históricos'));
+  current.replaceChildren(btn('× Salir',close),el('h2','🏆 Copa Flash Coin'),trophy(full?10000:data.progress,full),el('strong','VIP '+data.vip),el('p',fmt(data.progress)+' / '+fmt(data.target)+' puntos hacia la próxima copa'),el('p',fmt(data.completed_cups)+' copas completadas · '+fmt(data.total_points)+' puntos históricos'));
   const msg=el('p');msg.setAttribute('aria-live','polite');current.append(msg);
   const shop=btn('💎 Tienda de diamantes',renderShop);
   if(cupSnapshot?.available_points!=null)current.append(el('strong',fmt(cupSnapshot.available_points)+' puntos disponibles','dfc-cup-points-balance'));
@@ -166,7 +166,7 @@ async function renderShop(){
  if(!panel||busy)return;const current=panel,token=++viewToken,uid=await sessionUid();
  const alive=()=>panel===current&&token===viewToken;
  if(!alive())return;
- current.replaceChildren(btn('← Copa Flash Coin',()=>{if(!busy)void refresh()}),el('h2','💎 Tienda de diamantes'),el('p','Consultando precios y saldo…'));
+ current.replaceChildren(btn('× Salir',()=>{if(!busy)void refresh()}),el('h2','💎 Tienda de diamantes'),el('p','Consultando precios y saldo…'));
  try{
   const state=await rpc('dfc_cup_shop_status');if(!alive()||!uid||uid!==await sessionUid())return;
   const available=Number(state.available_points),rate=Number(state.points_per_diamond),minimum=Number(state.minimum_points);if(!Number.isSafeInteger(available)||available<0||!Number.isSafeInteger(rate)||rate<1||!Number.isSafeInteger(minimum)||minimum<1)throw Error('Configuración inválida');
@@ -176,7 +176,7 @@ async function renderShop(){
   if(!state.enabled){content.append(el('p','La tienda está desactivada por Administración.'));return;}
   const packages=Array.isArray(state.packages)?state.packages.filter(x=>x&&x.active!==false):[];
   const heading=el('h3','Paquetes de diamantes');content.append(heading);
-  const label=el('label','Puntos que deseas canjear'),input=el('input');input.type='number';input.min=String(minimum);input.step=String(rate);input.max=String(available);input.inputMode='numeric';label.append(input);
+  const label=el('label','Puntos que deseas canjear'),input=el('input');input.type='number';input.min=String(minimum);input.step='1';input.max=String(available);input.inputMode='numeric';label.append(input);
   let selected=null,request=null,quoted=null;
   const preview=el('strong','0 diamantes'),msg=el('p');msg.setAttribute('aria-live','polite');
   const custom=btn('Canje personalizado',()=>{selected=null;input.disabled=false;input.value='';update(true);input.focus()});
@@ -372,8 +372,7 @@ async function syncScore(force=false){
    if(epoch!==scoreEpoch||cupUid!==uid)return;
    if(error||!data){cupSnapshot=null;attach();return;}
    const changed=lastTotal!==null&&Number(data.total_points)>lastTotal;
-   if(cupSnapshot?.available_points!=null)data.available_points=cupSnapshot.available_points;
-   if(Date.now()>=shopNext){try{const shop=await rpc('dfc_cup_shop_status');if(shop?.available_points!=null)data.available_points=shop.available_points;}catch(_){shopNext=Date.now()+60000;}}
+   if(data.available_points==null&&cupSnapshot?.available_points!=null)data.available_points=cupSnapshot.available_points;
    if(epoch!==scoreEpoch||cupUid!==uid)return;
    if(changed&&tableActive()&&wasTable)await animatePoints(Number(data.total_points)-lastTotal,epoch);
    if(epoch!==scoreEpoch||cupUid!==uid)return;
