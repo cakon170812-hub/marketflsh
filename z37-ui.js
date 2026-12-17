@@ -258,7 +258,7 @@
    }
    if(!screen || state.screen!==screen)return;
    state.catalogStatus=result.error || !Array.isArray(result.data)?'error':'ready';
-   const items=state.catalogStatus==='ready'?result.data:[];
+   const items=state.catalogStatus==='ready'?result.data.filter(t=>isPoints||t.state!=='cancelled'):[];
    if(isPoints){
      state.pointTables=items.filter(row=>(row.terms?.scoring_mode||'unido')===state.pointsMode).map(row=>({...row.terms,id:row.id,name:row.name,terms:row.terms}));
      drawPoints();
@@ -475,7 +475,7 @@
      message='Has perdido. Se liberó tu asiento en el torneo. Consulta tu puesto e historial en Ver información.';
    }else if(t.entry_missed){
      const terms=signupTerms(t);
-     message=(t.entry_declined?'Cancelaste la entrada. ':'No entraste a tiempo. ')+(terms.currency==='free'?'Se liberó tu plaza.':'Se devolvieron '+terms.label+' a tu cartera.');
+     message=(t.entry_declined?'Cancelaste la entrada. ':'No entraste a tiempo. ')+(terms.currency==='free'?'Se liberó tu plaza.':refundText(terms));
    }else if(t.entry_engine_table_id){
      message=openingTournamentTable?'Abriendo tu mesa '+t.entry_table_no+'…':
        failed?'Tu asiento sigue asignado. Puedes volver a abrir la mesa.':'Mesa '+t.entry_table_no+' lista.';
@@ -526,12 +526,17 @@
      updateTournamentEntry(t);
    }
  }
+ function refundText(terms){
+   if(terms.currency==='diamonds')return 'Se devolvieron '+terms.label+' a tu cartera.';
+   if(terms.currency==='free')return 'Se liberó tu plaza.';
+   return 'Consulta la devolución de '+signupFormat.format(terms.fc)+' FC en Notificaciones. La tarjeta no vence.'+(terms.currency==='both'?' Los '+signupFormat.format(terms.diamonds)+' diamantes se devolvieron a tu cartera.':'');
+ }
  function signupStateNote(t){
    if (t.state==='cancelled') {
      const terms=signupTerms(t);
      return 'El torneo fue cancelado. '+(terms.currency==='free'
        ?'Tu inscripción gratuita quedó cancelada.'
-       :'Se devolvieron '+terms.label+' a tu cartera.');
+       :refundText(terms));
    }
    if (t.state==='locked') return 'Inscripciones cerradas. Se alcanzó el mínimo de jugadores.';
    if(t.state==='scheduled'||(t.state==='open'&&!t.can_register&&!t.my_registered)){
@@ -543,6 +548,7 @@
  }
  function drawSlide(){
   const host=$('#dfc-z37-content');if(!host)return;
+  if(!state.items.length&&state.catalogStatus==='ready'){host.textContent='No hay torneos disponibles en este momento.';return;}
   const slides=state.items.length?state.items:previewStyles;
   state.slide=(state.slide+slides.length)%slides.length;
   const t=slides[state.slide],accent=Object.hasOwn(accents,t.artwork_key)?accents[t.artwork_key]:accents.gold_blue;
@@ -1011,7 +1017,7 @@
      ${config.admission?'<p>El aporte se descuenta al incorporarte. Puedes cancelar la solicitud mientras esperas.</p>':''}
      <p role="status"></p>
      <div class="dfc-entry-actions"><button type="button" data-confirm>${config.admission?'Confirmar solicitud':'Confirmar y sentarme'}</button>
-       <button type="button" data-close-entry>Cerrar</button></div>`;
+       <button type="button" data-close-entry>× Salir</button></div>`;
    const minus=$('[data-minus]',dialog),plus=$('[data-plus]',dialog);
    const submit=$('[data-confirm]',dialog),close=$('[data-close-entry]',dialog);
    const status=$('[role="status"]',dialog);
