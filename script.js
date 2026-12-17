@@ -2021,7 +2021,7 @@ const dfcRewardPackage=(()=>{
  function boot(){
    if(document.querySelector('script[data-dfc-z37-ui]'))return;
    const s=document.createElement('script');
-   s.src='./z37-ui.js?v=40.43-tournament-confirm';s.defer=true;s.dataset.dfcZ37Ui='true';
+   s.src='./z37-ui.js?v=40.46';s.defer=true;s.dataset.dfcZ37Ui='true';
    s.onerror=()=>console.warn('[DFC Z37] modulo visual no disponible');
    document.head.append(s);
    if(!document.querySelector('script[data-dfc-z37-admin]')){
@@ -2033,7 +2033,7 @@ const dfcRewardPackage=(()=>{
        if(previous?.open)previous.close();
        void window.dfcZ37Admin.open('tournaments');
      },true);
-     admin.src='./z37-admin.js?v=40.45-admin';admin.onload=()=>window.dfcZ36UnifiedEditor?.refresh();admin.defer=true;admin.dataset.dfcZ37Admin='true';document.head.append(admin);
+     admin.src='./z37-admin.js?v=40.46';admin.onload=()=>window.dfcZ36UnifiedEditor?.refresh();admin.defer=true;admin.dataset.dfcZ37Admin='true';document.head.append(admin);
    }
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot,{once:true});else boot();
@@ -2761,7 +2761,7 @@ const dfcRewardPackage=(()=>{
     const daily=/recompensa diaria/i.test(source);
     dfcRewardPackage.receipt(element,'diamonds',format.format(card.amount)+' diamantes',
       room||(daily?'Dominó Flash Coin':source||'Sin registrar'),
-      daily?'Recompensa diaria':card.prize_id?'Premio de partida':'Sin registrar',
+      daily?'Recompensa diaria':card.prize_id?(card.origin==='Tienda de la copa'?'Canje de puntos':'Premio de partida'):'Sin registrar',
       [card.created_on&&Number.isFinite(Date.parse(card.created_on))?'Recibido: '+dates.format(new Date(card.created_on)):'Emisión: no informada',
        card.expires_at===null?'Sin vencimiento':card.expires_at&&Number.isFinite(Date.parse(card.expires_at))?'Caducidad: '+dates.format(new Date(card.expires_at)):'Caducidad: no informada']);
     element.onclick=()=>action(element,card);
