@@ -304,6 +304,8 @@
      save.onclick=async()=>{
        if(loading||!cache)return;
        const tiers=Array.from(rows.children,r=>({threshold:Number(r.querySelector('[name=threshold]').value),admin_pct:Number(r.querySelector('[name=admin_pct]').value),prize_pct:r.querySelector('[name=prize_pct]').value.split(',').map(x=>Number(x.trim()))}));
+       const limits=tiers.map(x=>x.threshold);
+       if(!limits.includes(0)||new Set(limits).size!==limits.length||limits.some(x=>!Number.isFinite(x)||x<0)||Array.from(rows.children).some(r=>!r.querySelector('[name=threshold]').value)){status.textContent='Incluye un monto inicial de cero y evita montos repetidos o negativos.';return;}
        if(tiers.some(x=>x.prize_pct.length!==Number(table.paid_places)||x.prize_pct.some(v=>!Number.isFinite(v)||v<=0)||Math.abs(x.admin_pct+x.prize_pct.reduce((s,v)=>s+v,0)-100)>0.0000001)){status.textContent='Cada escalón debe sumar 100% y tener un porcentaje por puesto.';return;}
        if(table.state!=='draft'&&!confirm('¿Actualizar el reparto provisional de este torneo en curso? Los jugadores verán los nuevos porcentajes.'))return;
        loading=true;save.disabled=true;
