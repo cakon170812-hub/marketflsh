@@ -1,11 +1,35 @@
 <!doctype html><html lang="es"><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Dominó Flash Coin · Android</title><style>body{background:#06152d}dialog{background:#10264b;color:white;border:1px solid #4195ed;border-radius:22px;font:16px system-ui;text-align:center;max-width:min(84vw,430px)}button,a{display:inline-block;background:#1262ac;color:white;border:0;border-radius:16px;padding:12px;margin:5px;font-weight:bold}progress{width:92%}[hidden]{display:none!important}dialog{width:min(84vw,430px);box-sizing:border-box;background:linear-gradient(150deg,#102c51,#07162d);border-radius:24px;padding:22px}dialog::backdrop{background:#040e21}button,a{cursor:pointer}button.get41{background:#08704e;font-size:17px}a.get41{display:block;overflow-wrap:anywhere;border:1px solid #4799d1;background:#102d51;font-size:14px}a.get41 small{display:block;margin-top:6px;color:#aee5ff}progress{accent-color:#3fddbb}p{line-height:1.45}.min41,.exit41{background:transparent;color:#b8daff}</style><body><script>   const d=document.createElement('dialog');d.className='dfc41-panel';
-   d.innerHTML='<button class="exit41">× Salir</button><h2>Dominó Flash Coin</h2><p>Android · 0.12Z.41 · R3</p><progress max="100" value="0"></progress><p role="status">Descarga la APK para instalar o actualizar.</p><button class="get41">Descargar APK</button><a class="get41" hidden download="Domino-Flash-Coin-Z41-r3.apk">Domino-Flash-Coin-Z41-r3.apk<small>Si no aparece la descarga, toca aquí para guardarla</small></a><button class="exit41" hidden>Cancelar</button><button class="min41">Ya la instalé</button>';
+   d.innerHTML='<button class="exit41">× Salir</button><h2>Dominó Flash Coin</h2><p>Android · 0.12Z.41 · R3</p><progress max="100" value="0"></progress><p role="status">Descarga la APK para instalar o actualizar.</p><button class="get41">Descargar APK</button><button id="pick" class="get41" hidden>Elegir carpeta y guardar</button><button id="install" hidden>Cómo instalar</button><a class="get41" hidden download="Domino-Flash-Coin-Z41-r3.apk">Guardar en Descargas<small>Domino-Flash-Coin-Z41-r3.apk</small></a><button class="exit41" hidden>Cancelar</button><button class="min41">Ya la instalé</button>';
    document.body.append(d);
-   const [exit,go,cancel,done]=d.querySelectorAll('button'),status=d.querySelector('[role=status]'),meter=d.querySelector('progress'),save=d.querySelector('a');
+   const [exit,go,pick,install,cancel,done]=d.querySelectorAll('button'),status=d.querySelector('[role=status]'),meter=d.querySelector('progress'),save=d.querySelector('a');
    let controller=null,verified=false;
    const leave=()=>{controller?.abort();if(history.length>1)history.back();else location.replace('./')};d.oncancel=e=>{e.preventDefault();leave()};exit.onclick=leave;cancel.onclick=()=>controller?.abort();
    done.onclick=leave;
-   save.onclick=ev=>{if(ev.isTrusted)save.textContent='Volver a descargar la APK'};
+   let apk,storedName='';
+   const picker=typeof window.showSaveFilePicker==='function';
+   save.onclick=()=>{
+    storedName='';install.hidden=false;
+    status.textContent='Confirma la descarga si el navegador lo solicita. Cuando termine, toca Abrir en el aviso de Android y confirma Instalar o Actualizar.';
+   };
+   install.onclick=()=>{
+    status.textContent=storedName?'Abre Archivos y entra en la carpeta elegida. Toca '+storedName+' y confirma Instalar o Actualizar.':'Toca Abrir en el aviso de descarga o abre Domino-Flash-Coin-Z41-r3.apk en las descargas del navegador. Confirma Instalar o Actualizar.';
+   };
+   pick.onclick=async()=>{
+    if(!apk||pick.disabled)return;
+    pick.disabled=true;save.hidden=true;install.hidden=true;
+    let writer;
+    try{
+     const handle=await window.showSaveFilePicker({suggestedName:save.download});
+     if(!handle.name.toLowerCase().endsWith('.apk')){status.textContent='Conserva la extensión .apk al guardar.';return}
+     status.textContent='Guardando en la carpeta elegida…';
+     writer=await handle.createWritable();await writer.write(apk);await writer.close();writer=null;
+     storedName=handle.name;install.hidden=false;pick.textContent='Guardar en otra carpeta';
+     status.textContent='Guardado · '+storedName+'. En Archivos, toca la APK en la carpeta elegida y confirma Instalar o Actualizar.';
+    }catch(e){
+     if(writer)try{await writer.abort()}catch{}
+     status.textContent=e.name==='AbortError'?'Guardado cancelado. Puedes elegir otra carpeta.':'El navegador no pudo guardar ahí. Elige otra carpeta o usa Guardar en Descargas.';
+    }finally{pick.disabled=false;save.hidden=false}
+   };
    go.onclick=async()=>{
     if(controller||verified)return;
     controller=new AbortController();go.hidden=true;cancel.hidden=false;meter.value=0;status.textContent='Preparando descarga…';
@@ -22,10 +46,11 @@
      status.textContent='Verificando la APK…';
      const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),v=>v.toString(16).padStart(2,'0')).join('');
      if(controller.signal.aborted||hash!==meta.sha256||n!==meta.size)throw Error();
-     save.href=URL.createObjectURL(new Blob([bytes],{type:'application/vnd.android.package-archive'}));
-     verified=true;meter.value=100;save.hidden=false;
-     status.innerHTML='<b>100 % · APK verificada</b><br>Si el navegador pide guardar el archivo, confirma la descarga. Cuando termine, toca <b>Abrir</b> en el aviso de descarga y luego <b>Instalar</b> o <b>Actualizar</b>.<br><small>Si cerraste el aviso, abre Descargas en tu navegador.</small>';
-     try{save.click()}catch{status.textContent='APK verificada. Toca el archivo para guardarlo y luego pulsa Abrir.'}
+     apk=new Blob([bytes],{type:'application/vnd.android.package-archive'});
+     save.href=URL.createObjectURL(apk);
+     verified=true;meter.value=100;save.hidden=false;pick.hidden=!picker;
+     status.textContent=picker?'APK verificada. Elige una carpeta del teléfono o la tarjeta SD si aparece en el selector.':'APK verificada. Este navegador gestiona la carpeta de descarga.';
+     if(!picker)try{save.click()}catch{status.textContent='Toca Guardar en Descargas.'}
     }catch{status.textContent=controller.signal.aborted?'Descarga cancelada':'No se pudo verificar la descarga. Comprueba tu conexión.';go.hidden=false;go.textContent='Reintentar';meter.value=0}
     finally{cancel.hidden=true;controller=null}
    };
