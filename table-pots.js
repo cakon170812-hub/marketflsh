@@ -53,6 +53,104 @@
  const make=(tag,cls,text)=>{const n=doc.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n;};
  const put=(el,value)=>{if(el.textContent!==value)el.textContent=value;};
  let context='',state=null,points=null,pointHint=false,pool=null,poolAt=0,account='',table=0,view=null;
+ // Z40.45 · El saldo jugable pertenece al asiento, no al bote.
+ style.textContent+=`
+ #dominoTablePanel #dominoSeats .domino-seat > .dfc-tg45 {
+  position:absolute!important;display:inline-flex!important;align-items:center;justify-content:center;
+  box-sizing:border-box;white-space:nowrap;pointer-events:none;z-index:165;
+  font:850 clamp(10px,2.45vmin,14px)/1.1 system-ui;font-variant-numeric:tabular-nums;
+  color:#ebfbff;border:1px solid #60dcff;border-radius:999px;padding:2px 8px;
+  min-width:clamp(49px,7cqw,88px);background:linear-gradient(#146499,#062744 60%,#06172f);
+  box-shadow:inset 0 1px #c2faff6b,0 0 7px #00b7ff80;text-shadow:0 1px 2px #001;
+ }
+ #dominoTablePanel #dominoSeats .domino-seat:has(>.dfc-tg45) .domino-seat-info{margin-top:clamp(18px,3.8vmin,24px)!important}
+ .dfc-tg45-flight{position:fixed;pointer-events:none;z-index:2147483645;transform:translate(-50%,-50%)}
+ .dfc-tg45-flight.dfc-tg45-orb{display:grid;place-content:center;justify-items:center;gap:5px;
+  width:clamp(78px,20vmin,120px);aspect-ratio:1;border:3px solid #abf5ff;border-radius:50%;
+  background:radial-gradient(circle at 32% 23%,#d4ffff,#27bdef 28%,#0057a1 66%,#001c52);
+  color:white;box-shadow:0 0 24px #36caff;font:950 clamp(14px,4vmin,25px)/1 system-ui;text-align:center;text-shadow:0 1px 4px #003155}
+ .dfc-tg45-orb small{font:800 clamp(9px,2vmin,12px)/1 system-ui}
+ `;
+ let displayKey='',handKey='',balances={},frame=0,seen=new Set(),queue=[],current=null;
+ const chips=()=>doc.querySelectorAll('#dominoSeats .dfc-tg45');
+ const seatOf=id=>Array.from(doc.querySelectorAll('#dominoSeats .domino-seat[data-seat-user]')).find(n=>n.dataset.seatUser===String(id));
+ function paintBalances(){
+  frame=0;
+  for(const seat of doc.querySelectorAll('#dominoSeats .domino-seat')){
+   const uid=seat.dataset.seatUser,name=seat.querySelector('.domino-seat-name');
+   let chip=seat.querySelector('.dfc-tg45');
+   const value=balances[uid];
+   if(!uid||!name||value==null||!Number.isFinite(Number(value))){chip?.remove();continue;}
+   if(!chip){chip=make('span','dfc-tg45');seat.append(chip);}
+   const message=gems.format(value);
+   put(chip,'💎 '+message);
+   chip.title='Saldo de torneo · '+message+' diamantes';
+   chip.setAttribute('aria-label',chip.title);
+   const r=seat.getBoundingClientRect(),n=name.getBoundingClientRect(),scale=r.width/seat.offsetWidth;
+   if(!scale||!n.width)continue;
+   chip.style.left=Math.round((Math.min(n.left,root.innerWidth-chip.offsetWidth*scale-3)-r.left)/scale)+'px';
+   chip.style.top=Math.round((Math.min(n.bottom+2,root.innerHeight-chip.offsetHeight*scale-3)-r.top)/scale)+'px';
+  }
+ }
+ function schedule(){if(displayKey&&!frame)frame=root.requestAnimationFrame(paintBalances);}
+ root.addEventListener('resize',schedule);
+ let observed=null;
+ function stopEffects(){
+  current?.abort();current=null;queue=[];seen.clear();
+  doc.querySelectorAll('.dfc-tg45-flight').forEach(el=>el.remove());
+ }
+ const center=n=>{const b=n?.getBoundingClientRect();return b?.width?{x:b.left+b.width/2,y:b.top+b.height/2}:null;};
+ function flight(cls,x,y){
+  const el=make('span','dfc-tg45-flight '+cls);el.style.left=x+'px';el.style.top=y+'px';el.setAttribute('aria-hidden','true');doc.body.append(el);return el;
+ }
+ async function drainPasses(){
+  if(current||!queue.length||doc.hidden)return;
+  const ctrl=current=new AbortController(),signal=ctrl.signal;
+  const delay=ms=>new Promise(resolve=>{const timer=setTimeout(resolve,ms);signal.addEventListener('abort',()=>{clearTimeout(timer);resolve();},{once:true});});
+  const shift=(x,y,k)=>'translate(-50%,-50%) translate('+x+'px,'+y+'px) scale('+k+')';
+  try{
+   while(queue.length&&!signal.aborted){
+    const p=queue.shift();
+    if(Date.now()-p.at>18000)continue;
+    await delay(140);if(signal.aborted)break;
+    const target=id=>center(seatOf(id)?.querySelector('.dfc-tg45'));
+    const src=target(p.from),dst=target(p.to),mid=center(byId('dominoStage'));
+    if(!src||!dst||!mid)continue;
+    const orb=flight('dfc-tg45-orb',mid.x,mid.y);
+    orb.append(make('b','','💎 '+gems.format(p.paid)),make('small','','PASE'));
+    const motion=!!orb.animate&&!root.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if(motion)orb.animate([{transform:shift(src.x-mid.x,src.y-mid.y,.45),opacity:.3},{transform:shift(0,0,1.12),offset:.8},{transform:shift(0,0,1)}],{duration:350});
+    await delay(motion?1750:1500);orb.remove();if(signal.aborted||!motion)continue;
+    const end=target(p.to);if(!end)continue;
+    for(let j=0;j<16;j++){
+     const gem=flight('',mid.x,mid.y);gem.textContent='💎';
+     const a=j*2.39996,r=43+(j%5)*15;
+     gem.animate([{transform:shift(0,0,.25),opacity:0},{transform:shift(Math.cos(a)*r,Math.sin(a)*r,1),offset:.34,opacity:1},{transform:shift(end.x-mid.x,end.y-mid.y,.55),opacity:.6}],{duration:710,delay:j*25,fill:'both'}).finished.catch(()=>{}).finally(()=>gem.remove());
+    }
+    await delay(1100);
+   }
+  }finally{if(current===ctrl)current=null;}
+ }
+ function syncGems(s){
+  const d=s?.tournament_display;
+  const key=d?.id&&String(d.table)===String(table)?context+':'+d.id:'';
+  const fresh=key!==displayKey;
+  if(fresh){stopEffects();chips().forEach(x=>x.remove());displayKey=key;handKey='';}
+  balances=key?d.balances||{}:{};
+  if(!key)return;
+  const seats=byId('dominoSeats');
+  if(seats&&observed!==seats){observer.disconnect();observer.observe(seats,{childList:true,subtree:true,attributes:true,attributeFilter:['data-seat-user']});observed=seats;}
+  schedule();
+  if(handKey!==d.hand){stopEffects();handKey=d.hand;}
+  for(const p of d.passes||[]){
+   if(!p.key||seen.has(p.key))continue;
+   seen.add(p.key);
+   if(!fresh&&!doc.hidden&&Number(p.paid)>0)queue.push({...p,at:Date.now()});
+  }
+  void drainPasses();
+ }
+ const observer=new MutationObserver(schedule);
+ doc.addEventListener('visibilitychange',()=>{if(doc.hidden){stopEffects();displayKey='';chips().forEach(x=>x.remove());balances={};}});
  function key(id,uid){return String(uid||'')+':'+String(id||0);}
  function setContext(id,uid){
   const k=key(id,uid);if(k===context)return;
@@ -80,11 +178,10 @@
   v.diamonds.title=result.diamonds===null?'El servidor aún no ha informado un bote de diamantes; no es el saldo personal':'Bote de diamantes confirmado';
   v.fc.setAttribute('aria-label',result.fc===null?'Bote Flash Coin no informado':'Bote Flash Coin '+fmt.format(result.fc));
   v.diamonds.setAttribute('aria-label',result.diamonds===null?'Bote de diamantes no informado':'Bote de diamantes '+gems.format(result.diamonds));
-  v.personal.hidden=!result.personalKnown;
-  if(result.personalKnown)put(v.personal,'Tus diamantes: '+gems.format(Number(result.personalValue)));
+  v.personal.hidden=true;
  }
  function syncState(s,id,uid,hint=false){
-  setContext(id,uid);state=s||null;pointHint=!!hint||!!points;
+  setContext(id,uid);state=s||null;syncGems(state);pointHint=!!hint||!!points;
   // A tournament balance is not a prize pool. Only consume the pool explicitly published by the server.
   const tournamentId=String(s?.tournament?.id||'');
   if(!tournamentId||String(pool?.id||'')!==tournamentId){pool=null;poolAt=0;}
@@ -102,7 +199,7 @@
   if(t?.prize_pool){pool={...t.prize_pool,id:String(t.id)};poolAt=Date.now();render();}
  }
  function syncRanking(id,data,uid){if(String(uid||'')!==account||String(id)!==String(state?.tournament?.id||'')||!data?.prize_pool)return;pool={...data.prize_pool,id:String(id)};poolAt=Date.now();render();}
- function reset(id=0,uid=''){setContext(id,uid);render();}
+ function reset(id=0,uid=''){setContext(id,uid);syncGems(null);render();}
  root.dfcTablePots=Object.freeze({syncState,syncPoints,syncCatalog,syncRanking,reset});
  // Do not keep an old tournament snapshot visibly current after prolonged loss of connection.
  root.setInterval(()=>{if(pool&&Date.now()-poolAt>30000){pool=null;poolAt=0;render();}},5000);
