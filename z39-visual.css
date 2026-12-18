@@ -1883,3 +1883,38 @@ html.dfc39-electric body #dfcDiamondFlashcardPanel:not([data-arrival]):not([data
 }
 html.dfc39-electric body #dfcDiamondFlashcardPanel .dfc-diamond-cards > button.dfc-reward-diamonds{border:0!important;border-radius:10px!important;box-shadow:none!important;background-color:transparent!important;}
 @media(max-width:570px){html.dfc39-electric body #dfcDiamondFlashcardPanel:not([data-arrival]):not([data-tools]) .dfc-diamond-cards{grid-template-columns:repeat(auto-fit,minmax(min(100%,174px),1fr));width:calc(100% - 20px)}}
+
+#dfcPwaInstallRow,.dfc-z404-offline-link,.dfc39-offline-row,.dfc41-panel [hidden]{display:none!important}
+#dfc41-download{display:flex;align-items:center;justify-self:center;gap:5px;margin:3px auto;z-index:5}
+#dfc41-download.mini41{justify-self:end;margin-right:max(12px,env(safe-area-inset-right))}
+#dfc41-download.mini41 :is(span,.min41){display:none!important}
+#dfc41-download.mini41 .get41{width:38px;height:38px;padding:0;border-radius:50%}
+html body .dfc41-panel{color:#fff;background:radial-gradient(ellipse at top,#17355a,#071427 75%);border:1px solid #ecc46b;border-radius:20px;padding:18px;width:min(92vw,440px);max-height:90dvh;box-sizing:border-box;overflow:auto;margin:auto;font:500 15px/1.4 system-ui}
+.dfc41-panel::backdrop{background:#010718cb}
+.dfc41-panel h2{font-size:20px;color:#ffe3a5;margin:4px 0 12px}
+.dfc41-panel progress{width:100%;accent-color:#39e3aa}
+.dfc41-panel ol{padding:0;max-height:48dvh;overflow:auto}
+.dfc41-panel li{display:flex;align-items:center;gap:9px;padding:9px;border-bottom:1px solid #516585}
+.dfc41-panel li img{width:32px;height:32px;object-fit:cover;border-radius:50%}
+html body .dfc41-panel :is(button,a),#dfc39-app #dfc41-download button,html body #dfc-z37-content .dfc41-roster,html body #dfc-z37-content .dfc41-resume{
+ display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:8px 13px;min-height:36px;
+ background:linear-gradient(#168769,#04543d);color:#fff;border:1px solid #efcd75;border-radius:13px;
+ font:750 14px system-ui;text-decoration:none;box-shadow:inset 0 1px #fff4;cursor:pointer}
+html body #dfc-z37-content .dfc41-roster{background:linear-gradient(#ffc55b,#df8710)!important;color:#231500!important;margin:6px auto}
+html body #dfc-z37-content .dfc41-resume{background:linear-gradient(#1ca775,#056440)!important}
+html body .dfc41-panel .exit41,html body .dfc39-notice-detail .dfc39-open-actions button:not(.dfc39-primary){background:linear-gradient(#ee566a,#a91935)!important;border:1px solid #ff8293;color:white;border-radius:13px}
+.dfc41-panel .exit41:first-child{float:right}
+html body .dfc41-panel .min41,#dfc39-app #dfc41-download .min41{background:#162f53;margin:3px}
+#dfc39-app #dfc41-download.mini41 button.get41{width:38px;padding:0;border-radius:50%}
+html.dfc39-electric body #dfc39-coin-notices{background:radial-gradient(ellipse at top left,#19395b,#070f24 74%)!important;border:1px solid #e7bf79!important;border-radius:20px!important}
+html.dfc39-electric body #dfc39-coin-notices .dfc39-notice-card{--tone:#ffc757;background:linear-gradient(115deg,#203653,#101e36)!important;border:1px solid #425b78!important;border-left:3px solid var(--tone)!important;border-radius:14px!important;margin:4px 0!important;padding:5px 8px!important}
+html.dfc39-electric body #dfc39-coin-notices .dfc39-notice-card[data-kind=diamond]{--tone:#58deff}
+html.dfc39-electric body #dfc39-coin-notices .dfc39-notice-card[data-kind=transfer]{--tone:#61eeb6}
+html.dfc39-electric body #dfc39-coin-notices .dfc39-notice-amount{color:var(--tone)!important;font-weight:900;font-variant-numeric:tabular-nums}
+html.dfc39-electric body #dfc39-coin-notices .dfc39-notice-art{background-size:contain!important;background-repeat:no-repeat!important;box-shadow:none!important}
+html.dfc39-electric body .dfc39-notice-detail [data-reward41=flash],html.dfc39-electric body #dfc39-coin-notices [data-kind=flash] .dfc39-notice-art{background-image:url('./images2/z39/paquete-flash-coin-c.webp')!important}
+html.dfc39-electric body .dfc39-notice-detail [data-reward41=diamond],html.dfc39-electric body #dfc39-coin-notices [data-kind=diamond] .dfc39-notice-art{background-image:url('./images2/z39/paquete-diamantes-d.webp')!important}
+html.dfc39-electric body .dfc39-notice-detail [data-reward41]{background-repeat:no-repeat!important;background-position:center!important;background-size:contain!important;box-shadow:none!important}
+html body .dfc39-notice-detail .dfc39-open-actions button.dfc39-primary{background:linear-gradient(#20985e,#046039)!important;color:white!important}
+@media(prefers-reduced-motion:no-preference){.dfc39-notice-detail[open] [data-reward41],.dfc41-panel[open]{animation:dfc41-show .28s ease-out}@keyframes dfc41-show{from{opacity:0;transform:translateY(7px) scale(.95)}}}
+

@@ -2021,7 +2021,7 @@ const dfcRewardPackage=(()=>{
  function boot(){
    if(document.querySelector('script[data-dfc-z37-ui]'))return;
    const s=document.createElement('script');
-   s.src='./z37-ui.js?v=40.47';s.defer=true;s.dataset.dfcZ37Ui='true';
+   s.src='./z37-ui.js?v=41';s.defer=true;s.dataset.dfcZ37Ui='true';
    s.onerror=()=>console.warn('[DFC Z37] modulo visual no disponible');
    document.head.append(s);
    if(!document.querySelector('script[data-dfc-z37-admin]')){
@@ -5000,10 +5000,6 @@ document.addEventListener('dfc:giftRedeemed', event => {
  `;document.head.append(style);
  const loading=$('dfcDominoEntryLoading'),tablePanel=$('dominoTablePanel');let loadingTimer;
  if(loading)new MutationObserver(()=>{clearTimeout(loadingTimer);if(loading.classList.contains('dfc-on')){if(tablePanel?.classList.contains('active'))loading.classList.remove('dfc-on');else loadingTimer=setTimeout(()=>loading.classList.remove('dfc-on'),8000);}}).observe(loading,{attributes:true,attributeFilter:['class']});
- const offlineUrl=new URL('offline.html',location.href).href;
- function addLink(host){if(!host||host.querySelector('.dfc-z404-offline-link'))return;const a=document.createElement('a');a.className='dfc-z404-offline-link';a.href=offlineUrl;a.textContent='🎲 Jugar sin internet';a.setAttribute('aria-label','Jugar sin internet · Práctica por puntos');a.addEventListener('click',e=>{if(typeof dominoCurrentTableId!=='undefined'&&dominoCurrentTableId&&navigator.onLine!==false){e.preventDefault();alert('Abandona primero tu mesa en línea para proteger tu asiento.');}});host.append(a);}
- addLink($('authView')?.querySelector('.auth-card'));addLink($('dfcHomeAction')?.parentElement);addLink($('gamesPanel')?.querySelector('.domino-lobby-content'));
- if(navigator.onLine===false&&!tablePanel?.classList.contains('active'))location.replace(offlineUrl);
  const onlineBtn=$('onlineUsersBtn');if(onlineBtn){onlineBtn.title='Lista de usuarios';onlineBtn.setAttribute('aria-label','Lista de usuarios');}
  $('promOnline')?.closest('.stat')?.style.setProperty('display','none','important');$('adminOnline')?.closest('.stat')?.style.setProperty('display','none','important');
  const leader=$('leaderPanel'),root=leader?.querySelector('.panel');if(!root)return;

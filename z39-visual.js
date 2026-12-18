@@ -390,10 +390,10 @@
     }
     const expired=card.kind!=='transfer'&&Number.isFinite(Date.parse(card.expires_at))&&Date.parse(card.expires_at)<=Date.now();
     const actions=document.createElement('div');actions.className='dfc39-open-actions';
-    const close=button('Cerrar',()=>{if(!busy)detail.close();});
-    const open=button('Abrir importe',()=>void redeem(),'dfc39-primary');
+    const close=button('× Salir',()=>{if(!busy)detail.close();});
+    const open=button(card.kind==='transfer'?'Marcar como leída':card.is_refund?'Reclamar':'Abrir cofre',()=>void redeem(),'dfc39-primary');
     let busy=false,finished=false;
-    if(card.kind==='flash'&&!expired)receipt.dataset.dfc39Closed='';
+    if(card.kind!=='transfer'){receipt.classList.add('dfc-reward-package','dfc-reward-'+(card.kind==='flash'?'flash':'diamonds'));receipt.dataset.reward41=card.kind;}
     async function burst(){
       delete receipt.dataset.dfc39Closed;
       receipt.dataset.dfc39Opened='';
@@ -407,7 +407,15 @@
         coin.style.animationDelay=(i%5)*35+'ms';layer.append(coin);
       }
       try{window.dfcZ32Audio?.play('flashcoin');}catch(_){}
-      await new Promise(resolve=>setTimeout(resolve,1250));layer.remove();
+      const orb=document.createElement('b');orb.textContent='+'+amount+(card.kind==='diamond'?' 💎':' FC');
+      orb.style.cssText='position:absolute;top:44%;left:50%;transform:translate(-50%,-50%);background:#091937f5;color:#ffe28e;border:2px solid #ffd67b;border-radius:60px;padding:12px;white-space:nowrap;font:900 19px system-ui;box-shadow:0 0 20px #40baff88';
+      receipt.append(orb);await new Promise(resolve=>setTimeout(resolve,1250));layer.remove();
+      const target=document.querySelector('.dfc-cup-header-marker[data-kind="'+(card.kind==='diamond'?'diamonds':'fc')+'"]')?.getBoundingClientRect();
+      if(target?.width&&orb.animate){
+       const start=orb.getBoundingClientRect(),x=target.left+target.width/2-start.left-start.width/2,y=target.top+target.height/2-start.top-start.height/2;
+       await orb.animate([{translate:'0 0'},{translate:x+'px '+y+'px',opacity:0.1,scale:'.3'}],{duration:450,easing:'ease-in'}).finished.catch(()=>{});
+      }
+      orb.remove();
     }
     async function redeem(){
       if(busy||finished||expired||!detail.open||coinNoticeOwner!==owner)return;
@@ -755,7 +763,7 @@ html.dfc39-electric body #dfc39-coin-notices button[data-dfc39-personality="conf
       coinNoticeList.addEventListener('touchmove',event=>event.stopPropagation(),{passive:true});
       const actions=document.createElement('div');actions.className='dfc39-notice-actions';
       if ($('settingsBtn')) actions.append(button('Ajustes',()=>{dialog.close();clickExisting('settingsBtn');}));
-      actions.append(button('Ver cofres',()=>{dialog.close();clickExisting('dfcLabGiftCard018');},'dfc39-primary'),button('Cerrar',()=>dialog.close()));
+      actions.append(button('Ver cofres',()=>{dialog.close();clickExisting('dfcLabGiftCard018');},'dfc39-primary'),button('× Salir',()=>dialog.close()));
       coinPermissionStatus=document.createElement('p');
       coinPermissionStatus.setAttribute('role','status');
       coinPermissionButton=button('Permitir notificaciones',()=>void requestCoinPermission());
@@ -1404,26 +1412,7 @@ html.dfc39-electric body #dfc39-coin-notices button[data-dfc39-personality="conf
       if (id === 'leaderBtn') homeAccess.append(access);
       else leftRail.append(access);
     }
-    const offline=document.createElement('a');
-    offline.href=new URL('offline.html',location.href).href;
-    offline.className='dfc-z404-offline-link';
-    // Z40.5: acceso compacto, con color propio y sin ocupar todo el ancho.
-    offline.textContent='🎲 Jugar sin internet';
-    offline.setAttribute('aria-label','Jugar sin internet · Práctica por puntos');
-    Object.assign(offline.style,{
-      display:'flex',alignItems:'center',justifyContent:'center',
-      width:'fit-content',maxWidth:'100%',minHeight:'30px',
-      margin:'0',padding:'4px 9px',borderRadius:'9px',
-      border:'1px solid #51cabc',background:'#116b68',color:'#ffffff',
-      fontSize:'12px',fontWeight:'700',lineHeight:'1.2',
-      textDecoration:'none',textAlign:'center',boxShadow:'none'
-    });
-    offline.addEventListener('click',event=>{
-      if(typeof dominoCurrentTableId!=='undefined'&&dominoCurrentTableId&&navigator.onLine!==false){event.preventDefault();alert('Abandona primero tu mesa en línea para proteger tu asiento.');}
-    });
-    const offlineRow=document.createElement('div');offlineRow.className='dfc39-offline-row';
-    Object.assign(offlineRow.style,{display:'flex',alignItems:'flex-end',justifyContent:'flex-start',minWidth:'0',marginBottom:'4px'});
-    offlineRow.append(offline);rail.before(offlineRow);home.append(shortcuts);
+    home.append(shortcuts);
     const sideLayout = window.matchMedia('(min-width:1000px), (orientation:landscape) and (min-width:570px)');
     function arrangeHome() {
       homeCards.hidden = sideLayout.matches;
@@ -1436,10 +1425,7 @@ html.dfc39-electric body #dfc39-coin-notices button[data-dfc39-personality="conf
         homeCards.append(flash,diamonds);
         dots.after(play);
       }
-      // Siempre en la esquina izquierda inmediatamente encima del carrusel.
-      rail.before(offlineRow);
       rail.style.marginTop='0px';
-      offlineRow.style.minHeight=sideLayout.matches?'max(30px,var(--dfc39-carousel-drop,30px))':'30px';
     }
     sideLayout.addEventListener('change',arrangeHome);
     arrangeHome();
@@ -1599,10 +1585,6 @@ html.dfc39-electric body .dfc39-notice-detail :is(.dfc-reward-flash,.dfc-reward-
 html.dfc39-electric body :is(#dfcLabGiftOverlay008 #dfcLabGiftUser008,#dfcZ32GiftFullScreen,#dfcDiamondFlashcardPanel,.dfc39-notice-detail) :is(.dfc-reward-flash,.dfc-reward-diamonds) .dfc-reward-label > :not(.dfc-reward-amount){
  flex:none;max-width:100%;font:inherit!important;color:inherit!important;white-space:normal!important;overflow-wrap:anywhere!important;
 }
-.dfc39-notice-detail [data-dfc39-closed]::after{
-content:'';position:absolute;left:14%;right:14%;top:5cqw;height:21cqw;border:3px solid #efb949;border-radius:40% 40% 8% 8%/65% 65% 8% 8%;
-background:linear-gradient(90deg,transparent 16%,#efc361 17% 21%,transparent 22% 78%,#efc361 79% 83%,transparent 84%),linear-gradient(#4c78c9,#102b83 47%,#081b59);
-box-shadow:inset 0 4px #fff5,0 3px 6px #0009;pointer-events:none;z-index:1}
 .dfc39-reward-burst{position:absolute;inset:0;pointer-events:none;z-index:5;overflow:visible}
 .dfc39-reward-burst span{position:absolute;top:30%;left:50%;font-size:clamp(16px,5vmin,32px);animation:dfc39-coins-out 1s ease-out both;filter:drop-shadow(0 0 5px #f9c646)}
 @keyframes dfc39-coins-out{0%{transform:translate(-50%,0) scale(.2);opacity:0}15%{opacity:1}75%{opacity:1}100%{transform:translate(var(--x),var(--y)) rotate(230deg) scale(.8);opacity:0}}
@@ -1675,3 +1657,71 @@ html.dfc39-electric body .dfc39-notice-detail .dfc-reward-flash[data-dfc39-opene
 
 /* Copa VIP feature branch: load independent module after home renderer. */
 (()=>{if(document.getElementById('dfc-cup-module'))return;const script=document.createElement('script');script.id='dfc-cup-module';script.src='./cup-vip.js?v=40.46';document.head.append(script);})();
+
+// Inicio fijo y descarga web Android. La OTA nativa sigue en native-bridge.
+(function(){
+ function prepare(){
+  const app=document.getElementById('dfc39-app'), home=document.getElementById('dfc39-home');
+  if(!app||!home)return false;
+  const scroll=app.querySelector('.dfc39-scroll'),content=scroll.firstElementChild,nav=app.querySelector('nav');
+  const row=document.getElementById('dfcPwaInstallRow');
+  row?.remove();
+  const android=/Android/i.test(navigator.userAgent)&&/^https?:$/.test(location.protocol)&&!window.Capacitor?.isNativePlatform?.()&&!['localhost','127.0.0.1'].includes(location.hostname);
+  const bar=document.createElement('aside');bar.id='dfc41-download';
+  if(android){
+   bar.innerHTML='<button class="get41" aria-label="Instalar aplicación en Android"><svg width="22" height="20" viewBox="0 0 24 20" aria-hidden="true"><path fill="currentColor" d="M1 17a11 11 0 0 1 5-9L3 3l1-1 3.5 5a12 12 0 0 1 9 0L20 2l1 1-3 5a11 11 0 0 1 5 9Z"/><circle cx="7" cy="12" r="1.3" fill="#06402a"/><circle cx="17" cy="12" r="1.3" fill="#06402a"/></svg><span>Instalar aplicación en Android</span></button><button class="min41" aria-label="Minimizar">×</button>';
+   nav.before(bar);
+   const d=document.createElement('dialog');d.className='dfc41-panel';
+   d.innerHTML='<button class="exit41">× Salir</button><h2>Dominó Flash Coin</h2><p>Android · 0.12Z.41</p><progress max="100" value="0"></progress><p role="status">Descarga la APK para instalar o actualizar.</p><button class="get41">Descargar APK</button><a class="get41" hidden download="Domino-Flash-Coin-Z41.apk">Guardar APK verificada</a><button class="exit41" hidden>Cancelar</button><button class="min41">Ya la instalé</button>';
+   document.body.append(d);
+   const [exit,go,cancel,done]=d.querySelectorAll('button'),status=d.querySelector('[role=status]'),meter=d.querySelector('progress'),save=d.querySelector('a');
+   let controller=null,verified=false;
+   function setMini(b){bar.classList.toggle('mini41',b);try{localStorage.setItem('dfc41-mini',b?'1':'0')}catch{}fit()}
+   try{bar.classList.toggle('mini41',localStorage.getItem('dfc41-mini')==='1');if(localStorage.getItem('dfc41-installed')==='1')bar.remove()}catch{}
+   bar.querySelector('.min41').onclick=()=>setMini(true);
+   bar.querySelector('.get41').onclick=()=>d.showModal();
+   exit.onclick=()=>d.close();cancel.onclick=()=>controller?.abort();
+   done.onclick=()=>{try{localStorage.setItem('dfc41-installed','1')}catch{}bar.remove();d.close();fit()};
+   navigator.getInstalledRelatedApps?.().then(list=>{if(list.some(x=>x.id==='com.dominoflashcoin.app')){bar.remove();fit()}}).catch(()=>{});
+   save.onclick=()=>{status.textContent='Abre Domino-Flash-Coin-Z41.apk en Descargas y confirma Instalar o Actualizar en Android.';save.textContent='Guardar otra vez'};
+   go.onclick=async()=>{
+    if(controller||verified)return;
+    controller=new AbortController();go.hidden=true;cancel.hidden=false;meter.value=0;status.textContent='Preparando descarga…';
+    try{
+     const read=async url=>{const r=await fetch(url,{signal:controller.signal,cache:'no-store'});if(!r.ok)throw Error();return r};
+     const meta=await (await read('./android-z41/info.json')).json();
+     if(meta.size<1000000||meta.size>60000000||meta.parts!==Math.ceil(meta.size/750000))throw Error();
+     const bytes=new Uint8Array(meta.size);let n=0;
+     for(let i=0;i<meta.parts;i++){
+      const stream=(await read('./android-z41/'+i+'.bin')).body.getReader();
+      while(true){const r=await stream.read();if(r.done)break;bytes.set(r.value,n);n+=r.value.length;
+       meter.value=Math.floor(100*n/meta.size);status.textContent=meter.value+' % · '+(n/1e6).toFixed(1)+' de '+(meta.size/1e6).toFixed(1)+' MB'}
+     }
+     const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),v=>v.toString(16).padStart(2,'0')).join('');
+     if(controller.signal.aborted||hash!==meta.sha256||n!==meta.size)throw Error();
+     save.href=URL.createObjectURL(new Blob([bytes],{type:'application/vnd.android.package-archive'}));
+     verified=true;save.hidden=false;status.textContent='100 % · APK verificada. Guarda el archivo y ábrelo desde Descargas para instalar.';
+    }catch{status.textContent=controller.signal.aborted?'Descarga cancelada':'No se pudo verificar la descarga. Comprueba tu conexión.';go.hidden=false;go.textContent='Reintentar';meter.value=0}
+    finally{cancel.hidden=true;controller=null}
+   };
+  }
+  function fit(){
+   const active=!home.hidden;
+   bar.hidden=!active;
+   app.style.gridTemplateRows=active&&bar.isConnected?'minmax(0,1fr) auto auto':'minmax(0,1fr) auto';
+   scroll.style.overflow=active?'hidden':'auto';
+   if(!active){content.style.zoom='';return}
+   scroll.scrollTop=0;
+   if(!scroll.clientHeight)return;
+   const ratio=scroll.clientHeight/Math.max(1,content.offsetHeight,content.scrollHeight);
+   const scale=Math.min(1,ratio);
+   if(Math.abs((parseFloat(content.style.zoom)||1)-scale)>.006)content.style.zoom=String(scale);
+  }
+  let frame;
+  function queue(){cancelAnimationFrame(frame);frame=requestAnimationFrame(fit)}
+  const ro=new ResizeObserver(queue);ro.observe(scroll);ro.observe(content);
+  new MutationObserver(queue).observe(home,{attributes:true,attributeFilter:['hidden']});
+  window.addEventListener('resize',queue);fit();return true
+ }
+ if(!prepare()){const observer=new MutationObserver(()=>{if(prepare())observer.disconnect()});observer.observe(document.body,{childList:true,subtree:true})}
+})();

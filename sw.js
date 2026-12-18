@@ -21,7 +21,7 @@
 
 'use strict';
 
-const DFC_SW_REVISION = '0.12Z.40.4-offline-cup3';
+const DFC_SW_REVISION = '0.12Z.41';
 const DFC_OFFLINE_CACHE='dfc-offline-practice-z40-4';
 const DFC_OFFLINE_URL=new URL('offline.html',self.registration.scope).href;
 const DFC_OFFLINE_ART=new URL('images2/mesa-azul-marino-dorada.webp',self.registration.scope).href;
@@ -37,14 +37,7 @@ self.addEventListener('fetch', event=>{
   // Never cache Supabase, account data, authenticated APIs or OTA manifests.
   const scope=new URL(self.registration.scope),home=new URL('index.html',scope);
   if(request.method!=='GET'||url.origin!==scope.origin)return;
-  if(request.mode==='navigate'&&(url.pathname===scope.pathname||url.pathname===home.pathname||url.pathname===new URL(DFC_OFFLINE_URL).pathname)){
-    event.respondWith((async()=>{
-      try{return await fetch(request);}catch(error){
-        const cached=await caches.match(DFC_OFFLINE_URL,{cacheName:DFC_OFFLINE_CACHE});
-        if(cached)return cached;throw error;
-      }
-    })());return;
-  }
+  if(request.mode==='navigate'&&url.pathname===new URL(DFC_OFFLINE_URL).pathname){event.respondWith(Response.redirect(home.href));return;}
   if(url.href===DFC_OFFLINE_ART){
     event.respondWith((async()=>{try{return await fetch(request);}catch(error){const cached=await caches.match(DFC_OFFLINE_ART,{cacheName:DFC_OFFLINE_CACHE});if(cached)return cached;throw error;}})());
   }
@@ -69,11 +62,7 @@ self.addEventListener('install', (event) => {
     DFC_SW_REVISION
   );
 
-  // Precache only the isolated local game, never accounts or online state.
-  event.waitUntil((async()=>{
-    const cache=await caches.open(DFC_OFFLINE_CACHE);
-    await cache.add(new Request(DFC_OFFLINE_URL,{cache:'reload'}));
-    try{await cache.add(new Request(DFC_OFFLINE_ART,{cache:'reload'}));}catch(error){console.warn('Offline artwork unavailable',error);}
+  event.waitUntil((async()=>{await caches.delete(DFC_OFFLINE_CACHE);
     await self.skipWaiting();
   })());
 

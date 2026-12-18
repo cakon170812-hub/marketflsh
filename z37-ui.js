@@ -275,7 +275,7 @@
      }
      else {
        drawSlide();
-       const assigned=state.items.find(t=>t.entry_engine_table_id);
+       const assigned=state.items.find(t=>t.entry_engine_table_id&&!t.playing_auto);
        await openAssignedTournamentTable(assigned,screen);
      }
    }
@@ -419,6 +419,11 @@
        if(state.screen===screen)attemptedTournamentTable=null;
        return;
      }
+     if(t.playing_auto){
+       const control=await rpc('dfc_z29_table_screen',{p_table_id:tableId,p_inside:true});
+       if(control.error||!control.data?.ok)throw Error('Comprueba tu mesa asignada e inténtalo otra vez.');
+       if(!canOpen())return;
+     }
      dominoCurrentTableId=tableId;
      dominoViewAway=false;
      dominoResetTableEffects();
@@ -464,7 +469,8 @@
    const inactive=Boolean((t.entry_confirmed_at&&!canRelease)||t.entry_missed||t.entry_closed_at||t.entry_eliminated_at||['running','settlement_pending','settled'].includes(t.state));
    button.hidden=!assigned&&inactive;
    button.disabled=assigned?openingTournamentTable:inactive||!started||seconds===0||entryRequests.has(t.id);
-   const label=assigned?'Abrir mi mesa':canRelease?'Confirmar entrada':'Entrar';
+   button.classList.toggle('dfc41-resume',!!(assigned&&t.playing_auto));
+   const label=assigned?(t.playing_auto?'▶ Retomar partida':'Abrir mi mesa'):canRelease?'Confirmar entrada':'Entrar';
    if(button.textContent!==label)button.textContent=label;
    let message;
    if(t.state==='settled'&&t.final_position){
@@ -555,22 +561,31 @@
   host.style.setProperty('--accent',accent);
   if(t.id&&!t.preview)queueMicrotask(()=>{
    if(!host.isConnected||state.items[state.slide]?.id!==t.id||host.querySelector('[data-roster]'))return;
-   const details=document.createElement('details'),summary=document.createElement('summary'),list=document.createElement('ol');
-   details.dataset.roster='';details.style.cssText='margin:8px auto;padding:10px;color:#ffe59b;background:#101c38;border:1px solid #c7a555;border-radius:12px';
-   summary.textContent='Jugadores inscritos · '+(t.registered_count||0);summary.style.cursor='pointer';
-   list.style.cssText='max-height:28vh;overflow:auto;text-align:left;color:white';
-   details.append(summary,list);(host.querySelector('.dfc-z37-tournament-body')||host).append(details);
-   let busy=false;
-   details.ontoggle=async()=>{
-    if(!details.open||busy)return;
-    busy=true;list.textContent='Consultando…';
-    try{
-     const {data,error}=await rpc('dfc_tournament_roster_046',{p_event:t.id});
-     if(error)throw error;
-     summary.textContent='Jugadores inscritos · '+data.length;
-     list.textContent=data.length?'':'Sin inscripciones';
-     for(const p of data){const li=document.createElement('li');li.textContent=p.player_name+(p.confirmed?' · Entrada confirmada':' · Inscrito');list.append(li)}
-    }catch{list.textContent='No se pudo cargar la lista. Cierra y abre para reintentar.'}finally{busy=false}
+   const show=document.createElement('button');show.type='button';show.dataset.roster='';show.className='dfc41-roster';
+   show.textContent='Jugadores inscritos · '+(t.registered_count||0);
+   (host.querySelector('.dfc-z37-tournament-body')||host).append(show);
+   show.onclick=async()=>{
+    const d=document.createElement('dialog');d.className='dfc41-panel';
+    d.innerHTML='<button class="exit41">× Salir</button><h2>Jugadores inscritos</h2><strong></strong><p role="status">Consultando…</p><ol></ol>';
+    d.querySelector('strong').textContent=t.name;document.body.append(d);d.showModal();d.querySelector('button').onclick=()=>d.close();
+    const user=accountId(),status=d.querySelector('p');let busy=false;
+    async function refreshPlayers(){
+     if(accountId()!==user){d.close();return}
+     if(busy||document.hidden)return;busy=true;
+     try{
+      const {data,error}=await rpc('dfc_roster_041',{p_event:t.id});if(error||!Array.isArray(data))throw Error();
+      if(!d.open||user!==accountId())return;
+      const count=(...names)=>data.filter(x=>names.includes(x.phase)).length;
+      status.textContent=data.length+' inscritos · '+count('Jugando','Automático','Recompra')+' en juego · '+count('Automático')+' en automático · '+count('Eliminado')+' eliminados';
+      const list=d.querySelector('ol');list.replaceChildren();
+      for(const p of data){
+       const li=document.createElement('li');
+       if(/^https:\/\//i.test(p.avatar||'')){const img=document.createElement('img');img.src=p.avatar;img.alt='';img.loading='lazy';img.referrerPolicy='no-referrer';img.onerror=()=>img.remove();li.append(img)}
+       li.append((p.place?p.place+'.º · ':'')+p.player_name+' · '+p.phase);list.append(li)
+      }
+     }catch{status.textContent='No se pudo consultar la lista. Vuelve a abrirla.'}finally{busy=false}
+    }
+    const timer=t.state==='settled'?null:setInterval(refreshPlayers,12000);d.onclose=()=>{clearInterval(timer);d.remove()};void refreshPlayers();
    };
   });
   const cancelled=t.state==='cancelled',note=signupStateNote(t),entry=tournamentEntry(t);
