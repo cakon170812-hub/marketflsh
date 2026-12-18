@@ -31,6 +31,9 @@
   view.innerHTML='<header style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px"><span class="dfc39-art dfc39-brand" aria-hidden="true"></span><h2>Administrador</h2><button type="button" id="z37-admin-exit">✕ Salir</button></header><div style="display:flex;gap:10px;flex-wrap:wrap" id="z37-admin-tabs"></div><div id="z37-admin-body"></div><p style="font-size:12px;color:#acc0d7">Las mesas habilitadas aparecen en su modalidad. Guarda los cambios y usa el botón exclusivo para habilitar, deshabilitar o archivar.</p>';
   document.body.append(view);
   view.querySelector('#z37-admin-exit').onclick=close;
+  const orbit=e('button',{type:'button',style:'background:#381c62;color:#ffe6a8;border:1px solid #d4a74a;border-radius:12px;padding:10px'},'Diseño de la esfera');
+  orbit.onclick=()=>{const settings=document.getElementById('dfcOrbitSettings');if(settings)settings.click();else alert('La configuración de esferas todavía no está disponible.')};
+  view.querySelector('header').append(orbit);
   const tabs=view.querySelector('#z37-admin-tabs');
   function selectTab(id){
    for(const button of tabs.children)button.setAttribute('aria-pressed',String(button.dataset.tab===id));
@@ -443,6 +446,7 @@
      const rebuyMax=Number(x.rebuy_max);
      if(!Number.isInteger(rebuyMax)||rebuyMax<0||rebuyMax>2)throw Error('El máximo de paquetes debe ser 0, 1 o 2');
      const feeStart=Number(x.hand_fee_start),feeCap=Number(x.hand_fee_cap);
+     if(feeStart>0&&feeCap===feeStart&&Number(x.hand_fee_step)>0&&!confirm('La cuota máxima es igual a la inicial. La cuota quedará fija en '+feeStart+' diamantes. ¿Guardar así?'))return;
      if(feeStart>Number(x.diamond_initial))throw Error('La cuota inicial debe caber en los diamantes iniciales');
      if(feeCap<feeStart||(!feeStart&&feeCap))throw Error('La cuota máxima debe cubrir la inicial. Usa cero en ambas para desactivar la cuota.');
      const free=x.entry_currency==='free';

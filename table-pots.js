@@ -55,15 +55,17 @@
  let context='',state=null,points=null,pointHint=false,pool=null,poolAt=0,account='',table=0,view=null;
  // Z40.45 · El saldo jugable pertenece al asiento, no al bote.
  style.textContent+=`
- #dominoTablePanel #dominoSeats .domino-seat > .dfc-tg45 {
-  position:absolute!important;display:inline-flex!important;align-items:center;justify-content:center;
+ #dominoTablePanel #dominoSeats .domino-seat .dfc-profile-currency-row > .dfc-tg45 {
+  position:static!important;display:inline-flex!important;align-items:center;justify-content:center;
   box-sizing:border-box;white-space:nowrap;pointer-events:none;z-index:165;
   font:850 clamp(10px,2.45vmin,14px)/1.1 system-ui;font-variant-numeric:tabular-nums;
   color:#ebfbff;border:1px solid #60dcff;border-radius:999px;padding:2px 8px;
   min-width:clamp(49px,7cqw,88px);background:linear-gradient(#146499,#062744 60%,#06172f);
   box-shadow:inset 0 1px #c2faff6b,0 0 7px #00b7ff80;text-shadow:0 1px 2px #001;
  }
- #dominoTablePanel #dominoSeats .domino-seat:has(>.dfc-tg45) .domino-seat-info{margin-top:clamp(18px,3.8vmin,24px)!important}
+ #dominoTablePanel #dominoSeats .domino-seat:has(.dfc-tg45) .dfc-profile-currency-row > :not(.dfc-tg45),
+ #dominoTablePanel #dominoSeats .domino-seat:has(.dfc-tg45) .dfc012r-diamond{display:none!important}
+ #dfcTournamentField{order:999;position:relative;display:grid;place-items:center;flex:none;width:clamp(34px,10vmin,56px);aspect-ratio:1;border-radius:50%;background:#05081a;color:white;pointer-events:none}
  .dfc-tg45-flight{position:fixed;pointer-events:none;z-index:2147483645;transform:translate(-50%,-50%)}
  .dfc-tg45-flight.dfc-tg45-orb{display:grid;place-content:center;justify-items:center;gap:5px;
   width:clamp(78px,20vmin,120px);aspect-ratio:1;border:3px solid #abf5ff;border-radius:50%;
@@ -77,19 +79,15 @@
  function paintBalances(){
   frame=0;
   for(const seat of doc.querySelectorAll('#dominoSeats .domino-seat')){
-   const uid=seat.dataset.seatUser,name=seat.querySelector('.domino-seat-name');
+   const uid=seat.dataset.seatUser,name=seat.querySelector('.dfc-profile-currency-row');
    let chip=seat.querySelector('.dfc-tg45');
    const value=balances[uid];
    if(!uid||!name||value==null||!Number.isFinite(Number(value))){chip?.remove();continue;}
-   if(!chip){chip=make('span','dfc-tg45');seat.append(chip);}
+   if(!chip){chip=make('span','dfc-tg45');name.append(chip);}
    const message=gems.format(value);
    put(chip,'💎 '+message);
    chip.title='Saldo de torneo · '+message+' diamantes';
    chip.setAttribute('aria-label',chip.title);
-   const r=seat.getBoundingClientRect(),n=name.getBoundingClientRect(),scale=r.width/seat.offsetWidth;
-   if(!scale||!n.width)continue;
-   chip.style.left=Math.round((Math.min(n.left,root.innerWidth-chip.offsetWidth*scale-3)-r.left)/scale)+'px';
-   chip.style.top=Math.round((Math.min(n.bottom+2,root.innerHeight-chip.offsetHeight*scale-3)-r.top)/scale)+'px';
   }
  }
  function schedule(){if(displayKey&&!frame)frame=root.requestAnimationFrame(paintBalances);}
@@ -131,9 +129,37 @@
    }
   }finally{if(current===ctrl)current=null;}
  }
+ let lastFieldAt=0;
+ function showField(d){
+  const host=byId('dominoStage')?.querySelector('.domino-live-top-controls');
+  let badge=byId('dfcTournamentField');
+  const field=d?.field;
+  if(!host||!field||!field.total){badge?.remove();lastFieldAt=0;return}
+  lastFieldAt=Date.now();
+  if(!badge){
+   badge=make('span');badge.id='dfcTournamentField';badge.setAttribute('role','status');
+   const shadow=badge.attachShadow({mode:'open'});
+   shadow.innerHTML='<link rel="stylesheet" href="./orbita-art.css"><style>.astro,i{position:absolute;inset:0;border-radius:50%}i{background:conic-gradient(var(--glow) var(--arc),#ffffff17 0);mask:radial-gradient(closest-side,transparent 87%,#000 90%);-webkit-mask:radial-gradient(closest-side,transparent 87%,#000 90%)}b{z-index:1;text-shadow:0 1px 3px #000;font:900 clamp(12px,3.7vmin,21px) system-ui;font-variant-numeric:tabular-nums}</style><span class="astro"></span><i></i><b></b>';
+   host.append(badge);
+  }
+  const count=field.remaining,arc=Math.min(360,360*count/field.total);
+  const theme=field.champion?2:({'Nebulosa':0,'Eclipse':2}[d.design]??1);
+  const num=badge.shadowRoot.querySelector('b');
+  if(badge.dataset.event===d.id&&Number(num.textContent)>count&&!root.matchMedia('(prefers-reduced-motion: reduce)').matches)
+   badge.animate?.([{filter:'brightness(2)',transform:'scale(1.12)'},{filter:'brightness(1)',transform:'scale(1)'}],430);
+  badge.dataset.event=d.id;
+  badge.style.setProperty('--art',theme*50+'%');
+  badge.style.setProperty('--arc',arc+'deg');
+  badge.style.setProperty('--glow',['#5aeaff','#f2a1ff','#ffd052'][theme]);
+  num.style.fontSize=count>=1000?'10px':count>=100?'12px':'';
+  put(num,String(count));
+  badge.title=field.champion?'Ganador del torneo':'Quedan '+count+' de '+field.total+' jugadores';
+  badge.setAttribute('aria-label',badge.title);
+ }
  function syncGems(s){
   const d=s?.tournament_display;
   const key=d?.id&&String(d.table)===String(table)?context+':'+d.id:'';
+  showField(key?d:null);
   const fresh=key!==displayKey;
   if(fresh){stopEffects();chips().forEach(x=>x.remove());displayKey=key;handKey='';}
   balances=key?d.balances||{}:{};
@@ -202,7 +228,7 @@
  function reset(id=0,uid=''){setContext(id,uid);syncGems(null);render();}
  root.dfcTablePots=Object.freeze({syncState,syncPoints,syncCatalog,syncRanking,reset});
  // Do not keep an old tournament snapshot visibly current after prolonged loss of connection.
- root.setInterval(()=>{if(pool&&Date.now()-poolAt>30000){pool=null;poolAt=0;render();}},5000);
+ root.setInterval(()=>{if(lastFieldAt&&Date.now()-lastFieldAt>30000)showField(null);if(pool&&Date.now()-poolAt>30000){pool=null;poolAt=0;render();}},5000);
  const panel=byId('dominoTablePanel');
  if(panel){new MutationObserver(()=>{if(!panel.classList.contains('active'))reset();}).observe(panel,{attributes:true,attributeFilter:['class']});}
 })(typeof window==='undefined'?null:window);

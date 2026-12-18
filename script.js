@@ -2021,19 +2021,20 @@ const dfcRewardPackage=(()=>{
  function boot(){
    if(document.querySelector('script[data-dfc-z37-ui]'))return;
    const s=document.createElement('script');
-   s.src='./z37-ui.js?v=40.46';s.defer=true;s.dataset.dfcZ37Ui='true';
+   s.src='./z37-ui.js?v=40.47';s.defer=true;s.dataset.dfcZ37Ui='true';
    s.onerror=()=>console.warn('[DFC Z37] modulo visual no disponible');
    document.head.append(s);
    if(!document.querySelector('script[data-dfc-z37-admin]')){
      const admin=document.createElement('script');
      document.addEventListener('click',event=>{
-       if(!event.target.closest?.('#dfcTournamentAdminBtn')||!window.dfcZ37Admin)return;
+       if(!event.target.closest?.('#dfcTournamentAdminBtn'))return;
        event.preventDefault();event.stopImmediatePropagation();
+       if(!window.dfcZ37Admin){alert('El administrador de torneos aún no está disponible. Vuelve a intentarlo en unos segundos.');return;}
        const previous=document.getElementById('dfcTournamentAdmin');
        if(previous?.open)previous.close();
        void window.dfcZ37Admin.open('tournaments');
      },true);
-     admin.src='./z37-admin.js?v=40.46';admin.onload=()=>window.dfcZ36UnifiedEditor?.refresh();admin.defer=true;admin.dataset.dfcZ37Admin='true';document.head.append(admin);
+     admin.src='./z37-admin.js?v=40.47';admin.onload=()=>window.dfcZ36UnifiedEditor?.refresh();admin.defer=true;admin.dataset.dfcZ37Admin='true';document.head.append(admin);
    }
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot,{once:true});else boot();
