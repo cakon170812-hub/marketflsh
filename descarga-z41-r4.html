@@ -9,7 +9,7 @@ img{border-radius:22%;width:clamp(54px,13vh,88px)}h1{font-size:clamp(20px,6vw,26
 <small>Android · Z41 R4 · 18,61 MB</small>
 <section id="intro"><h2>Aplicación para Android</h2><p>Elige dónde guardar la aplicación antes de iniciar la descarga.</p>
 <button id="go">Descargar aplicación</button><button class="alt" id="already">Ya tengo el archivo</button></section>
-<section id="choice" hidden><h2>Guardar aplicación</h2><p id="prompt"></p><button id="pick">Elegir carpeta</button><button id="normal" class="alt">Usar Descargas del navegador</button></section>
+<section id="choice" hidden><h2>Guardar aplicación</h2><p id="prompt"></p><button id="pick">Elegir carpeta</button><button id="normal" class="alt">Guardar en Descargas</button></section>
 <section id="busy" hidden><h2 id="stage">Descargando…</h2><progress id="meter" max="100" value="0"></progress><p id="amount" role="status"></p><button id="cancel" class="alt">Cancelar</button></section>
 <section id="finish" hidden><h2 id="title"></h2><strong id="filename"></strong><p id="next"></p><a id="save" hidden download="Domino-Flash-Coin-Z41-r4.apk">Guardar archivo verificado</a><button id="guide">Cómo instalar</button>
 <div id="help" hidden><ol><li id="open"></li><li>Si Android solicita permiso, revisa el origen y autoriza la instalación solo si confías en él.</li><li>Vuelve al instalador y confirma <b>Instalar</b> o <b>Actualizar</b>.</li></ol></div></section>
@@ -17,13 +17,19 @@ img{border-radius:22%;width:clamp(54px,13vh,88px)}h1{font-size:clamp(20px,6vw,26
 </main><script>
 'use strict';
 const $=id=>document.getElementById(id),filename=$('save').download;
-const picker=typeof window.showSaveFilePicker==='function';
+const picker=window.isSecureContext!==false && typeof window.showSaveFilePicker==='function';
+let preferDownloads=!picker||/Android/i.test(window.navigator?.userAgent||'');
 const digest='fa235bb3e4ccca05f53f3e14d62348c77c81c238b51ddfe2a05ebdbccf65f9f7';
 let active=false,ctrl=null,blob=null,locked=false;
 function panel(id){for(const name of ['intro','choice','busy','finish'])$(name).hidden=name!==id;$('error').textContent=''}
 function choose(message=''){
  panel('choice');$('pick').hidden=!picker;
  $('prompt').textContent=picker?'Elige una carpeta del teléfono o la tarjeta SD si aparece en el selector.':'Este navegador controla la ubicación. Confirma que quieres usar su carpeta de descargas.';
+ if(preferDownloads){
+  $('pick').before($('normal'));
+  $('normal').className='';$('pick').className='alt';
+  $('prompt').textContent='Toca Guardar en Descargas para usar la ubicación del navegador.'+(picker&&!message?' También puedes elegir otra carpeta.':'');
+ }
  $('error').textContent=message;
 }
 function finish(name,mode){
@@ -45,6 +51,7 @@ async function download(manual){
  if(manual){
   handle=await window.showSaveFilePicker({suggestedName:filename});
   if(!handle.name.toLowerCase().endsWith('.apk')){choose('Mantén la extensión .apk para que Android reconozca el archivo.');return}
+  phase='permission';
   writer=await handle.createWritable();
  }
  panel('busy');phase='download';$('meter').value=0;$('stage').textContent='Descargando…';$('amount').textContent='0 %';$('cancel').hidden=false;
@@ -76,7 +83,15 @@ async function download(manual){
  }
  }catch(e){
  if(writer)try{await writer.abort()}catch{}
- choose(signal.aborted||e.name==='AbortError'?'Operación cancelada.':phase==='picker'?'No se pudo elegir esa ubicación. Prueba otra carpeta o usa Descargas.':phase==='save'?'No se pudo confirmar el archivo guardado. Elige otra carpeta. La APK verificada sigue disponible.':'La descarga no se pudo verificar. Revisa la conexión y vuelve a intentarlo.');
+ if(signal.aborted)choose('Descarga cancelada.');
+ else if(phase==='picker'||phase==='permission'){
+  preferDownloads=true;
+  $('pick').textContent='Volver a elegir carpeta';
+  choose(phase==='permission'?'No se pudo abrir el archivo para escribir en esa ubicación.':e.name==='AbortError'?'El selector no devolvió una ubicación.':'El navegador no pudo abrir el selector de archivos.');
+  $('normal').focus();
+ }else if(phase==='save'){
+  preferDownloads=true;choose('No se pudo confirmar el archivo guardado. Puedes guardar la APK verificada sin descargarla otra vez.');
+ }else choose('La descarga no se pudo verificar. Revisa la conexión y vuelve a intentarlo.');
  }finally{active=false;ctrl=null;locked=false;$('exit').disabled=false}
 }
 $('go').onclick=()=>choose();$('already').onclick=()=>finish(filename,'existing');
