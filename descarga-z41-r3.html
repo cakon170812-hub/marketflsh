@@ -1,5 +1,5 @@
 <!doctype html><html lang="es"><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Dominó Flash Coin · Android</title><style>body{background:#06152d}dialog{background:#10264b;color:white;border:1px solid #4195ed;border-radius:22px;font:16px system-ui;text-align:center;max-width:min(84vw,430px)}button,a{display:inline-block;background:#1262ac;color:white;border:0;border-radius:16px;padding:12px;margin:5px;font-weight:bold}progress{width:92%}[hidden]{display:none!important}dialog{width:min(84vw,430px);box-sizing:border-box;background:linear-gradient(150deg,#102c51,#07162d);border-radius:24px;padding:22px}dialog::backdrop{background:#040e21}button,a{cursor:pointer}button.get41{background:#08704e;font-size:17px}a.get41{display:block;overflow-wrap:anywhere;border:1px solid #4799d1;background:#102d51;font-size:14px}a.get41 small{display:block;margin-top:6px;color:#aee5ff}progress{accent-color:#3fddbb}p{line-height:1.45}.min41,.exit41{background:transparent;color:#b8daff}</style><body><script>   const d=document.createElement('dialog');d.className='dfc41-panel';
-   d.innerHTML='<button class="exit41">× Salir</button><h2>Dominó Flash Coin</h2><p>Android · 0.12Z.41 · R3</p><progress max="100" value="0"></progress><p role="status">Descarga la APK para instalar o actualizar.</p><button class="get41">Descargar APK</button><button id="pick" class="get41" hidden>Elegir carpeta y guardar</button><button id="install" hidden>Cómo instalar</button><a class="get41" hidden download="Domino-Flash-Coin-Z41-r3.apk">Guardar en Descargas<small>Domino-Flash-Coin-Z41-r3.apk</small></a><button class="exit41" hidden>Cancelar</button><button class="min41">Ya la instalé</button>';
+   d.innerHTML='<button class="exit41">× Salir</button><h2>Dominó Flash Coin</h2><p>Android · 0.12Z.41 · R4</p><progress max="100" value="0"></progress><p role="status">Desde la web, abre el archivo descargado para instalar la R4. Para próximas actualizaciones, usa Actualizar Android dentro de la app.</p><button class="get41">Descargar APK</button><button id="pick" class="get41" hidden>Elegir carpeta y guardar</button><button id="install" hidden>Cómo instalar</button><a class="get41" hidden download="Domino-Flash-Coin-Z41-r4.apk">Guardar en Descargas<small>Domino-Flash-Coin-Z41-r4.apk</small></a><button class="exit41" hidden>Cancelar</button><button class="min41">Ya la instalé</button>';
    document.body.append(d);
    const [exit,go,pick,install,cancel,done]=d.querySelectorAll('button'),status=d.querySelector('[role=status]'),meter=d.querySelector('progress'),save=d.querySelector('a');
    let controller=null,verified=false;
@@ -12,7 +12,7 @@
     status.textContent='Confirma la descarga si el navegador lo solicita. Cuando termine, toca Abrir en el aviso de Android y confirma Instalar o Actualizar.';
    };
    install.onclick=()=>{
-    status.textContent=storedName?'Abre Archivos y entra en la carpeta elegida. Toca '+storedName+' y confirma Instalar o Actualizar.':'Toca Abrir en el aviso de descarga o abre Domino-Flash-Coin-Z41-r3.apk en las descargas del navegador. Confirma Instalar o Actualizar.';
+    status.textContent=storedName?'Abre Archivos y entra en la carpeta elegida. Toca '+storedName+' y confirma Instalar o Actualizar.':'Toca Abrir en el aviso de descarga o abre Domino-Flash-Coin-Z41-r4.apk en las descargas del navegador. Confirma Instalar o Actualizar.';
    };
    pick.onclick=async()=>{
     if(!apk||pick.disabled)return;
@@ -35,11 +35,11 @@
     controller=new AbortController();go.hidden=true;cancel.hidden=false;meter.value=0;status.textContent='Preparando descarga…';
     try{
      const read=async url=>{const r=await fetch(url,{signal:controller.signal,cache:'no-store'});if(!r.ok)throw Error();return r};
-     const meta=await (await read('./android-z41-r3/info.json')).json();
-     if(meta.sha256!=="e0f09fa400c4bde7cb91eb5c5fa6c2840609435b6b36c7b0f877e4ad7cba8413"||meta.size<1000000||meta.size>60000000||meta.parts!==Math.ceil(meta.size/750000))throw Error();
+     const meta=await (await read('./android-z41-r4/info.json')).json();
+     if(meta.sha256!=="fa235bb3e4ccca05f53f3e14d62348c77c81c238b51ddfe2a05ebdbccf65f9f7"||meta.size<1000000||meta.size>60000000||meta.parts!==Math.ceil(meta.size/750000))throw Error();
      const bytes=new Uint8Array(meta.size);let n=0;
      for(let i=0;i<meta.parts;i++){
-      const stream=(await read('./android-z41-r3/'+i+'.bin')).body.getReader();
+      const stream=(await read('./android-z41-r4/'+i+'.bin')).body.getReader();
       while(true){const r=await stream.read();if(r.done)break;bytes.set(r.value,n);n+=r.value.length;
        meter.value=Math.min(99,Math.floor(100*n/meta.size));status.textContent=meter.value+' % · '+(n/1e6).toFixed(1)+' de '+(meta.size/1e6).toFixed(1)+' MB'}
      }

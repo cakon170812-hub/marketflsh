@@ -1674,9 +1674,9 @@ html.dfc39-electric body .dfc39-notice-detail .dfc-reward-flash[data-dfc39-opene
    bar.innerHTML='<button class="get41" aria-label="Actualizar Android · Z41"><svg width="22" height="20" viewBox="0 0 24 20" aria-hidden="true"><path fill="currentColor" d="M1 17a11 11 0 0 1 5-9L3 3l1-1 3.5 5a12 12 0 0 1 9 0L20 2l1 1-3 5a11 11 0 0 1 5 9Z"/><circle cx="7" cy="12" r="1.3" fill="#06402a"/><circle cx="17" cy="12" r="1.3" fill="#06402a"/></svg><span>Actualizar Android · Z41</span></button><button class="min41" aria-label="Minimizar">×</button>';
    nav.before(bar);
    const mini=()=>bar.classList.add('mini41');
-   try{if(localStorage.getItem('dfc41-r3-mini'))mini()}catch{}
-   bar.querySelector('.min41').onclick=()=>{mini();try{localStorage.setItem('dfc41-r3-mini','1')}catch{}fit()};
-   bar.querySelector('.get41').onclick=()=>location.assign('https://cakon170812-hub.github.io/marketflsh/descarga-z41-r3.html');
+   try{if(localStorage.getItem('dfc41-r4-mini'))mini()}catch{}
+   bar.querySelector('.min41').onclick=()=>{mini();try{localStorage.setItem('dfc41-r4-mini','1')}catch{}fit()};
+   bar.querySelector('.get41').onclick=()=>location.assign('https://cakon170812-hub.github.io/marketflsh/descarga-z41-r4.html');
   }
   function fit(){
    const active=!home.hidden;
