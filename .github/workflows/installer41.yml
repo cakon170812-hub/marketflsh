@@ -29,10 +29,15 @@ jobs:
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
           if [ ! -e /dev/kvm ]; then echo "No virtualization"; exit 0; fi
           if [ ! -w /dev/kvm ]; then sudo chown "$(id -un)" /dev/kvm; fi
-          sdkmanager 'platform-tools' 'emulator' 'system-images;android-33;google_apis;x86_64' >/dev/null
-          echo no | avdmanager create avd -n test41 -k 'system-images;android-33;google_apis;x86_64' >/dev/null
-          emulator -avd test41 -no-window -no-snapshot -no-audio -gpu swiftshader_indirect -no-boot-anim > /tmp/emu.log 2>&1 &
-          timeout 180 adb wait-for-device
+          sdkmanager 'system-images;android-30;default;x86_64' >/dev/null
+          echo no | avdmanager create avd -n test41 -k 'system-images;android-30;default;x86_64' >/dev/null
+          adb start-server
+          "$ANDROID_HOME/emulator/emulator" -avd test41 -port 5554 -memory 2048 -no-metrics -no-boot-anim -no-window -no-snapshot -no-audio -gpu swiftshader_indirect -no-boot-anim > /tmp/emu.log 2>&1 &
+          pid=$!
+          sleep 8
+          tail -35 /tmp/emu.log
+          kill -0 "$pid"
+          timeout 60 adb wait-for-device || (tail -50 /tmp/emu.log; exit 1)
           for i in {1..90}; do if [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; then break; fi; sleep 2; done
           adb shell input keyevent 82
           adb install r3.apk
