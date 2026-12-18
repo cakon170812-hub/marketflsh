@@ -30,7 +30,11 @@ jobs:
           if [ ! -e /dev/kvm ]; then echo "No virtualization"; exit 0; fi
           if [ ! -w /dev/kvm ]; then sudo chown "$(id -un)" /dev/kvm; fi
           sdkmanager 'system-images;android-30;default;x86_64' >/dev/null
-          echo no | avdmanager create avd -n test41 -k 'system-images;android-30;default;x86_64' >/dev/null
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | avdmanager create avd -n test41 -p "$ANDROID_AVD_HOME/test41.avd" -k 'system-images;android-30;default;x86_64'
+          printf 'avd.ini.encoding=UTF-8\npath=%s/test41.avd\ntarget=android-30\n' "$ANDROID_AVD_HOME" > "$ANDROID_AVD_HOME/test41.ini"
+          ls "$ANDROID_AVD_HOME/test41.avd"
           adb start-server
           "$ANDROID_HOME/emulator/emulator" -avd test41 -port 5554 -memory 2048 -no-metrics -no-boot-anim -no-window -no-snapshot -no-audio -gpu swiftshader_indirect -no-boot-anim > /tmp/emu.log 2>&1 &
           pid=$!
