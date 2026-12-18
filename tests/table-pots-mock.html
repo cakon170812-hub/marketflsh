@@ -1,11 +1,11 @@
-<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Prueba Z40.33 · botes</title>
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Prueba Z40.45 · botes</title>
 <style>body{font:16px system-ui;padding:12px;color:#e7f8ff;background:#0d2336}#dominoStage{position:relative;min-height:320px;width:100%;max-width:800px;background:#15413b;border:2px solid #ad9954;container-type:size}.domino-inside-pot{position:absolute;top:18%;left:50%;transform:translateX(-50%)}#dominoStage.dfc012n-points-mode .domino-inside-pot{display:none!important}#dominoStage .domino-inside-pot[data-dfc-points-pot]>:not(#dfcPointsPots){display:none!important}</style>
 <h1>Prueba de botes · datos simulados</h1><p id="result">PENDING</p><div id="dominoTablePanel" class="active"><div id="dominoStage"><div class="domino-inside-pot"><span>Bote anterior</span><b id="dominoPotBadge">999 FC</b><div id="dfcPointsPots">999 diamantes</div></div></div></div>
-<script src="../tournament-identity.js?v=40.34"></script><script src="../table-pots.js?v=40.34"></script><script>
+<script src="../tournament-identity.js?v=40.34"></script><script src="../table-pots.js?v=40.45"></script><script>
 const check=(bool,msg)=>{if(!bool)throw Error(msg)};
 const box=()=>document.querySelector('#dfcUnifiedPots'),text=()=>box().innerText;
 const state=(s,id=1,uid='u')=>dfcTablePots.syncState(s,id,uid,false);
-try{
+(async()=>{try{
  state({config:{mode:'paid_pass'},hand:{status:'playing',pot:0.75,pot_diamonds:3}});
  check(text().includes('0.75 FC')&&text().includes('3 diamantes'),'paid pass');
  check(getComputedStyle(document.querySelector('#dominoPotBadge')).display==='none','legacy hidden');
@@ -19,11 +19,29 @@ try{
  check(text().includes('250 diamantes')&&box().getClientRects().length,'points visible against old CSS');
  state({config:{id:30000},tournament:{id:'t',diamonds:-5}},3);
  dfcTablePots.syncCatalog([{id:'other',prize_pool:{total_fc:999,total_diamonds:999}}],'u');
- check(!text().includes('999')&&text().includes('Tus diamantes: -5'),'no wrong pool or personal as pot');
+ check(!text().includes('999')&&!text().includes('Tus diamantes'),'no wrong pool or personal as pot');
  dfcTablePots.syncCatalog([{id:'t',prize_pool:{total_fc:25,total_diamonds:150}}],'u');
  check(text().includes('25.00 FC')&&text().includes('150 diamantes'),'catalog pool');
  state({config:{id:30000},tournament:{id:'t',diamonds:8}},3,'v');
  check(!text().includes('150 diamantes'),'account change clears');
- document.getElementById('result').textContent='PASS Z40.33 · botes unificados';
-}catch(e){document.getElementById('result').textContent='FAIL '+e.message}
+ const seats=document.createElement('div');seats.id='dominoSeats';document.querySelector('#dominoStage').append(seats);
+ for(let i=1;i<=4;i++){
+  const n=document.createElement('div');n.className='domino-seat';n.dataset.seatUser=String(i);
+  n.style.cssText='position:absolute;top:'+(i<3?2:68)+'%;left:'+(i%2?2:66)+'%';
+  n.innerHTML='<span class="domino-seat-name">Jugador '+i+'</span>';seats.append(n);
+ }
+ const emit=passes=>state({config:{id:30000},tournament:{id:'demo',diamonds:66,prize_pool:{total_fc:.81,total_diamonds:27}},tournament_display:{id:'demo',table:7,hand:9,balances:{1:66,2:0,3:-5,4:100},passes}},7);
+ const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+ const old={key:'8',from:1,to:2,paid:2},fresh={key:'9',from:2,to:3,paid:1};
+ emit([old]);await wait(350);
+ const chips=[...seats.querySelectorAll('.dfc-tg45')];
+ check(chips.length===4&&chips.every((n,i)=>n.textContent==='💎 '+[66,0,-5,100][i]&&n.getBoundingClientRect().top>=n.parentNode.querySelector('span').getBoundingClientRect().bottom),'saldos debajo del nombre');
+ check(!text().includes('66')&&text().includes('27 diamantes')&&!document.querySelector('.dfc-tg45-orb'),'bote separado y sin repetir');
+ emit([old,fresh]);emit([old,fresh]);await wait(500);
+ check(document.querySelector('.dfc-tg45-orb b')?.textContent==='💎 1','pase real');
+ await wait(2800);check(!document.querySelector('.dfc-tg45-flight'),'sin duplicar');
+ state({config:{id:2}},2);check(!seats.querySelector('.dfc-tg45'),'salida');
+ emit([]);
+ document.getElementById('result').textContent='PASS Z40.45 · botes unificados';
+}catch(e){document.getElementById('result').textContent='FAIL '+e.message}})()
 </script>
