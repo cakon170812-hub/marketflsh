@@ -1,0 +1,23 @@
+name: Android installer compile
+on:
+  push:
+    branches: [android-installer-z41-r4]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check Android SDK
+        run: |
+          ls "$ANDROID_HOME/platforms" "$ANDROID_HOME/build-tools"
+          if test -f installer41/build.sh; then bash installer41/build.sh; fi
+      - uses: actions/upload-artifact@v4
+        if: hashFiles('out/classes.dex') != ''
+        with:
+          name: installer
+          path: out/classes.dex
