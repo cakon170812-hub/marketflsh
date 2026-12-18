@@ -55,8 +55,17 @@
  let context='',state=null,points=null,pointHint=false,pool=null,poolAt=0,account='',table=0,view=null;
  // Z40.45 · El saldo jugable pertenece al asiento, no al bote.
  style.textContent+=`
+ #dominoTablePanel #dominoSeats .domino-seat[data-tg41] .domino-seat-heading{
+  grid-column:2!important;grid-row:1!important;align-self:end!important;
+ }
+ #dominoTablePanel #dominoSeats .domino-seat[data-tg41] .dfc-profile-currency-row{
+  grid-column:2!important;grid-row:2!important;align-self:start!important;justify-self:start!important;
+  grid-template-areas:none!important;grid-template-rows:auto!important;grid-template-columns:auto!important;
+ }
+ #dominoTablePanel #dominoSeats .domino-seat[data-tg41] .dfc-profile-currency-row > :not(.dfc-tg45),
+ #dominoTablePanel #dominoSeats .domino-seat[data-tg41] .dfc012r-diamond {display:none!important}
  #dominoTablePanel #dominoSeats .domino-seat .dfc-profile-currency-row > .dfc-tg45 {
-  grid-area:1/1/3/2;align-self:center;position:static!important;display:inline-flex!important;align-items:center;justify-content:center;
+  grid-area:1/1/2/2;align-self:center;position:static!important;display:inline-flex!important;align-items:center;justify-content:center;
   box-sizing:border-box;white-space:nowrap;pointer-events:none;z-index:165;
   font:850 clamp(10px,2.45vmin,14px)/1.1 system-ui;font-variant-numeric:tabular-nums;
   color:#ebfbff;border:1px solid #60dcff;border-radius:999px;padding:2px 8px;
@@ -75,6 +84,10 @@
  .dfc-tg45-orb small{font:800 clamp(9px,2vmin,12px)/1 system-ui}
  `;
  let displayKey='',handKey='',balances={},frame=0,seen=new Set(),queue=[],current=null;
+ function resetSeats(){
+  for(const seat of doc.querySelectorAll('#dominoSeats [data-tg41]'))seat.removeAttribute('data-tg41');
+  chips().forEach(x=>x.remove());
+ }
  const chips=()=>doc.querySelectorAll('#dominoSeats .dfc-tg45');
  const seatOf=id=>Array.from(doc.querySelectorAll('#dominoSeats .domino-seat[data-seat-user]')).find(n=>n.dataset.seatUser===String(id));
  function paintBalances(){
@@ -83,7 +96,8 @@
    const uid=seat.dataset.seatUser,name=seat.querySelector('.dfc-profile-currency-row');
    let chip=seat.querySelector('.dfc-tg45');
    const value=balances[uid];
-   if(!uid||!name||value==null||!Number.isFinite(Number(value))){chip?.remove();continue;}
+   if(!uid||!name||value==null||!Number.isFinite(Number(value))){seat.removeAttribute('data-tg41');chip?.remove();continue;}
+   if(!seat.hasAttribute('data-tg41'))seat.setAttribute('data-tg41','');
    if(!chip){chip=make('span','dfc-tg45');name.append(chip);}
    const message=gems.format(value);
    put(chip,'💎 '+message);
@@ -114,13 +128,14 @@
     await delay(140);if(signal.aborted)break;
     const target=id=>center(seatOf(id)?.querySelector('.dfc-tg45'));
     const src=target(p.from),dst=target(p.to),mid=center(byId('dominoStage'));
-    if(!src||!dst||!mid)continue;
+    if(!mid)continue;
+    const origin=src||center(seatOf(p.from))||mid;
     const orb=flight('dfc-tg45-orb',mid.x,mid.y);
     orb.append(make('b','','💎 '+gems.format(p.paid)),make('small','','PASE'));
     const motion=!!orb.animate&&!root.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if(motion)orb.animate([{transform:shift(src.x-mid.x,src.y-mid.y,.45),opacity:.3},{transform:shift(0,0,1.12),offset:.8},{transform:shift(0,0,1)}],{duration:350});
+    if(motion)orb.animate([{transform:shift(origin.x-mid.x,origin.y-mid.y,.45),opacity:.3},{transform:shift(0,0,1.12),offset:.8},{transform:shift(0,0,1)}],{duration:350});
     await delay(motion?1750:1500);orb.remove();if(signal.aborted||!motion)continue;
-    const end=target(p.to);if(!end)continue;
+    const end=target(p.to)||center(seatOf(p.to));if(!end)continue;
     for(let j=0;j<16;j++){
      const gem=flight('',mid.x,mid.y);gem.textContent='💎';
      const a=j*2.39996,r=43+(j%5)*15;
@@ -162,7 +177,7 @@
   const key=d?.id&&String(d.table)===String(table)?context+':'+d.id:'';
   showField(key?d:null);
   const fresh=key!==displayKey;
-  if(fresh){stopEffects();chips().forEach(x=>x.remove());displayKey=key;handKey='';}
+  if(fresh){stopEffects();resetSeats();displayKey=key;handKey='';}
   balances=key?d.balances||{}:{};
   if(!key)return;
   const seats=byId('dominoSeats');
@@ -177,7 +192,7 @@
   void drainPasses();
  }
  const observer=new MutationObserver(schedule);
- doc.addEventListener('visibilitychange',()=>{if(doc.hidden){stopEffects();displayKey='';chips().forEach(x=>x.remove());balances={};}});
+ doc.addEventListener('visibilitychange',()=>{if(doc.hidden){stopEffects();displayKey='';resetSeats();balances={};}});
  function key(id,uid){return String(uid||'')+':'+String(id||0);}
  function setContext(id,uid){
   const k=key(id,uid);if(k===context)return;

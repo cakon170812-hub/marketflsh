@@ -918,6 +918,8 @@ html.dfc39-electric body #dfc39-coin-notices button[data-dfc39-personality="conf
       openCoinNotices();
     }, 'dfc39-profile-action');
     title.after(identity, history, sound, notifications);
+    const updateAndroid = $('dfcAndroidSettings41');
+    if(updateAndroid) identity.after(updateAndroid);
     const syncProfile = () => {
       name.textContent = $('dfc161Name')?.textContent || 'Jugador';
       const photo = $('dfc161Avatar')?.querySelector('img');
@@ -1668,42 +1670,13 @@ html.dfc39-electric body .dfc39-notice-detail .dfc-reward-flash[data-dfc39-opene
   row?.remove();
   const android=/Android/i.test(navigator.userAgent)&&/^https?:$/.test(location.protocol)&&!window.Capacitor?.isNativePlatform?.()&&!['localhost','127.0.0.1'].includes(location.hostname);
   const bar=document.createElement('aside');bar.id='dfc41-download';
-  if(android){
-   bar.innerHTML='<button class="get41" aria-label="Instalar aplicación en Android"><svg width="22" height="20" viewBox="0 0 24 20" aria-hidden="true"><path fill="currentColor" d="M1 17a11 11 0 0 1 5-9L3 3l1-1 3.5 5a12 12 0 0 1 9 0L20 2l1 1-3 5a11 11 0 0 1 5 9Z"/><circle cx="7" cy="12" r="1.3" fill="#06402a"/><circle cx="17" cy="12" r="1.3" fill="#06402a"/></svg><span>Instalar aplicación en Android</span></button><button class="min41" aria-label="Minimizar">×</button>';
+  if(android||window.Capacitor?.getPlatform?.()==='android'){
+   bar.innerHTML='<button class="get41" aria-label="Actualizar Android · Z41"><svg width="22" height="20" viewBox="0 0 24 20" aria-hidden="true"><path fill="currentColor" d="M1 17a11 11 0 0 1 5-9L3 3l1-1 3.5 5a12 12 0 0 1 9 0L20 2l1 1-3 5a11 11 0 0 1 5 9Z"/><circle cx="7" cy="12" r="1.3" fill="#06402a"/><circle cx="17" cy="12" r="1.3" fill="#06402a"/></svg><span>Actualizar Android · Z41</span></button><button class="min41" aria-label="Minimizar">×</button>';
    nav.before(bar);
-   const d=document.createElement('dialog');d.className='dfc41-panel';
-   d.innerHTML='<button class="exit41">× Salir</button><h2>Dominó Flash Coin</h2><p>Android · 0.12Z.41</p><progress max="100" value="0"></progress><p role="status">Descarga la APK para instalar o actualizar.</p><button class="get41">Descargar APK</button><a class="get41" hidden download="Domino-Flash-Coin-Z41.apk">Guardar APK verificada</a><button class="exit41" hidden>Cancelar</button><button class="min41">Ya la instalé</button>';
-   document.body.append(d);
-   const [exit,go,cancel,done]=d.querySelectorAll('button'),status=d.querySelector('[role=status]'),meter=d.querySelector('progress'),save=d.querySelector('a');
-   let controller=null,verified=false;
-   function setMini(b){bar.classList.toggle('mini41',b);try{localStorage.setItem('dfc41-mini',b?'1':'0')}catch{}fit()}
-   try{bar.classList.toggle('mini41',localStorage.getItem('dfc41-mini')==='1');if(localStorage.getItem('dfc41-installed')==='1')bar.remove()}catch{}
-   bar.querySelector('.min41').onclick=()=>setMini(true);
-   bar.querySelector('.get41').onclick=()=>d.showModal();
-   exit.onclick=()=>d.close();cancel.onclick=()=>controller?.abort();
-   done.onclick=()=>{try{localStorage.setItem('dfc41-installed','1')}catch{}bar.remove();d.close();fit()};
-   navigator.getInstalledRelatedApps?.().then(list=>{if(list.some(x=>x.id==='com.dominoflashcoin.app')){bar.remove();fit()}}).catch(()=>{});
-   save.onclick=()=>{status.textContent='Abre Domino-Flash-Coin-Z41.apk en Descargas y confirma Instalar o Actualizar en Android.';save.textContent='Guardar otra vez'};
-   go.onclick=async()=>{
-    if(controller||verified)return;
-    controller=new AbortController();go.hidden=true;cancel.hidden=false;meter.value=0;status.textContent='Preparando descarga…';
-    try{
-     const read=async url=>{const r=await fetch(url,{signal:controller.signal,cache:'no-store'});if(!r.ok)throw Error();return r};
-     const meta=await (await read('./android-z41/info.json')).json();
-     if(meta.size<1000000||meta.size>60000000||meta.parts!==Math.ceil(meta.size/750000))throw Error();
-     const bytes=new Uint8Array(meta.size);let n=0;
-     for(let i=0;i<meta.parts;i++){
-      const stream=(await read('./android-z41/'+i+'.bin')).body.getReader();
-      while(true){const r=await stream.read();if(r.done)break;bytes.set(r.value,n);n+=r.value.length;
-       meter.value=Math.floor(100*n/meta.size);status.textContent=meter.value+' % · '+(n/1e6).toFixed(1)+' de '+(meta.size/1e6).toFixed(1)+' MB'}
-     }
-     const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),v=>v.toString(16).padStart(2,'0')).join('');
-     if(controller.signal.aborted||hash!==meta.sha256||n!==meta.size)throw Error();
-     save.href=URL.createObjectURL(new Blob([bytes],{type:'application/vnd.android.package-archive'}));
-     verified=true;save.hidden=false;status.textContent='100 % · APK verificada. Guarda el archivo y ábrelo desde Descargas para instalar.';
-    }catch{status.textContent=controller.signal.aborted?'Descarga cancelada':'No se pudo verificar la descarga. Comprueba tu conexión.';go.hidden=false;go.textContent='Reintentar';meter.value=0}
-    finally{cancel.hidden=true;controller=null}
-   };
+   const mini=()=>bar.classList.add('mini41');
+   try{if(localStorage.getItem('dfc41-r3-mini'))mini()}catch{}
+   bar.querySelector('.min41').onclick=()=>{mini();try{localStorage.setItem('dfc41-r3-mini','1')}catch{}fit()};
+   bar.querySelector('.get41').onclick=()=>location.assign('https://cakon170812-hub.github.io/marketflsh/descarga-z41-r3.html');
   }
   function fit(){
    const active=!home.hidden;
