@@ -1,23 +1,46 @@
-name: Android installer compile
+name: Verify Z41 installer
 on:
   push:
     branches: [android-installer-z41-r4]
 permissions:
   contents: read
 jobs:
-  build:
+  verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 6
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Check Android SDK
+      - name: Android package verification
         run: |
-          ls "$ANDROID_HOME/platforms" "$ANDROID_HOME/build-tools"
-          if test -f installer41/build.sh; then bash installer41/build.sh; fi
-      - uses: actions/upload-artifact@v4
-        if: hashFiles('out/classes.dex') != ''
-        with:
-          name: installer
-          path: out/classes.dex
+          set -eu
+          bt="$ANDROID_HOME/build-tools/35.0.1"
+          for v in r3 r4; do
+            cat android-z41-$v/{0..24}.bin > "$v.apk"
+            echo "$(jq -r .sha256 android-z41-$v/info.json)  $v.apk" | sha256sum -c -
+            "$bt/apksigner" verify --verbose --print-certs "$v.apk" | grep -E 'Verified using|certificate SHA-256'
+            "$bt/aapt" dump badging "$v.apk" | grep -E 'package:|launchable-activity:|REQUEST_INSTALL_PACKAGES'
+          done
+          "$bt/aapt" dump permissions r4.apk | grep REQUEST_INSTALL_PACKAGES
+      - name: Test Android update
+        run: |
+          set -eu
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+          if [ ! -e /dev/kvm ]; then echo "No virtualization"; exit 0; fi
+          if [ ! -w /dev/kvm ]; then sudo chown "$(id -un)" /dev/kvm; fi
+          sdkmanager 'platform-tools' 'emulator' 'system-images;android-33;google_apis;x86_64' >/dev/null
+          echo no | avdmanager create avd -n test41 -k 'system-images;android-33;google_apis;x86_64' >/dev/null
+          emulator -avd test41 -no-window -no-snapshot -no-audio -gpu swiftshader_indirect -no-boot-anim > /tmp/emu.log 2>&1 &
+          timeout 180 adb wait-for-device
+          for i in {1..90}; do if [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; then break; fi; sleep 2; done
+          adb shell input keyevent 82
+          adb install r3.apk
+          adb install -r r4.apk
+          adb shell am start -W -n com.dominoflashcoin.app/.MainActivity
+          sleep 14
+          adb logcat -d -b crash | tail -30
+          adb shell pidof com.dominoflashcoin.app
+          adb shell uiautomator dump /sdcard/window.xml >/dev/null
+          adb shell cat /sdcard/window.xml | grep -o 'text="[^"]*"' |head -20
+          adb emu kill
