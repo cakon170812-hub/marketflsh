@@ -1671,7 +1671,10 @@ html.dfc39-electric body .dfc39-notice-detail .dfc-reward-flash[data-dfc39-opene
   const android=/Android/i.test(navigator.userAgent)&&/^https?:$/.test(location.protocol)&&!window.Capacitor?.isNativePlatform?.()&&!['localhost','127.0.0.1'].includes(location.hostname);
   const bar=document.createElement('aside');bar.id='dfc41-download';
   if(android||window.Capacitor?.getPlatform?.()==='android'){
-   bar.innerHTML='<button class="get41" aria-label="Actualizar Android · Z41"><svg width="22" height="20" viewBox="0 0 24 20" aria-hidden="true"><path fill="currentColor" d="M1 17a11 11 0 0 1 5-9L3 3l1-1 3.5 5a12 12 0 0 1 9 0L20 2l1 1-3 5a11 11 0 0 1 5 9Z"/><circle cx="7" cy="12" r="1.3" fill="#06402a"/><circle cx="17" cy="12" r="1.3" fill="#06402a"/></svg><span>Actualizar Android · Z41</span></button><button class="min41" aria-label="Minimizar">×</button>';
+   bar.innerHTML='<button class="get41" aria-label="Instalar aplicación Android"><svg width="22" height="20" viewBox="0 0 24 20" aria-hidden="true"><path fill="currentColor" d="M1 17a11 11 0 0 1 5-9L3 3l1-1 3.5 5a12 12 0 0 1 9 0L20 2l1 1-3 5a11 11 0 0 1 5 9Z"/><circle cx="7" cy="12" r="1.3" fill="#06402a"/><circle cx="17" cy="12" r="1.3" fill="#06402a"/></svg><span>Instalar aplicación Android</span></button><button class="min41" aria-label="Minimizar">×</button>';
+   const updateLabel=()=>{const b=bar.querySelector('.get41');b.setAttribute('aria-label','Actualizar aplicación Android');b.querySelector('span').textContent='Actualizar aplicación Android';b.style.setProperty('background','#1259ac','important')};
+   if(window.dfcAndroidInstalled||window.Capacitor?.getPlatform?.()==='android')updateLabel();
+   else document.addEventListener('dfc-android-installed',updateLabel,{once:true});
    nav.before(bar);
    const mini=()=>bar.classList.add('mini41');
    try{if(localStorage.getItem('dfc41-r4-mini'))mini()}catch{}
