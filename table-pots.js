@@ -56,13 +56,14 @@
  // Z40.45 · El saldo jugable pertenece al asiento, no al bote.
  style.textContent+=`
  #dominoTablePanel #dominoSeats .domino-seat .dfc-profile-currency-row > .dfc-tg45 {
-  position:static!important;display:inline-flex!important;align-items:center;justify-content:center;
+  grid-area:1/1/3/2;align-self:center;position:static!important;display:inline-flex!important;align-items:center;justify-content:center;
   box-sizing:border-box;white-space:nowrap;pointer-events:none;z-index:165;
   font:850 clamp(10px,2.45vmin,14px)/1.1 system-ui;font-variant-numeric:tabular-nums;
   color:#ebfbff;border:1px solid #60dcff;border-radius:999px;padding:2px 8px;
   min-width:clamp(49px,7cqw,88px);background:linear-gradient(#146499,#062744 60%,#06172f);
   box-shadow:inset 0 1px #c2faff6b,0 0 7px #00b7ff80;text-shadow:0 1px 2px #001;
  }
+ #dominoTablePanel #dominoSeats .domino-seat .dfc-profile-currency-row:has(>.dfc-tg45) > #dfcZ16DiamondChip,
  #dominoTablePanel #dominoSeats .domino-seat:has(.dfc-tg45) .dfc-profile-currency-row > :not(.dfc-tg45),
  #dominoTablePanel #dominoSeats .domino-seat:has(.dfc-tg45) .dfc012r-diamond{display:none!important}
  #dfcTournamentField{order:999;position:relative;display:grid;place-items:center;flex:none;width:clamp(34px,10vmin,56px);aspect-ratio:1;border-radius:50%;background:#05081a;color:white;pointer-events:none}

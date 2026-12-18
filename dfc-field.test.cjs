@@ -15,6 +15,7 @@ el('dominoSeats');el('dominoTablePanel');
 const document={head:new Element,body:new Element,createElement:()=>new Element,addEventListener(){},getElementById:id=>nodes.find(e=>e.id===id&&e.isConnected),querySelectorAll:s=>s.startsWith('#dominoSeats .domino-seat')?seats:nodes.filter(e=>e.isConnected&&e.className&&e.className.split(' ').some(k=>s.endsWith('.'+k)))};
 const window={dfcIsTournamentState:s=>!!s?.tournament,document,setInterval(){},addEventListener(){},requestAnimationFrame:f=>setTimeout(f,0),matchMedia:()=>({matches:false})};
 vm.runInNewContext(fs.readFileSync('table-pots.js','utf8'),{window,MutationObserver:class{observe(){}disconnect(){}},AbortController,setTimeout,clearTimeout});
+assert.match(document.head.children[0].textContent,/\.dfc-profile-currency-row:has\(>\.dfc-tg45\) > #dfcZ16DiamondChip/);
 const run=n=>window.dfcTablePots.syncState({tournament:{id:'A'},tournament_display:{hand:3,id:'A',table:1,field:{remaining:n,total:100},balances:{a:66,b:12},passes:n===75?[{from:'a',to:'b',paid:1,key:'one'}]:[]}},1,'a');
 (async()=>{
  run(100);await new Promise(r=>setTimeout(r,10));assert.equal(seats[0].querySelector('.dfc-tg45').textContent,'💎 66');
@@ -22,5 +23,6 @@ const run=n=>window.dfcTablePots.syncState({tournament:{id:'A'},tournament_displ
  const badge=document.getElementById('dfcTournamentField');
  assert.equal(badge.shadowRoot.querySelector('b').textContent,'75');assert.equal(badge.style['--arc'],'270deg');
  assert.equal(document.querySelectorAll('.dfc-tg45-orb').length,1);
+ run(1);assert.equal(badge.shadowRoot.querySelector('b').textContent,'1');
  window.dfcTablePots.reset();assert(!document.getElementById('dfcTournamentField'));assert(!seats[0].querySelector('.dfc-tg45'));console.log('OK saldos, conteo, aro, pase único y salida')
 })();
