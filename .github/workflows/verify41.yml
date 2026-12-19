@@ -1,43 +1,47 @@
-name: Validate Android release candidate
+name: Test Android release
 on:
   push:
     branches: [dfc-release-41-preparacion]
 permissions:
+  actions: read
   contents: read
 jobs:
-  build:
+  verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 9
     steps:
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '21'
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - name: Build unsigned Android release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          gh api "repos/$GITHUB_REPOSITORY/contents/verify41/project.tgz?ref=$GITHUB_SHA" --jq .content | base64 -d > project.tgz
-          tar xzf project.tgz
-          curl -fsS --retry 3 https://cakon170812-hub.github.io/marketflsh/Domino-Flash-Coin-Z41-r5.apk -o r5.apk
-          python3 prepare.py r5.apk
-          npm ci --no-audit --no-fund
-          npm run release
-          bt="$ANDROID_HOME/build-tools/35.0.1"
-          apk=android/app/build/outputs/apk/release/app-release-unsigned.apk
-          "$bt/aapt" dump badging "$apk" >badging.txt
-          grep -E '^package:|launchable-activity' badging.txt
-          if grep -q 'application-debuggable' badging.txt; then exit 1; fi
-          "$bt/zipalign" -c -P 16 4 "$apk"
-          unzip -p "$apk" assets/public/juego.html > juego.html
-          grep -q 'Domino-Flash-Coin-Z41-r6.apk' juego.html
-          sha256sum "$apk"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/download-artifact@v4
         with:
           name: DFC-Z41-R6-unsigned
-          path: android/app/build/outputs/apk/release/app-release-unsigned.apk
-          retention-days: 5
+          run-id: 50422685404
+          github-token: ${{ github.token }}
+      - name: Test offline signature and launch
+        run: |
+          set -eu
+          echo '083ca9c22c29bf841f1e86a66cc928a2ffe4cff1455087d41cf260998c10bac2  app-release-unsigned.apk' | sha256sum -c -
+          bt="$ANDROID_HOME/build-tools/35.0.1"
+          export TEMP_PASS=$(openssl rand -hex 24)
+          keytool -genkeypair -alias temporary -keystore "$RUNNER_TEMP/test.p12" -storetype PKCS12 -storepass:env TEMP_PASS -keyalg RSA -keysize 3072 -validity 1 -dname "CN=Temporary emulator only"
+          "$bt/apksigner" sign --ks "$RUNNER_TEMP/test.p12" --ks-pass env:TEMP_PASS --out test.apk app-release-unsigned.apk
+          "$bt/apksigner" verify test.apk
+          rm "$RUNNER_TEMP/test.p12"
+          unset TEMP_PASS
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+          if [ ! -w /dev/kvm ]; then sudo chown "$(id -un)" /dev/kvm; fi
+          sdkmanager 'system-images;android-30;default;x86_64' >/dev/null
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | avdmanager create avd -n test41 -p "$ANDROID_AVD_HOME/test41.avd" -k 'system-images;android-30;default;x86_64'
+          printf 'avd.ini.encoding=UTF-8\npath=%s/test41.avd\ntarget=android-30\n' "$ANDROID_AVD_HOME" > "$ANDROID_AVD_HOME/test41.ini"
+          adb start-server
+          emulator -avd test41 -port 5554 -memory 2048 -no-metrics -no-window -no-snapshot -no-audio -gpu swiftshader_indirect -no-boot-anim > /tmp/emu.log 2>&1 &
+          timeout 90 adb wait-for-device
+          for i in {1..90}; do if [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; then break; fi; sleep 2; done
+          adb shell input keyevent 82
+          adb install test.apk
+          adb shell am start -W -n com.dominoflashcoin.app/.MainActivity
+          sleep 18
+          adb logcat -d -b crash | tail -25
+          adb shell pidof com.dominoflashcoin.app
+          adb shell dumpsys activity activities | grep -m1 'mResumedActivity'
+          adb emu kill
