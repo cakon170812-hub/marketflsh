@@ -1,0 +1,43 @@
+name: Validate Android release candidate
+on:
+  push:
+    branches: [dfc-release-41-preparacion]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build unsigned Android release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/contents/verify41/project.tgz?ref=$GITHUB_SHA" --jq .content | base64 -d > project.tgz
+          tar xzf project.tgz
+          curl -fsS --retry 3 https://cakon170812-hub.github.io/marketflsh/Domino-Flash-Coin-Z41-r5.apk -o r5.apk
+          python3 prepare.py r5.apk
+          npm ci --no-audit --no-fund
+          npm run release
+          bt="$ANDROID_HOME/build-tools/35.0.1"
+          apk=android/app/build/outputs/apk/release/app-release-unsigned.apk
+          "$bt/aapt" dump badging "$apk" >badging.txt
+          grep -E '^package:|launchable-activity' badging.txt
+          if grep -q 'application-debuggable' badging.txt; then exit 1; fi
+          "$bt/zipalign" -c -P 16 4 "$apk"
+          unzip -p "$apk" assets/public/juego.html > juego.html
+          grep -q 'Domino-Flash-Coin-Z41-r6.apk' juego.html
+          sha256sum "$apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DFC-Z41-R6-unsigned
+          path: android/app/build/outputs/apk/release/app-release-unsigned.apk
+          retention-days: 5
