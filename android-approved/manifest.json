@@ -1,8 +1,8 @@
 {
-  "version": "0.12Z.42",
-  "sha": "997ccd2364c9248e66b78d9728dbf78202cb0321",
-  "url": "https://cakon170812-hub.github.io/marketflsh/android-approved/bundles/0.12Z.42.zip",
-  "sha256": "692e7433f7ee030b79e95eff1fb2eb29c8d428b457d411118bc8b1e45bb07e9b",
+  "version": "0.12Z.43",
+  "sha": "88cd3e895020e2325c13fbc2a05ae8fdcd2c2f15",
+  "url": "https://cakon170812-hub.github.io/marketflsh/android-approved/bundles/0.12Z.43.zip",
+  "sha256": "33e77998da226c27ee6b8ce411b6c45a0fedfc2abf7396649c35042bbc47842c",
   "type": "capacitor-web-bundle",
-  "created_at": "2026-12-19T17:42:48.237083+00:00"
+  "created_at": "2026-12-19T18:40:05.291248+00:00"
 }
