@@ -1025,7 +1025,7 @@ html.dfc39-electric body #dfc39-coin-notices button[data-dfc39-personality="conf
         <div class="dfc39-dots" aria-label="Elegir modalidad"></div>
       </section>
       <section id="dfc39-lobby" aria-labelledby="dfc39-lobby-title" hidden>
-        <h1 id="dfc39-lobby-title">Mesas</h1>
+        <h1 id="dfc39-lobby-title"><span>Mesas por gane</span><strong>DOMINÓ FLASH COIN</strong></h1>
         <div class="dfc39-lobby-layout">
           <div class="dfc39-filters" role="group" aria-label="Modalidades de mesa"></div>
           <div class="dfc39-lobby-center">
@@ -1321,6 +1321,10 @@ html.dfc39-electric body #dfc39-coin-notices button[data-dfc39-personality="conf
     }
     new MutationObserver(renderTables).observe(lobby, { childList: true });
 
+    function putLobbyTitle(title) {
+      const label = $('dfc39-lobby-title')?.querySelector('span');
+      if (label && label.textContent !== title) label.textContent = title;
+    }
     async function browse(mode, background = false) {
       if (lobbyMode !== mode) {
         lobby.scrollLeft = 0;
@@ -1328,7 +1332,8 @@ html.dfc39-electric body #dfc39-coin-notices button[data-dfc39-personality="conf
         refreshTables.hidden = true;
       }
       lobbyMode = mode;
-      $('dfc39-lobby-title').textContent = 'Mesas · ' + modes.find(item => item[0] === mode)[1];
+      const title = mode === 'gane' ? 'Mesas por gane' : mode === 'pintintin' ? 'Mesas Pintintín' : modes.find(item => item[0] === mode)?.[1] || 'Mesas';
+      putLobbyTitle(title);
       lobby.setAttribute('aria-label', 'Mesas ' + modes.find(item => item[0] === mode)[1]);
       setPage('tables');
       renderTables();
