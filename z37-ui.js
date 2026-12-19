@@ -1616,17 +1616,44 @@ function startOrbit(){
  .mini{inset:auto;padding:0;border:0;width:76px;height:76px;overflow:hidden;border-radius:50%;box-shadow:none;background:#040919dd}
  .mini>:not(#orb),.mini #name{display:none}.mini #orb{width:100%;touch-action:none;cursor:pointer}.mini time{font-size:15px}
  .preview{position:relative;isolation:isolate;width:120px;height:120px;margin:auto}
- </style><section hidden data-tournament-entry><button id="close" aria-label="Cerrar">×</button>
- <h2>DOMINÓ<small>FLASH COIN</small></h2>
+ section:not(.mini),dialog{border:2px solid transparent;background:linear-gradient(#201438,#061629 65%) padding-box,linear-gradient(125deg,#bb77ff,#ffda7d,#9348ec) border-box;overscroll-behavior:contain;touch-action:pan-y;overflow-x:hidden}
+ section:not(.mini){padding:0 8px 8px;box-shadow:0 0 14px #ac64ff88,0 0 0 200vmax #020918b8}
+ header{position:sticky;top:0;z-index:4;background:#201438;padding:4px 48px;border-bottom:1px solid #ad78cc}
+ header h2{font-size:20px;margin:0}
+ dialog{padding:0;position:fixed;inset:var(--ot,0px) 0 auto;margin:auto;transform:translateY(-50%);max-height:none;overflow:hidden;box-shadow:0 0 14px #ac64ff88}
+ form{display:flex;flex-direction:column;max-height:calc(var(--oh,100dvh) - 16px);margin:0}
+ .fields{overflow:auto;overscroll-behavior:contain;min-height:0;padding:8px;touch-action:pan-y}
+ .fields small{letter-spacing:normal;font-size:13px}
+ input,select,textarea{max-width:calc(100% - 10px)}
+ footer{flex:none;padding:4px;background:#101831;border-top:1px solid #c793ff}
+ footer .save{width:auto;font-size:16px;padding:6px 10px}
+ #result{margin:0;color:#ffdb76;max-height:2.7em;overflow:auto}
+ .mini{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+ .mini #orb{cursor:grab;height:100%}
+ @media(max-height:500px){.preview{width:74px;height:74px}form h2{font-size:19px}#cost{font-size:17px}}
+ </style><section hidden data-tournament-entry><header><button id="close" aria-label="Cerrar">×</button>
+ <h2>DOMINÓ<small>FLASH COIN</small></h2></header>
  <div id="orb" tabindex="0" role="button"><div class="astro"></div><div id="name"></div><time></time></div>
  <div id="cost"></div><p id="rules"></p><p role="status"></p><button id="cta"></button>
  <nav><button id="prev">‹</button><button id="skip">Omitir</button><button id="all">Omitir todos</button><button id="next">›</button></nav></section>
- <dialog><form><h2>Diseño de la esfera</h2><select id="event"></select><br><label><input type="checkbox" id="enabled">Activar aviso</label><br>
+ <dialog><form><div class="fields"><h2>Diseño de la esfera</h2><select id="event"></select><br><label><input type="checkbox" id="enabled">Activar aviso</label><br>
  <label>Minutos antes<input type="number" min="1" max="10080" required id="minutes"></label>
  <select id="theme"></select><div class="preview"><div class="astro"></div></div>
  <textarea maxlength="240" id="note" placeholder="Información adicional"></textarea>
- <button class="save">Guardar</button><button type="button" id="exit">Salir</button><p id="result"></p></form></dialog>`;
+ </div><footer><button class="save">Guardar cambios</button><button type="button" id="exit">Salir</button><p id="result" role="status"></p></footer></form></dialog>`;
  const get=s=>root.querySelector(s),card=get('section'),orb=get('#orb'),cta=get('#cta'),msg=get('[role=status]'),dlg=get('dialog'),event=get('#event'),theme=get('#theme'),result=get('#result');
+ root.addEventListener('touchmove',e=>e.stopPropagation(),{passive:true});
+ function fitEditor(){
+  const v=window.visualViewport,h=v?.height||innerHeight;
+  dlg.style.setProperty('--oh',h+'px');
+  dlg.style.setProperty('--ot',((v?.offsetTop||0)+h/2)+'px');
+  const f=root.activeElement;
+  if(dlg.open&&f?.matches('input,textarea'))f.scrollIntoView({block:'nearest'});
+ }
+ window.visualViewport?.addEventListener('resize',fitEditor);
+ window.visualViewport?.addEventListener('scroll',fitEditor);
+ window.addEventListener('resize',fitEditor);
+ fitEditor();
  const art=(el,d)=>el.style.setProperty('--art',Math.max(0,themes.indexOf(d))*50+'%');
  themes.forEach(x=>theme.add(new Option(x,x)));
  theme.onchange=()=>art(dlg,theme.value);
@@ -1661,7 +1688,13 @@ function startOrbit(){
  const now=()=>Date.now()+clock,seconds=t=>Math.max(0,Math.ceil((Date.parse(t.starts_at)-now())/1000));
  const active=()=>rows.find(t=>t.id===current);
  const money=v=>'$'+Number(v).toFixed(2);
+ let dropped;
+ function place(x,y){
+  card.style.left=Math.max(0,Math.min(x,innerWidth-card.offsetWidth))+'px';
+  card.style.top=Math.max(0,Math.min(y,innerHeight-card.offsetHeight))+'px';
+ }
  function position(){
+  if(dropped)return place(dropped.x,dropped.y);
   const spots=[ [innerWidth-82,48],[6,48],[innerWidth-82,innerHeight-155],[6,innerHeight-155] ];
   let best=Infinity;
   for(const [x,y] of spots){
@@ -1716,8 +1749,33 @@ function applyReminder(t){
  get('#skip').onclick=()=>{if(!busy){mini.add(current);tone(740,140);render()}};
  get('#all').onclick=()=>{if(!busy){rows.forEach(t=>mini.add(t.id));tone(740,140);render()}};
  get('#close').onclick=get('#skip').onclick;
- orb.onpointerdown=e=>{drag=e.clientX;orb.setPointerCapture(e.pointerId)};
- orb.onpointerup=e=>{if(busy)return;const dx=e.clientX-drag;if(Math.abs(dx)>20)return slide(dx<0?1:-1);tone(440,880);if(compact){mini.delete(current);render()}else cta.click()};
+ orb.onpointerdown=e=>{
+  if(!e.isPrimary||e.button!==0)return;
+  const r=card.getBoundingClientRect();
+  drag={id:e.pointerId,x:e.clientX,y:e.clientY,left:r.left,top:r.top,compact,current};
+  orb.setPointerCapture(e.pointerId);
+ };
+ orb.onpointermove=e=>{
+  if(drag?.id!==e.pointerId||!compact||!drag.compact)return;
+  const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+  if(!drag.moved&&Math.hypot(dx,dy)<8)return;
+  if(!drag.moved)tone(290,390,.07);
+  drag.moved=true;
+  place(drag.left+dx,drag.top+dy);
+  dropped={x:card.offsetLeft,y:card.offsetTop};
+ };
+ orb.onpointercancel=orb.onlostpointercapture=e=>{if(drag?.id===e.pointerId)drag=null};
+ orb.onpointerup=e=>{
+  if(drag?.id!==e.pointerId)return;
+  orb.onpointermove(e);
+  const d=drag;drag=null;
+  if(busy||d.moved||compact!==d.compact||current!==d.current)return;
+  const dx=e.clientX-d.x,dy=e.clientY-d.y;
+  if(!compact&&Math.abs(dx)>20&&Math.abs(dx)>Math.abs(dy))return slide(dx<0?1:-1);
+  if(Math.hypot(dx,dy)>=8)return;
+  tone(440,880);
+  if(compact){mini.delete(current);render();card.scrollTop=0}else cta.click()
+ };
  orb.onkeydown=e=>{if(e.key==='Enter'){mini.delete(current);render()}else if(e.key==='ArrowRight')slide(1);else if(e.key==='ArrowLeft')slide(-1)};
  cta.onclick=async()=>{
   const t=active();if(!t||busy||owner!==accountId())return;
