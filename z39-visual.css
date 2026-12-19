@@ -1942,3 +1942,13 @@ html body .dfc39-notice-detail .dfc39-open-actions button.dfc39-primary{backgrou
  #dfc39-app #dfc39-home #dfc39-home-title{font-size:clamp(10px,calc(3.5dvh - .5px),16px);padding:0;line-height:1.04}
  #dfc39-app #dfc39-home .dfc39-dot{height:clamp(18px,4.9dvh,22px)}
 }
+
+#dfc39-app #dfc39-home:not([hidden]){container-type:normal}
+#dfc39-app #dfc39-home #dfc39-home-title{font-size:min(5vw,clamp(11px,calc(7dvh - 9px),32px))}
+@media (min-width:1000px),(orientation:landscape) and (min-width:570px){
+ #dfc39-app #dfc39-home .dfc39-slide{max-height:calc(100dvh - 116px - var(--dfc39-carousel-drop) - env(safe-area-inset-bottom))!important}
+ #dfc39-app .dfc39-content:has(#dfc39-home:not([hidden])){padding-inline:7px}
+ #dfc39-app #dfc39-home #dfc39-home-title{font-size:min(2.95vw,clamp(10px,calc(3.5dvh - .5px),22px))}
+ #dfc39-app #dfc39-home .dfc39-shortcut-rail[data-side=left]{inset-inline-end:calc(100% + 9px + min(3px,max(0px,calc(8px - max(env(safe-area-inset-left),env(safe-area-inset-right))))) + var(--side-shift,0px))}
+ #dfc39-app #dfc39-home .dfc39-shortcut-rail[data-side=right]{inset-inline-start:calc(100% + 9px + min(3px,max(0px,calc(8px - max(env(safe-area-inset-left),env(safe-area-inset-right))))) + var(--side-shift,0px))}
+}

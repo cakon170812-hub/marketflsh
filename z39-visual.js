@@ -1687,12 +1687,22 @@ html.dfc39-electric body .dfc39-notice-detail .dfc-reward-flash[data-dfc39-opene
    bar.hidden=!active;
    app.style.gridTemplateRows=active&&bar.isConnected?'minmax(0,1fr) auto auto':'minmax(0,1fr) auto';
    scroll.style.overflow=active?'hidden':'auto';
-   if(!active){content.style.zoom='';return}
+   if(!active){content.style.zoom='';content.style.minHeight='';return}
    scroll.scrollTop=0;
    if(!scroll.clientHeight)return;
-   const ratio=scroll.clientHeight/Math.max(1,content.offsetHeight,content.scrollHeight);
-   const scale=Math.min(1,ratio);
-   if(Math.abs((parseFloat(content.style.zoom)||1)-scale)>.006)content.style.zoom=String(scale);
+   const wide=matchMedia('(min-width:1000px), (orientation:landscape) and (min-width:570px)').matches;
+   content.style.minHeight='0px';
+   content.style.zoom='1';
+   const scale=Math.min(1,scroll.clientHeight/Math.max(1,content.offsetHeight,content.scrollHeight));
+   content.style.zoom=String(scale);
+   content.style.minHeight=Math.floor(scroll.clientHeight/scale)+'px';
+   if(wide){
+    const rail=home.querySelector('.dfc39-shortcut-rail');
+    if(rail){
+     const extra=Math.max(0,(scroll.clientWidth/scale-content.offsetWidth)/2-rail.offsetWidth-parseFloat(getComputedStyle(content).getPropertyValue('--dfc39-rail-gap'))-Math.max(14,scroll.clientWidth*.026)/scale);
+     home.style.setProperty('--side-shift',Math.min(extra,scroll.clientWidth*.045/scale)+'px');
+    }
+   }
   }
   let frame;
   function queue(){cancelAnimationFrame(frame);frame=requestAnimationFrame(fit)}
