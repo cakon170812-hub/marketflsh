@@ -1,0 +1,150 @@
+name: Publicar Mesas estilo Inicio en web y Android OTA Z43
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/dfc-ota-z43-mesas-inicio.yml']
+permissions:
+  contents: write
+  pages: write
+concurrency:
+  group: dfc-android-ota-release
+  cancel-in-progress: false
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      PUBLIC: https://cakon170812-hub.github.io/marketflsh
+      VER: 0.12Z.43
+      PIN: 88cd3e895020e2325c13fbc2a05ae8fdcd2c2f15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validar los cambios y preparar una OTA completa
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin refs/heads/review/dfc-titulo-mesas-como-inicio
+          test "$(git rev-parse FETCH_HEAD)" = "$PIN"
+          t="$RUNNER_TEMP/dfc-z43-mesas"
+          mkdir -p "$t"
+          git show "$PIN:z39-visual.css" > "$t/z39-visual.css"
+          git show "$PIN:z39-visual.js" > "$t/z39-visual.js"
+          test "$(git hash-object "$t/z39-visual.css")" = 121298b03736bab25d6d04270cd447ea331ca39f
+          test "$(git hash-object "$t/z39-visual.js")" = 0e7224d1bf19d26ff080d1d394fbc130d76e8545
+          node --check "$t/z39-visual.js"
+          cmp cup-vip.js <(unzip -p android-approved/bundles/0.12Z.42.zip cup-vip.js)
+          python3 - "$t" <<'PY'
+          import json, hashlib, sys, zipfile
+          from pathlib import Path
+          t=Path(sys.argv[1])
+          start=Path('android-approved/bundles/0.12Z.42.zip')
+          manifest=json.loads(Path('android-approved/manifest.json').read_bytes())
+          assert manifest['version']=='0.12Z.42'
+          assert hashlib.sha256(start.read_bytes()).hexdigest()==manifest['sha256']=='692e7433f7ee030b79e95eff1fb2eb29c8d428b457d411118bc8b1e45bb07e9b'
+          with zipfile.ZipFile(start) as z:
+            old={n:z.read(n) for n in z.namelist()}
+          assert len(old)==128
+          files=dict(old)
+          files['z39-visual.css']=(t/'z39-visual.css').read_bytes()
+          files['z39-visual.js']=(t/'z39-visual.js').read_bytes()
+          assert b'--dfc39-two-card-width' in files['z39-visual.css']
+          assert b'Mesa por gane</span><strong>DOM' in files['z39-visual.js']
+          assert b'void window.openDominoLobby' in files['z39-visual.js'] or b'await window.openDominoLobby' in files['z39-visual.js']
+          def replace(src,a,b,count):
+            assert src.count(a)==count,(a,src.count(a))
+            return src.replace(a,b)
+          files['index.html']=replace(old['index.html'],b'./juego-z42.html',b'./juego-z43-mesas.html',2)
+          h=replace(old['juego-z42.html'],b'Z42 OTA',b'Z43 OTA',1)
+          h=replace(h,b'z39-visual.css?v=z42-mesas-compactas',b'z39-visual.css?v=z43-mesas-inicio',1)
+          h=replace(h,b'z39-visual.js?v=z41-r7-mesas',b'z39-visual.js?v=z43-mesas-inicio',2)
+          files['juego-z43-mesas.html']=h
+          assert [n for n in sorted(old) if old[n]!=files[n]]==['index.html','z39-visual.css','z39-visual.js']
+          web=Path('index.html').read_bytes()
+          web=replace(web,b'z39-visual.css?v=z42-web-dos-mesas',b'z39-visual.css?v=z43-mesas-inicio',1)
+          web=replace(web,b'z39-visual.js?v=z41r5d2',b'z39-visual.js?v=z43-mesas-inicio',2)
+          (t/'web-index.html').write_bytes(web)
+          with zipfile.ZipFile(t/'0.12Z.43.zip','w',compression=zipfile.ZIP_DEFLATED) as z:
+            for n,b in sorted(files.items()):
+              assert not n.startswith('/') and '..' not in Path(n).parts
+              z.writestr(n,b)
+          with zipfile.ZipFile(t/'0.12Z.43.zip') as z:
+            assert z.testzip() is None and len(z.namelist())==129
+            assert z.read('cup-vip.js')==old['cup-vip.js']
+            assert z.read('native-bridge.js')==old['native-bridge.js']
+          PY
+          cat > "$t/test-ota.cjs" <<'DFCTEST'
+          const assert=require('node:assert/strict'), fs=require('node:fs'), vm=require('node:vm'), cp=require('node:child_process'), crypto=require('node:crypto');
+          const zip='0.12Z.43.zip';
+          const asset=n=>cp.execFileSync('unzip',['-p',zip,n],{maxBuffer:10e6}).toString();
+          const manifest={version:'0.12Z.43',sha256:crypto.createHash('sha256').update(fs.readFileSync(zip)).digest('hex'),url:'https://cakon170812-hub.github.io/marketflsh/android-approved/bundles/0.12Z.43.zip'};
+          const html=asset('index.html');const reached=[];
+          vm.runInNewContext(html.match(/<script>([\s\S]+?)<\/script>/)[1],{document:{readyState:'complete',hidden:false,addEventListener(){}},location:{replace:x=>reached.push(x),search:'',hash:''},setTimeout(fn,n){if(n<10000)fn();}});
+          assert.deepEqual(reached,['./juego-z43-mesas.html']);
+          assert.match(asset('juego-z43-mesas.html'),/z39-visual\.css\?v=z43-mesas-inicio/);
+          let active={id:'builtin'},hasSeat=false,openTable=false,mutation=null,sets=0,downloads=0;
+          const nodes=new Map(),st=new Map(),doc={hidden:false,readyState:'complete',getElementById:id=>nodes.get(id),createElement:()=>({style:{setProperty(){}},addEventListener(){}}),addEventListener(){},documentElement:{classList:{add(){}},appendChild(x){nodes.set(x.id,x)}}};
+          nodes.set('dominoTablePanel',{classList:{contains:n=>n==='active'&&openTable}});
+          const window={addEventListener(){},Capacitor:{isNativePlatform:()=>true,getPlatform:()=>'android',Plugins:{App:{addListener(){}},StatusBar:{setOverlaysWebView:async()=>{},hide:async()=>{}},ScreenOrientation:{lock:async()=>{}},CapacitorUpdater:{notifyAppReady:async()=>{},current:async()=>({bundle:active}),download:async arg=>{downloads++;assert.equal(arg.version,manifest.version);assert.equal(arg.url,manifest.url);assert.equal(arg.checksum,manifest.sha256);return {id:'trial-r7'}},set:async({id})=>{assert.equal(id,'trial-r7');sets++;active={id,version:manifest.version}}}}},dfcSupabase:{auth:{getSession:async()=>({data:{session:{access_token:'synthetic'}}})},rpc:async()=>({data:{my_table:hasSeat?7:null,my_state:hasSeat?'playing':null}})}};
+          vm.runInNewContext(asset('native-bridge.js'),{window,document:doc,console:{warn(){},error(...x){throw Error(x.join(' '))}},setTimeout,clearTimeout,setInterval(){},fetch:async()=>({ok:true,json:async()=>manifest}),URL,AbortController,confirm:()=>true,alert(){},MutationObserver:class{constructor(fn){mutation=fn;}observe(){}},sessionStorage:{getItem:k=>st.get(k),setItem:(k,v)=>st.set(k,v),removeItem:k=>st.delete(k)}});
+          (async()=>{
+           await window.dfcOtaCheck();
+           const btn=nodes.get('dfcOTAUserButton');
+           assert.match(btn.textContent,/Actualizar.*Z.43/);assert.equal(btn.hidden,false);assert.equal(downloads,0);
+           await window.dfcInstallApprovedUpdate(); assert.equal(downloads,1);assert.equal(sets,0);assert.match(btn.textContent,/Activar.*Z.43/);
+           openTable=true; await window.dfcInstallApprovedUpdate();assert.equal(sets,0);
+           openTable=false; hasSeat=true;await window.dfcInstallApprovedUpdate();assert.equal(sets,0);
+           hasSeat=false;await window.dfcInstallApprovedUpdate();assert.equal(sets,1);
+           await window.dfcOtaCheck();assert.equal(btn.hidden,true);
+           console.log('Verificado en simulación: aparece, valida el paquete, no activa con partida o asiento, y se oculta tras Z42.');
+          })().catch(err=>{console.error(err);process.exitCode=1});
+          DFCTEST
+          (cd "$t"; node test-ota.cjs)
+      - name: Publicar únicamente panel de Mesas y su paquete OTA
+        shell: bash
+        run: |
+          set -euo pipefail
+          t="$RUNNER_TEMP/dfc-z43-mesas"
+          apk="android-approved/bundles/$VER.zip"
+          test ! -e "$apk"
+          cp "$t/$VER.zip" "$apk"
+          cp "$t/z39-visual.css" z39-visual.css
+          cp "$t/z39-visual.js" z39-visual.js
+          cp "$t/web-index.html" index.html
+          python3 - <<'PY'
+          import json,os,hashlib
+          from pathlib import Path
+          from datetime import datetime,timezone
+          v=os.environ['VER']
+          package=Path('android-approved/bundles')/(v+'.zip')
+          m={"version":v,"sha":os.environ['PIN'],"url":os.environ['PUBLIC']+'/'+package.as_posix(),"sha256":hashlib.sha256(package.read_bytes()).hexdigest(),"type":"capacitor-web-bundle","created_at":datetime.now(timezone.utc).isoformat()}
+          Path('android-approved/manifest.json').write_text(json.dumps(m,indent=2)+'\n')
+          PY
+          git add -- "$apk" android-approved/manifest.json index.html z39-visual.css z39-visual.js
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Mesas: publicar diseño de Inicio en web y OTA Z43"
+          git push origin HEAD:main
+      - name: Desplegar la web y el canal OTA
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds"
+      - name: Verificar el panel web y el paquete OTA públicos
+        shell: bash
+        run: |
+          set -euo pipefail
+          t="$RUNNER_TEMP/dfc-z43-mesas"
+          for i in {1..24}; do
+            q="?verify=$GITHUB_RUN_ID-$i"
+            if curl -fsS --max-time 10 "$PUBLIC/index.html$q" -o "$t/live-index" &&
+               cmp -s index.html "$t/live-index" &&
+               curl -fsS --max-time 10 "$PUBLIC/z39-visual.css?v=z43-mesas-inicio" -o "$t/live-css" &&
+               cmp -s z39-visual.css "$t/live-css" &&
+               curl -fsS --max-time 10 "$PUBLIC/z39-visual.js?v=z43-mesas-inicio" -o "$t/live-js" &&
+               cmp -s z39-visual.js "$t/live-js" &&
+               curl -fsS --max-time 10 "$PUBLIC/android-approved/manifest.json$q" -o "$t/live-manifest" &&
+               cmp -s android-approved/manifest.json "$t/live-manifest" &&
+               curl -fsS --max-time 25 "$PUBLIC/android-approved/bundles/$VER.zip$q" -o "$t/live-zip" &&
+               cmp -s "android-approved/bundles/$VER.zip" "$t/live-zip"; then
+              exit 0
+            fi
+            sleep 10
+          done
+          exit 1
