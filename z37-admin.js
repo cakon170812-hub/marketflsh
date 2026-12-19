@@ -324,7 +324,32 @@
    refBox.append(e('summary',{},'Ver ID del torneo'),refValue);
    refBox.hidden=true;
    formHost.before(refBox);
-   function resultControls(table){
+   function mountCountdown(f,table){
+ const box=e('fieldset',{style:'width:100%;min-width:0;display:flex;flex-wrap:wrap;gap:10px;border:1px solid #ac88f4;border-radius:14px;padding:12px;background:#131938;color:white'});
+ box.innerHTML='<legend style="color:#ffdc77;font-weight:bold">Esfera de cuenta regresiva</legend><label style="width:100%"><input type="checkbox" style="width:auto" data-enable> Activar aviso antes del torneo</label><label>Mostrar la esfera<select data-time>'+[1,5,10,15,30,60].map(v=>'<option value="'+v+'">'+v+(v===1?' minuto antes':' minutos antes')+'</option>').join('')+'<option value="custom">Personalizado</option></select></label><label data-custom>Minutos antes<input type="number" min="1" max="10080" step="1" required></label><label>Diseño<select data-design><option>Nebulosa</option><option>Órbita</option><option>Eclipse</option></select></label><label style="width:100%">Mensaje opcional<input type="text" maxlength="240" style="width:100%"></label><small style="width:100%;color:#9beaff" aria-live="polite"></small>';
+ f.elements.entry_minutes.closest('label').before(box);
+ for(const n of box.querySelectorAll('select,input:not([type=checkbox])'))n.style.cssText+=';display:block;max-width:100%;background:#132d49;color:white;padding:9px;border:1px solid #54728e;border-radius:8px';
+ const q=s=>box.querySelector(s),on=q('[data-enable]'),time=q('[data-time]'),minutes=q('[type=number]'),design=q('[data-design]'),note=q('[type=text]'),tip=q('small'),start=f.elements.starts_at;
+ let loaded=false,changed=false;
+ function preview(){
+ const custom=time.value==='custom';
+ q('[data-custom]').style.display=custom?'block':'none';minutes.disabled=!custom;
+ if(!custom)minutes.value=time.value;
+ const at=Date.parse(start.value)-Number(minutes.value)*60000;
+ tip.textContent=!on.checked?'Aviso desactivado.':!minutes.validity.valid?'Elige de 1 a 10 080 minutos.':Number.isFinite(at)?'Aviso previsto para el '+new Date(at).toLocaleString('es-DO',{timeZone:'America/Santo_Domingo'})+' (hora dominicana). Requiere torneo visible e inscripciones abiertas al iniciar el aviso.':'Elige la fecha de inicio para ver la hora del aviso.';
+ }
+ function fill(c){
+ on.checked=!!c?.enabled;minutes.value=c?.minutes??30;time.value=minutes.value;if(!time.value)time.value='custom';design.value=c?.design||'Órbita';note.value=c?.note||'';loaded=true;box.disabled=false;preview();
+ }
+ for(const ev of ['input','change']){box.addEventListener(ev,()=>{changed=true;preview()});start.addEventListener(ev,()=>{if(loaded)preview()})}
+ if(!table)fill(null);
+ else{
+ box.disabled=true;tip.textContent='Consultando aviso…';
+ (async()=>{try{const {data,error}=await db().from('dfc_orbita_config').select('*').eq('tournament_id',table.id).maybeSingle();if(error)throw error;fill(data)}catch{tip.textContent='No se pudo leer la esfera. Se conservará el aviso anterior. Vuelve a abrir el torneo para editarlo.'}})();
+ }
+ return ()=>loaded&&(!table||changed)?{orbit_notice:{enabled:on.checked,minutes:Number(minutes.value),design:design.value,note:note.value}}:{};
+}
+function resultControls(table){
  const panel=e('section',{style:'display:grid;gap:9px;padding:12px;border:1px solid #b18dec;border-radius:14px;background:#171833;color:white'});
  const status=e('strong',{},'Consultando visibilidad…'),select=e('select',{'aria-label':'Duración de visibilidad'}),date=e('input',{type:'datetime-local','aria-label':'Fecha y hora de República Dominicana'}),save=e('button',{type:'button'},'Mostrar y guardar horario'),hide=e('button',{type:'button'},'Ocultar ahora');
  for(const v of ['1','6','12','24','48','date','always'])select.append(e('option',{value:v},v==='date'?'Fecha y hora personalizada':v==='always'?'Hasta que lo oculte':v+' horas'.replace(/^ horas$/,v==='1'?' hora':' horas')));
@@ -457,6 +482,7 @@ function show(table,template=null){
    syncEntry();
    formHost.replaceChildren(f);
    if(table)formHost.append(payoutEditor(table));
+   const countdown=mountCountdown(f,table);
    saveHandler(f,'dfc_z37_admin_save_tournament',(x,submitter)=>{
      if(Number(x.min_players)<Number(x.paid_places))throw Error('El mínimo de jugadores debe ser igual o mayor que los puestos premiados.');
      const p=x.prize_pct.split(',').map(v=>Number(v.trim()));
@@ -478,7 +504,7 @@ function show(table,template=null){
      const reserving=free && submitter===reserve;
      const prize=free?Number(x.guaranteed_fc):0;
      if(reserving&&prize<=0)throw Error('Indica el importe del premio en Flash Coin');
-     return {...x,visible:table?.visible??false,...(table?{id:table.id}:{draft_id:draftId}),starts_at:start.toISOString(),registration_closes_at:end.toISOString(),prize_pct:p,
+     return {...x,...countdown(),visible:table?.visible??false,...(table?{id:table.id}:{draft_id:draftId}),starts_at:start.toISOString(),registration_closes_at:end.toISOString(),prize_pct:p,
        signup_mode:x.entry_currency,
        entry_fc:['fc','both','either'].includes(x.entry_currency)?Number(x.entry_amount):0,
        entry_diamonds:['diamonds','both','either'].includes(x.entry_currency)?Number(x.entry_diamond_amount):0,
