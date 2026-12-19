@@ -3113,7 +3113,15 @@ html.dfc-android-native #dominoTablePanel{
 <script>
 (function(){
  const a=document.getElementById('dfcAndroidWelcome');
- if(!/Android/i.test(navigator.userAgent)||window.Capacitor?.isNativePlatform?.())return;
+ const ref=new URLSearchParams(location.search).get('ref');
+ const invited=/^\d{6}$/.test(ref||'');
+ if(invited){
+  const note=document.createElement('p');
+  note.style.cssText='font-size:14px;line-height:1.4;color:#e4f5ff;margin:8px 0';
+  note.textContent='Te invitaron a Dominó Flash Coin. Regístrate aquí antes de instalar la app para que cuente tu invitación.';
+  a.before(note);
+ }
+ if((!invited&&!/Android/i.test(navigator.userAgent))||window.Capacitor?.isNativePlatform?.())return;
  a.hidden=false;a.style.display='block';
  if(navigator.getInstalledRelatedApps)navigator.getInstalledRelatedApps().then(list=>{
  if(!list.some(x=>x.platform==='play'&&x.id==='com.dominoflashcoin.app'))return;
@@ -4344,7 +4352,7 @@ async function copyText(text,label='Copiado'){
     const ta=document.createElement('textarea');ta.value=value;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();
     try{ok=document.execCommand('copy');}catch{} ta.remove();
   }
-  const t=$('copyToast');t.textContent=label;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),1300);
+  const t=$('copyToast');t.textContent=ok?label:'No se pudo copiar. Inténtalo de nuevo.';t.classList.add('show');setTimeout(()=>t.classList.remove('show'),1300);
 }
 
 function inviteLink(){
@@ -4353,9 +4361,9 @@ function inviteLink(){
 async function shareInvite(){
   if(!me)return;
   const url=inviteLink();
-  const text='Te invito a jugar Dominó Flash Coin. Regístrate con mi enlace y disfruta tus Flash Coin gratuitas.';
-  try{if(navigator.share){await navigator.share({title:'Ruleta Flash Coin',text,url});return;}}catch(e){if(e?.name==='AbortError')return;}
-  await copyText(url,'Enlace de invitación copiado');
+  const text='Te invito a jugar Dominó Flash Coin. Para que cuente la invitación, regístrate primero en la web desde mi enlace.\n\nDescargar la aplicación para Android\nhttps://cakon170812-hub.github.io/marketflsh/Domino-Flash-Coin-Z41-r5.apk\n\nRegistro y juego en la web';
+  try{if(navigator.share){await navigator.share({title:'Dominó Flash Coin',text,url});return;}}catch(e){if(e?.name==='AbortError')return;}
+  await copyText(text+'\n'+url,'Invitación y enlace de Android copiados');
 }
 async function loadReferralStats(){
   if(!me)return;
