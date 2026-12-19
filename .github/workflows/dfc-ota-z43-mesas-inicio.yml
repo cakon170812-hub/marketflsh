@@ -61,7 +61,7 @@ jobs:
           assert [n for n in sorted(old) if old[n]!=files[n]]==['index.html','z39-visual.css','z39-visual.js']
           web=Path('index.html').read_bytes()
           web=replace(web,b'z39-visual.css?v=z42-web-dos-mesas',b'z39-visual.css?v=z43-mesas-inicio',1)
-          web=replace(web,b'z39-visual.js?v=z41r5d2',b'z39-visual.js?v=z43-mesas-inicio',2)
+          web=replace(web,b'z39-visual.js?v=z41-r7-mesas',b'z39-visual.js?v=z43-mesas-inicio',2)
           (t/'web-index.html').write_bytes(web)
           with zipfile.ZipFile(t/'0.12Z.43.zip','w',compression=zipfile.ZIP_DEFLATED) as z:
             for n,b in sorted(files.items()):
