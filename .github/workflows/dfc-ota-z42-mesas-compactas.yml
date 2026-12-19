@@ -1,0 +1,200 @@
+name: Publicar OTA Z42 Mesas compactas
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/dfc-ota-z42-mesas-compactas.yml']
+permissions:
+  contents: write
+  pages: write
+concurrency:
+  group: dfc-android-ota-release
+  cancel-in-progress: false
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 14
+    env:
+      VER: 0.12Z.42
+      PUBLIC: https://cakon170812-hub.github.io/marketflsh
+      PIN: 997ccd2364c9248e66b78d9728dbf78202cb0321
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - name: Armar paquete completo y probar el actualizador
+        shell: bash
+        run: |
+          set -euo pipefail
+          git merge-base --is-ancestor "$PIN" HEAD || git fetch --depth=2 origin main
+          git merge-base --is-ancestor "$PIN" HEAD
+          cat > "$RUNNER_TEMP/build.py" <<'DFCPY'
+          import hashlib,json,re,stat,sys,zipfile
+          from pathlib import Path,PurePosixPath
+          old,apk,patch,out=map(Path,sys.argv[1:5])
+          origin='https://cakon170812-hub.github.io/marketflsh'
+          apk_hash='98b5688bddb61278a00ad79a0a4b979b4271e85eb98df977ddfa45b468d8782c'
+          data=json.loads(old.read_text())
+          assert data['version']=='0.12Z.39' and data['sha256']=='3cf04ef6d82de657029d95bc6232dc8b55273a0b9d675892d91c8aa4d62adced'
+          assert hashlib.sha256(apk.read_bytes()).hexdigest()==apk_hash
+          assert not out.exists()
+          version='0.12Z.42'
+          with zipfile.ZipFile(apk) as base:
+           files={}
+           for entry in base.infolist():
+            prefix='assets/public/'
+            if entry.filename.startswith(prefix) and not entry.is_dir():
+             name=entry.filename.removeprefix(prefix)
+             assert '..' not in PurePosixPath(name).parts and not name.startswith('/') and '\\' not in name
+             assert name not in files and not stat.S_ISLNK(entry.external_attr>>16)
+             files[name]=base.read(entry.filename)
+          required={'index.html','juego.html','juego-z41-r7.html','script.js','style.css','z39-visual.css','z39-visual.js','z37-ui.js','table-pots.js','tournament-identity.js','cup-vip.js','orbita-art.css','offline.html','native-bridge.js','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png'}
+          assert required<=files.keys(),sorted(required-files.keys())
+          p=patch.read_bytes()
+          assert b'--dfc39-mesas-gap' in p and b'touch-action:pan-x;' in p
+          assert b'--dfc39-mesas-gap' not in files['z39-visual.css']
+          files['z39-visual.css']+=p
+          assert files['index.html'].count(b'./juego-z41-r7.html')==2
+          files['index.html']=files['index.html'].replace(b'./juego-z41-r7.html',b'./juego-z42.html')
+          html=files['juego-z41-r7.html']
+          assert html.count(b'z39-visual.css?v=z41-r7-mesas')==1
+          assert all(k in html for k in [b'data-z37="points-individual"',b'data-z37="points-unido"',b'native-bridge.js'])
+          html=html.replace(b'z39-visual.css?v=z41-r7-mesas',b'z39-visual.css?v=z42-mesas-compactas').replace(b'dfc-report-build" content="Z41 R7"',b'dfc-report-build" content="Z42 OTA"')
+          files['juego-z42.html']=html
+          assert b'openMode(mode)' in files['z39-visual.js']
+          assert b'CapacitorUpdater.notifyAppReady()' in files['native-bridge.js']
+          assert b'ASIENTO_O_PARTIDA_ACTIVA' in files['native-bridge.js']
+          assert len(files)>=120
+          for n in files:
+           if n.endswith(('.key','.pem','.keystore','.jks','.apk')) or PurePosixPath(n).name.startswith('.env'):raise RuntimeError(n)
+          out.parent.mkdir(parents=True,exist_ok=True)
+          with zipfile.ZipFile(out,'w',compression=zipfile.ZIP_DEFLATED,compresslevel=6) as z:
+           for name,b in sorted(files.items()):
+            rec=zipfile.ZipInfo(name,date_time=(2026,12,19,17,40,0));rec.compress_type=zipfile.ZIP_DEFLATED
+            z.writestr(rec,b,compresslevel=6)
+          with zipfile.ZipFile(out) as z:
+           assert z.testzip() is None
+           assert set(z.namelist())==files.keys()
+           print('Z42 package verified:',len(files),'files; sha256',hashlib.sha256(out.read_bytes()).hexdigest())
+          DFCPY
+          cat > "$RUNNER_TEMP/layout.css" <<'DFCCSS'
+          
+          /* Mesas usa la altura visible y los carriles laterales de Inicio. */
+          #dfc39-app .dfc39-content:has(#dfc39-lobby:not([hidden])) {
+            height:100%; min-height:0; display:flex; flex-direction:column;
+            padding-block:max(5px,env(safe-area-inset-top)) 4px;
+          }
+          #dfc39-app .dfc39-content:has(#dfc39-lobby:not([hidden])) > :is(.dfc39-header,.dfc39-seat) {flex:none}
+          #dfc39-app #dfc39-lobby:not([hidden]) {display:flex; flex:1 1 auto; flex-direction:column; min-block-size:0}
+          #dfc39-app #dfc39-lobby-title {flex:none; margin:3px 0 5px}
+          #dfc39-app #dfc39-lobby .dfc39-lobby-layout {display:flex; flex:1 1 auto; flex-direction:column; min-block-size:0; gap:4px}
+          #dfc39-app #dfc39-lobby .dfc39-lobby-center {display:flex; flex:1 1 auto; flex-direction:column; min-block-size:0; gap:3px}
+          #dfc39-app #dfc39-lobby .dfc39-filters {flex:none; gap:4px; margin-block:0}
+          #dfc39-app #dfc39-lobby .dfc39-filters button[data-mode] {aspect-ratio:auto; min-height:48px; padding:4px!important}
+          #dfc39-app #dfc39-lobby .dfc39-filters button > span {font-size:clamp(16px,4.7vmin,26px)}
+          #dfc39-app #dfc39-lobby .dfc39-lobby-count {margin:0}
+          #dfc39-app #dfc39-lobby :is(.dfc39-room-controls,.dfc39-lobby-tools,.dfc39-lobby-count,.dfc39-lobby-status) {flex:none}
+          #dfc39-app #dfc39-lobby :is(.dfc39-room-controls,.dfc39-lobby-tools) button {min-height:34px; padding-block:3px}
+          html.dfc39-electric body #dfc39-lobby #dominoLobbyModes {
+            flex:1 1 auto; min-block-size:0!important; align-items:stretch!important;
+            touch-action:pan-x; padding-block:0 3px!important;
+          }
+          html.dfc39-electric body #dfc39-lobby #dominoLobbyModes > .dfc39-room-card:not([data-dfc39-filtered]) {
+            aspect-ratio:auto!important; height:auto!important; min-block-size:88px!important; align-content:space-between!important;
+          }
+          @media(min-width:1000px),(orientation:landscape) and (min-width:570px){
+            #dfc39-app #dfc39-lobby .dfc39-lobby-layout {
+              --dfc39-mesas-gap:calc(var(--dfc39-rail-gap) + min(3px,max(0px,calc(8px - max(env(safe-area-inset-left),env(safe-area-inset-right))))) + var(--side-shift,0px));
+              display:grid; position:relative; left:50%; transform:translateX(-50%);
+              width:min(calc(100vw - var(--dfc39-rail-edge) - var(--dfc39-rail-edge)),calc(var(--dfc39-wide-content) + var(--dfc39-rail-width) + var(--dfc39-rail-width) + var(--dfc39-mesas-gap) + var(--dfc39-mesas-gap)));
+              max-width:none; margin:0;
+              grid-template-columns:var(--dfc39-rail-width) minmax(0,1fr) var(--dfc39-rail-width);
+              grid-template-rows:repeat(2,minmax(0,1fr));
+              column-gap:var(--dfc39-mesas-gap); row-gap:6px; align-items:stretch;
+            }
+            #dfc39-app #dfc39-lobby .dfc39-lobby-center {grid-area:1 / 2 / span 2; align-self:stretch; max-width:100%; padding-inline:clamp(7px,2vw,22px)}
+            #dfc39-app #dfc39-lobby .dfc39-filters {display:contents}
+            #dfc39-app #dfc39-lobby .dfc39-filters [data-mode=points-individual] {grid-area:1 / 1; align-self:end}
+            #dfc39-app #dfc39-lobby .dfc39-filters [data-mode=pintintin] {grid-area:2 / 1; align-self:start}
+            #dfc39-app #dfc39-lobby .dfc39-filters [data-mode=gane] {grid-area:1 / 3; align-self:end}
+            #dfc39-app #dfc39-lobby .dfc39-filters [data-mode=points-unido] {grid-area:2 / 3; align-self:start}
+            #dfc39-app #dfc39-lobby .dfc39-filters button[data-mode] {height:clamp(48px,19dvh,108px); max-height:none}
+          }
+          @media(orientation:landscape) and (max-height:465px){
+            #dfc39-app #dfc39-lobby-title {font-size:clamp(13px,4.2dvh,20px); line-height:1.06; margin:2px 0 4px}
+            #dfc39-app #dfc39-lobby .dfc39-lobby-count {font-size:11px; line-height:1.05}
+            html.dfc39-electric body #dfc39-lobby #dominoLobbyModes > .dfc39-room-card :is(.mode-desc,.table-stats,.online-line) {display:none!important}
+            html.dfc39-electric body #dfc39-lobby #dominoLobbyModes > .dfc39-room-card > .dfc39-room-actions > button {min-height:35px!important}
+          }
+          DFCCSS
+          cat > "$RUNNER_TEMP/test-ota.cjs" <<'DFCJS'
+          const assert=require('node:assert/strict'), fs=require('node:fs'), vm=require('node:vm'), cp=require('node:child_process'), crypto=require('node:crypto');
+          const zip='0.12Z.42.zip';
+          const asset=n=>cp.execFileSync('unzip',['-p',zip,n],{maxBuffer:10e6}).toString();
+          const manifest={version:'0.12Z.42',sha256:crypto.createHash('sha256').update(fs.readFileSync(zip)).digest('hex'),url:'https://cakon170812-hub.github.io/marketflsh/android-approved/bundles/0.12Z.42.zip'};
+          const html=asset('index.html');const reached=[];
+          vm.runInNewContext(html.match(/<script>([\s\S]+?)<\/script>/)[1],{document:{readyState:'complete',hidden:false,addEventListener(){}},location:{replace:x=>reached.push(x),search:'',hash:''},setTimeout(fn,n){if(n<10000)fn();}});
+          assert.deepEqual(reached,['./juego-z42.html']);
+          assert.match(asset('juego-z42.html'),/z39-visual\.css\?v=z42-mesas-compactas/);
+          let active={id:'builtin'},hasSeat=false,openTable=false,mutation=null,sets=0,downloads=0;
+          const nodes=new Map(),st=new Map(),doc={hidden:false,readyState:'complete',getElementById:id=>nodes.get(id),createElement:()=>({style:{setProperty(){}},addEventListener(){}}),addEventListener(){},documentElement:{classList:{add(){}},appendChild(x){nodes.set(x.id,x)}}};
+          nodes.set('dominoTablePanel',{classList:{contains:n=>n==='active'&&openTable}});
+          const window={addEventListener(){},Capacitor:{isNativePlatform:()=>true,getPlatform:()=>'android',Plugins:{App:{addListener(){}},StatusBar:{setOverlaysWebView:async()=>{},hide:async()=>{}},ScreenOrientation:{lock:async()=>{}},CapacitorUpdater:{notifyAppReady:async()=>{},current:async()=>({bundle:active}),download:async arg=>{downloads++;assert.equal(arg.version,manifest.version);assert.equal(arg.url,manifest.url);assert.equal(arg.checksum,manifest.sha256);return {id:'trial-r7'}},set:async({id})=>{assert.equal(id,'trial-r7');sets++;active={id,version:manifest.version}}}}},dfcSupabase:{auth:{getSession:async()=>({data:{session:{access_token:'synthetic'}}})},rpc:async()=>({data:{my_table:hasSeat?7:null,my_state:hasSeat?'playing':null}})}};
+          vm.runInNewContext(asset('native-bridge.js'),{window,document:doc,console:{warn(){},error(...x){throw Error(x.join(' '))}},setTimeout,clearTimeout,setInterval(){},fetch:async()=>({ok:true,json:async()=>manifest}),URL,AbortController,confirm:()=>true,alert(){},MutationObserver:class{constructor(fn){mutation=fn;}observe(){}},sessionStorage:{getItem:k=>st.get(k),setItem:(k,v)=>st.set(k,v),removeItem:k=>st.delete(k)}});
+          (async()=>{
+           await window.dfcOtaCheck();
+           const btn=nodes.get('dfcOTAUserButton');
+           assert.match(btn.textContent,/Actualizar.*Z.42/);assert.equal(btn.hidden,false);assert.equal(downloads,0);
+           await window.dfcInstallApprovedUpdate(); assert.equal(downloads,1);assert.equal(sets,0);assert.match(btn.textContent,/Activar.*Z.42/);
+           openTable=true; await window.dfcInstallApprovedUpdate();assert.equal(sets,0);
+           openTable=false; hasSeat=true;await window.dfcInstallApprovedUpdate();assert.equal(sets,0);
+           hasSeat=false;await window.dfcInstallApprovedUpdate();assert.equal(sets,1);
+           await window.dfcOtaCheck();assert.equal(btn.hidden,true);
+           console.log('Verificado en simulación: aparece, valida el paquete, no activa con partida o asiento, y se oculta tras Z42.');
+          })().catch(err=>{console.error(err);process.exitCode=1});
+          DFCJS
+          mkdir -p "$RUNNER_TEMP/dfc-z42"
+          cp android-approved/manifest.json "$RUNNER_TEMP/dfc-z42/previous.json"
+          cp Domino-Flash-Coin-Z41-R7.apk "$RUNNER_TEMP/dfc-z42/r7.apk"
+          cd "$RUNNER_TEMP/dfc-z42"
+          python3 "$RUNNER_TEMP/build.py" previous.json r7.apk "$RUNNER_TEMP/layout.css" "$VER.zip"
+          node "$RUNNER_TEMP/test-ota.cjs"
+      - name: Activar solo el canal interno OTA
+        shell: bash
+        run: |
+          set -euo pipefail
+          dst="android-approved/bundles/$VER.zip"
+          test ! -e "$dst"
+          cp "$RUNNER_TEMP/dfc-z42/$VER.zip" "$dst"
+          python3 - <<'PY'
+          from datetime import datetime, timezone
+          import hashlib,json,os
+          from pathlib import Path
+          v=os.environ['VER']; root=Path('android-approved')
+          package=root/'bundles'/(v+'.zip')
+          d={"version":v,"sha":os.environ['PIN'],"url":os.environ['PUBLIC']+'/'+str(package),
+             "sha256":hashlib.sha256(package.read_bytes()).hexdigest(),"type":"capacitor-web-bundle",
+             "created_at":datetime.now(timezone.utc).isoformat()}
+          (root/'manifest.json').write_text(json.dumps(d,indent=2)+'\n')
+          PY
+          git add -- "$dst" android-approved/manifest.json
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Android OTA: publicar Z42 con Mesas compactas"
+          git push origin HEAD:main
+      - name: Publicar el canal OTA
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds"
+      - name: Verificar el manifiesto y el ZIP públicos
+        shell: bash
+        run: |
+          set -euo pipefail
+          for i in {1..24}; do
+            q="?check=$GITHUB_RUN_ID-$i"
+            if curl -fsS --max-time 10 "$PUBLIC/android-approved/manifest.json$q" -o "$RUNNER_TEMP/manifest-public.json" &&
+               cmp -s android-approved/manifest.json "$RUNNER_TEMP/manifest-public.json" &&
+               curl -fsS --max-time 25 "$PUBLIC/android-approved/bundles/$VER.zip$q" -o "$RUNNER_TEMP/ota-public.zip" &&
+               cmp -s "android-approved/bundles/$VER.zip" "$RUNNER_TEMP/ota-public.zip"; then
+              exit 0
+            fi
+            sleep 10
+          done
+          exit 1
