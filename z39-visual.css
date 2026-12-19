@@ -10,6 +10,7 @@ html.dfc39-electric {
   --dfc39-violet: #a46af4;
   --dfc39-blue: linear-gradient(180deg,#0c8cf8 0%,#0878ee 48%,#065de1 100%);
   --dfc39-slide-width:min(79%,380px);
+  --dfc39-two-card-width:calc((100% - var(--dfc39-slide-gap))/2);
   --dfc39-slide-ratio:1.17;
   --dfc39-slide-gap:10px;
   --dfc39-carousel-drop:clamp(18px,10dvh,82px);
@@ -627,7 +628,7 @@ html.dfc39-electric #dfc-z37-admin-panel #z37-admin-tabs button {
 }
 @media (min-width:1000px), (orientation:landscape) and (min-width:570px) {
   html.dfc39-electric {
-    --dfc39-slide-width:calc((100% - var(--dfc39-slide-gap))/2);
+    --dfc39-slide-width:var(--dfc39-two-card-width);
     --dfc39-slide-ratio:1.25;
     --dfc39-wide-content:min(680px,calc(100vw - var(--dfc39-rail-width) - var(--dfc39-rail-width) - var(--dfc39-rail-gap) - var(--dfc39-rail-gap) - var(--dfc39-rail-edge) - var(--dfc39-rail-edge)));
     --dfc39-rail-width:clamp(77px,12vw,132px);
@@ -1954,7 +1955,7 @@ html body .dfc39-notice-detail .dfc39-open-actions button.dfc39-primary{backgrou
 }
 /* Mesas: dos modalidades por lado, sin desplazar el carrusel hacia abajo. */
 #dfc39-app #dfc39-lobby .dfc39-lobby-layout {width:100%; min-width:0;}
-#dfc39-app #dfc39-lobby .dfc39-lobby-center {min-width:0; --dfc39-slide-width:100%;}
+#dfc39-app #dfc39-lobby .dfc39-lobby-center {min-width:0; --dfc39-slide-width:var(--dfc39-two-card-width);}
 #dfc39-app #dfc39-lobby .dfc39-lobby-count {margin:4px 0; text-align:center; font-size:.79rem; color:#d8e8ff;}
 @media (min-width: 1000px), (orientation: landscape) and (min-width: 620px) {
   #dfc39-app #dfc39-lobby .dfc39-lobby-layout {
@@ -2004,7 +2005,7 @@ html.dfc39-electric body #dfc39-lobby #dominoLobbyModes > .dfc39-room-card:not([
     grid-template-rows:repeat(2,minmax(0,1fr));
     column-gap:var(--dfc39-mesas-gap); row-gap:6px; align-items:stretch;
   }
-  #dfc39-app #dfc39-lobby .dfc39-lobby-center {grid-area:1 / 2 / span 2; align-self:stretch; max-width:100%; padding-inline:clamp(7px,2vw,22px)}
+  #dfc39-app #dfc39-lobby .dfc39-lobby-center {grid-area:1 / 2 / span 2; align-self:stretch; max-width:100%; padding-inline:7px}
   #dfc39-app #dfc39-lobby .dfc39-filters {display:contents}
   #dfc39-app #dfc39-lobby .dfc39-filters [data-mode=points-individual] {grid-area:1 / 1; align-self:end}
   #dfc39-app #dfc39-lobby .dfc39-filters [data-mode=pintintin] {grid-area:2 / 1; align-self:start}
@@ -2015,6 +2016,10 @@ html.dfc39-electric body #dfc39-lobby #dominoLobbyModes > .dfc39-room-card:not([
 @media(orientation:landscape) and (max-height:465px){
   #dfc39-app #dfc39-lobby-title {font-size:clamp(13px,4.2dvh,20px); line-height:1.06; margin:2px 0 4px}
   #dfc39-app #dfc39-lobby .dfc39-lobby-count {font-size:11px; line-height:1.05}
-  html.dfc39-electric body #dfc39-lobby #dominoLobbyModes > .dfc39-room-card :is(.mode-desc,.table-stats,.online-line) {display:none!important}
+  html.dfc39-electric body #dfc39-lobby #dominoLobbyModes > .dfc39-room-card :is(.mode-desc,.online-line) {display:none!important}
+  /* Keep the two original price values on-card; the existing dialog retains all other details. */
+  html.dfc39-electric body #dfc39-lobby #dominoLobbyModes > .dfc39-room-card > .table-stats {display:grid!important; gap:3px!important; margin:0!important;}
+  html.dfc39-electric body #dfc39-lobby #dominoLobbyModes > .dfc39-room-card > .table-stats > .table-stat:nth-child(n+3) {display:none!important;}
+  html.dfc39-electric body #dfc39-lobby #dominoLobbyModes > .dfc39-room-card > .table-stats > .table-stat {padding:2px 3px!important; line-height:1.1!important; overflow-wrap:anywhere;}
   html.dfc39-electric body #dfc39-lobby #dominoLobbyModes > .dfc39-room-card > .dfc39-room-actions > button {min-height:35px!important}
 }
