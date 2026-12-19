@@ -1,24 +1,22 @@
-name: Assemble signed Android R5
+name: Verify public Android download
 on:
   push:
     branches: [android-installer-z41-r4]
-permissions:
-  contents: write
+permissions: {}
 jobs:
-  assemble:
+  check:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 7
     steps:
-      - name: Verify and stage signed APK
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Check HTTPS file, size and signature
         run: |
           set -euo pipefail
-          f=Domino-Flash-Coin-Z41-r5.apk
-          for i in {0..24}; do
-            gh api "repos/$GITHUB_REPOSITORY/contents/android-z41-r5/$i.bin?ref=$GITHUB_SHA" --jq .content | base64 -d >> "$f"
+          for i in {1..28}; do
+            if curl -fsS --max-time 35 -w '%{http_code} %{content_type} %{size_download}\n' 'https://cakon170812-hub.github.io/marketflsh/Domino-Flash-Coin-Z41-r5.apk' -o app.apk; then
+              echo 'b378df1a10718c914732b485b20be8aff7f8d771012db897a96df21aa6638453  app.apk' | sha256sum -c -
+              "$ANDROID_HOME/build-tools/35.0.1/apksigner" verify --print-certs app.apk | grep '9a10a8e7625b7240f5578dd1d45f8c9d71a38004f4ceaffc18a15d2c796b62e4'
+              exit 0
+            fi
+            sleep 10
           done
-          echo "b378df1a10718c914732b485b20be8aff7f8d771012db897a96df21aa6638453  $f" | sha256sum -c -
-          "$ANDROID_HOME/build-tools/35.0.1/apksigner" verify --print-certs "$f" | grep '9a10a8e7625b7240f5578dd1d45f8c9d71a38004f4ceaffc18a15d2c796b62e4'
-          test "$(git hash-object "$f")" = bd199d5e0d6f91fdab5f784da5af36d6ac914d39
-          python3 -c 'import base64,sys,json; print(json.dumps({"encoding":"base64","content":base64.b64encode(open(sys.argv[1],"rb").read()).decode()}))' "$f" | gh api "repos/$GITHUB_REPOSITORY/git/blobs" --input - --jq .sha
+          exit 1
