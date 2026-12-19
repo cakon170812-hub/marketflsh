@@ -1,23 +1,8 @@
 
-/* La primera mesa visible usa un marco más pequeño sin cambiar el paso del carrusel. */
+/* Solo el primer cuadro visible ocupa media pista; el siguiente queda a la vista. */
 html.dfc39-electric body #dfc39-lobby #dominoLobbyModes > :nth-child(1 of .dfc39-room-card:not([data-dfc39-filtered])) {
-  --dfc39-first-inset-x:14%;
-  --dfc39-first-inset-y:clamp(3px,2.4dvh,20px);
-  padding:calc(var(--dfc39-first-inset-y) + 4px) calc(var(--dfc39-first-inset-x) + 6px)!important;
-  border-color:transparent!important;
-  background:transparent!important;
-  box-shadow:none!important;
+  --dfc39-first-card-width:min(100%,max(154px,54%));
+  flex-basis:var(--dfc39-first-card-width)!important;
+  width:var(--dfc39-first-card-width)!important;
 }
-html.dfc39-electric body #dfc39-lobby #dominoLobbyModes > :nth-child(1 of .dfc39-room-card:not([data-dfc39-filtered]))::before,
-html.dfc39-electric body #dfc39-lobby #dominoLobbyModes > :nth-child(1 of .dfc39-room-card:not([data-dfc39-filtered])) > .dfc39-room-art {
-  inset:var(--dfc39-first-inset-y) var(--dfc39-first-inset-x);
-  border-radius:14px;
-}
-html.dfc39-electric body #dfc39-lobby #dominoLobbyModes > :nth-child(1 of .dfc39-room-card:not([data-dfc39-filtered])) > .dfc39-room-art {
-  border:1px solid var(--dfc39-edge,#6aace0);
-}
-@media (max-width:390px) {
-  html.dfc39-electric body #dfc39-lobby #dominoLobbyModes > :nth-child(1 of .dfc39-room-card:not([data-dfc39-filtered])) {
-    --dfc39-first-inset-x:10%;
-  }
-}
+html.dfc39-electric body #dfc39-lobby #dominoLobbyModes > :nth-child(1 of .dfc39-room-card:not([data-dfc39-filtered])):nth-last-child(1 of .dfc39-room-card:not([data-dfc39-filtered])) {margin-inline:auto!important}
