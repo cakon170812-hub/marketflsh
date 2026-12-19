@@ -1026,9 +1026,14 @@ html.dfc39-electric body #dfc39-coin-notices button[data-dfc39-personality="conf
       </section>
       <section id="dfc39-lobby" aria-labelledby="dfc39-lobby-title" hidden>
         <h1 id="dfc39-lobby-title">Mesas</h1>
-        <div class="dfc39-filters" aria-label="Modalidades de mesa"></div>
-        <div class="dfc39-lobby-tools"></div>
-        <p class="dfc39-lobby-status" role="status" hidden>No hay mesas disponibles en esta modalidad.</p>
+        <div class="dfc39-lobby-layout">
+          <div class="dfc39-filters" role="group" aria-label="Modalidades de mesa"></div>
+          <div class="dfc39-lobby-center">
+            <div class="dfc39-lobby-tools"></div>
+            <p class="dfc39-lobby-count" hidden></p>
+            <p class="dfc39-lobby-status" role="status" hidden>No hay mesas disponibles en esta modalidad.</p>
+          </div>
+        </div>
       </section>
       </div></div>
       <nav class="dfc39-nav" aria-label="Navegación de Dominó Flash Coin"></nav>`;
@@ -1074,6 +1079,8 @@ html.dfc39-electric body #dfc39-coin-notices button[data-dfc39-personality="conf
       });
     }
     const filters = rooms.querySelector('.dfc39-filters'), lobbyStatus = rooms.querySelector('.dfc39-lobby-status');
+    const lobbyCenter = rooms.querySelector('.dfc39-lobby-center');
+    const lobbyCount = rooms.querySelector('.dfc39-lobby-count');
     const headerActions = view.querySelector('.dfc39-header-actions');
     const notices = button('🔔', openCoinNotices);
     notices.setAttribute('aria-label', 'Notificaciones de Flash Coin');
@@ -1107,7 +1114,7 @@ html.dfc39-electric body #dfc39-coin-notices button[data-dfc39-personality="conf
         if (card) lobby.scrollBy({left:direction*(card.offsetWidth+(parseFloat(getComputedStyle(lobby).columnGap)||0)),behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
       }));
     }
-    rooms.append(lobby, roomControls);
+    lobbyCenter.append(lobby, roomControls);
     const notice = $('publicNoticeSide');
     if (notice) home.prepend(notice);
     if ($('dfc161AndroidHost')) home.append($('dfc161AndroidHost'));
@@ -1251,7 +1258,7 @@ html.dfc39-electric body #dfc39-coin-notices button[data-dfc39-personality="conf
 
     function renderTables() {
       // El catálogo moderno es el único propietario del carrusel visible.
-      if (lobby.parentElement !== rooms) rooms.insertBefore(lobby, roomControls);
+      if (lobby.parentElement !== lobbyCenter) lobbyCenter.insertBefore(lobby, roomControls);
       const cards = [...lobby.querySelectorAll('.dfc012o-table-card, .dfc28-room')];
       const physicalIds = new Set(cards.filter(c=>c.classList.contains('dfc012o-table-card')).map(c=>c.dataset.tableId));
       const seen = new Set();
@@ -1306,6 +1313,8 @@ html.dfc39-electric body #dfc39-coin-notices button[data-dfc39-personality="conf
       checkRenderedLobby();
       lobbyStatus.hidden = loading || shown > 0 || Boolean($('dominoRetryLobbyBtn'));
       roomControls.hidden = shown < 2;
+      lobbyCount.hidden = loading || shown === 0 || Boolean($('dominoRetryLobbyBtn'));
+      lobbyCount.textContent = shown === 1 ? '1 mesa en el carrusel' : shown + ' mesas en el carrusel';
       filters.querySelectorAll('button').forEach(control => {
         control.setAttribute('aria-pressed', String(control.dataset.mode === lobbyMode));
       });
@@ -1339,7 +1348,7 @@ html.dfc39-electric body #dfc39-coin-notices button[data-dfc39-personality="conf
       }
     }
     function catalog(mode) {
-      if (window.dfcZ37UI) return window.dfcZ37UI.open(mode);
+      if (window.dfcZ37UI?.open) return window.dfcZ37UI.open(mode);
       document.querySelector('#dfc-z37-shortcuts [data-z37="' + mode + '"]')?.click();
     }
     function openMode(mode) {
