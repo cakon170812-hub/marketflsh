@@ -1679,7 +1679,7 @@ html.dfc39-electric body .dfc39-notice-detail .dfc-reward-flash[data-dfc39-opene
    const mini=()=>bar.classList.add('mini41');
    try{if(localStorage.getItem('dfc41-r5-mini'))mini()}catch{}
    bar.querySelector('.min41').onclick=()=>{mini();try{localStorage.setItem('dfc41-r5-mini','1')}catch{}fit()};
-   bar.querySelector('.get41').onclick=()=>location.assign('https://cakon170812-hub.github.io/marketflsh/descarga-z41-r5.html');
+   bar.querySelector('.get41').onclick=()=>{const link=document.createElement('a');link.href='https://cakon170812-hub.github.io/marketflsh/Domino-Flash-Coin-Z41-r5.apk';link.download='Domino-Flash-Coin-Z41-r5.apk';document.body.append(link);link.click();link.remove()};
   }
   function fit(){
    const active=!home.hidden;
