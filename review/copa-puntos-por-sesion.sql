@@ -36,7 +36,7 @@ BEGIN
   RETURNING points
  )
  SELECT coalesce(sum(points),0) INTO v_points FROM released;
- IF v_points>0 THEN
+ IF v_points>0 AND EXISTS(SELECT 1 FROM public.rf_profiles WHERE id=p_user) THEN
    INSERT INTO dfc_private.cup_score_totals AS totals(user_id,total_points)
    VALUES(p_user,v_points)
    ON CONFLICT(user_id) DO UPDATE SET total_points=totals.total_points+EXCLUDED.total_points,updated_at=clock_timestamp();
