@@ -248,3 +248,32 @@
  const panel=byId('dominoTablePanel');
  if(panel){new MutationObserver(()=>{if(!panel.classList.contains('active'))reset();}).observe(panel,{attributes:true,attributeFilter:['class']});}
 })(typeof window==='undefined'?null:window);
+
+;(() => {
+ if(typeof document==='undefined')return;
+ function mount(s){
+  const id=Number(s.id.slice('mf19Count'.length));
+  if(!Number.isSafeInteger(id)||id<1||s.dataset.solo)return;
+  s.dataset.solo='1';
+  const label=document.createElement('label'),box=document.createElement('input'),msg=document.createElement('small');
+  box.type='checkbox';box.disabled=true;box.style.cssText='width:auto;margin-right:8px';
+  label.style.cssText='display:block;padding:10px;color:inherit';
+  msg.style.display='block';
+  label.append(box,'Permitir bots contra bots sin jugadores',msg);s.after(label);
+  async function sync(value=null){
+   box.disabled=true;msg.textContent=value===null?'Consultando…':'Guardando…';
+   try{
+    const {data,error}=await (window.dfcSupabase||window.sb).rpc('dfc_bot_solo',{p_table:id,p_allow:value});
+    if(error||typeof data!=='boolean')throw Error();
+    box.checked=data;box.disabled=false;
+    msg.textContent=data?'Activo en esta mesa. Puede consumir saldo de bots.':'Se requiere un jugador para comenzar otra partida.';
+   }catch{
+    box.checked=false;msg.textContent='Estado sin confirmar. Vuelve a abrir la mesa.';
+   }
+  }
+  box.onchange=()=>sync(box.checked);sync();
+ }
+ const scan=()=>document.querySelectorAll('#mfBots17Panel select.mf19-count:not([data-solo])').forEach(mount);
+ function init(){const p=document.getElementById('mfBots17Panel');new MutationObserver(scan).observe(p||document.body,{childList:true,subtree:true});scan()}
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
+})();
