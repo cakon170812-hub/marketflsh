@@ -1,0 +1,61 @@
+name: Publicar APK Android Z41 R6 verificada
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/dfc-android-r6-release.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+  pages: write
+concurrency:
+  group: dfc-android-apk-r6
+  cancel-in-progress: false
+jobs:
+  publicar:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 14
+    env:
+      APK: Domino-Flash-Coin-Z41-R6.apk
+      APK_HASH: 838650b000c2be0915482b816e635538fee42c8234f9e045ec2e2bb44c5768bc
+      WEB_HASH: 8029d9cc579aca7270306a7653868d857aa84aa498182af9eb463f8fe7155a36
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verificar y activar la descarga
+        shell: bash
+        run: |
+          set -euo pipefail
+          dir=.android-r6-staging
+          if [[ -d "$dir" ]]; then
+            printf '%s  index.html\n' 7d39a4d0f89e7e9847a992d436708b5cf4667cc528e519f6816f9cfd0e645ed9 | sha256sum -c
+            cat "$dir/part-0.bin" "$dir/part-1.bin" "$dir/part-2.bin" > "$APK"
+            printf '%s  %s\n' "$APK_HASH" "$APK" | sha256sum -c
+            printf '%s  %s\n' "$WEB_HASH" "$dir/index.html" | sha256sum -c
+            cp "$dir/index.html" index.html
+            git rm -r -- "$dir"
+            git add -- "$APK" index.html
+            git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Android: activar la descarga de la APK Z41 R6 verificada"
+            git push origin HEAD:main
+          fi
+          printf '%s  %s\n%s  index.html\n' "$APK_HASH" "$APK" "$WEB_HASH" | sha256sum -c
+      - name: Solicitar publicación de Pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds"
+      - name: Comprobar la descarga pública
+        shell: bash
+        run: |
+          set -euo pipefail
+          url=https://cakon170812-hub.github.io/marketflsh
+          for i in {1..24}; do
+            tag="?apk=$GITHUB_RUN_ID-$i"
+            if curl -fsS --max-time 15 "$url/index.html$tag" -o "$RUNNER_TEMP/dfc-r6-index" &&
+               printf '%s  %s\n' "$WEB_HASH" "$RUNNER_TEMP/dfc-r6-index" | sha256sum -c --status &&
+               curl -fsS --max-time 28 "$url/$APK$tag" -o "$RUNNER_TEMP/dfc-r6.apk" &&
+               printf '%s  %s\n' "$APK_HASH" "$RUNNER_TEMP/dfc-r6.apk" | sha256sum -c --status; then
+              exit 0
+            fi
+            sleep 12
+          done
+          echo 'Pages aún no confirma la revisión de descarga.' >&2
+          exit 1
