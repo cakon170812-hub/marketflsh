@@ -324,18 +324,43 @@
    refBox.append(e('summary',{},'Ver ID del torneo'),refValue);
    refBox.hidden=true;
    formHost.before(refBox);
-   function show(table,template=null){
+   function resultControls(table){
+ const panel=e('section',{style:'display:grid;gap:9px;padding:12px;border:1px solid #b18dec;border-radius:14px;background:#171833;color:white'});
+ const status=e('strong',{},'Consultando visibilidad…'),select=e('select',{'aria-label':'Duración de visibilidad'}),date=e('input',{type:'datetime-local','aria-label':'Fecha y hora de República Dominicana'}),save=e('button',{type:'button'},'Mostrar y guardar horario'),hide=e('button',{type:'button'},'Ocultar ahora');
+ for(const v of ['1','6','12','24','48','date','always'])select.append(e('option',{value:v},v==='date'?'Fecha y hora personalizada':v==='always'?'Hasta que lo oculte':v+' horas'.replace(/^ horas$/,v==='1'?' hora':' horas')));
+ select.value='24';date.hidden=true;select.onchange=()=>{date.hidden=select.value!=='date';date.style.display=date.hidden?'none':'block'};select.onchange();
+ panel.append(e('b',{},'Visibilidad del resultado'),status,e('small',{},'Plazo desde ahora · Hora de República Dominicana'),select,date,save,hide);
+ let offset=0;
+ async function sync(mode){
+ let until=null;
+ if(mode==='until'){
+ const ms=select.value==='date'?Date.parse(date.value+'-04:00'):Date.now()+offset+Number(select.value)*3600000;
+ if(!Number.isFinite(ms)||ms<=Date.now()+offset){status.textContent='Elige una fecha futura.';return}
+ until=new Date(ms).toISOString();
+ }
+ save.disabled=hide.disabled=true;
+ try{
+ const r=await rpc('dfc_result_schedule',{p_id:table.id,p_mode:mode,p_until:until});
+ offset=Date.parse(r.server)-Date.now();
+ status.textContent=!r.shown?'Oculto para todos':r.until?'Visible hasta '+new Date(r.until).toLocaleString('es-DO',{timeZone:'America/Santo_Domingo'}):'Visible sin vencimiento';
+ hide.disabled=!r.shown;save.disabled=false;
+ }catch(err){status.textContent=err.message;save.disabled=hide.disabled=false}
+ }
+ save.onclick=()=>sync(select.value==='always'?'always':'until');hide.onclick=()=>sync('hide');void sync('read');return panel;
+}
+function show(table,template=null){
      refBox.open=false;
      refBox.hidden=!table?.id;
      refValue.textContent=table?.id||'';
      if(template)picker.value='';
      if(!table&&!tournaments.length){picker.value='';}
      if(table)picker.value=table.id;
-     if(table?.archived_at){
+     if(table?.archived_at||table?.state==='settled'){
        remove.hidden=toggle.hidden=true;
        const reuse=e('button',{type:'button'},'Reutilizar configuración');
        reuse.onclick=()=>show(null,table);
        formHost.replaceChildren(e('p',{},'Torneo archivado. Sus resultados y fondos históricos se conservan. Crea un nuevo torneo con sus reglas y fechas nuevas.'),reuse);
+       if(table.state==='settled')formHost.prepend(resultControls(table));
        return;
      }
      remove.hidden=!table||['running','settlement_pending'].includes(table.state);
@@ -541,7 +566,7 @@
        if(!section.isConnected)return;
        picker.replaceChildren(e('option',{value:''},'Seleccionar torneo'));
        for(const table of active)picker.append(e('option',{value:table.id},table.name+(table.visible?' · Visible':'')));
-       if(archived.length){const group=e('optgroup',{label:'Torneos archivados'});for(const table of archived)group.append(e('option',{value:table.id},table.name+' · Archivado'));picker.append(group);}
+       if(archived.length){const group=e('optgroup',{label:'Torneos finalizados y ocultos'});for(const table of archived)group.append(e('option',{value:table.id},table.name+' · '+new Date(table.starts_at).toLocaleString('es-DO',{timeZone:'America/Santo_Domingo'})+' · '+(table.state==='settled'?'Finalizado':'Cancelado')));picker.append(group);}
        const current=tournaments.find(table=>table.id===id)??active[0]??archived[0];
        if(current)show(current);else {remove.hidden=toggle.hidden=true;formHost.textContent='Aún no hay torneos.';}
      }catch(err){notice.textContent='No se pudo cargar el listado: '+err.message;}

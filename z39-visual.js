@@ -1019,7 +1019,7 @@ html.dfc39-electric body #dfc39-coin-notices button[data-dfc39-personality="conf
       </header>
       <div class="dfc39-seat" hidden></div>
       <section id="dfc39-home" aria-labelledby="dfc39-home-title">
-        <h1 id="dfc39-home-title">Inicio</h1>
+        <h1 id="dfc39-home-title">ELIGE TU MODALIDAD DE JUEGO<strong>DOMINÓ FLASH COIN</strong></h1>
         <div class="dfc39-home-cards" aria-label="Tarjetas"></div>
         <div class="dfc39-carousel dfc39-card-carousel" aria-label="Modalidades de dominó"></div>
         <div class="dfc39-dots" aria-label="Elegir modalidad"></div>
@@ -1347,16 +1347,17 @@ html.dfc39-electric body #dfc39-coin-notices button[data-dfc39-personality="conf
       else void browse(mode);
     }
     for (const [mode, label, emoji] of [
-      ['gane', 'Por gane', '🏆'],
-      ['pintintin', 'Pintintín', '💎'],
-      ['points-individual', 'Mesa por puntos individual', '🎯'],
-      ['points-unido', 'Mesa por puntos unido', '🤝'],
+      ['points-individual','Por puntos','🎯'],
+      ['gane','Por gane','🏆'],
+      ['pintintin','Pintintín','💎'],
+      ['points-unido','Por puntos','🤝'],
     ]) {
       const tab = button(label, () => openMode(mode));
       const icon = document.createElement('span');
       icon.textContent = emoji;
       icon.setAttribute('aria-hidden', 'true');
       tab.prepend(icon);
+      if(mode.startsWith('points-')){const sub=document.createElement('small');sub.textContent=mode==='points-unido'?'Unidos':'Individual';tab.append(sub);}
       tab.dataset.mode = mode;
       filters.append(tab);
     }
