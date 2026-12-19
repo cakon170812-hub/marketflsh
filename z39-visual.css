@@ -2023,3 +2023,29 @@ html.dfc39-electric body #dfc39-lobby #dominoLobbyModes > .dfc39-room-card:not([
   html.dfc39-electric body #dfc39-lobby #dominoLobbyModes > .dfc39-room-card > .table-stats > .table-stat {padding:2px 3px!important; line-height:1.1!important; overflow-wrap:anywhere;}
   html.dfc39-electric body #dfc39-lobby #dominoLobbyModes > .dfc39-room-card > .dfc39-room-actions > button {min-height:35px!important}
 }
+
+/* El encabezado de Mesas reutiliza la apariencia de «Elige tu modalidad de juego». */
+#dfc39-app #dfc39-lobby #dfc39-lobby-title{
+  text-align:center; letter-spacing:-.04em; text-transform:uppercase;
+  font:italic 1000 min(5vw,clamp(11px,calc(7dvh - 9px),32px))/1.12 Arial,sans-serif;
+  color:#24f3ff; text-shadow:0 2px 3px #00122e,0 0 9px #008cff;
+  padding:0; margin:3px 0 5px;
+}
+#dfc39-lobby-title strong{display:block;color:white;font-weight:1000}
+#dfc39-lobby-title strong::before,#dfc39-lobby-title strong::after{
+  content:"";display:inline-block;width:8%;height:.15em;border-block:2px solid #12e8ff;
+  transform:skew(-30deg);margin:0 2% .2em;
+}
+@media(min-width:1000px),(orientation:landscape) and (min-width:570px) {
+  #dfc39-app #dfc39-lobby #dfc39-lobby-title{font-size:min(2.95vw,clamp(10px,calc(3.5dvh - .5px),22px))}
+}
+@media(orientation:landscape) and (max-height:480px) {
+  #dfc39-app #dfc39-lobby #dfc39-lobby-title{font-size:clamp(10px,calc(3.5dvh - .5px),16px);line-height:1.04;margin:2px 0 4px}
+}
+/* Misma silueta de las tarjetas de Inicio; los controles e importes conservan su función. */
+html.dfc39-electric body #dfc39-lobby #dominoLobbyModes > .dfc39-room-card:not([data-dfc39-filtered]){
+  border-radius:16px!important;border-color:var(--dfc39-violet)!important;
+}
+html.dfc39-electric body #dfc39-lobby #dominoLobbyModes > .dfc39-room-card[data-art=flashcoin]:not([data-dfc39-filtered]){
+  border-color:#ecc35e!important;
+}
