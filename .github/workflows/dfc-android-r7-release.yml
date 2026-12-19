@@ -1,0 +1,111 @@
+name: Probar y publicar APK Android Z41 R7
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/dfc-android-r7-release.yml']
+permissions:
+  contents: write
+  pages: write
+concurrency:
+  group: dfc-android-apk-r7
+  cancel-in-progress: false
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 22
+    env:
+      APK: Domino-Flash-Coin-Z41-R7.apk
+      APK_HASH: c5c47ee1b7dc0b92e1f38ccfd6ff24ac04c4827d52b47c9741785fbec19bb136
+      R6: Domino-Flash-Coin-Z41-R6.apk
+      R6_HASH: 838650b000c2be0915482b816e635538fee42c8234f9e045ec2e2bb44c5768bc
+      PKG: com.dominoflashcoin.app
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verificar el paquete firmado y su guía
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat .android-r7-staging/part-{0,1,2}.bin > "$APK"
+          printf '%s  %s\n' "$APK_HASH" "$APK" "$R6_HASH" "$R6" 2e4fa5c733e751c6562406fe611311bd415c188e181dc98d11fa5dd7640fd383 .android-r7-staging/guide.html | sha256sum -c
+          unzip -tq "$APK"
+          unzip -p "$APK" assets/public/index.html > "$RUNNER_TEMP/r7-launch"
+          unzip -p "$APK" assets/public/juego-z41-r7.html > "$RUNNER_TEMP/r7-game"
+          grep -Fq "location.replace('./juego-z41-r7.html'" "$RUNNER_TEMP/r7-launch"
+          grep -Fq 'data-z37="points-individual"' "$RUNNER_TEMP/r7-game"
+          grep -Fq 'data-z37="points-unido"' "$RUNNER_TEMP/r7-game"
+      - name: Probar instalación sobre R6 y arranque en Android
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -c /dev/kvm
+          sudo chmod a+rw /dev/kvm
+          sdk="$ANDROID_SDK_ROOT"
+          export PATH="$sdk/platform-tools:$sdk/emulator:$sdk/cmdline-tools/latest/bin:$PATH"
+          image='system-images;android-35;google_apis;x86_64'
+          sdkmanager 'platform-tools' 'emulator' "$image" >/dev/null
+          echo no | avdmanager create avd --force --name dfc_r7_test --package "$image" >/dev/null
+          emulator -avd dfc_r7_test -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect > "$RUNNER_TEMP/r7-emulator.log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          timeout 140 adb wait-for-device
+          for i in {1..90}; do
+            if [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]]; then break; fi
+            sleep 2
+          done
+          [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]]
+          adb shell input keyevent 82
+          adb install "$R6"
+          activity="$(adb shell cmd package resolve-activity --brief "$PKG" | tr -d '\r' | tail -1)"
+          [[ "$activity" == "$PKG/"* ]]
+          adb shell am start -W -n "$activity" | grep -F 'Status: ok'
+          sleep 5
+          adb shell am force-stop "$PKG"
+          adb install -r "$APK"
+          code="$(adb shell dumpsys package "$PKG" | awk '/versionCode=/{sub(/.*versionCode=/,"");print $1;exit}')"
+          [[ "$code" == 48 ]]
+          adb logcat -c
+          adb shell am start -W -n "$activity" | grep -F 'Status: ok'
+          sleep 12
+          adb shell pidof "$PKG"
+          adb logcat -d -s AndroidRuntime:E > "$RUNNER_TEMP/r7-crash.log"
+          if grep -Fq "Process: $PKG," "$RUNNER_TEMP/r7-crash.log"; then cat "$RUNNER_TEMP/r7-crash.log"; exit 1; fi
+      - name: Activar la misma descarga desde la web y desde la app
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp .android-r7-staging/guide.html descarga-z41-r5.html
+          cp .android-r7-staging/guide.html descarga-z41-r6.html
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path("index.html")
+          old=p.read_bytes()
+          ref=b"Domino-Flash-Coin-Z41-R6.apk"
+          assert old.count(ref)==1
+          p.write_bytes(old.replace(ref,b"Domino-Flash-Coin-Z41-R7.apk"))
+          PY
+          git rm -r -- .android-r7-staging
+          git add -- "$APK" index.html descarga-z41-r5.html descarga-z41-r6.html
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Android: activar descarga Z41 R7 tras prueba de instalación'
+          git push origin HEAD:main
+      - name: Publicar Pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds"
+      - name: Verificar ambos accesos y el archivo público
+        shell: bash
+        run: |
+          set -euo pipefail
+          base=https://cakon170812-hub.github.io/marketflsh
+          for i in {1..22}; do
+            q="?build=$GITHUB_RUN_ID-$i"
+            if curl -fsS --max-time 10 "$base/descarga-z41-r5.html$q" -o "$RUNNER_TEMP/r7-guide-a" &&
+               cmp -s descarga-z41-r5.html "$RUNNER_TEMP/r7-guide-a" &&
+               curl -fsS --max-time 10 "$base/descarga-z41-r6.html$q" -o "$RUNNER_TEMP/r7-guide-b" &&
+               cmp -s descarga-z41-r6.html "$RUNNER_TEMP/r7-guide-b" &&
+               curl -fsS --max-time 22 "$base/$APK$q" -o "$RUNNER_TEMP/r7-public.apk" &&
+               printf '%s  %s\n' "$APK_HASH" "$RUNNER_TEMP/r7-public.apk" | sha256sum --check --status; then
+              exit 0
+            fi
+            sleep 12
+          done
+          exit 1
