@@ -1677,9 +1677,9 @@ html.dfc39-electric body .dfc39-notice-detail .dfc-reward-flash[data-dfc39-opene
    else document.addEventListener('dfc-android-installed',updateLabel,{once:true});
    nav.before(bar);
    const mini=()=>bar.classList.add('mini41');
-   try{if(localStorage.getItem('dfc41-r4-mini'))mini()}catch{}
-   bar.querySelector('.min41').onclick=()=>{mini();try{localStorage.setItem('dfc41-r4-mini','1')}catch{}fit()};
-   bar.querySelector('.get41').onclick=()=>location.assign('https://cakon170812-hub.github.io/marketflsh/descarga-z41-r4.html');
+   try{if(localStorage.getItem('dfc41-r5-mini'))mini()}catch{}
+   bar.querySelector('.min41').onclick=()=>{mini();try{localStorage.setItem('dfc41-r5-mini','1')}catch{}fit()};
+   bar.querySelector('.get41').onclick=()=>location.assign('https://cakon170812-hub.github.io/marketflsh/descarga-z41-r5.html');
   }
   function fit(){
    const active=!home.hidden;
