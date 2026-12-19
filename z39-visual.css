@@ -1921,11 +1921,10 @@ html body .dfc39-notice-detail .dfc39-open-actions button.dfc39-primary{backgrou
 
 #dfc39-app .dfc39-content:has(#dfc39-home:not([hidden])){box-sizing:border-box;min-height:100%;display:flex;flex-direction:column;padding-bottom:0}
 #dfc39-app #dfc39-home:not([hidden]){display:flex;flex-direction:column;flex:1;justify-content:flex-end;container-type:inline-size}
-#dfc39-app #dfc39-home #dfc39-home-title{position:static;clip-path:none;width:auto;height:auto;overflow:visible;white-space:nowrap;text-align:center;letter-spacing:-.04em;line-height:1.12;font:italic 1000 min(5.5cqw,5.6dvh,32px)/1.12 Arial,sans-serif;color:#24f3ff;text-shadow:0 2px 3px #00122e,0 0 9px #008cff;margin:auto 0;padding:5px 0}
+#dfc39-app #dfc39-home #dfc39-home-title{position:static;clip-path:none;width:auto;height:auto;overflow:visible;white-space:nowrap;text-align:center;letter-spacing:-.04em;line-height:1.12;font:italic 1000 min(5.5cqw,clamp(11px,calc(7dvh - 9px),32px))/1.12 Arial,sans-serif;color:#24f3ff;text-shadow:0 2px 3px #00122e,0 0 9px #008cff;margin:auto 0;padding:2px 0}
 #dfc39-home-title strong{display:block;color:white;font-weight:1000}
 #dfc39-home-title strong:before,#dfc39-home-title strong:after{content:"";display:inline-block;width:8%;height:.15em;border-block:2px solid #12e8ff;transform:skew(-30deg);margin:0 2% .2em}
 #dfc39-app #dfc39-home .dfc39-carousel{margin-top:0!important;flex:none}
-#dfc39-app #dfc39-home .dfc39-slide{max-height:clamp(78px,calc(86dvh - 154px),340px)!important}
 #dfc39-app #dfc39-home .dfc39-home-cards:empty{display:none}
 #dfc39-app #dfc39-home .dfc39-dot{height:clamp(23px,7dvh,32px)}
 #dfc39-app #dfc39-lobby .dfc39-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;width:min(100%,max(214px,69dvh),422px);margin:0 auto 10px}
@@ -1938,3 +1937,8 @@ html body .dfc39-notice-detail .dfc39-open-actions button.dfc39-primary{backgrou
 #dfc39-lobby .dfc39-filters small{font-size:.88em;font-weight:500}
 #dfc39-app #dfc39-lobby .dfc39-filters button[aria-pressed=true]{outline:2px solid white;outline-offset:1px}
 #dfc39-app #dfc39-lobby-title{font-size:clamp(16px,4.3vmin,26px);text-align:center;margin:4px 0 7px}
+
+@media (orientation:landscape) and (max-height:480px){
+ #dfc39-app #dfc39-home #dfc39-home-title{font-size:clamp(10px,calc(3.5dvh - .5px),16px);padding:0;line-height:1.04}
+ #dfc39-app #dfc39-home .dfc39-dot{height:clamp(18px,4.9dvh,22px)}
+}
