@@ -41,13 +41,21 @@ jobs:
           sudo chmod a+rw /dev/kvm
           sdk="$ANDROID_SDK_ROOT"
           export PATH="$sdk/platform-tools:$sdk/emulator:$sdk/cmdline-tools/latest/bin:$PATH"
-          image='system-images;android-35;google_apis;x86_64'
+          image='system-images;android-34;google_apis;x86_64'
           sdkmanager 'platform-tools' 'emulator' "$image" >/dev/null
           echo no | avdmanager create avd --force --name dfc_r7_test --package "$image" >/dev/null
-          emulator -avd dfc_r7_test -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect > "$RUNNER_TEMP/r7-emulator.log" 2>&1 &
+          adb start-server
+          emulator -accel-check || true
+          emulator -avd dfc_r7_test -no-window -noaudio -no-snapshot -no-boot-anim -no-metrics -gpu swiftshader -no-vulkan -camera-back none -camera-front none > "$RUNNER_TEMP/r7-emulator.log" 2>&1 &
           pid=$!
-          trap 'kill "$pid" 2>/dev/null || true' EXIT
-          timeout 140 adb wait-for-device
+          cleanup() { rc=$?; if [[ "$rc" != 0 ]]; then tail -120 "$RUNNER_TEMP/r7-emulator.log" || true; adb devices -l || true; fi; kill "$pid" 2>/dev/null || true; }
+          trap cleanup EXIT
+          for i in {1..90}; do
+            kill -0 "$pid" 2>/dev/null || { wait "$pid"; exit 1; }
+            if [[ "$(adb -e get-state 2>/dev/null || true)" == device ]]; then break; fi
+            sleep 2
+          done
+          [[ "$(adb -e get-state 2>/dev/null || true)" == device ]]
           for i in {1..90}; do
             if [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]]; then break; fi
             sleep 2
