@@ -16,7 +16,7 @@ jobs:
           set -euo pipefail
           f=Domino-Flash-Coin-Z41-r5.apk
           for i in {0..24}; do
-            gh api -H "Accept: application/vnd.github.raw+json" "repos/$GITHUB_REPOSITORY/contents/android-z41-r5/$i.bin?ref=$GITHUB_SHA" >> "$f"
+            gh api "repos/$GITHUB_REPOSITORY/contents/android-z41-r5/$i.bin?ref=$GITHUB_SHA" --jq .content | base64 -d >> "$f"
           done
           echo "b378df1a10718c914732b485b20be8aff7f8d771012db897a96df21aa6638453  $f" | sha256sum -c -
           "$ANDROID_HOME/build-tools/35.0.1/apksigner" verify --print-certs "$f" | grep '9a10a8e7625b7240f5578dd1d45f8c9d71a38004f4ceaffc18a15d2c796b62e4'
