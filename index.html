@@ -32,8 +32,8 @@
 <script></script>
 <script src="./tournament-identity.js?v=40.34"></script>
 <!-- Z40.3: solicitar la visual definitiva en paralelo. -->
-<link id="dfc-z40-visual-style" rel="stylesheet" href="./z39-visual.css?v=z41">
-<link rel="preload" as="script" href="./z39-visual.js?v=z41r5d2">
+<link id="dfc-z40-visual-style" rel="stylesheet" href="./z39-visual.css?v=z41-r7-mesas">
+<link rel="preload" as="script" href="./z39-visual.js?v=z41-r7-mesas">
 <link rel="preload" as="image" href="./images2/z39/visual-electrica.jpeg">
 <style id="dfc-z40-visual-gate-style">
 html.dfc-z40-visual-pending,html.dfc-z40-visual-pending body{background:#080e22!important;background-image:none!important}
@@ -4361,7 +4361,7 @@ function inviteLink(){
 async function shareInvite(){
   if(!me)return;
   const url=inviteLink();
-  const text='Te invito a jugar Dominó Flash Coin. Para que cuente la invitación, regístrate primero en la web desde mi enlace.\n\nDescargar la aplicación para Android\nhttps://cakon170812-hub.github.io/marketflsh/Domino-Flash-Coin-Z41-R6.apk\n\nRegistro y juego en la web';
+  const text='Te invito a jugar Dominó Flash Coin. Para que cuente la invitación, regístrate primero en la web desde mi enlace.\n\nDescargar la aplicación para Android\nhttps://cakon170812-hub.github.io/marketflsh/Domino-Flash-Coin-Z41-R7.apk\n\nRegistro y juego en la web';
   try{if(navigator.share){await navigator.share({title:'Dominó Flash Coin',text,url});return;}}catch(e){if(e?.name==='AbortError')return;}
   await copyText(text+'\n'+url,'Invitación y enlace de Android copiados');
 }
@@ -17146,7 +17146,7 @@ body.domino-spectating #dominoTablePanel #dominoSpectatorNext{display:flex!impor
 <link rel="stylesheet" href="./style.css?v=0.12Z.31">
 <script src="./table-pots.js?v=41r3" defer></script>
 <script src="./script.js?v=0.12Z.41" defer></script>
-<script id="dfc-z40-visual-script" src="./z39-visual.js?v=z41r5d2" defer></script>
+<script id="dfc-z40-visual-script" src="./z39-visual.js?v=z41-r7-mesas" defer></script>
 <script src="./native-bridge.js?v=0.12Z.41-pantalla" type="module"></script>
 <style id="dfc-z27-shared-home-lobby-wallpaper">
 #appView.bg.dfc09-view,
