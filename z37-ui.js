@@ -552,6 +552,26 @@
    }
    return '';
  }
+function fixedClock(t,host){
+ if(!t?.id||t.preview||!['scheduled','open','locked'].includes(t.state)||!Date.parse(t.starts_at))return;
+ const title=host.querySelector('.dfc-z37-title'),bar=host.querySelector('.dfc-z37-bar');
+ if(!title||!bar)return;
+ const group=document.createElement('div');group.style.cssText='display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px;align-items:center;text-align:left';
+ const labels=document.createElement('div'),ball=document.createElement('div');
+ bar.before(group);group.append(labels,ball);labels.append(bar,title.parentElement);
+ ball.dataset.fixedClock=t.id;ball.style.cssText='width:clamp(56px,13vmin,82px);aspect-ratio:1;display:block';
+ const root=ball.attachShadow({mode:'open'});
+ root.innerHTML='<link rel="stylesheet" href="./orbita-art.css"><style>section{border-radius:50%;height:100%;background:conic-gradient(#50edff var(--arc),#374561 0);display:grid;place-items:center;box-shadow:0 0 9px #26d3ff66}div{width:92%;height:92%;border-radius:50%;display:grid;place-items:center;background:#101439;position:relative}i{position:absolute;inset:0;border-radius:50%;opacity:.78}time{position:relative;font:800 clamp(10px,2.2vmin,14px)/1.08 system-ui;text-align:center;white-space:pre;color:white;text-shadow:0 1px 3px black;background:#050c28aa;border-radius:7px;padding:2px}</style><section><div><i class="astro"></i><time></time></div></section>';
+ root.querySelector('i').style.setProperty('--art',({'Nebulosa':0,'Órbita':50,'Eclipse':100}[t.orbit_design]??50)+'%');
+ refreshClock(t,host);
+}
+function refreshClock(t,host){
+ const el=host?.querySelector('[data-fixed-clock]');if(!el||el.dataset.fixedClock!==t?.id)return;
+ const end=Date.parse(t.starts_at),left=Math.max(0,Math.ceil((end-Date.now()-(t.clockOffset||0))/1000));
+ const total=Math.max(1,(end-Date.parse(t.orbit_created))/1000||left),pad=v=>String(Math.floor(v)).padStart(2,'0');
+ el.style.setProperty('--arc',Math.min(360,360*left/total)+'deg');
+ el.shadowRoot.querySelector('time').textContent=!left?'Inicio':(left>=86400?Math.floor(left/86400)+' d\n':'')+(left>=3600?pad(left%86400/3600)+':':'')+pad(left%3600/60)+':'+pad(left%60);
+}
  function drawSlide(){
   const host=$('#dfc-z37-content');if(!host)return;
   if(!state.items.length&&state.catalogStatus==='ready'){host.textContent='No hay torneos disponibles en este momento.';return;}
@@ -607,6 +627,7 @@
    '<div class="dfc-z37-actions">'+(entry?'<button type="button" class="dfc-z37-btn dfc-z37-primary" data-entry-action>Entrar</button>':cancelled?'':'<button class="dfc-z37-btn dfc-z37-primary" data-z37-action="join" data-tournament-id="'+esc(t.id||'')+'" '+(t.my_registered||(t.can_register&&!signupPending.has(t.id))?'':'disabled')+'>'+(t.my_registered?'Ver torneo':'Registrarse')+'</button>')+'<button class="dfc-z37-btn" data-z37-action="info">Reglas y premios</button></div>'+((!entry&&note)||t.preview?'<p class="dfc-z37-note">'+esc(note||'Inscripciones aún cerradas.')+'</p>':'')+'<p class="dfc-z37-signup-status" role="status"></p>'+
    (entry?'<p data-entry-time></p>':'')+'</div></article>'+
    '<nav class="dfc-z37-controls" aria-label="Carrusel de torneos"><button type="button" class="dfc-z37-btn" data-z37-nav="-1">❮ Anterior</button><div class="dfc-z37-dots">'+slides.map((slide,i)=>'<button type="button" aria-label="'+esc(slide.name)+'" aria-current="'+(i===state.slide)+'" data-z37-nav="'+(i-state.slide)+'"></button>').join('')+'</div><button type="button" class="dfc-z37-btn" data-z37-nav="1">Siguiente ❯</button></nav>';
+  fixedClock(t,host);
   host.querySelectorAll('.dfc-z37-controls > button').forEach(b=>{b.disabled=slides.length<2});
   host.querySelectorAll('[data-z37-nav]').forEach(b=>b.onclick=()=>{state.lastInteraction=Date.now();if(!state.infoOpen&&slides.length>1){state.slide+=Number(b.dataset.z37Nav);drawSlide()}});
   let start=null;
@@ -1442,6 +1463,7 @@
     if(state.screen!==screen)return;
     const t=state.items[state.slide];
     updateTournamentEntry(t);
+    refreshClock(t,screen);
     const waitingForTable=state.items.some(t=>t.entry_confirmed_at&&!t.entry_missed&&!t.entry_engine_table_id&&
       ['open','locked','running'].includes(t.state)&&Date.now()+(t.clockOffset||0)>=Date.parse(t.entry_deadline));
     const refreshAfter=waitingForTable?5000:15000;
@@ -1557,6 +1579,19 @@
    finally{invitationPolling=false}
  }
  let orbitHandles=()=>false;
+function reminderEditor(anchor){
+ const panel=document.createElement('div');panel.style.cssText='width:100%;display:grid;gap:6px';
+ panel.innerHTML='<strong>Repetir aviso antes del inicio</strong><small>Si el usuario lo omite, volverá a aparecer en el siguiente horario. Cada valor indica minutos antes de empezar.</small><div></div><button type="button">+ Agregar aviso</button>';
+ anchor.after(panel);
+ const list=panel.querySelector('div'),emit=()=>panel.dispatchEvent(new Event('change',{bubbles:true}));
+ function add(v){
+ const line=document.createElement('div');line.style.cssText='display:flex;gap:6px;align-items:center;margin:4px 0';
+ line.innerHTML='<input aria-label="Minutos antes del torneo" type="number" min="1" max="10080" step="1" required style="width:90px;color:white;background:#132d49;padding:8px;border:1px solid #54728e;border-radius:8px"> min antes <button type="button">Quitar</button>';
+ line.firstChild.value=v;line.lastChild.onclick=()=>{line.remove();emit()};list.append(line);
+ }
+ panel.lastChild.onclick=()=>{add('');list.lastChild.firstChild.focus();emit()};
+ return {load(values){list.replaceChildren();(values||[]).forEach(add)},read(main){return [...new Set(Array.from(list.querySelectorAll('input'),n=>Number(n.value)))].filter(n=>n!==Number(main)).sort((a,b)=>b-a)}};
+}
 function startOrbit(){
  const themes=['Nebulosa','Órbita','Eclipse'];
  const host=document.createElement('div'), root=host.attachShadow({mode:'open'});
@@ -1596,10 +1631,10 @@ function startOrbit(){
  themes.forEach(x=>theme.add(new Option(x,x)));
  theme.onchange=()=>art(dlg,theme.value);
  get('#exit').onclick=()=>dlg.close();
- let settings=[];
+ const extra=reminderEditor(get('#minutes').parentElement);let settings=[];
  event.onchange=()=>{
   const c=settings.find(x=>x.tournament_id===event.value);
-  get('#minutes').value=c?.minutes??30;get('#enabled').checked=!!c?.enabled;get('#note').value=c?.note||'';
+  extra.load(c?.reminders);get('#minutes').value=c?.minutes??30;get('#enabled').checked=!!c?.enabled;get('#note').value=c?.note||'';
   theme.value=c?.design||themes[1];theme.onchange();result.textContent='';
  };
  const admin=document.createElement('button');admin.textContent='Diseño de la esfera';admin.className='action';admin.type='button';
@@ -1612,7 +1647,7 @@ function startOrbit(){
  };
  get('form').onsubmit=async e=>{
   e.preventDefault();if(!event.value)return;
-  const c={tournament_id:event.value,enabled:get('#enabled').checked,minutes:+get('#minutes').value,design:theme.value,note:get('#note').value};
+  const c={reminders:extra.read(get("#minutes").value),tournament_id:event.value,enabled:get('#enabled').checked,minutes:+get('#minutes').value,design:theme.value,note:get('#note').value};
   const {error}=await db().from('dfc_orbita_config').upsert(c);
   result.textContent=error?.message||'Guardado';if(!error){settings=[c,...settings.filter(x=>x.tournament_id!==c.tournament_id)];sync()}
  };
@@ -1657,9 +1692,18 @@ function startOrbit(){
   if(t.recharge){cta.disabled=false;cta.textContent='Recargar con un promotor'}
   updateTime(t);
  }
+function applyReminder(t){
+ const left=seconds(t),c=t.config;
+ if(!left)return false;
+ const threshold=[c.minutes,...(c.reminders||[])].map(Number).filter(m=>m*60>=left).sort((a,b)=>a-b)[0];
+ if(!threshold)return false;
+ const key=[t.starts_at,c.schedule_revision||c.minutes,threshold].join('/');
+ if(t.noticeKey===key)return false;
+ t.noticeKey=key;t.activeMinutes=threshold;mini.delete(t.id);zero.delete(t.id);current=t.id;tone(150,850,.55);return true;
+}
  function updateTime(t){
   const s=seconds(t);get('time').textContent=String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
-  orb.style.setProperty('--arc',Math.min(360,6*s/(Number(t.config.minutes)||30))+'deg');
+  orb.style.setProperty('--arc',Math.min(360,6*s/(Number(t.activeMinutes||t.config.minutes)||30))+'deg');
   if(!s&&t.my_registered&&!t.recharge)cta.textContent='Entrar al torneo';
   orb.classList.toggle('urgent',s<=5&&s>0);
   if(s>0&&s<=5&&previous!==t.id+s){tone(850,500,.09);previous=t.id+s}
@@ -1701,8 +1745,8 @@ function startOrbit(){
     if(!t||t.entry_missed||t.entry_eliminated_at||t.state==='cancelled'||(!t.my_registered&&!t.can_register))continue;
     clock=Date.parse(t.server_now||c.server_now)-Date.now();
     const prev=old.find(x=>x.id===t.id);
-    rows.push({...t,config:c,clockOffset:clock,recharge:prev?.recharge&&!t.my_registered,message:prev?.message});
-    if(!prev&&seconds(t)>0)tone(150,850,.55);
+    const next={...t,config:c,noticeKey:prev?.noticeKey,activeMinutes:prev?.activeMinutes,clockOffset:clock,recharge:prev?.recharge&&!t.my_registered,message:prev?.message};
+    rows.push(next);applyReminder(next);
    }
    render();
   }catch(e){if(active()&&seconds(active())===0)card.hidden=true}finally{polling=false}
@@ -1711,6 +1755,8 @@ function startOrbit(){
  function tick(){
   if(owner!==accountId()){owner=accountId();rows=[];dlg.close?.();event.replaceChildren?.();settings=[];mini.clear();zero.clear();render();void sync()}
   if(document.hidden||busy)return;
+  let changed=false;for(const t of rows)if(applyReminder(t))changed=true;
+  if(changed)render();
   const due=rows.filter(t=>!seconds(t)&&!zero.has(t.id));
   if(due.length){for(const t of due){zero.add(t.id);mini.delete(t.id)}current=due[0].id;tone(350,1200,.65);render();void sync()}
   if(active())updateTime(active());

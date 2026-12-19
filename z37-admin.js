@@ -324,13 +324,26 @@
    refBox.append(e('summary',{},'Ver ID del torneo'),refValue);
    refBox.hidden=true;
    formHost.before(refBox);
-   function mountCountdown(f,table){
+   function reminderEditor(anchor){
+ const panel=document.createElement('div');panel.style.cssText='width:100%;display:grid;gap:6px';
+ panel.innerHTML='<strong>Repetir aviso antes del inicio</strong><small>Si el usuario lo omite, volverá a aparecer en el siguiente horario. Cada valor indica minutos antes de empezar.</small><div></div><button type="button">+ Agregar aviso</button>';
+ anchor.after(panel);
+ const list=panel.querySelector('div'),emit=()=>panel.dispatchEvent(new Event('change',{bubbles:true}));
+ function add(v){
+ const line=document.createElement('div');line.style.cssText='display:flex;gap:6px;align-items:center;margin:4px 0';
+ line.innerHTML='<input aria-label="Minutos antes del torneo" type="number" min="1" max="10080" step="1" required style="width:90px;color:white;background:#132d49;padding:8px;border:1px solid #54728e;border-radius:8px"> min antes <button type="button">Quitar</button>';
+ line.firstChild.value=v;line.lastChild.onclick=()=>{line.remove();emit()};list.append(line);
+ }
+ panel.lastChild.onclick=()=>{add('');list.lastChild.firstChild.focus();emit()};
+ return {load(values){list.replaceChildren();(values||[]).forEach(add)},read(main){return [...new Set(Array.from(list.querySelectorAll('input'),n=>Number(n.value)))].filter(n=>n!==Number(main)).sort((a,b)=>b-a)}};
+}
+function mountCountdown(f,table){
  const box=e('fieldset',{style:'width:100%;min-width:0;display:flex;flex-wrap:wrap;gap:10px;border:1px solid #ac88f4;border-radius:14px;padding:12px;background:#131938;color:white'});
  box.innerHTML='<legend style="color:#ffdc77;font-weight:bold">Esfera de cuenta regresiva</legend><label style="width:100%"><input type="checkbox" style="width:auto" data-enable> Activar aviso antes del torneo</label><label>Mostrar la esfera<select data-time>'+[1,5,10,15,30,60].map(v=>'<option value="'+v+'">'+v+(v===1?' minuto antes':' minutos antes')+'</option>').join('')+'<option value="custom">Personalizado</option></select></label><label data-custom>Minutos antes<input type="number" min="1" max="10080" step="1" required></label><label>Diseño<select data-design><option>Nebulosa</option><option>Órbita</option><option>Eclipse</option></select></label><label style="width:100%">Mensaje opcional<input type="text" maxlength="240" style="width:100%"></label><small style="width:100%;color:#9beaff" aria-live="polite"></small>';
  f.elements.entry_minutes.closest('label').before(box);
  for(const n of box.querySelectorAll('select,input:not([type=checkbox])'))n.style.cssText+=';display:block;max-width:100%;background:#132d49;color:white;padding:9px;border:1px solid #54728e;border-radius:8px';
  const q=s=>box.querySelector(s),on=q('[data-enable]'),time=q('[data-time]'),minutes=q('[type=number]'),design=q('[data-design]'),note=q('[type=text]'),tip=q('small'),start=f.elements.starts_at;
- let loaded=false,changed=false;
+ const extra=reminderEditor(q('[data-custom]'));let loaded=false,changed=false;
  function preview(){
  const custom=time.value==='custom';
  q('[data-custom]').style.display=custom?'block':'none';minutes.disabled=!custom;
@@ -339,7 +352,7 @@
  tip.textContent=!on.checked?'Aviso desactivado.':!minutes.validity.valid?'Elige de 1 a 10 080 minutos.':Number.isFinite(at)?'Aviso previsto para el '+new Date(at).toLocaleString('es-DO',{timeZone:'America/Santo_Domingo'})+' (hora dominicana). Requiere torneo visible e inscripciones abiertas al iniciar el aviso.':'Elige la fecha de inicio para ver la hora del aviso.';
  }
  function fill(c){
- on.checked=!!c?.enabled;minutes.value=c?.minutes??30;time.value=minutes.value;if(!time.value)time.value='custom';design.value=c?.design||'Órbita';note.value=c?.note||'';loaded=true;box.disabled=false;preview();
+ extra.load(c?.reminders);on.checked=!!c?.enabled;minutes.value=c?.minutes??30;time.value=minutes.value;if(!time.value)time.value='custom';design.value=c?.design||'Órbita';note.value=c?.note||'';loaded=true;box.disabled=false;preview();
  }
  for(const ev of ['input','change']){box.addEventListener(ev,()=>{changed=true;preview()});start.addEventListener(ev,()=>{if(loaded)preview()})}
  if(!table)fill(null);
@@ -347,7 +360,7 @@
  box.disabled=true;tip.textContent='Consultando aviso…';
  (async()=>{try{const {data,error}=await db().from('dfc_orbita_config').select('*').eq('tournament_id',table.id).maybeSingle();if(error)throw error;fill(data)}catch{tip.textContent='No se pudo leer la esfera. Se conservará el aviso anterior. Vuelve a abrir el torneo para editarlo.'}})();
  }
- return ()=>loaded&&(!table||changed)?{orbit_notice:{enabled:on.checked,minutes:Number(minutes.value),design:design.value,note:note.value}}:{};
+ return ()=>loaded&&(!table||changed)?{orbit_notice:{reminders:extra.read(minutes.value),enabled:on.checked,minutes:Number(minutes.value),design:design.value,note:note.value}}:{};
 }
 function resultControls(table){
  const panel=e('section',{style:'display:grid;gap:9px;padding:12px;border:1px solid #b18dec;border-radius:14px;background:#171833;color:white'});
