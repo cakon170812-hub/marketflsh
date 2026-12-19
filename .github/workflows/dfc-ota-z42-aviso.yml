@@ -1,0 +1,86 @@
+name: Diagnosticar el aviso OTA en Android
+on:
+  push:
+    branches: [review/dfc-ota-z42-aviso-android]
+    paths: ['.github/workflows/dfc-ota-z42-aviso.yml']
+permissions:
+  contents: read
+jobs:
+  aviso:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      APK: Domino-Flash-Coin-Z41-R7.apk
+      PKG: com.dominoflashcoin.app
+    steps:
+      - uses: actions/checkout@v4
+      - name: Comprobar el canal Z42
+        run: |
+          curl -fsSL --max-time 20 -H 'Origin: https://localhost' 'https://cakon170812-hub.github.io/marketflsh/android-approved/manifest.json?android-probe=1' -o "$RUNNER_TEMP/manifest.json"
+          jq -e '.version=="0.12Z.42"' "$RUNNER_TEMP/manifest.json"
+          printf '%s  %s\n' 98b5688bddb61278a00ad79a0a4b979b4271e85eb98df977ddfa45b468d8782c "$APK" | sha256sum -c
+      - name: Buscar el aviso al abrir R7 en un Android limpio
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -c /dev/kvm
+          sudo chmod a+rw /dev/kvm
+          sdk="$ANDROID_SDK_ROOT"
+          export PATH="$sdk/platform-tools:$sdk/emulator:$sdk/cmdline-tools/latest/bin:$PATH"
+          image='system-images;android-34;google_apis;x86_64'
+          sdkmanager 'platform-tools' 'emulator' "$image" >/dev/null
+          # Share the exact same AVD registry between the CLI and emulator.
+          export ANDROID_USER_HOME="$RUNNER_TEMP/dfc-android-home"
+          export ANDROID_EMULATOR_HOME="$ANDROID_USER_HOME"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | avdmanager create avd --force --name dfc_r7_test --path "$ANDROID_AVD_HOME/dfc_r7_test.avd" --package "$image"
+          if [[ ! -f "$ANDROID_AVD_HOME/dfc_r7_test.ini" ]]; then
+            test -f "$ANDROID_AVD_HOME/dfc_r7_test.avd/config.ini"
+            printf 'avd.ini.encoding=UTF-8\npath=%s/dfc_r7_test.avd\n' "$ANDROID_AVD_HOME" > "$ANDROID_AVD_HOME/dfc_r7_test.ini"
+          fi
+          emulator -list-avds | grep -Fx dfc_r7_test
+          adb start-server
+          emulator -accel-check || true
+          emulator -avd dfc_r7_test -no-window -noaudio -no-snapshot -no-boot-anim -no-metrics -gpu swiftshader -camera-back none -camera-front none > "$RUNNER_TEMP/r7-emulator.log" 2>&1 &
+          pid=$!
+          cleanup() { rc=$?; if [[ "$rc" != 0 ]]; then tail -120 "$RUNNER_TEMP/r7-emulator.log" || true; adb devices -l || true; fi; kill "$pid" 2>/dev/null || true; }
+          trap cleanup EXIT
+          for i in {1..90}; do
+            kill -0 "$pid" 2>/dev/null || { wait "$pid"; exit 1; }
+            if [[ "$(adb -e get-state 2>/dev/null || true)" == device ]]; then break; fi
+            sleep 2
+          done
+          [[ "$(adb -e get-state 2>/dev/null || true)" == device ]]
+          for i in {1..90}; do
+            if [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]]; then break; fi
+            sleep 2
+          done
+          [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]]
+          adb shell input keyevent 82
+          adb install "$APK"
+          activity="$(adb shell cmd package resolve-activity --brief "$PKG" | tr -d '\r' | tail -1)"
+          [[ "$activity" == "$PKG/"* ]]
+          adb logcat -c
+          adb shell am start -W -n "$activity" | grep -F 'Status: ok'
+          for i in {1..8}; do
+            sleep 6
+            python3 - <<'PY'
+          import subprocess
+          subprocess.run(['adb','shell','uiautomator','dump','/sdcard/dfc-probe.xml'],timeout=18,stdout=subprocess.DEVNULL,check=False)
+          PY
+            adb exec-out cat /sdcard/dfc-probe.xml > "$RUNNER_TEMP/dfc-probe.xml" || true
+            if grep -Eiq 'Actualizar.{0,30}0\.12Z\.42' "$RUNNER_TEMP/dfc-probe.xml"; then
+              echo 'Z42 offer visible in native R7'
+              exit 0
+            fi
+          done
+          adb logcat -d | grep -E '\[DFC OTA\]|native-bridge\.js|CONSOLE|chromium|com\.dominoflashcoin\.app' | tail -90 || true
+          python3 - <<'PY'
+          import os,xml.etree.ElementTree as E
+          try:
+              root=E.parse(os.environ['RUNNER_TEMP']+'/dfc-probe.xml').getroot()
+              print([n.get('text') for n in root.iter('node') if n.get('text')][:35])
+          except (FileNotFoundError,E.ParseError): pass
+          PY
+          exit 1
