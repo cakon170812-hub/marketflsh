@@ -1,0 +1,1972 @@
+/* Paleta y arte de la visual aprobada para Dominó Flash Coin. */
+html.dfc39-electric {
+  --dfc39-bg: #080e22;
+  --dfc39-panel: #111a38;
+  --dfc39-surface: #182344;
+  --dfc39-edge: #35466c;
+  --dfc39-text: #f5f7ff;
+  --dfc39-muted: #c4d0e8;
+  --dfc39-cyan: #42e7ff;
+  --dfc39-violet: #a46af4;
+  --dfc39-blue: linear-gradient(180deg,#0c8cf8 0%,#0878ee 48%,#065de1 100%);
+  --dfc39-slide-width:min(79%,380px);
+  --dfc39-slide-ratio:1.17;
+  --dfc39-slide-gap:10px;
+  --dfc39-carousel-drop:clamp(18px,10dvh,82px);
+  --dfc39-art: url('./images2/z39/visual-electrica.jpeg');
+  color-scheme: dark;
+}
+
+.dfc39-art {
+  display:block;
+  background-image:var(--dfc39-art);
+  background-repeat:no-repeat;
+}
+.dfc39-brand { aspect-ratio:130/40; width:132px; background-size:1115.38% auto; background-position:29.39% 1.15%; }
+.dfc39-login-logo { aspect-ratio:289/185; width:min(80%,230px); margin:0 auto 16px; background-size:501.73% auto; background-position:3.27% 1.11%; }
+[data-art="flashcoin"] > .dfc39-art { background-size:594.26% auto; background-position:32.17% 12.06%; }
+[data-art="points"] > .dfc39-art { background:center/cover no-repeat url('./images2/z37/pool.webp'); }
+.dfc39-slide[data-art="trophy"] .dfc39-art,.dfc39-trophy { background-size:444.79% auto; background-position:98.31% 11.45%; }
+.dfc39-packets-photo { aspect-ratio:2/1; width:100%; background-size:439.39% auto; background-position:33.75% 69.96%; }
+
+html.dfc39-electric #appView {
+  background:radial-gradient(ellipse at 45% 0%,#14214b 0,var(--dfc39-bg) 56%) !important;
+  padding:0 !important;
+  color:var(--dfc39-text);
+}
+html.dfc39-electric body #appView > :is(.dfc09-shell,.dfc09-app-nav),html.dfc39-electric body #dfcLabNavShade,
+html.dfc39-electric #dfc-z37-shortcuts { display:none !important; }
+html.dfc39-electric #dfc39-app {
+  display:grid;
+  grid-template-rows:minmax(0,1fr) auto;
+  grid-template-columns:minmax(0,1fr);
+  height:100%;
+  min-width:0;
+  min-height:0;
+  box-sizing:border-box;
+  text-align:left;
+  color:var(--dfc39-text);
+  font:15px/1.4 system-ui,sans-serif;
+  position:relative;
+}
+#dfc39-app *,#dfc39-app *::before,#dfc39-app *::after { box-sizing:border-box; }
+#dfc39-app .dfc39-scroll {
+  min-height:0;
+  overflow:auto;
+  overscroll-behavior-y:contain;
+  scroll-padding-block:8px;
+}
+#dfc39-app .dfc39-content {
+  position:relative;
+  width:min(100%,680px);
+  min-width:0;
+  margin-inline:auto;
+  padding:max(10px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) 10px max(14px,env(safe-area-inset-left));
+}
+#dfc39-app [hidden] { display:none !important; }
+#dfc39-app h1 { font-size:clamp(24px,6vmin,34px); line-height:1.15; margin:10px 0 12px; color:var(--dfc39-text); }
+#dfc39-app .dfc39-header { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+#dfc39-app .dfc39-header-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:5px; }
+#dfc39-app .dfc39-header-actions > button { min-height:32px; padding:4px 8px; font-size:12px; }
+#dfc39-app #onlineUsersBtn { position:static !important; transform:none !important; margin:0 !important; width:auto !important; flex-shrink:0; }
+#dfc39-app #publicNoticeSide:not(.hidden) { position:static !important; max-width:100%; margin:8px 0; }
+
+#dfc39-app .dfc39-carousel {
+  display:flex;
+  position:relative;
+  gap:var(--dfc39-slide-gap);
+  overflow-x:auto;
+  scroll-snap-type:x mandatory;
+  overscroll-behavior-x:contain;
+  scrollbar-width:none;
+  touch-action:pan-x pan-y;
+  padding:1px 0;
+}
+/* Give the last card the same start alignment as the preceding cards. */
+#dfc39-app .dfc39-carousel::after,
+html.dfc39-electric #dfc39-lobby #dominoLobbyModes:has(> .dfc39-room-card:not([data-dfc39-filtered]) ~ .dfc39-room-card:not([data-dfc39-filtered]))::after,
+html.dfc39-electric #dfc-z37-screen .dfc-z37-points-carousel:has(> .dfc39-card-size ~ .dfc39-card-size)::after {
+  content:'';
+  flex:0 0 max(0px,calc(100% - var(--dfc39-slide-width) - var(--dfc39-slide-gap)));
+  pointer-events:none;
+}
+.dfc39-card-carousel > .dfc39-card-size {
+  box-sizing:border-box;
+  flex:0 0 var(--dfc39-slide-width);
+  aspect-ratio:var(--dfc39-slide-ratio);
+  scroll-snap-align:start;
+}
+#dfc39-app .dfc39-carousel::-webkit-scrollbar { display:none; }
+#dfc39-app .dfc39-slide {
+  display:grid;
+  grid-template-rows:minmax(0,1fr) auto;
+  padding:0;
+  min-width:0;
+  overflow:hidden;
+  color:var(--dfc39-text);
+  background:#181444;
+  border:1px solid var(--dfc39-violet);
+  border-radius:16px;
+  font:800 clamp(16px,4.6vmin,25px)/1.1 system-ui,sans-serif;
+  cursor:pointer;
+  text-align:center;
+}
+#dfc39-app .dfc39-slide[data-art="flashcoin"] { background:#0c2860; border-color:#ecc35e; }
+#dfc39-app .dfc39-slide .dfc39-art { width:100%; height:100%; }
+#dfc39-home .dfc39-slide[data-art="flashcoin"] > .dfc39-art {
+  background:#020c31 var(--dfc-flash-package) center/contain no-repeat;
+}
+[data-art="table"] > .dfc39-art { background:50% 47%/cover no-repeat url('./images2/z37/pool.webp'); }
+#dfc39-app .dfc39-slide strong { display:block; padding:6px 10px 10px; }
+#dfc39-app .dfc39-dots { display:flex; align-items:center; justify-content:center; gap:2px; }
+#dfc39-app .dfc39-dot { padding:0; width:29px; height:32px; border:0; background:none; cursor:pointer; }
+#dfc39-app .dfc39-dot::after { content:''; display:block; width:8px; height:8px; margin:auto; border-radius:50%; background:#52648c; }
+#dfc39-app .dfc39-dot[aria-current="true"]::after { background:var(--dfc39-cyan); }
+#dfc39-app .dfc39-play { width:100%; font-size:clamp(18px,4.8vmin,23px); }
+#dfc39-app .dfc39-more { margin-top:12px; color:var(--dfc39-muted); }
+#dfc39-app .dfc39-more summary { cursor:pointer; }
+#dfc39-app .dfc39-more button { margin:5px 5px 0 0; }
+#dfc39-app .dfc39-filters { display:flex; flex-wrap:wrap; gap:6px; margin:0 0 10px; }
+#dfc39-app .dfc39-filters button { flex:1 1 auto; min-height:38px; padding:5px 9px; }
+#dfc39-app .dfc39-nav {
+  position:relative;
+  z-index:1;
+  justify-self:center;
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  width:min(100%,680px);
+  padding:4px max(8px,env(safe-area-inset-right)) max(5px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));
+  background:linear-gradient(180deg,#192344,#101832);
+  border:1px solid var(--dfc39-edge);
+  border-radius:15px 15px 0 0;
+}
+#dfc39-app .dfc39-nav-item {
+  min-height:48px;
+  display:grid;
+  justify-items:center;
+  align-content:center;
+  gap:2px;
+  background:none;
+  border:0;
+  border-radius:10px;
+  color:var(--dfc39-text);
+  font:600 11px/1.15 system-ui,sans-serif;
+  cursor:pointer;
+}
+#dfc39-app .dfc39-nav-item span { font-size:22px; line-height:1; }
+#dfc39-app .dfc39-nav-item[aria-current="page"] { color:var(--dfc39-cyan); background:#11294d; }
+
+html.dfc39-electric #dfc39-app #dominoLobbyModes { display:grid !important; grid-template-columns:1fr !important; gap:8px !important; overflow:visible !important; max-height:none !important; width:100% !important; margin:0 !important; padding:0 !important; }
+html.dfc39-electric #dfc39-app #dominoLobbyModes > :is(.domino-choice-card,.dfc28-room)[data-dfc39-filtered],
+html.dfc39-electric #dfc39-app #dominoLobbyModes > .dfc012o-hidden-category { display:none !important; }
+html.dfc39-electric #dfc39-app #dominoLobbyModes > :is(.dfc012o-table-card,.dfc28-room[data-table-id]):not([data-dfc39-filtered]) {
+  display:grid !important;
+  grid-template-columns:minmax(0,1fr);
+  gap:5px !important;
+  align-items:start;
+  width:100% !important;
+  max-width:none !important;
+  min-width:0 !important;
+  height:auto !important;
+  padding:10px !important;
+  border:1px solid var(--dfc39-edge) !important;
+  border-radius:16px !important;
+  background:#111830 !important;
+  color:var(--dfc39-text);
+  box-shadow:none !important;
+}
+html.dfc39-electric #dfc39-app #dominoLobbyModes :is(.dfc012o-art,.dfc28-room-scene,.dfc13-actions:not(.dfc39-room-actions),.dfc-lab-close006) { display:none !important; }
+html.dfc39-electric #dfc39-app #dominoLobbyModes :is(h3,.dfc28-room-head) { margin:0 !important; color:var(--dfc39-text) !important; font-size:15px !important; }
+html.dfc39-electric #dfc39-app #dominoLobbyModes :is(.mode-desc,.online-line) { font-size:11px !important; color:var(--dfc39-muted) !important; }
+html.dfc39-electric #dfc39-app #dominoLobbyModes .table-stats { display:grid !important; grid-template-columns:repeat(2,minmax(0,1fr)) !important; gap:4px !important; }
+html.dfc39-electric #dfc39-app #dominoLobbyModes .table-stat { background:#060c20db !important; border:1px solid var(--dfc39-edge) !important; border-radius:7px !important; padding:3px 4px !important; font-size:10px !important; }
+html.dfc39-electric #dfc39-app #dominoLobbyModes .dfc-z11-lobby-actions { display:flex !important; gap:5px; flex-wrap:wrap; }
+html.dfc39-electric #dfc39-app #dominoLobbyModes .dfc-z11-lobby-actions button { min-height:37px !important; flex:1 1 auto; width:auto !important; margin:0 !important; padding:5px 7px !important; font-size:11px !important; }
+
+html.dfc39-electric #authView.auth { background:radial-gradient(ellipse at 35% 7%,#142458,var(--dfc39-bg) 62%) !important; }
+html.dfc39-electric #authView .auth-card {
+  width:min(100%,420px) !important;
+  max-width:420px !important;
+  color:var(--dfc39-text) !important;
+  background:#10172f !important;
+  border:1px solid var(--dfc39-edge) !important;
+  border-radius:18px !important;
+}
+html.dfc39-electric #authView .brand { display:none !important; }
+html.dfc39-electric #authView .sub { color:var(--dfc39-muted) !important; }
+html.dfc39-electric #authView .dfc39-password { position:relative; }
+html.dfc39-electric #authView .dfc39-password input { width:100% !important; padding-right:70px !important; }
+html.dfc39-electric #authView .dfc39-password-toggle { position:absolute; inset:0 4px 0 auto; background:none; border:0; color:var(--dfc39-muted); font:600 12px system-ui; padding:0 8px; }
+html.dfc39-electric #authView .dfc39-create-account { width:100%; margin:6px 0; }
+html.dfc39-electric #authView:has(#loginForm:not(.hidden)) .tabs { display:none !important; }
+html.dfc39-electric #authView #loginForm:not(.hidden)::before { content:'Iniciar sesión'; display:block; font:750 22px/1.2 system-ui; margin-bottom:10px; }
+
+html.dfc39-electric :is(.overlay:not(#dominoTablePanel),#dfc-z37-screen,#dfc-z37-admin-panel) { color:var(--dfc39-text); }
+html.dfc39-electric .overlay:not(#dominoTablePanel) > .panel,
+html.dfc39-electric :is(#dfc-z37-screen,#dfc-z37-admin-panel) {
+  background:linear-gradient(155deg,#151e40,var(--dfc39-bg) 65%) !important;
+  color:var(--dfc39-text) !important;
+  border-color:var(--dfc39-edge) !important;
+}
+html.dfc39-electric .overlay:not(#dominoTablePanel) .panel :is(.card,.section,.ref-card,.stat),
+html.dfc39-electric :is(#dfc-z37-screen,#dfc-z37-admin-panel) :is(.dfc-z37-summary,.dfc-z37-tile,form) {
+  background:var(--dfc39-surface) !important;
+  border-color:var(--dfc39-edge) !important;
+  color:var(--dfc39-text) !important;
+}
+html.dfc39-electric :is(#authView,.overlay:not(#dominoTablePanel),#dfc-z37-admin-panel) :is(.field,input:not([type="checkbox"],[type="radio"],[type="range"]),select,textarea) {
+  box-sizing:border-box;
+  min-width:0;
+  border:1px solid var(--dfc39-edge) !important;
+  border-radius:10px !important;
+  background:#131d3a !important;
+  color:var(--dfc39-text) !important;
+}
+html.dfc39-electric :is(#authView,.overlay:not(#dominoTablePanel),#dfc-z37-admin-panel) :is(.field,input,textarea)::placeholder { color:#bbc8e3; opacity:1; }
+html.dfc39-electric :is(#dfc39-app,#authView,.overlay:not(#dominoTablePanel),#dfc-z37-screen,#dfc-z37-admin-panel) :is(.dfc39-primary,.dfc39-secondary,.primary,.action,.tab,.dfc-z37-btn),
+html.dfc39-electric #dfc-z37-admin-panel button,
+html.dfc39-electric #dfcTournamentHandResult button:not(.dfc-diamond-wallet) {
+  min-height:40px;
+  padding:8px 12px;
+  font:700 14px/1.15 system-ui,sans-serif;
+}
+
+html.dfc39-electric #balancePanel .dfc39-wallet-card {
+  position:relative;
+  display:flex; flex-direction:column; justify-content:center; align-items:flex-start; gap:5px;
+  padding:14px 96px 14px 15px;
+  min-height:112px;
+  overflow:hidden;
+  background:linear-gradient(135deg,#064baa,#052355 55%,#090e29) !important;
+  border:1px solid #f6c85c !important;
+  border-radius:13px;
+}
+html.dfc39-electric #balancePanel #balancePanelValue { color:#fff !important; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+#balancePanel .dfc39-wallet-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:stretch; gap:7px; margin:8px 0; }
+#balancePanel .dfc39-wallet-diamonds { width:100%; margin-top:8px; text-align:left; }
+#balancePanel .dfc39-wallet-actions button { margin:0 !important; padding:6px 4px !important; font-size:12px !important; }
+html.dfc39-electric #balancePanel #ledgerList > * { background:var(--dfc39-panel) !important; border-color:var(--dfc39-edge) !important; }
+#settingsPanel .dfc39-profile { display:grid; justify-items:center; gap:8px; margin:8px 0 14px; font-size:20px; }
+#settingsPanel .dfc39-profile-photo { display:grid; place-items:center; width:82px; height:82px; border-radius:50%; border:2px solid var(--dfc39-cyan); overflow:hidden; background:var(--dfc39-surface); font-size:34px; }
+#settingsPanel .dfc39-profile-photo img { width:100%; height:100%; object-fit:cover; }
+#settingsPanel .dfc39-profile-action { width:100%; min-height:42px; margin:0 0 6px; text-align:left; color:#fff; background:var(--dfc39-panel); border:1px solid var(--dfc39-edge); border-radius:10px; padding:8px 12px; font:700 14px system-ui; }
+#settingsPanel .dfc39-sound { display:flex; justify-content:space-between; align-items:center; }
+#settingsPanel .dfc39-sound::after { content:''; width:34px; height:19px; border-radius:12px; background:radial-gradient(circle at 9px 50%,#fff 0 6px,transparent 7px),#435477; }
+#settingsPanel .dfc39-sound[aria-checked="true"]::after { background:radial-gradient(circle at 25px 50%,#fff 0 6px,transparent 7px),#087cf0; }
+
+html.dfc39-electric #dfc-z37-screen #dfc-z37-content { width:min(100%,575px); margin-inline:auto; }
+html.dfc39-electric #dfc-z37-screen[data-mode="points"] {
+  padding-inline-start:max(14px,env(safe-area-inset-left));
+  padding-inline-end:max(14px,env(safe-area-inset-right));
+}
+html.dfc39-electric #dfc-z37-screen[data-mode="points"] #dfc-z37-content { width:min(100%,652px); }
+html.dfc39-electric #dfc-z37-screen .dfc39-trophy { aspect-ratio:326/196; width:100%; max-width:575px; margin-inline:auto; border-radius:13px; }
+html.dfc39-electric #dfc-z37-screen .dfc-z37-primary { min-width:128px; }
+html.dfc39-electric #dfc-z37-screen .dfc-z37-dots button[aria-current=true]::before { background:var(--dfc39-cyan); }
+html.dfc39-electric #dfc-z37-screen .dfc-z37-controls { font-size:12px; }
+html.dfc39-electric #dfc-z37-admin-panel #z37-admin-tabs { display:grid !important; grid-template-columns:repeat(auto-fit,minmax(110px,1fr)); gap:7px !important; max-width:1100px; margin:0 auto 12px; }
+html.dfc39-electric #dfc-z37-admin-panel #z37-admin-body { max-width:1100px; margin:auto; }
+html.dfc39-electric #dfc-z37-admin-panel form { box-sizing:border-box; }
+html.dfc39-electric #dfc-z37-admin-panel form input { width:100%; box-sizing:border-box; }
+html.dfc39-electric #dfcTournamentHandResult { background:linear-gradient(155deg,#1b254b,#0b132d 72%) !important; border-color:#506394 !important; color:var(--dfc39-text) !important; }
+html.dfc39-electric #dfcTournamentHandResult h2 { color:var(--dfc39-text); }
+html.dfc39-electric #dfcTournamentHandResult .dfc39-packets-photo { margin:10px 0; border-radius:10px; }
+html.dfc39-electric #dfcTournamentHandResult .dfc-diamond-wallet[aria-pressed=true] { outline-color:var(--dfc39-cyan); }
+
+/* La visual de mesa conserva el arte y la geometría del estilo elegido por el administrador. */
+html.dfc39-electric #dominoTablePanel :is(#dfcPointsReplay,#dfcPointsTopup) { background:linear-gradient(160deg,#15264f,#080f29 78%) !important; border-color:#7799e6 !important; }
+html.dfc39-electric #dominoTablePanel #dfcTournamentTableRanking { border-color:var(--dfc39-violet) !important; }
+
+@media (orientation:landscape) and (max-height:480px) {
+  html.dfc39-electric { --dfc39-slide-ratio:1.6; --dfc39-slide-width:min(60%,285px); }
+  #dfc39-app .dfc39-header { min-height:30px; }
+  #dfc39-app .dfc39-brand { width:100px; }
+  #dfc39-app .dfc39-nav-item { min-height:38px; }
+}
+
+/* Botones de la interfaz aprobada. El estado cambia el acabado, no el tamaño. */
+html.dfc39-electric body :is(
+  .overlay, dialog, [role="dialog"], #dfc39-app, #authView, #dfc-z37-screen,
+  #dfc-z37-admin-panel, #dfcTournamentHandResult, #dfcTournamentRanking,
+  #dfcTableStylesDialog, #dfcPointsReplay, #dfcPointsTopup, #dominoTablePanel
+) :is(button,[role="button"],input[type="submit"],input[type="button"]):not(:where(
+  .dfc39-dot,.dfc39-nav-item,.dfc39-slide,.dfc-z37-dots button,
+  .hand-piece,.domino-piece,[data-domino-tile],.dfc-voice-note button,
+  .dfc-voice-strip-play,.dfc-voice-close,.dfc-diamond-wallet,#dominoProfilePhoto
+)),
+html.dfc39-electric #dominoTablePanel #dominoStage :is(
+  .domino-live-actions > button,#dfc012u-voice > button,#dfcLuxMesasBtn,
+  #dfcLuxBalancePlus,#dominoSoundBtn,#dominoGearBtn,#dominoSurrenderBtn,
+  #dfcZ16DiamondChip,#dominoMiniEmojiBtn,#dominoMiniChatSendBtn,#dominoAllMessagesBtn
+) {
+  border:1px solid var(--dfc39-button-edge,#3c4a74) !important;
+  border-radius:10px !important;
+  background:var(--dfc39-button-fill,linear-gradient(180deg,#202a4e,#141c38)) !important;
+  color:var(--dfc39-button-ink,#fff) !important;
+  box-shadow:inset 0 1px #ffffff25,0 2px 4px #02061360 !important;
+  text-shadow:0 1px #0005 !important;
+  cursor:pointer;
+  transition:scale .13s ease,filter .13s ease !important;
+  -webkit-tap-highlight-color:transparent;
+}
+
+html.dfc39-electric :is(
+  .dfc39-primary,.primary,.action.blue,.action.green,.dfc-z37-primary,
+  .dfc012o-join,.dfc28-room-play,.dfc-funding-confirm,
+  #dominoConfirmJoinBtn,#dfcLuxBalancePlus,#dominoMiniChatSendBtn,
+  #dfcTournamentHandResult [data-confirm],#dfc-z37-admin-panel button[type="submit"]
+) {
+  --dfc39-button-fill:var(--dfc39-blue);
+  --dfc39-button-edge:#2a91ff;
+}
+html.dfc39-electric :is(
+  .dfc39-secondary,.dfc-z37-btn:not(.dfc-z37-primary),.dfc-z11-watch,
+  .dfc-panel-close,.dfc-z37-card [data-z37-action="info"]
+) {
+  --dfc39-button-fill:linear-gradient(180deg,#191735,#10152c);
+  --dfc39-button-edge:#aa6df0;
+}
+html.dfc39-electric #balancePanel #dfcGiftOpenBalance004 {
+  --dfc39-button-fill:linear-gradient(180deg,#8747ec,#642cc7);
+  --dfc39-button-edge:#a16af3;
+}
+html.dfc39-electric :is(
+  .dfc39-filters button[aria-pressed="true"],#dfc-z37-admin-panel button[aria-pressed="true"],
+  #authView .tab.active,#dfcTableStylesDialog [data-gallery] button[aria-pressed="true"]
+) {
+  --dfc39-button-fill:var(--dfc39-blue);
+  --dfc39-button-edge:#2a91ff;
+}
+html.dfc39-electric :is(
+  #logoutBtn,#dominoExitAbandonBtn,.dfc-replay-abandon,.action.red
+) {
+  --dfc39-button-fill:linear-gradient(180deg,#2b1b34,#1b172b);
+  --dfc39-button-edge:#f35a79;
+  --dfc39-button-ink:#ffdbe3;
+}
+html.dfc39-electric #dominoTablePanel :is(
+  #dominoVoiceBtn[aria-pressed="true"],#dfc012u-mic[data-on="yes"]
+) {
+  --dfc39-button-fill:linear-gradient(180deg,#117f73,#0b4d53);
+  --dfc39-button-edge:#46e4c6;
+}
+html.dfc39-electric #dfc39-app .dfc39-nav-item[aria-current="page"] {
+  box-shadow:inset 0 1px #397aaf55;
+}
+html.dfc39-electric :is(
+  button,[role="button"],input[type="submit"],input[type="button"]
+):not(:where(
+  .hand-piece,.domino-piece,[data-domino-tile],.dfc-voice-note button,
+  .dfc-voice-strip-play,.dfc-voice-close,#dominoProfilePhoto,[disabled],[aria-disabled="true"]
+)):active {
+  scale:.97;
+  filter:brightness(.91);
+}
+html.dfc39-electric body :is(button,[role="button"],input[type="submit"],input[type="button"]):focus-visible {
+  outline:2px solid var(--dfc39-cyan) !important;
+  outline-offset:2px;
+}
+html.dfc39-electric body :is(button,[role="button"],input[type="submit"],input[type="button"]):is(:disabled,[aria-disabled="true"]) {
+  opacity:.58;
+  cursor:default;
+}
+@media (prefers-reduced-motion:reduce) {
+  html.dfc39-electric body :is(button,[role="button"],input[type="submit"],input[type="button"]) {
+    transition:none !important;
+    scale:1 !important;
+  }
+}
+
+/* Inicio adaptable y carruseles de mesas. */
+html.dfc39-electric body #appView:not(.hidden) {
+  overflow:hidden !important;
+}
+html.dfc39-electric body:has(#dfc39-app) :is(#dfcLabFloatingTables004,#dfcLabGiftCard018,#dfcDiamondFlashcardHome) {
+  display:none !important;
+}
+#dfc39-app .dfc39-header { flex-wrap:wrap; }
+#dfc39-app .dfc39-header-actions { min-width:0; }
+html.dfc39-electric #dfc39-app .dfc39-home-card {
+  position:relative;
+  isolation:isolate;
+  overflow:hidden;
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+  align-items:center;
+  column-gap:3px;
+  width:100%;
+  min-width:0;
+  min-height:62px;
+  max-height:94px;
+  aspect-ratio:2.54;
+  padding:5px 7px 5px 0;
+  text-align:left;
+  font:750 clamp(11px,3.3vw,15px)/1.1 system-ui,sans-serif;
+  --dfc39-button-fill:radial-gradient(ellipse at left center,#15376c,#090f28 70%);
+  --dfc39-button-edge:#e4bc64;
+}
+html.dfc39-electric #dfc39-app .dfc39-home-diamonds {
+  --dfc39-button-fill:radial-gradient(ellipse at left center,#183b76,#170e31 70%);
+  --dfc39-button-edge:#49cde9;
+}
+#dfc39-app .dfc39-home-card strong {
+  grid-column:2;
+  position:relative;
+  z-index:1;
+  overflow-wrap:anywhere;
+}
+#dfc39-app .dfc39-home-label-compact {display:none}
+#dfc39-app .dfc39-home-card small {
+  position:absolute;
+  inset-block-start:3px;
+  inset-inline-start:4px;
+  z-index:1;
+  padding:2px 4px;
+  border-radius:8px;
+  background:#050c24e6;
+  color:#fff;
+  font:750 10px/1 system-ui,sans-serif;
+  overflow-wrap:anywhere;
+  max-width:45%;
+}
+#dfc39-app .dfc39-home-card::before {
+  content:'';
+  position:absolute;
+  inset:1px 50% 1px 2px;
+  background:var(--dfc-reward-art) center / contain no-repeat;
+  /* Edges dissolve into the panel; the coin, lid and diamond stay visible. */
+  -webkit-mask-image:radial-gradient(ellipse closest-side,#000 88%,#000d 108%,transparent 135%);
+  mask-image:radial-gradient(ellipse closest-side,#000 88%,#000d 108%,transparent 135%);
+  pointer-events:none;
+}
+#dfc39-app .dfc39-home-access:not(:has(button:not([hidden]))) { display:none; }
+#dfc39-app .dfc39-home-access button {
+  min-height:34px;
+  padding:5px 8px;
+  font-size:12px;
+}
+#dfc39-app #dfc39-home .dfc39-home-access { margin-bottom:10px; }
+#dfc39-app #dfc39-home .dfc39-home-access button { width:100%; min-height:42px; }
+#dfc39-app .dfc39-home-cards {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:8px;
+  margin:0 0 8px;
+}
+#dfc39-app .dfc39-more[open] { display:flex; flex-wrap:wrap; }
+#dfc39-app .dfc39-more summary { width:100%; min-height:32px; }
+
+html.dfc39-electric body #dfc39-lobby #dominoLobbyModes {
+  display:flex !important;
+  align-items:start !important;
+  height:auto !important;
+  min-height:0 !important;
+  max-height:none !important;
+  overflow-x:auto !important;
+  overflow-y:hidden !important;
+  scroll-snap-type:x mandatory;
+  overscroll-behavior-x:contain;
+  touch-action:pan-x pan-y;
+  gap:var(--dfc39-slide-gap) !important;
+  padding:3px 0 8px !important;
+}
+html.dfc39-electric body #dfc39-lobby #dominoLobbyModes > .dfc39-room-card:not([data-dfc39-filtered]) {
+  flex:0 0 var(--dfc39-slide-width) !important;
+  width:var(--dfc39-slide-width) !important;
+  aspect-ratio:var(--dfc39-slide-ratio) !important;
+  max-width:none !important;
+  min-width:0 !important;
+  min-height:0 !important;
+  height:auto !important;
+  max-height:none !important;
+  grid-auto-rows:max-content !important;
+  align-content:start !important;
+  scroll-snap-align:start;
+  transform:none !important;
+  filter:none !important;
+  opacity:1 !important;
+}
+html.dfc39-electric body #dfc39-lobby #dominoLobbyModes > .dfc39-room-card[data-dfc39-filtered] { display:none !important; }
+html.dfc39-electric body #dfc39-lobby #dominoLobbyModes > :not(.dfc39-room-card):not(:has(#dominoRetryLobbyBtn,.domino-spinner)) { display:none !important; }
+#dfc39-app .dfc39-room-controls { display:flex; justify-content:center; flex-wrap:wrap; gap:8px; }
+
+#dfc39-app .dfc39-filters button {
+  white-space:normal;
+  overflow-wrap:anywhere;
+}
+#dfc39-app .dfc39-filters button > span { margin-inline-end:.32em; }
+#dfc39-app .dfc39-filters button[data-mode="gane"] { --dfc39-button-edge:#e1b95d; }
+#dfc39-app .dfc39-filters button[data-mode="pintintin"] { --dfc39-button-edge:#ad82f2; }
+#dfc39-app .dfc39-filters button:is([data-mode="points"],[data-mode="points-individual"]) { --dfc39-button-edge:#47c6db; }
+#dfc39-app .dfc39-filters button[data-mode="points-unido"] { --dfc39-button-edge:#ad82f2; }
+#dfc39-app .dfc39-slide[data-mode="points-individual"] { border-color:#47c6db; }
+#dfc39-app .dfc39-slide[data-mode="points-unido"] { border-color:#ad82f2; }
+#dfc39-app #dfc39-home .dfc39-slide:is([data-mode="points-individual"],[data-mode="points-unido"]) strong {font-size:clamp(12px,3.5vmin,21px);white-space:normal;overflow-wrap:break-word;}
+
+html.dfc39-electric :is(#dfc-z37-screen,#dfc-z37-admin-panel) {
+  max-height:var(--mf-vh,100dvh);
+  overflow-y:auto;
+  overscroll-behavior-y:contain;
+}
+html.dfc39-electric :is(#dfc-z37-screen,#dfc-z37-admin-panel) :is(header,.dfc-z37-bar) {
+  flex-wrap:wrap;
+  overflow-wrap:anywhere;
+}
+html.dfc39-electric #dfc-z37-screen .dfc-z37-points-carousel {
+  align-items:start;
+  gap:var(--dfc39-slide-gap);
+  max-width:100%;
+  padding-inline:0;
+}
+html.dfc39-electric #dfc-z37-screen .dfc-z37-points-carousel > .dfc-z37-tile {
+  min-width:0;
+  overflow-wrap:anywhere;
+}
+html.dfc39-electric #dfc-z37-screen .dfc-z37-points-carousel > .dfc39-card-size {
+  flex-basis:var(--dfc39-slide-width);
+  padding:8px;
+}
+html.dfc39-electric :is(#dfc39-lobby .dfc39-room-card,#dfc-z37-screen .dfc39-points-room) {
+  position:relative;
+  isolation:isolate;
+  overflow:hidden;
+}
+.dfc39-card-size > .dfc39-room-art {
+  position:absolute;
+  inset:0;
+  z-index:-2;
+  pointer-events:none;
+}
+html.dfc39-electric :is(#dfc39-lobby .dfc39-room-card,#dfc-z37-screen .dfc39-points-room)::before {
+  content:'';
+  position:absolute;
+  inset:0;
+  z-index:-1;
+  pointer-events:none;
+  background:linear-gradient(180deg,#070e23de,#070e2340 40%,#070e23de);
+}
+html.dfc39-electric :is(#dfc39-lobby .dfc39-room-card,#dfc-z37-screen .dfc39-points-room) h3 {
+  margin:0;
+  overflow-wrap:anywhere;
+  text-shadow:0 2px 5px #000;
+}
+html.dfc39-electric #dfc-z37-screen .dfc39-points-entry {
+  padding:5px 7px;
+  border-radius:7px;
+  background:#060c20db;
+}
+html.dfc39-electric #dfc-z37-screen .dfc39-points-entry strong {
+  display:block;
+  color:#ffe49a;
+}
+html.dfc39-electric .overlay:not(#dominoTablePanel) > .panel {
+  box-sizing:border-box;
+  min-width:0;
+  max-width:100%;
+  overflow-y:auto;
+  scroll-padding-block:8px;
+}
+
+@media (max-height:480px) and (orientation:landscape) {
+  #dfc39-app .dfc39-content { padding-block:max(5px,env(safe-area-inset-top)) 6px; }
+  #dfc39-app #dfc39-lobby-title { font-size:clamp(19px,6vmin,26px); margin:4px 0 6px; }
+  #dfc39-app .dfc39-filters { margin-bottom:4px; }
+  #dfc39-app .dfc39-filters button { min-height:32px; }
+  #dfc39-app .dfc39-nav-item span { font-size:17px; }
+  html.dfc39-electric body #dfc39-lobby #dominoLobbyModes > .dfc39-room-card:not([data-dfc39-filtered]) {
+    gap:3px 6px !important;
+    padding:6px !important;
+  }
+  html.dfc39-electric #dfc-z37-screen { gap:6px; }
+  html.dfc39-electric #dfc-z37-screen .dfc39-trophy {
+    max-height:36dvh;
+    width:auto;
+    max-width:100%;
+  }
+  html.dfc39-electric #dfc-z37-screen .dfc-z37-tile { padding:8px; }
+  html.dfc39-electric #dfc-z37-admin-panel #z37-admin-tabs { gap:4px !important; margin-bottom:5px; }
+}
+html.dfc39-electric body :is(#leaderPanel,#leaderGatePanel) > .panel {
+  box-sizing:border-box;
+  min-width:0;
+  width:min(100%,720px) !important;
+  max-width:100% !important;
+}
+html.dfc39-electric #dfc-z37-admin-panel > header {
+  max-width:1100px;
+  margin-inline:auto;
+}
+html.dfc39-electric #dfc-z37-admin-panel #z37-admin-tabs button {
+  min-width:0;
+  white-space:normal;
+  overflow-wrap:anywhere;
+}
+
+
+#dfc39-app .dfc39-shortcuts {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:8px;
+  margin:10px 0 0;
+}
+#dfc39-app .dfc39-shortcut-rail {
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  align-content:start;
+  gap:6px;
+  min-width:0;
+}
+#dfc39-app .dfc39-shortcut-rail button {
+  width:100%;
+  min-width:0;
+  min-height:40px;
+  padding:5px 6px;
+  white-space:normal;
+  overflow-wrap:anywhere;
+  font-size:12px;
+}
+@media (min-width:1000px), (orientation:landscape) and (min-width:570px) {
+  html.dfc39-electric {
+    --dfc39-slide-width:calc((100% - var(--dfc39-slide-gap))/2);
+    --dfc39-slide-ratio:1.25;
+    --dfc39-wide-content:min(680px,calc(100vw - var(--dfc39-rail-width) - var(--dfc39-rail-width) - var(--dfc39-rail-gap) - var(--dfc39-rail-gap) - var(--dfc39-rail-edge) - var(--dfc39-rail-edge)));
+    --dfc39-rail-width:clamp(77px,12vw,132px);
+    --dfc39-rail-gap:9px;
+    --dfc39-rail-edge:max(8px,env(safe-area-inset-left),env(safe-area-inset-right));
+  }
+  html.dfc39-electric body #dfc39-app .dfc39-content { width:var(--dfc39-wide-content); }
+  html.dfc39-electric #dfc-z37-screen[data-mode="points"] #dfc-z37-content {
+    width:min(100%,calc(var(--dfc39-wide-content) - max(14px,env(safe-area-inset-left)) - max(14px,env(safe-area-inset-right))));
+  }
+  #dfc39-app .dfc39-shortcuts { display:contents; }
+  #dfc39-app #dfc39-home-title {
+    position:absolute;
+    width:1px;
+    height:1px;
+    padding:0;
+    margin:-1px;
+    clip-path:inset(50%);
+    overflow:hidden;
+    white-space:nowrap;
+  }
+  #dfc39-app #dfc39-home .dfc39-carousel { margin-top:var(--dfc39-carousel-drop); }
+  #dfc39-app #dfc39-home .dfc39-slide {
+    max-height:calc(100dvh - 120px - var(--dfc39-carousel-drop) - env(safe-area-inset-bottom));
+  }
+  #dfc39-app #dfc39-home .dfc39-slide strong { font-size:clamp(14px,4vmin,24px); }
+  #dfc39-app .dfc39-shortcut-rail {
+    position:absolute;
+    inset-block-start:calc(max(10px,env(safe-area-inset-top)) + 42px);
+    inline-size:var(--dfc39-rail-width);
+    max-block-size:calc(100dvh - max(10px,env(safe-area-inset-top)) - 102px - env(safe-area-inset-bottom));
+    overflow-y:auto;
+    overscroll-behavior:contain;
+    scrollbar-width:thin;
+  }
+  #dfc39-app .dfc39-shortcut-rail[data-side="left"] { inset-inline-end:calc(100% + var(--dfc39-rail-gap)); }
+  #dfc39-app .dfc39-shortcut-rail[data-side="right"] { inset-inline-start:calc(100% + var(--dfc39-rail-gap)); }
+  #dfc39-app .dfc39-shortcut-rail button { min-height:34px; font-size:clamp(10px,1.4vw,12px); }
+  html.dfc39-electric #dfc39-app .dfc39-shortcut-rail .dfc39-home-card {
+    min-height:42px;
+    aspect-ratio:auto;
+    padding:3px 3px 3px 0;
+    font-size:clamp(10px,1.2vw,12px);
+    grid-template-columns:minmax(0,42%) minmax(0,1fr);
+  }
+  #dfc39-app .dfc39-shortcut-rail .dfc39-home-label-full {display:none}
+  #dfc39-app .dfc39-shortcut-rail .dfc39-home-label-compact {display:inline}
+  #dfc39-app .dfc39-shortcut-rail .dfc39-home-card::before {inset-inline-end:58%}
+}
+#dfc39-app .dfc39-seat {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:space-between;
+  gap:7px;
+  margin:8px 0;
+  padding:8px;
+  border:1px solid var(--dfc39-edge);
+  border-radius:10px;
+  background:var(--dfc39-panel);
+}
+#dfc39-app .dfc39-lobby-tools {
+  display:flex;
+  justify-content:flex-end;
+  margin:0 0 7px;
+}
+#dfc39-app .dfc39-lobby-tools button { min-height:40px; }
+#settingsPanel .dfc39-player-id { font-size:13px; }
+
+/* Reuse the approved packages everywhere, including legacy previews/results. */
+html.dfc39-electric {
+  --dfc-flash-package:url('./images2/z39/paquete-flash-coin-c.webp');
+  --dfc-diamond-package:url('./images2/z39/paquete-diamantes-d.webp');
+  --dfc-card-art019:var(--dfc-flash-package);
+  --dfc-official-fc-card:var(--dfc-flash-package);
+  --dfc-violet-card:var(--dfc-diamond-package);
+}
+html.dfc39-electric :is(#dfcLabGiftCard018,#dfcZ32GiftFullScreen .dfc-z32-native-announcement,
+  #dfcLabGiftOverlay008 .dfc-lab-gift-preview019:not(button),#dfcDiamondFlashcardHome) {
+  background-size:contain !important;
+  background-position:center !important;
+  background-repeat:no-repeat !important;
+  animation:none !important;
+}
+html.dfc39-electric #dfcLabGiftOverlay008 .dfc-lab-gift-preview019:not(button) {
+  position:relative;
+  width:min(100%,320px);
+  margin:5px auto;
+  border:0 !important;
+  box-shadow:none !important;
+  background-color:#010d3e !important;
+}
+html.dfc39-electric body .dfc-expired-gift-card {
+  width:min(100%,230px);
+  min-height:90px;
+  aspect-ratio:auto;
+  justify-content:center;
+  background:#060e2d var(--dfc-flash-package) right center/auto 100% no-repeat !important;
+  box-shadow:inset 110px 0 38px -36px #060e2d;
+  border-color:#5d523d;
+}
+html.dfc39-electric body .dfc-expired-gift-card :is(strong,span,small) {
+  max-width:54%;
+  padding:1px 3px;
+  border-radius:3px;
+  background:#060e2de4;
+}
+html.dfc39-electric body #dfcLabGiftUser008:has(.dfc-z31-gift-choice),
+html.dfc39-electric body #dfcDiamondFlashcardPanel .dfc-diamond-cards {
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));
+  justify-items:center;
+}
+html.dfc39-electric :is(#dfcZ32GiftFullScreen .dfc-z32-card-announcement,#dfcDiamondFlashcardPanel[data-arrival]) {
+  width:min(94%,410px,max(265px,calc(130dvh - 84px)));
+}
+html.dfc39-electric body #dfcLabGiftOverlay008 #dfcLabGiftUser008 button.dfc-z31-gift-choice,
+html.dfc39-electric body :is(#dfcZ32GiftFullScreen,#dfcLabGiftOverlay008,#dfcDiamondFlashcardPanel)
+  button:is(.dfc-reward-package,.dfc-z31-gift-choice) {
+  position:relative;
+  isolation:isolate;
+  overflow:hidden;
+  display:grid !important;
+  justify-items:center;
+  align-content:start;
+  grid-template-rows:none !important;
+  box-sizing:border-box;
+  width:100% !important;
+  max-width:390px;
+  aspect-ratio:auto !important;
+  height:auto !important;
+  max-height:none !important;
+  min-height:0 !important;
+  margin:0 !important;
+  padding-block:33% 7% !important;
+  padding-inline:var(--dfc-reward-pad,25%) !important;
+  border:1px solid var(--dfc-reward-edge,#d1a458) !important;
+  border-radius:13px !important;
+  background:var(--dfc-reward-back,#010d3e) var(--dfc-reward-art,var(--dfc-flash-package)) center top/100% auto no-repeat !important;
+  color:var(--dfc-reward-ink,#19132c) !important;
+  cursor:pointer;
+  text-shadow:none !important;
+  box-shadow:0 6px 18px #0005 !important;
+  touch-action:pan-y;
+}
+html.dfc39-electric body #dfcLabGiftOverlay008 #dfcLabGiftUser008 button.dfc-reward-package,
+html.dfc39-electric body :is(#dfcZ32GiftFullScreen,#dfcDiamondFlashcardPanel) button.dfc-reward-package {
+  padding:0 !important;
+}
+.dfc-reward-package::before {
+  /* A minimum scene height that grows when an unusually long receipt wraps. */
+  content:'';
+  grid-area:1/1;
+  width:100%;
+  align-self:start;
+  aspect-ratio:3/2;
+  pointer-events:none;
+}
+.dfc-reward-flash,.dfc39-home-flash {
+  --dfc-reward-art:var(--dfc-flash-package);
+  --dfc-reward-paper:#fff0d7;
+  --dfc-reward-pad:25%;
+  --dfc-reward-light:#ffd475a8;
+}
+.dfc-reward-diamonds,.dfc39-home-diamonds {
+  --dfc-reward-art:var(--dfc-diamond-package);
+  --dfc-reward-paper:#f5e9ff;
+  --dfc-reward-edge:#a16aff;
+  --dfc-reward-back:#050a27;
+  --dfc-reward-pad:21%;
+  --dfc-reward-light:#98eaff99;
+}
+.dfc-reward-package .dfc-reward-label {
+  position:relative;
+  z-index:1;
+  display:grid;
+  justify-items:center;
+  gap:2px;
+  grid-area:1/1;
+  align-self:start;
+  width:calc(100% - 2 * var(--dfc-reward-pad,25%));
+  margin-block:33% 7%;
+  min-width:0;
+  box-sizing:border-box;
+  padding:4px;
+  border-radius:8px;
+  background:var(--dfc-reward-paper);
+  color:var(--dfc-reward-ink,#19132c);
+  font:650 clamp(10px,3.25vmin,14px)/1.18 system-ui,sans-serif;
+  text-align:center;
+  overflow-wrap:anywhere;
+}
+.dfc-reward-package .dfc-reward-amount {
+  font-size:clamp(14px,5.5vmin,27px);
+  line-height:1.05;
+  font-weight:900;
+  font-variant-numeric:tabular-nums;
+}
+.dfc-reward-package .dfc-reward-label small {
+  font-size:clamp(9px,2.9vmin,12px);
+  font-weight:650;
+}
+html.dfc39-electric .dfc-reward-package.dfc-reward-flash {
+  container-type:inline-size;
+}
+html.dfc39-electric .dfc-reward-flash .dfc-reward-label {
+  position:absolute;
+  inset:48% 26% 19% 28%;
+  width:auto;
+  margin:0;
+  padding:0;
+  align-content:center;
+  justify-items:stretch;
+  gap:1px;
+  background:none;
+  border-radius:0;
+  font-size:clamp(9px,3.55cqw,14px);
+  line-height:1.08;
+}
+html.dfc39-electric .dfc-reward-flash .dfc-reward-label > * {
+  display:block;
+  min-width:0;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+html.dfc39-electric .dfc-reward-flash .dfc-reward-amount {
+  font-size:clamp(13px,6cqw,24px);
+}
+html.dfc39-electric .dfc-reward-flash .dfc-reward-label small {
+  font-size:clamp(8px,3.1cqw,12px);
+}
+html.dfc39-electric #dfcLabGiftUser008 button.dfc-z31-gift-choice:not(.dfc-reward-package) > :is(strong,span,small) {
+  position:relative;
+  z-index:1;
+  box-sizing:border-box;
+  max-width:100%;
+  margin:1px 0 !important;
+  padding:2px 3px !important;
+  border:0 !important;
+  border-radius:4px !important;
+  background:#fff0d7 !important;
+  color:#19132c !important;
+  font:700 12px/1.12 system-ui,sans-serif !important;
+  text-shadow:none !important;
+  white-space:normal;
+  overflow-wrap:anywhere;
+}
+html.dfc39-electric :is(#dfcPointsResult,#dfcStandardResult) .dfc-points-prize {
+  background:var(--dfc-flash-package) center/contain no-repeat !important;
+  filter:drop-shadow(0 5px 12px #081125a8);
+}
+html.dfc39-electric :is(#dfcPointsResult,#dfcStandardResult) .dfc-points-prize-amount {
+  inset:47% 24% 19% 26%;
+  height:auto;
+  border:0;
+  border-radius:5px;
+  background:transparent;
+  box-shadow:none;
+  text-shadow:none;
+  color:#322148;
+  white-space:normal;
+  overflow-wrap:anywhere;
+  font-size:clamp(12px,12cqw,29px);
+  z-index:1;
+}
+/* One burst of light and an art-only lift. No motion blocks a receipt or button. */
+@media (prefers-reduced-motion:no-preference) {
+  html.dfc39-electric :is(#dfc39-app .dfc39-home-card,#dfcLabGiftOverlay008 .dfc-lab-gift-preview019,
+    #dfcZ32GiftFullScreen .dfc-reward-package,#dfcDiamondFlashcardPanel .dfc-reward-package,
+    #dfcPointsResult .dfc-points-prize,#dfcStandardResult .dfc-points-prize)::after {
+    content:'';
+    position:absolute;
+    inset:0 0 auto;
+    aspect-ratio:3/2;
+    z-index:0;
+    border-radius:inherit;
+    opacity:0;
+    pointer-events:none;
+    background:
+      radial-gradient(ellipse at 51% 29%,var(--dfc-reward-light,#ffd475a8),transparent 39%),
+      radial-gradient(circle at 36% 14%,#fffce8 0,transparent 2.5%),
+      radial-gradient(circle at 68% 21%,#fff8d8 0,transparent 2%),
+      radial-gradient(circle at 52% 8%,#fff 0,transparent 2%);
+    animation:dfc-package-light .96s cubic-bezier(.24,.68,.36,1) both;
+  }
+  html.dfc39-electric #dfc39-app .dfc39-home-card::after {
+    inset:0 50% 0 0;
+    aspect-ratio:auto;
+    background-position:50% 50%;
+  }
+  html.dfc39-electric #dfc39-app .dfc39-home-card::before,
+  #dfc39-home .dfc39-slide[data-art="flashcoin"] > .dfc39-art {
+    animation:dfc-package-lift .8s ease-out both;
+  }
+  html.dfc39-electric #dfc39-app .dfc39-home-card:active::before {transform:scale(.95)}
+  html.dfc39-electric :is(#dfcZ32GiftFullScreen,#dfcLabGiftUser008,#dfcDiamondFlashcardPanel)
+    .dfc-reward-package {animation:dfc-package-lift .64s cubic-bezier(.2,.73,.27,1.2) both}
+  @keyframes dfc-package-lift {
+    from {transform:perspective(600px) translateY(4px) rotateX(-7deg)}
+    55% {transform:perspective(600px) translateY(-1px) rotateX(2deg)}
+    to {transform:none}
+  }
+  @keyframes dfc-package-light {
+    0% {opacity:0;transform:translateY(4%) scale(.92)}
+    24% {opacity:.82}
+    52% {opacity:.45;transform:translateY(-3%) scale(1.02)}
+    100% {opacity:0;transform:translateY(-8%) scale(1.05)}
+  }
+}
+
+/* Accesos de Inicio con iconos y el acabado de Jugar. */
+html.dfc39-electric #dfc39-app .dfc39-shortcut {
+  display:grid;
+  grid-template-columns:1.35em minmax(0,1fr);
+  align-items:center;
+  gap:4px;
+  text-align:center;
+  border-radius:12px !important;
+  box-shadow:inset 0 1px #ffffff21,0 2px 0 #070d1f85 !important;
+  --dfc39-button-fill:linear-gradient(180deg,var(--dfc39-tone-light),var(--dfc39-tone-dark));
+}
+#dfc39-app .dfc39-shortcut-icon {
+  position:relative;
+  display:inline-grid;
+  place-items:center;
+  font-size:1.25em;
+  line-height:1;
+}
+#dfc39-app .dfc39-shortcut[data-tone="indigo"] { --dfc39-tone-light:#494278; --dfc39-tone-dark:#30294f; --dfc39-button-edge:#8176af; }
+#dfc39-app .dfc39-shortcut[data-tone="amber"] { --dfc39-tone-light:#665034; --dfc39-tone-dark:#403027; --dfc39-button-edge:#a68760; }
+#dfc39-app .dfc39-shortcut[data-tone="emerald"] { --dfc39-tone-light:#2c654c; --dfc39-tone-dark:#1d4437; --dfc39-button-edge:#669984; }
+#dfc39-app .dfc39-shortcut[data-tone="cyan"] { --dfc39-tone-light:#2b6072; --dfc39-tone-dark:#193b52; --dfc39-button-edge:#639db0; }
+#dfc39-app .dfc39-shortcut[data-tone="purple"] { --dfc39-tone-light:#62477d; --dfc39-tone-dark:#402f58; --dfc39-button-edge:#987bab; }
+#dfc39-app .dfc39-shortcut[data-tone="sapphire"] { --dfc39-tone-light:#37598a; --dfc39-tone-dark:#223859; --dfc39-button-edge:#698cb8; }
+#dfc39-app .dfc39-shortcut[data-tone="sapphire"] .dfc39-shortcut-icon::after {
+  content:'💎';
+  position:absolute;
+  inset-block-end:0;
+  font-size:.48em;
+}
+@media (orientation:landscape) and (min-width:570px) and (max-width:825px) {
+  html.dfc39-electric #dfc39-app .dfc39-shortcut {
+    grid-template-columns:minmax(0,1fr);
+    gap:2px;
+    justify-items:center;
+    padding:3px 4px;
+  }
+}
+
+html.dfc39-electric #dfc39-app .dfc39-promoter-shortcut {
+  grid-template-columns:clamp(29px,5vw,38px) minmax(0,1fr);
+  min-height:48px;
+  padding-inline:5px !important;
+  line-height:1.12;
+}
+.dfc39-cashier-art {
+  display:block;
+  width:100%;
+  height:auto;
+  aspect-ratio:1;
+  object-fit:contain;
+  filter:saturate(.76);
+}
+.dfc39-promoter-copy {
+  font-size:clamp(10px,1.5vw,13px);
+  min-width:0;
+  font-weight:800;
+  overflow-wrap:normal;
+}
+@media (orientation:landscape) and (min-width:570px) and (max-width:940px) {
+  html.dfc39-electric #dfc39-app .dfc39-promoter-shortcut {
+    grid-template-columns:minmax(0,1fr);
+    justify-items:center;
+    gap:2px;
+  }
+  #dfc39-app .dfc39-promoter-shortcut .dfc39-cashier-art {width:28px}
+}
+/* Las acciones quedan inmediatamente debajo del nombre de la mesa. */
+html.dfc39-electric body #dfc39-lobby #dominoLobbyModes > .dfc39-room-card > :is(h3,.dfc28-room-head) {
+  order:-2 !important;
+}
+html.dfc39-electric body #dfc39-lobby #dominoLobbyModes > .dfc39-room-card > .dfc39-room-actions,
+html.dfc39-electric #dfc-z37-screen .dfc39-points-room > .dfc39-room-actions {
+  display:grid !important;
+  grid-template-columns:repeat(2,minmax(0,1fr)) !important;
+  gap:5px !important;
+  margin:0 !important;
+  padding:0 !important;
+  position:relative !important;
+  top:auto !important;
+  right:auto !important;
+  bottom:auto !important;
+  left:auto !important;
+  z-index:2 !important;
+  order:-1 !important;
+}
+html.dfc39-electric #dfc-z37-screen .dfc39-points-room > h3 { order:-2; }
+html.dfc39-electric #dfc-z37-screen .dfc39-points-room > .dfc39-room-actions > [role="status"] {
+  grid-column:1/-1;
+}
+html.dfc39-electric #dfc-z37-screen .dfc39-points-room > .dfc39-room-actions > [role="status"]:empty {
+  display:none;
+}
+html.dfc39-electric body #dfc39-lobby #dominoLobbyModes > .dfc39-room-card > .dfc39-room-actions > button,
+html.dfc39-electric #dfc-z37-screen .dfc39-points-room > .dfc39-room-actions > button {
+  box-sizing:border-box;
+  display:block !important;
+  position:relative !important;
+  top:auto !important;
+  right:auto !important;
+  bottom:auto !important;
+  left:auto !important;
+  width:100% !important;
+  min-width:0 !important;
+  min-height:40px !important;
+  height:auto !important;
+  margin:0 !important;
+  padding:4px !important;
+  white-space:normal !important;
+  overflow-wrap:anywhere;
+  touch-action:manipulation;
+}
+html.dfc39-electric body #dfc39-lobby #dominoLobbyModes > .dfc39-room-card > .dfc39-room-actions > button:not(:disabled),
+html.dfc39-electric #dfc-z37-screen .dfc39-points-room > .dfc39-room-actions > button:not(:disabled) {
+  visibility:visible !important;
+  pointer-events:auto !important;
+  opacity:1 !important;
+}
+
+/* Detalles de mesa y cabeceras ilustradas de los paneles. */
+html.dfc39-electric body :is(#dfc39-app,#dfc-z37-screen) button.dfc39-room-detail-trigger {
+  display:block;
+  width:100%;
+  min-height:32px;
+  padding:4px 0;
+  border:0 !important;
+  background:none !important;
+  box-shadow:none !important;
+  color:inherit !important;
+  font:inherit !important;
+  font-weight:800 !important;
+  text-align:inherit;
+  white-space:normal;
+  overflow-wrap:anywhere;
+}
+.dfc39-room-card,.dfc39-points-room { cursor:pointer; }
+html.dfc39-electric #dfc39-room-details {
+  box-sizing:border-box;
+  width:min(calc(100% - 24px),500px);
+  max-height:calc(100dvh - max(10px,env(safe-area-inset-top)) - max(10px,env(safe-area-inset-bottom)));
+  padding:0;
+  border:1px solid var(--dfc39-edge);
+  border-radius:15px;
+  background:#111a38;
+  color:var(--dfc39-text);
+  overflow:auto;
+  overscroll-behavior:contain;
+}
+#dfc39-room-details::backdrop { background:#070b1edf; }
+#dfc39-room-details > header,#dfc39-room-details > footer {
+  display:flex;
+  align-items:center;
+  gap:8px;
+  padding:8px 10px;
+  background:#111a38;
+}
+#dfc39-room-details > header { justify-content:space-between; }
+#dfc39-room-details > header h2 { margin:0; font-size:clamp(15px,4.6vmin,21px); overflow-wrap:anywhere; }
+#dfc39-room-details > footer {
+  position:sticky;
+  bottom:0;
+  z-index:2;
+  border-top:1px solid var(--dfc39-edge);
+}
+#dfc39-room-details > footer button { flex:1 1 0; min-width:0; }
+#dfc39-room-details button { min-height:40px; padding:5px 9px; white-space:normal; }
+#dfc39-room-details .dfc39-room-detail-body { position:relative; isolation:isolate; min-height:106px; }
+#dfc39-room-details .dfc39-room-detail-art { position:absolute; inset:0; z-index:-2; }
+#dfc39-room-details .dfc39-room-detail-body::before {
+  content:'';
+  position:absolute;
+  inset:0;
+  z-index:-1;
+  background:linear-gradient(100deg,#050b1ee8,#050b1e7a);
+}
+#dfc39-room-details .dfc39-room-detail-values { display:grid; gap:6px; padding:10px; }
+#dfc39-room-details .table-stats {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:5px;
+}
+#dfc39-room-details :is(.table-stat,.dfc39-point-detail) {
+  min-width:0;
+  margin:0;
+  padding:5px 7px;
+  border:1px solid var(--dfc39-edge);
+  border-radius:8px;
+  background:#0c1633e0;
+  overflow-wrap:anywhere;
+}
+#dfc39-room-details :is(.table-stat b,.dfc39-point-detail strong) { display:block; color:#ffe49a; }
+#dfc39-room-details .dfc39-room-detail-status { margin:0; padding:4px 10px; }
+#dfc39-room-details .dfc39-room-detail-status:empty { display:none; }
+
+html.dfc39-electric #dfc-z37-screen .dfc39-trophy {
+  background:linear-gradient(180deg,transparent 55%,#0a102744),url('./images2/z37/torneos.webp') center/cover no-repeat;
+}
+/* Encabezados compactos con los acentos de la interfaz eléctrica. */
+html.dfc39-electric :is(#leaderPanel,#leaderGatePanel,#dfcAdminModerationPanel,#dfcDeletionAdminPanel,#dfc-z37-admin-panel) {
+  --dfc39-panel-color:#d8b5ff; --dfc39-panel-image:url('./images2/administracion-azul-electrico.jpeg');
+}
+html.dfc39-electric :is(#settingsPanel,#editProfilePanel,#dominoProfilePanel,#allUsersPanel,#onlineUsersPanel,#passwordResetPanel,#emailConfirmPanel) {
+  --dfc39-panel-color:#c3baff; --dfc39-panel-image:var(--dfc39-art);
+}
+html.dfc39-electric :is(#dominoChatPanel,#dominoUserMessagesPanel) {
+  --dfc39-panel-color:#80ebcd; --dfc39-panel-image:url('./images2/z37/pool.webp');
+}
+html.dfc39-electric :is(#gamesPanel,#dominoLobbyPanel,#dominoMenuPanel,#dominoBuyinPanel,#appInformationPanel,#gameDevelopmentPanel,#dfcPrivacyPanel) {
+  --dfc39-panel-color:#99d9ff; --dfc39-panel-image:url('./images2/z37/pool.webp');
+}
+html.dfc39-electric #dominoExitConfirmPanel { --dfc39-panel-color:#ffb2aa; --dfc39-panel-image:url('./images2/z37/pool.webp'); }
+html.dfc39-electric body .overlay[id]:not(#dominoTablePanel,#dominoPhotoFullscreen) {
+  padding-block:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-bottom));
+  padding-inline:max(8px,env(safe-area-inset-left)) max(8px,env(safe-area-inset-right));
+}
+html.dfc39-electric body .overlay[id]:not(#dominoTablePanel,#dominoPhotoFullscreen) > .panel {
+  box-sizing:border-box;
+  margin-block:clamp(1px,2vh,12px);
+  padding:clamp(9px,2.7vmin,15px);
+  border-color:var(--dfc39-panel-color,var(--dfc39-edge)) !important;
+  border-radius:14px;
+}
+html.dfc39-electric body .overlay[id]:not(#dominoTablePanel,#dominoPhotoFullscreen) > .panel > :is(h2,h3):first-of-type {
+  box-sizing:border-box;
+  grid-column:1/-1;
+  display:flex;
+  align-items:center;
+  gap:7px;
+  min-height:40px;
+  margin:0 0 8px;
+  padding:5px 42px 5px 8px;
+  border-inline-start:3px solid var(--dfc39-panel-color,#99d9ff);
+  border-radius:7px;
+  background:linear-gradient(90deg,#0c1537 35%,#0c1537b8),var(--dfc39-panel-image,none) center/cover no-repeat;
+  color:var(--dfc39-panel-color,#e6efff) !important;
+  font-size:clamp(16px,4vmin,22px);
+  line-height:1.16;
+  overflow-wrap:anywhere;
+}
+html.dfc39-electric body .overlay[id]:not(#dominoTablePanel,#dominoPhotoFullscreen) > .panel > button.close {
+  top:9px !important;right:9px !important;width:36px !important;height:36px !important;
+  --dfc39-button-edge:var(--dfc39-panel-color,#8aa2ca);
+}
+html.dfc39-electric body .overlay[id]:not(#dominoTablePanel,#dominoPhotoFullscreen) > .panel > :is(p,.tiny) {
+  margin-block:5px;
+  line-height:1.3;
+}
+html.dfc39-electric body :is(#dominoExitConfirmPanel,#dfcGiftPanel004,#promConfirmPanel,#leaderGatePanel) > .panel {max-width:430px !important}
+html.dfc39-electric #dominoExitConfirmPanel > .panel > h2::before {content:'🚪'}
+html.dfc39-electric #receiptPanel > .panel > h2::before {content:'🧾'}
+html.dfc39-electric #editProfilePanel > .panel > h2::before {content:'👤'}
+html.dfc39-electric #dominoBuyinPanel > .panel > h2::before {content:'🁫'}
+html.dfc39-electric #promUserPanel > .panel > h2::before {content:'👤'}
+html.dfc39-electric #promConfirmPanel > .panel > h2::before {content:'✓'}
+html.dfc39-electric #dominoExitConfirmPanel .domino-exit-choice {
+  margin:5px 0 0;padding:7px;min-width:0;border-radius:10px;background:#101d38;
+}
+html.dfc39-electric #dominoExitConfirmPanel .domino-exit-choice.danger {background:#2b172b;border-color:#a04e62}
+html.dfc39-electric #dominoExitConfirmPanel .domino-exit-choice .tiny {margin:5px 0 0;line-height:1.3}
+html.dfc39-electric #dominoExitConfirmPanel .domino-exit-choice button {width:100%;margin:0;white-space:normal;min-height:44px !important}
+html.dfc39-electric #dominoExitTemporaryBtn {--dfc39-button-fill:linear-gradient(#123e69,#122b52);--dfc39-button-edge:#71d9ff}
+html.dfc39-electric #dominoTablePanel #dominoSurrenderBtn,
+html.dfc39-electric :is(#dominoMenuPanel,#dominoExitConfirmPanel) :is(#dominoExitBtn,#dominoExitAbandonBtn) {
+  --dfc39-button-fill:linear-gradient(#672935,#3b1930);--dfc39-button-edge:#ff9ba8;--dfc39-button-ink:#fff0f1;
+}
+html.dfc39-electric body :is(#dominoExitConfirmPanel,#dominoMenuPanel,#dominoTablePanel)
+  :is(#dominoExitTemporaryBtn,#dominoExitAbandonBtn,#dominoExitBtn,#dominoSurrenderBtn),
+html.dfc39-electric body #dfcTournamentRanking nav button {
+  background:var(--dfc39-button-fill) !important;
+  border-color:var(--dfc39-button-edge) !important;
+  color:var(--dfc39-button-ink,#fff) !important;
+}
+html.dfc39-electric #dfcGiftPanel004 .row {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:center}
+html.dfc39-electric #dfcGiftPanel004 .panel :is(.field,.dfc-gift-actions) {margin-block:4px 7px}
+html.dfc39-electric #dfcGiftPanel004 .row .field {margin:0}
+html.dfc39-electric #dfcGiftPanel004 #dfcGiftLimit005 {margin:0 0 6px}
+html.dfc39-electric #dfcGiftPanel004 :is(#dfcGiftTarget004,#dfcGiftReceipt004) {margin:6px 0;padding:8px}
+html.dfc39-electric #dfcGiftPanel004 #dfcGiftStatus004:empty {display:none}
+html.dfc39-electric #balancePanel .dfc39-wallet-card {min-height:88px;padding-block:9px}
+html.dfc39-electric #settingsPanel .dfc39-profile {gap:5px;margin:6px 0 9px}
+html.dfc39-electric #settingsPanel .dfc39-profile-photo {width:64px;height:64px}
+html.dfc39-electric #dfc-z37-admin-panel #z37-admin-tabs {gap:5px !important;margin-bottom:8px}
+html.dfc39-electric #dfc-z37-admin-panel #z37-admin-body form {gap:7px !important;padding:10px !important}
+html.dfc39-electric body #dfcTournamentRanking {
+  background:linear-gradient(145deg,var(--tournament-surface,#133751),#0b122b 70%) !important;
+  border-color:var(--tournament-accent,#75e4ff) !important;
+}
+html.dfc39-electric body #dfcTournamentRanking nav button:not([aria-pressed="true"]) {
+  --dfc39-button-fill:var(--tournament-surface);--dfc39-button-edge:var(--tournament-accent);--dfc39-button-ink:var(--tournament-accent);
+}
+html.dfc39-electric body #dfcTournamentRanking nav button[aria-pressed="true"] {
+  --dfc39-button-fill:var(--tournament-accent);--dfc39-button-edge:var(--tournament-accent);--dfc39-button-ink:var(--tournament-ink);
+}
+@media (orientation:landscape) and (min-width:540px) and (max-height:520px) {
+  html.dfc39-electric body #dominoExitConfirmPanel > .panel {
+    display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;max-width:540px !important;
+  }
+}
+html.dfc39-electric #dfcGiftPanel004 #dfcGiftFind004 { --dfc39-button-fill:linear-gradient(#087b9a,#064362); --dfc39-button-edge:#4ed6fa; }
+html.dfc39-electric #dfcGiftPanel004 #dfcGiftCancel004 { --dfc39-button-fill:linear-gradient(#544073,#271d43); --dfc39-button-edge:#b49ae8; }
+
+/* Cofres pendientes sobre el fondo del panel, con una sola zona de desplazamiento. */
+html.dfc39-electric #dfcLabGiftOverlay008:has(> .dfc-lab-gift-sheet > #dfcLabGiftAdmin008[hidden]) {
+  display:block;
+  padding:0;
+  overflow:hidden;
+}
+html.dfc39-electric #dfcLabGiftOverlay008 > .dfc-lab-gift-sheet:has(> #dfcLabGiftAdmin008[hidden]) {
+  width:100%;
+  height:100%;
+  max-height:none;
+  overflow:auto;
+  padding:0 0 calc(80px + env(safe-area-inset-bottom));
+  border:0;
+  border-radius:0;
+  --dfc-screen-glass:transparent;
+  background:transparent !important;
+  box-shadow:none;
+}
+html.dfc39-electric #dfcLabGiftOverlay008 .dfc-lab-gift-sheet:has(> #dfcLabGiftAdmin008[hidden]) > .dfc-lab-gift-top {
+  position:sticky;
+  top:0;
+  z-index:3;
+  display:grid;
+  grid-template-columns:44px minmax(0,1fr) 44px;
+  justify-items:center;
+  gap:6px;
+  padding:max(8px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) 8px max(10px,env(safe-area-inset-left));
+  border-bottom:1px solid #ab8a54;
+  background:linear-gradient(100deg,#061532f5,#142b50fa,#061532f5);
+  box-shadow:0 4px 16px #03081770;
+}
+html.dfc39-electric #dfcLabGiftOverlay008 .dfc-lab-gift-sheet:has(> #dfcLabGiftAdmin008[hidden]) .dfc-lab-gift-top > strong {
+  grid-column:2;
+  font:850 clamp(19px,4vw,30px)/1.15 system-ui;
+  color:#ffe1a0 !important;
+  text-align:center;
+}
+html.dfc39-electric #dfcLabGiftOverlay008 .dfc-lab-gift-sheet:has(> #dfcLabGiftAdmin008[hidden]) .dfc-lab-gift-close {
+  grid-column:3;
+  width:44px;
+  height:44px;
+  padding:0;
+}
+html.dfc39-electric #dfcLabGiftOverlay008 .dfc-lab-gift-sheet:has(> #dfcLabGiftAdmin008[hidden]) > #dfcLabGiftStatus008 {
+  width:fit-content;
+  max-width:calc(100% - 24px);
+  margin:12px auto 8px;
+  padding:5px 9px;
+  border-radius:8px;
+  background:#0b1d36e8;
+  color:#e3f3ff;
+  text-align:center;
+}
+html.dfc39-electric body #dfcLabGiftOverlay008 #dfcLabGiftUser008:has(> button.dfc-z31-gift-choice) {
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr));
+  align-items:start;
+  gap:clamp(8px,1.4vw,16px);
+  width:min(calc(100% - 32px),1040px);
+  margin:10px auto;
+}
+html.dfc39-electric body #dfcLabGiftOverlay008 #dfcLabGiftUser008 > button.dfc-z31-gift-choice {
+  border:0 !important;
+  border-radius:10px !important;
+  box-shadow:none !important;
+  background-color:transparent !important;
+}
+html.dfc39-electric body #dfcLabGiftOverlay008 #dfcLabGiftUser008 > button.dfc-z31-gift-choice.dfc-reward-flash {
+  /* The plate and the background use the same 3:2 rectangle. */
+  display:block !important;
+  aspect-ratio:3/2 !important;
+  background-size:100% 100% !important;
+}
+html.dfc39-electric body #dfcLabGiftOverlay008 #dfcLabGiftUser008 > button.dfc-z31-gift-choice.dfc-reward-flash::before {
+  content:none;
+}
+@media(max-width:570px){
+  html.dfc39-electric body #dfcLabGiftOverlay008 #dfcLabGiftUser008:has(> button.dfc-z31-gift-choice) {
+    grid-template-columns:repeat(auto-fit,minmax(min(100%,174px),1fr));
+    width:calc(100% - 20px);
+  }
+}
+html.dfc39-electric #dfcLabGiftOverlay008 #dfcLabGiftUser008 .dfc-reward-flash .dfc-reward-label {
+  inset:47% 25% 18% 27%;
+  grid-area:auto;
+  align-self:auto;
+  align-content:center;
+  gap:0;
+  background:transparent;
+  color:#27334e;
+  font-size:clamp(8px,3.6cqw,13px);
+  line-height:1.06;
+}
+html.dfc39-electric #dfcLabGiftOverlay008 #dfcLabGiftUser008 .dfc-reward-flash .dfc-reward-amount {
+  color:#101a34;
+  font:900 clamp(13px,7.65cqw,29px)/1.02 system-ui,sans-serif;
+  font-variant-numeric:tabular-nums;
+  letter-spacing:-.035em;
+  text-align:center;
+}
+html.dfc39-electric #dfcLabGiftOverlay008 #dfcLabGiftUser008 .dfc-reward-flash .dfc-reward-label small {
+  font-size:clamp(8px,3.55cqw,12px);
+  letter-spacing:-.02em;
+}
+
+/* Un solo tratamiento visual para el regreso entre pantallas. */
+@layer dfcAdminDesign {
+html body :is(#dfc-z37-admin-panel,#dfc-z37-screen,#appView,body) :is(button,a)[data-dfc39-back][data-dfc39-back]:not([hidden],.hidden){
+ box-sizing:border-box!important; width:84px!important;min-width:84px!important;max-width:none!important;height:46px!important;min-height:46px!important;max-height:none!important;
+ background:linear-gradient(#df465b,#bc213e)!important;border:1px solid #ec5469!important;border-radius:14px!important;
+ color:white!important;font:700 16px/1 system-ui,sans-serif!important;padding:0 7px!important;white-space:nowrap!important;
+ box-shadow:inset 0 2px #fff3,0 2px 5px #00182b44!important;text-decoration:none!important;text-align:center!important;flex:none!important;
+}
+html body :is(#dfc-z37-admin-panel,#appView,body) [data-dfc39-back]::before,
+html body [data-dfc39-back]::after{content:none!important}
+html body [data-dfc39-back][hidden],html body [data-dfc39-back].hidden,html body button.dfc-public-switch[hidden]{display:none!important}
+html body #dfc-z37-screen[data-mode="tournament"] .dfc-z37-header{grid-template-columns:84px minmax(0,1fr) clamp(0px,calc(100vw - 420px),84px)!important}
+html body button.dfc-public-switch[role=switch][aria-checked]{background:#465368!important;color:white!important;min-height:44px!important;white-space:normal!important}
+html body button.dfc-public-switch[role=switch][aria-checked=true]{background:#087653!important}
+html body button.dfc-public-switch[role=switch][aria-checked]::before{content:""!important;display:inline-block!important;position:static!important;vertical-align:middle;width:36px!important;height:21px!important;border-radius:20px!important;margin-right:8px;background:radial-gradient(circle at 11px center,white 7px,transparent 8px),#182838!important}
+html body button.dfc-public-switch[role=switch][aria-checked=true]::before{background:radial-gradient(circle at 25px center,white 7px,transparent 8px),#004532!important}
+}
+
+html.dfc39-electric body #dfc-z37-admin-panel button.dfc39-tournament-remove {
+  --dfc39-button-edge:#f38f88;
+  --dfc39-button-ink:#fff2ef;
+  --dfc39-button-fill:linear-gradient(#843544,#471e32);
+}
+
+#dfc-table-admin-feedback {
+  position:fixed;
+  z-index:2147483655;
+  inset:auto max(12px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) auto;
+  display:flex;
+  align-items:center;
+  gap:10px;
+  box-sizing:border-box;
+  width:max-content;
+  max-width:min(calc(100% - 24px),440px);
+  padding:9px 14px 9px 9px;
+  border:1px solid var(--dfc-feedback-accent,#91e8ba);
+  border-radius:15px;
+  background:linear-gradient(145deg,#132f42,#0b172b);
+  color:#f8fbff;
+  box-shadow:0 10px 26px #020714bd,inset 0 1px 0 #ffffff2e;
+  font:700 14px/1.3 system-ui,sans-serif;
+  overflow-wrap:anywhere;
+  pointer-events:none;
+}
+#dfc-table-admin-feedback[hidden] {display:none}
+#dfc-table-admin-feedback[data-result="removed"] {--dfc-feedback-accent:#ffcf82}
+#dfc-table-admin-feedback[data-result="error"] {--dfc-feedback-accent:#ff9c9d;background:linear-gradient(145deg,#4b2439,#231a2f)}
+#dfc-table-admin-feedback > span {
+  display:grid;
+  place-items:center;
+  flex:0 0 33px;
+  height:33px;
+  border-radius:50%;
+  border:1px solid currentColor;
+  color:var(--dfc-feedback-accent,#91e8ba);
+  background:#060f244d;
+  font-size:20px;
+}
+body:has(#dfc-table-admin-feedback:not([hidden])) #mf19ActionToast {visibility:hidden}
+
+/* Caja del casino en Promotores, envíos de Flash Coin y billetera personal. */
+html.dfc39-electric body :is(.overlay[id][data-dfc39-cashier],#adminWalletPanel[data-dfc39-cashier],[data-dfc39-transfer-section]) {
+  --dfc39-cashier-scene:url('./images2/z39/promotores-caja-casino.webp');
+  --dfc39-panel-color:#ebcca0;
+  --dfc-screen-glass:transparent;
+  --dfc39-cashier-gutter:clamp(10px,3vw,38px);
+  --dfc39-cashier-content:min(100%,clamp(275px,42vw,510px));
+}
+html.dfc39-electric body :is(.overlay[id][data-dfc39-cashier],#adminWalletPanel[data-dfc39-cashier]).active {
+  display:block !important;
+  box-sizing:border-box;
+  overflow-x:hidden !important;
+  overflow-y:auto !important;
+  touch-action:pan-y !important;
+  overscroll-behavior:contain;
+  padding:max(8px,env(safe-area-inset-top)) max(var(--dfc39-cashier-gutter),env(safe-area-inset-right))
+    max(12px,env(safe-area-inset-bottom)) max(var(--dfc39-cashier-gutter),env(safe-area-inset-left)) !important;
+  background-color:#10182b !important;
+  --dfc-screen-art:linear-gradient(90deg,#10182bef 0%,#10182bbb 38%,transparent 65%),var(--dfc39-cashier-scene);
+  --dfc-screen-size:cover,auto 100%;
+  --dfc-screen-position:right center;
+}
+html.dfc39-electric body :is(.overlay[id][data-dfc39-cashier],#adminWalletPanel[data-dfc39-cashier]) > .panel {
+  position:relative;
+  box-sizing:border-box;
+  width:100% !important;
+  max-width:none !important;
+  max-height:none !important;
+  overflow:visible !important;
+  margin:0 !important;
+  padding:0 !important;
+  border:0 !important;
+  border-radius:0 !important;
+  background:var(--dfc-screen-glass) !important;
+  box-shadow:none !important;
+  overflow-wrap:anywhere;
+}
+html.dfc39-electric body #adminWalletPanel > .panel {
+  padding:0 !important;
+  padding-top:0 !important;
+  margin:0 !important;
+}
+html.dfc39-electric body :is(.overlay[id][data-dfc39-cashier],#adminWalletPanel[data-dfc39-cashier]) > .panel > :not(h2:first-of-type,.close) {
+  max-inline-size:var(--dfc39-cashier-content);
+  box-sizing:border-box;
+}
+html.dfc39-electric body :is(.overlay[id][data-dfc39-cashier],#adminWalletPanel[data-dfc39-cashier]) > .panel > h2:first-of-type {
+  position:sticky;
+  top:max(8px,env(safe-area-inset-top));
+  z-index:2;
+  min-height:54px;
+  margin:0 0 10px;
+  padding:3px 54px 3px 12px;
+  border:1px solid #b69a72;
+  border-radius:14px;
+  background:linear-gradient(100deg,#28384e,#172438f5) !important;
+  font-size:clamp(17px,3.2vmin,26px);
+}
+html.dfc39-electric body :is(.overlay[id][data-dfc39-cashier],#adminWalletPanel[data-dfc39-cashier]) > .panel > button.close {
+  position:fixed !important;
+  top:calc(max(8px,env(safe-area-inset-top)) + 5px) !important;
+  right:calc(max(var(--dfc39-cashier-gutter),env(safe-area-inset-right)) + 6px) !important;
+  min-height:44px !important;
+  min-width:44px !important;
+  z-index:3;
+}
+html.dfc39-electric body :is(.overlay[id][data-dfc39-cashier],#adminWalletPanel[data-dfc39-cashier],[data-dfc39-transfer-section]) :is(.card,.stat,#dfcGiftTarget004,.transfer-confirm-card) {
+  background:transparent !important;
+  border:0 !important;
+  border-bottom:1px solid #d3c4ac46 !important;
+  border-radius:0;
+  box-shadow:none !important;
+}
+html.dfc39-electric body :is(.overlay[id][data-dfc39-cashier],#adminWalletPanel[data-dfc39-cashier],[data-dfc39-transfer-section]) .field {
+  min-width:0;
+  max-width:100%;
+  box-sizing:border-box;
+  color:#f4f6fa;
+  background:#111d31;
+  border:1px solid #7387a0;
+  border-radius:10px;
+}
+html.dfc39-electric body :is(.overlay[id][data-dfc39-cashier],#adminWalletPanel[data-dfc39-cashier],[data-dfc39-transfer-section]) .field:focus {
+  outline:2px solid #edcd98;
+  outline-offset:1px;
+}
+html.dfc39-electric body :is(.overlay[id][data-dfc39-cashier],#adminWalletPanel[data-dfc39-cashier],[data-dfc39-transfer-section]) :is(.action,.copy-btn,.search-mini,.dfc39-wallet-actions button,.dfc39-wallet-diamonds) {
+  --dfc39-cashier-button-top:#4b6180;
+  --dfc39-cashier-button-base:#2a3c57;
+  --dfc39-cashier-button-border:#8295ad;
+  --dfc-screen-action-fill:linear-gradient(var(--dfc39-cashier-button-top),var(--dfc39-cashier-button-base));
+  --dfc-screen-action-edge:var(--dfc39-cashier-button-border);
+  --dfc-screen-action-ink:#fff9ed;
+  --dfc-screen-action-shadow:inset 0 1px #ffffff24,0 3px 0 #0a1424;
+  min-height:44px !important;
+  max-width:100%;
+  box-sizing:border-box;
+  border:1px solid var(--dfc-screen-action-edge) !important;
+  border-radius:12px !important;
+  background:var(--dfc-screen-action-fill) !important;
+  color:var(--dfc-screen-action-ink) !important;
+  box-shadow:var(--dfc-screen-action-shadow) !important;
+  font-weight:800;
+  white-space:normal;
+}
+html.dfc39-electric body :is(.overlay[id][data-dfc39-cashier],#adminWalletPanel[data-dfc39-cashier],[data-dfc39-transfer-section]) .copy-btn {min-height:32px !important}
+html.dfc39-electric body :is(.overlay[id][data-dfc39-cashier],#adminWalletPanel[data-dfc39-cashier],[data-dfc39-transfer-section]) :is(.action.green,#dfcGiftOpenBalance004) {
+  --dfc39-cashier-button-top:#396751;--dfc39-cashier-button-base:#254536;--dfc39-cashier-button-border:#81a791;
+}
+html.dfc39-electric body :is(.overlay[id][data-dfc39-cashier],#adminWalletPanel[data-dfc39-cashier]) .action.wa {
+  --dfc39-cashier-button-top:#326361;--dfc39-cashier-button-base:#204245;--dfc39-cashier-button-border:#78a5a0;
+}
+html.dfc39-electric body :is(.overlay[id][data-dfc39-cashier],#adminWalletPanel[data-dfc39-cashier]) :is(#dfcGiftPrepare004,.dfc39-wallet-recharge) {
+  --dfc39-cashier-button-top:#755939;--dfc39-cashier-button-base:#513b2b;--dfc39-cashier-button-border:#bb9c70;
+}
+html.dfc39-electric body :is(.overlay[id][data-dfc39-cashier],#adminWalletPanel[data-dfc39-cashier],[data-dfc39-transfer-section]) :is(#promRequestBtn,#adminWalletRequestBtn,#leaderRequestFcBtn,#leaderUsersRequestBtn,.dfc39-wallet-diamonds) {
+  --dfc39-cashier-button-top:#645375;--dfc39-cashier-button-base:#433651;--dfc39-cashier-button-border:#9d89ad;
+}
+html.dfc39-electric body :is(.overlay[id][data-dfc39-cashier],#adminWalletPanel[data-dfc39-cashier],[data-dfc39-transfer-section]) :is(.action.red,#dfcGiftCancel004) {
+  --dfc39-cashier-button-top:#704950;--dfc39-cashier-button-base:#4a3039;--dfc39-cashier-button-border:#ab8188;
+}
+html.dfc39-electric body :is(.overlay[id][data-dfc39-cashier],#adminWalletPanel[data-dfc39-cashier],[data-dfc39-transfer-section]) :is(.action,.copy-btn,.search-mini,.dfc39-wallet-actions button,.dfc39-wallet-diamonds):active:not(:disabled) {
+  --dfc-screen-action-shadow:inset 0 1px #ffffff24,0 1px 0 #0a1424;
+  transform:translateY(2px);
+}
+html.dfc39-electric body :is(#promoterPanel,#dfcGiftPanel004,#adminWalletPanel,#allUsersPanel,[data-dfc39-transfer-section]) .row:has(> :is(#promSearchId,#dfcGiftId004,#adminWalletUserId,#leaderTransferId,#leaderUsersSearch)) {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto;
+  align-items:center;
+  gap:5px;
+  margin-block:4px 8px;
+  padding:3px;
+  border:1px solid #76869b;
+  border-radius:13px;
+  background:#111d31;
+}
+html.dfc39-electric body :is(#promSearchId,#dfcGiftId004,#adminWalletUserId,#leaderTransferId,#leaderUsersSearch) {
+  width:100%;
+  min-height:44px !important;
+  padding-inline:8px;
+  margin:0 !important;
+  border:0;
+  box-shadow:none;
+}
+html.dfc39-electric body :is(#promSearchBtn,#dfcGiftFind004,#adminWalletFindBtn,#leaderFindTransferBtn,#leaderUsersSearchBtn) {
+  margin:0 !important;
+  padding-inline:10px;
+}
+@media (orientation:portrait), (max-width:560px) {
+  html.dfc39-electric body :is(.overlay[id][data-dfc39-cashier],#adminWalletPanel[data-dfc39-cashier]).active {
+    --dfc39-cashier-content:100%;
+    --dfc39-cashier-image-gap:clamp(55px,36vw,185px);
+    --dfc-screen-art:linear-gradient(180deg,transparent,#10182b 96%),var(--dfc39-cashier-scene);
+    --dfc-screen-size:100% min(67vw,500px),100% auto;
+    --dfc-screen-position:center top;
+  }
+  html.dfc39-electric body :is(.overlay[id][data-dfc39-cashier],#adminWalletPanel[data-dfc39-cashier]) > .panel > h2:first-of-type {
+    margin-block-end:var(--dfc39-cashier-image-gap) !important;
+  }
+}
+
+/* La lista responde al desplazamiento y el encabezado queda en su sitio. */
+html.dfc39-electric body #promotersPanel.overlay.active {
+  overflow:hidden !important;
+}
+html.dfc39-electric body #promotersPanel[data-dfc39-cashier] > .panel {
+  display:grid;
+  grid-template-rows:auto minmax(0,1fr);
+  gap:var(--dfc39-cashier-image-gap,8px);
+  height:100%;
+}
+html.dfc39-electric body #promotersList {
+  display:grid;
+  align-content:start;
+  gap:7px;
+  width:var(--dfc39-cashier-content);
+  min-height:0;
+  box-sizing:border-box;
+  overflow-x:hidden;
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  touch-action:pan-y;
+  scrollbar-width:thin;
+  padding:2px 5px 6px 2px;
+}
+#promotersList:focus-visible {outline:2px solid #edcd98;outline-offset:-3px;border-radius:12px}
+html.dfc39-electric body #promotersList > .card {
+  box-sizing:border-box;
+  margin:0;
+  padding:4px 8px;
+  min-width:0;
+}
+html.dfc39-electric body #promotersList > .dfc39-promoter-row {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(0,auto);
+  align-items:center;
+  gap:7px;
+  min-height:53px;
+}
+html.dfc39-electric body #promotersList > .dfc39-promoter-row > [hidden] {display:none !important}
+html.dfc39-electric body #promotersList .action.wa {
+  width:auto;
+  min-width:min(100%,100px);
+  margin:0;
+  padding:4px 10px;
+  font-size:13px;
+}
+
+html.dfc39-electric body #leaderPanel.overlay > .panel > .section[data-dfc39-transfer-section] {
+  border:0 !important;
+  border-radius:0 !important;
+  box-shadow:none !important;
+  padding:10px 8px !important;
+  background-image:linear-gradient(90deg,#10182bf2 15%,#10182bac 54%,#10182b2b),var(--dfc39-cashier-scene) !important;
+  background-position:right center !important;
+  background-size:cover !important;
+  background-repeat:no-repeat !important;
+}
+html.dfc39-electric body #leaderPanel [data-dfc39-transfer-section] > :not(.dfc39-cashier-light) {
+  max-inline-size:min(100%,480px);
+}
+
+html.dfc39-electric body #leaderPanel [data-dfc39-transfer-section] :is(.action,.search-mini,.copy-btn) {
+  background:var(--dfc-screen-action-fill) !important;
+  border-color:var(--dfc-screen-action-edge) !important;
+  color:var(--dfc-screen-action-ink) !important;
+  box-shadow:var(--dfc-screen-action-shadow) !important;
+}
+
+.dfc39-cashier-light {
+  display:none;
+}
+@media (prefers-reduced-motion:no-preference) {
+  html.dfc39-electric [data-dfc39-cashier].active,
+  html.dfc39-electric [data-dfc39-transfer-section] {
+    isolation:isolate;
+  }
+  html.dfc39-electric [data-dfc39-transfer-section] {position:relative}
+  html.dfc39-electric [data-dfc39-cashier].active > .dfc39-cashier-light,
+  html.dfc39-electric [data-dfc39-transfer-section] > .dfc39-cashier-light {
+    display:block;
+    position:absolute;
+    inset:0;
+    z-index:-1;
+    pointer-events:none;
+    background:radial-gradient(ellipse at 80% 23%,#ffca8260,transparent 36%),
+      radial-gradient(ellipse at 62% 63%,#6b9fb735,transparent 34%);
+    animation:dfc39-cashier-light 10s ease-in-out infinite alternate;
+  }
+  html.dfc39-electric [data-dfc39-cashier].active > .dfc39-cashier-light {position:fixed}
+}
+@keyframes dfc39-cashier-light {
+  from {opacity:.12;transform:translateX(-2%)}
+  to {opacity:.48;transform:translateX(3%)}
+}
+
+/* Emblemas compactos sobre la zona oscura de la escena. */
+@media (orientation:landscape) and (min-width:561px) {
+  html.dfc39-electric body :is(#promotersPanel,#balancePanel).overlay.active {
+    --dfc39-cashier-content:min(100%,clamp(275px,39vw,420px));
+  }
+}
+html.dfc39-electric body :is(#promotersPanel,#balancePanel) .dfc39-floating-cashier-header {
+  position:sticky;
+  top:max(8px,env(safe-area-inset-top));
+  z-index:3;
+  display:flex;
+  align-items:center;
+  gap:8px;
+  width:max-content;
+  max-inline-size:100%;
+  min-height:52px;
+  margin:0 0 8px;
+}
+html.dfc39-electric body #promotersPanel .dfc39-floating-cashier-header {position:static;margin:0}
+html.dfc39-electric body :is(#promotersPanel,#balancePanel) .dfc39-floating-cashier-header h2 {
+  display:flex;
+  align-items:center;
+  gap:9px;
+  margin:0 !important;
+  padding:0 !important;
+  border:0 !important;
+  background:none !important;
+  color:#ffe09d !important;
+  font:700 clamp(20px,4.6vmin,29px)/1.12 Georgia,serif;
+  text-shadow:0 2px 5px #080e1d;
+}
+html.dfc39-electric body .dfc39-floating-cashier-header > button.close[data-dfc39-back] {
+  position:static !important;
+  margin:0 !important;
+}
+.dfc39-floating-emblem {
+  position:relative;
+  flex:none;
+  display:grid;
+  place-items:center;
+  width:44px;
+  height:44px;
+  border-radius:50%;
+  border:1px solid #f7cf82;
+  font:25px/1 system-ui,sans-serif;
+  box-shadow:inset 0 1px #fff2bd85,0 0 9px #e8a54e55;
+}
+html.dfc39-electric body #balancePanel .dfc39-floating-emblem.fc-coin {
+  width:44px !important;
+  height:44px !important;
+  background-size:cover !important;
+}
+.dfc39-promoter-trophy {
+  background:radial-gradient(circle at 30% 20%,#a77138,#59442c 60%,#2b2631);
+}
+.dfc39-promoter-identity {
+  display:grid;
+  grid-template-columns:30px minmax(0,1fr);
+  gap:2px 7px;
+  align-content:center;
+  min-width:0;
+  color:#fff2da;
+  text-shadow:0 1px 4px #070c19;
+}
+.dfc39-promoter-identity strong {font-size:clamp(14px,3.35vmin,17px);line-height:1.15}
+.dfc39-promoter-identity small {color:#cfdaea;font-size:11px}
+.dfc39-promoter-initials {
+  grid-row:span 2;
+  align-self:center;
+  display:grid;
+  place-items:center;
+  width:30px;
+  height:30px;
+  border-radius:50%;
+  border:1px solid #b99d69;
+  background:#5b4a34;
+  font-size:11px;
+  font-weight:850;
+}
+html.dfc39-electric body :is(#promotersList .action.wa,#balancePanel #dfcGiftOpenBalance004) {
+  --dfc-screen-action-fill:linear-gradient(#78f1aa,#26ce69);
+  --dfc-screen-action-edge:#b7ffd0;
+  --dfc-screen-action-ink:#082a18;
+  --dfc-screen-action-shadow:inset 0 1px #d1ffdfc0,0 3px #12623b;
+  --dfc39-touch-glow:#53f79690;
+}
+html.dfc39-electric body #balancePanel .dfc39-wallet-recharge {
+  --dfc-screen-action-fill:linear-gradient(#f7ce7a,#d99c41);
+  --dfc-screen-action-edge:#ffe2a1;
+  --dfc-screen-action-ink:#3b240a;
+  --dfc-screen-action-shadow:inset 0 1px #fff0c49c,0 3px #775322;
+  --dfc39-touch-glow:#ffcf8390;
+}
+html.dfc39-electric body #balancePanel .dfc39-wallet-card {padding-inline-end:15px}
+html.dfc39-electric body #balancePanel #balancePanelValue {
+  color:#ffe09d !important;
+  font-size:clamp(24px,5.4vmin,34px) !important;
+}
+html.dfc39-electric body :is(#promotersList .action.wa,#balancePanel .dfc39-wallet-actions button):active:not(:disabled) {
+  transform:translateY(2px) scale(.98);
+  filter:brightness(1.13);
+  --dfc-screen-action-shadow:inset 0 1px #fff4,0 1px #122231;
+}
+@media (orientation:portrait), (max-width:560px) {
+  html.dfc39-electric body #balancePanel .dfc39-floating-cashier-header {
+    margin-block-end:var(--dfc39-cashier-image-gap);
+  }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .dfc39-floating-emblem {
+    --dfc39-touch-glow:#e9b86299;
+  }
+  html.dfc39-electric body :is(.dfc39-floating-emblem,#promotersList .action.wa,#balancePanel .dfc39-wallet-actions button) {
+    position:relative;
+  }
+  html.dfc39-electric body :is(.dfc39-floating-emblem,#promotersList .action.wa,#balancePanel .dfc39-wallet-actions button):not(:disabled)::after {
+    content:'';
+    position:absolute;
+    inset:0;
+    border-radius:inherit;
+    box-shadow:0 0 11px var(--dfc39-touch-glow);
+    pointer-events:none;
+    animation:dfc39-medallion-pulse 3.6s ease-in-out infinite;
+  }
+  html.dfc39-electric body :is(#promotersList .action.wa,#balancePanel .dfc39-wallet-actions button) {
+    transition:transform .14s ease,filter .14s ease;
+  }
+}
+@keyframes dfc39-medallion-pulse {
+  0%,100% {opacity:.12}
+  50% {opacity:.9}
+}
+
+@media (prefers-reduced-motion:reduce) {
+  html.dfc39-electric body :is(#promotersList .action.wa,#balancePanel .dfc39-wallet-actions button):active:not(:disabled) {transform:none}
+}
+
+/* Z39: comprobante legible completo, debajo del arte original, sin recortes. */
+html.dfc39-electric body #dfcLabGiftOverlay008 #dfcLabGiftUser008 > button.dfc-z31-gift-choice.dfc-reward-flash,
+html.dfc39-electric body :is(#dfcZ32GiftFullScreen,#dfcDiamondFlashcardPanel) button.dfc-reward-package {
+  display:grid !important;
+  grid-template-columns:minmax(0,1fr);
+  grid-template-rows:auto auto !important;
+  align-content:start;
+  justify-items:stretch;
+  aspect-ratio:auto !important;
+  height:auto !important;
+  max-height:none !important;
+  padding:0 !important;
+  overflow:visible;
+  background-size:100% auto !important;
+}
+html.dfc39-electric body #dfcLabGiftOverlay008 #dfcLabGiftUser008 > button.dfc-z31-gift-choice.dfc-reward-flash::before,
+html.dfc39-electric body :is(#dfcZ32GiftFullScreen,#dfcDiamondFlashcardPanel) button.dfc-reward-package::before {
+  content:'';
+  grid-area:1/1;
+  display:block;
+  width:100%;
+  aspect-ratio:3/2;
+}
+html.dfc39-electric body #dfcLabGiftOverlay008 #dfcLabGiftUser008 .dfc-reward-flash .dfc-reward-label,
+html.dfc39-electric body :is(#dfcZ32GiftFullScreen,#dfcDiamondFlashcardPanel) .dfc-reward-package .dfc-reward-label {
+  position:relative !important;
+  inset:auto !important;
+  grid-area:2/1;
+  width:calc(100% - 12px);
+  margin:0 6px 6px;
+  padding:7px;
+  background:var(--dfc-reward-paper,#fff0d7) !important;
+  color:#19132c !important;
+  border-radius:8px;
+  gap:3px;
+  font:650 12px/1.25 system-ui,sans-serif;
+}
+html.dfc39-electric body :is(#dfcLabGiftUser008,#dfcZ32GiftFullScreen,#dfcDiamondFlashcardPanel) .dfc-reward-package .dfc-reward-label > * {
+  display:block !important;
+  position:static !important;
+  max-width:100% !important;
+  white-space:normal !important;
+  overflow:visible !important;
+  overflow-wrap:anywhere;
+  text-overflow:clip !important;
+  color:inherit !important;
+  background:none !important;
+}
+html.dfc39-electric body :is(#dfcLabGiftUser008,#dfcZ32GiftFullScreen,#dfcDiamondFlashcardPanel) .dfc-reward-package .dfc-reward-label .dfc-reward-amount {
+  font:900 clamp(16px,4.5vmin,25px)/1.15 system-ui,sans-serif !important;
+}
+html.dfc39-electric body :is(#dfcLabGiftUser008,#dfcZ32GiftFullScreen,#dfcDiamondFlashcardPanel) .dfc-reward-package .dfc-reward-label small {
+  font:650 11px/1.25 system-ui,sans-serif !important;
+}
+
+/* Z40: texto directamente en la placa dorada del arte Flash Coin, sin otra tarjeta. */
+html.dfc39-electric body .dfc-reward-package:is(.dfc-reward-flash,.dfc-reward-diamonds){position:relative!important;aspect-ratio:3/2!important;background-size:100% 100%!important;background-position:center!important;container-type:inline-size;}
+html.dfc39-electric body .dfc-reward-package:is(.dfc-reward-flash,.dfc-reward-diamonds) .dfc-reward-label{position:absolute!important;inset:48% 25% 17% 27%!important;width:auto!important;height:auto!important;margin:0!important;padding:0!important;background:none!important;border:0!important;border-radius:0!important;box-shadow:none!important;text-shadow:none!important;color:#422500!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:1px!important;overflow:hidden!important;font:750 clamp(6px,2.55cqw,11px)/1.08 system-ui,sans-serif!important;text-align:center;}
+html.dfc39-electric body .dfc-reward-package:is(.dfc-reward-flash,.dfc-reward-diamonds) .dfc-reward-label>*{position:static!important;display:block!important;width:100%!important;max-width:100%!important;white-space:normal!important;overflow-wrap:anywhere!important;background:none!important;border:0!important;box-shadow:none!important;text-shadow:none!important;color:inherit!important;margin:0!important;padding:0!important;}
+html.dfc39-electric body .dfc-reward-package:is(.dfc-reward-flash,.dfc-reward-diamonds) .dfc-reward-amount{font:950 clamp(11px,5cqw,21px)/1.05 system-ui,sans-serif!important;color:#4a2700!important;}
+
+/* Same pending-chest layout for diamonds; retain its own art and tools. */
+html.dfc39-electric body #dfcDiamondFlashcardPanel:not([data-arrival]):not([data-tools]){
+  box-sizing:border-box;width:100vw!important;height:100dvh!important;max-width:none!important;max-height:none!important;
+  margin:0!important;inset:0!important;padding:0 0 calc(80px + env(safe-area-inset-bottom))!important;
+  overflow:auto!important;border:0!important;border-radius:0!important;background:rgba(1,9,24,.85)!important;
+}
+html.dfc39-electric body #dfcDiamondFlashcardPanel:not([data-arrival]):not([data-tools]) > header{
+  position:sticky;top:0;z-index:3;display:grid;grid-template-columns:44px minmax(0,1fr) 44px;justify-items:center;gap:6px;
+  padding:max(8px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) 8px max(10px,env(safe-area-inset-left));
+  border-bottom:1px solid #ab8a54;background:linear-gradient(100deg,#061532f5,#142b50fa,#061532f5);
+}
+html.dfc39-electric body #dfcDiamondFlashcardPanel:not([data-arrival]):not([data-tools]) > header > strong{
+  grid-column:2;font:850 clamp(19px,4vw,30px)/1.15 system-ui;color:#ffe1a0;text-align:center;
+}
+html.dfc39-electric body #dfcDiamondFlashcardPanel:not([data-arrival]):not([data-tools]) > header > button{
+  grid-column:3;width:44px;height:44px;padding:0;font-size:11px;
+}
+html.dfc39-electric body #dfcDiamondFlashcardPanel > .dfc-diamond-actions{width:min(calc(100% - 32px),1040px);margin:10px auto}
+html.dfc39-electric body #dfcDiamondFlashcardPanel > p[role="status"]{width:fit-content;max-width:calc(100% - 24px);margin:12px auto 8px;padding:5px 9px;border-radius:8px;background:#0b1d36e8;color:#e3f3ff;text-align:center}
+html.dfc39-electric body #dfcDiamondFlashcardPanel:not([data-arrival]):not([data-tools]) .dfc-diamond-cards{
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr));align-items:start;
+  gap:clamp(8px,1.4vw,16px);width:min(calc(100% - 32px),1040px);margin:10px auto;
+}
+html.dfc39-electric body #dfcDiamondFlashcardPanel .dfc-diamond-cards > button.dfc-reward-diamonds{border:0!important;border-radius:10px!important;box-shadow:none!important;background-color:transparent!important;}
+@media(max-width:570px){html.dfc39-electric body #dfcDiamondFlashcardPanel:not([data-arrival]):not([data-tools]) .dfc-diamond-cards{grid-template-columns:repeat(auto-fit,minmax(min(100%,174px),1fr));width:calc(100% - 20px)}}
+
+#dfcPwaInstallRow,.dfc-z404-offline-link,.dfc39-offline-row,.dfc41-panel [hidden]{display:none!important}
+#dfc41-download{display:flex;align-items:center;justify-self:center;gap:5px;margin:3px auto;z-index:5}
+#dfc41-download.mini41{justify-self:end;margin-right:max(12px,env(safe-area-inset-right))}
+#dfc41-download.mini41 :is(span,.min41){display:none!important}
+#dfc41-download.mini41 .get41{width:38px;height:38px;padding:0;border-radius:50%}
+html body .dfc41-panel{color:#fff;background:radial-gradient(ellipse at top,#17355a,#071427 75%);border:1px solid #ecc46b;border-radius:20px;padding:18px;width:min(92vw,440px);max-height:90dvh;box-sizing:border-box;overflow:auto;margin:auto;font:500 15px/1.4 system-ui}
+.dfc41-panel::backdrop{background:#010718cb}
+.dfc41-panel h2{font-size:20px;color:#ffe3a5;margin:4px 0 12px}
+.dfc41-panel progress{width:100%;accent-color:#39e3aa}
+.dfc41-panel ol{padding:0;max-height:48dvh;overflow:auto}
+.dfc41-panel li{display:flex;align-items:center;gap:9px;padding:9px;border-bottom:1px solid #516585}
+.dfc41-panel li img{width:32px;height:32px;object-fit:cover;border-radius:50%}
+html body .dfc41-panel :is(button,a),#dfc39-app #dfc41-download button,html body #dfc-z37-content .dfc41-roster,html body #dfc-z37-content .dfc41-resume{
+ display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:8px 13px;min-height:36px;
+ background:linear-gradient(#168769,#04543d);color:#fff;border:1px solid #efcd75;border-radius:13px;
+ font:750 14px system-ui;text-decoration:none;box-shadow:inset 0 1px #fff4;cursor:pointer}
+html body #dfc-z37-content .dfc41-roster{background:linear-gradient(#ffc55b,#df8710)!important;color:#231500!important;margin:6px auto}
+html body #dfc-z37-content .dfc41-resume{background:linear-gradient(#1ca775,#056440)!important}
+html body .dfc41-panel .exit41,html body .dfc39-notice-detail .dfc39-open-actions button:not(.dfc39-primary){background:linear-gradient(#ee566a,#a91935)!important;border:1px solid #ff8293;color:white;border-radius:13px}
+.dfc41-panel .exit41:first-child{float:right}
+html body .dfc41-panel .min41,#dfc39-app #dfc41-download .min41{background:#162f53;margin:3px}
+#dfc39-app #dfc41-download.mini41 button.get41{width:38px;padding:0;border-radius:50%}
+html.dfc39-electric body #dfc39-coin-notices{background:radial-gradient(ellipse at top left,#19395b,#070f24 74%)!important;border:1px solid #e7bf79!important;border-radius:20px!important}
+html.dfc39-electric body #dfc39-coin-notices .dfc39-notice-card{--tone:#ffc757;background:linear-gradient(115deg,#203653,#101e36)!important;border:1px solid #425b78!important;border-left:3px solid var(--tone)!important;border-radius:14px!important;margin:4px 0!important;padding:5px 8px!important}
+html.dfc39-electric body #dfc39-coin-notices .dfc39-notice-card[data-kind=diamond]{--tone:#58deff}
+html.dfc39-electric body #dfc39-coin-notices .dfc39-notice-card[data-kind=transfer]{--tone:#61eeb6}
+html.dfc39-electric body #dfc39-coin-notices .dfc39-notice-amount{color:var(--tone)!important;font-weight:900;font-variant-numeric:tabular-nums}
+html.dfc39-electric body #dfc39-coin-notices .dfc39-notice-art{background-size:contain!important;background-repeat:no-repeat!important;box-shadow:none!important}
+html.dfc39-electric body .dfc39-notice-detail [data-reward41=flash],html.dfc39-electric body #dfc39-coin-notices [data-kind=flash] .dfc39-notice-art{background-image:url('./images2/z39/paquete-flash-coin-c.webp')!important}
+html.dfc39-electric body .dfc39-notice-detail [data-reward41=diamond],html.dfc39-electric body #dfc39-coin-notices [data-kind=diamond] .dfc39-notice-art{background-image:url('./images2/z39/paquete-diamantes-d.webp')!important}
+html.dfc39-electric body .dfc39-notice-detail [data-reward41]{background-repeat:no-repeat!important;background-position:center!important;background-size:contain!important;box-shadow:none!important}
+html body .dfc39-notice-detail .dfc39-open-actions button.dfc39-primary{background:linear-gradient(#20985e,#046039)!important;color:white!important}
+@media(prefers-reduced-motion:no-preference){.dfc39-notice-detail[open] [data-reward41],.dfc41-panel[open]{animation:dfc41-show .28s ease-out}@keyframes dfc41-show{from{opacity:0;transform:translateY(7px) scale(.95)}}}
+
+
+#dfc39-app .dfc39-content:has(#dfc39-home:not([hidden])){box-sizing:border-box;min-height:100%;display:flex;flex-direction:column;padding-bottom:0}
+#dfc39-app #dfc39-home:not([hidden]){display:flex;flex-direction:column;flex:1;justify-content:flex-end;container-type:inline-size}
+#dfc39-app #dfc39-home #dfc39-home-title{position:static;clip-path:none;width:auto;height:auto;overflow:visible;white-space:nowrap;text-align:center;letter-spacing:-.04em;line-height:1.12;font:italic 1000 min(5.5cqw,clamp(11px,calc(7dvh - 9px),32px))/1.12 Arial,sans-serif;color:#24f3ff;text-shadow:0 2px 3px #00122e,0 0 9px #008cff;margin:auto 0;padding:2px 0}
+#dfc39-home-title strong{display:block;color:white;font-weight:1000}
+#dfc39-home-title strong:before,#dfc39-home-title strong:after{content:"";display:inline-block;width:8%;height:.15em;border-block:2px solid #12e8ff;transform:skew(-30deg);margin:0 2% .2em}
+#dfc39-app #dfc39-home .dfc39-carousel{margin-top:0!important;flex:none}
+#dfc39-app #dfc39-home .dfc39-home-cards:empty{display:none}
+#dfc39-app #dfc39-home .dfc39-dot{height:clamp(23px,7dvh,32px)}
+#dfc39-app #dfc39-lobby .dfc39-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;width:min(100%,max(214px,69dvh),422px);margin:0 auto 10px}
+#dfc39-app #dfc39-lobby .dfc39-filters button[data-mode]{box-sizing:border-box;width:100%;height:auto;aspect-ratio:1.42;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:2px;min-width:0;padding:3px!important;white-space:normal;font:800 clamp(12px,3.55vmin,20px)/1.05 system-ui;color:white!important;border:2px solid var(--edge)!important;border-radius:14px;background:linear-gradient(155deg,var(--light),var(--dark) 83%)!important;box-shadow:inset 0 2px 5px #fff5,0 3px 5px #0009;text-shadow:0 1px 3px #0009}
+#dfc39-lobby [data-mode=points-individual]{--light:#0774ef;--dark:#072682;--edge:#48c3ff}
+#dfc39-lobby [data-mode=gane]{--light:#e9ac00;--dark:#884000;--edge:#ffdb42}
+#dfc39-lobby [data-mode=pintintin]{--light:#00ad50;--dark:#005731;--edge:#24f77e}
+#dfc39-lobby [data-mode=points-unido]{--light:#b435ef;--dark:#54147f;--edge:#e386ff}
+#dfc39-app #dfc39-lobby .dfc39-filters button>span{font-size:clamp(20px,7vmin,40px);margin:0;filter:grayscale(1) brightness(3)}
+#dfc39-lobby .dfc39-filters small{font-size:.88em;font-weight:500}
+#dfc39-app #dfc39-lobby .dfc39-filters button[aria-pressed=true]{outline:2px solid white;outline-offset:1px}
+#dfc39-app #dfc39-lobby-title{font-size:clamp(16px,4.3vmin,26px);text-align:center;margin:4px 0 7px}
+
+@media (orientation:landscape) and (max-height:480px){
+ #dfc39-app #dfc39-home #dfc39-home-title{font-size:clamp(10px,calc(3.5dvh - .5px),16px);padding:0;line-height:1.04}
+ #dfc39-app #dfc39-home .dfc39-dot{height:clamp(18px,4.9dvh,22px)}
+}
+
+#dfc39-app #dfc39-home:not([hidden]){container-type:normal}
+#dfc39-app #dfc39-home #dfc39-home-title{font-size:min(5vw,clamp(11px,calc(7dvh - 9px),32px))}
+@media (min-width:1000px),(orientation:landscape) and (min-width:570px){
+ #dfc39-app #dfc39-home .dfc39-slide{max-height:calc(100dvh - 116px - var(--dfc39-carousel-drop) - env(safe-area-inset-bottom))!important}
+ #dfc39-app .dfc39-content:has(#dfc39-home:not([hidden])){padding-inline:7px}
+ #dfc39-app #dfc39-home #dfc39-home-title{font-size:min(2.95vw,clamp(10px,calc(3.5dvh - .5px),22px))}
+ #dfc39-app #dfc39-home .dfc39-shortcut-rail[data-side=left]{inset-inline-end:calc(100% + 9px + min(3px,max(0px,calc(8px - max(env(safe-area-inset-left),env(safe-area-inset-right))))) + var(--side-shift,0px))}
+ #dfc39-app #dfc39-home .dfc39-shortcut-rail[data-side=right]{inset-inline-start:calc(100% + 9px + min(3px,max(0px,calc(8px - max(env(safe-area-inset-left),env(safe-area-inset-right))))) + var(--side-shift,0px))}
+}
+/* Mesas: dos modalidades por lado, sin desplazar el carrusel hacia abajo. */
+#dfc39-app #dfc39-lobby .dfc39-lobby-layout {width:100%; min-width:0;}
+#dfc39-app #dfc39-lobby .dfc39-lobby-center {min-width:0; --dfc39-slide-width:100%;}
+#dfc39-app #dfc39-lobby .dfc39-lobby-count {margin:4px 0; text-align:center; font-size:.79rem; color:#d8e8ff;}
+@media (min-width: 1000px), (orientation: landscape) and (min-width: 620px) {
+  #dfc39-app #dfc39-lobby .dfc39-lobby-layout {
+    display:grid; grid-template-columns:minmax(94px,16%) minmax(0,1fr) minmax(94px,16%);
+    grid-template-rows:auto auto; align-items:start; gap:clamp(5px,1.4vw,18px);
+    max-width:1100px; margin-inline:auto;
+  }
+  #dfc39-app #dfc39-lobby .dfc39-filters {display:contents;}
+  #dfc39-app #dfc39-lobby .dfc39-lobby-center {grid-area:1 / 2 / span 2; width:100%; max-width:620px; justify-self:center;}
+  #dfc39-app #dfc39-lobby .dfc39-filters [data-mode="points-individual"] {grid-area:1 / 1; align-self:end;}
+  #dfc39-app #dfc39-lobby .dfc39-filters [data-mode="pintintin"] {grid-area:2 / 1;}
+  #dfc39-app #dfc39-lobby .dfc39-filters [data-mode="gane"] {grid-area:1 / 3; align-self:end;}
+  #dfc39-app #dfc39-lobby .dfc39-filters [data-mode="points-unido"] {grid-area:2 / 3;}
+  #dfc39-app #dfc39-lobby .dfc39-filters button[data-mode] {max-height:125px; min-height:44px;}
+}

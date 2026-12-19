@@ -15,7 +15,7 @@ jobs:
     timeout-minutes: 22
     env:
       APK: Domino-Flash-Coin-Z41-R7.apk
-      APK_HASH: c5c47ee1b7dc0b92e1f38ccfd6ff24ac04c4827d52b47c9741785fbec19bb136
+      APK_HASH: 98b5688bddb61278a00ad79a0a4b979b4271e85eb98df977ddfa45b468d8782c
       R6: Domino-Flash-Coin-Z41-R6.apk
       R6_HASH: 838650b000c2be0915482b816e635538fee42c8234f9e045ec2e2bb44c5768bc
       PKG: com.dominoflashcoin.app
@@ -28,6 +28,12 @@ jobs:
           cat .android-r7-staging/part-{0,1,2}.bin > "$APK"
           printf '%s  %s\n' "$APK_HASH" "$APK" "$R6_HASH" "$R6" 2e4fa5c733e751c6562406fe611311bd415c188e181dc98d11fa5dd7640fd383 .android-r7-staging/guide.html | sha256sum -c
           unzip -tq "$APK"
+          for asset in z39-visual.js z39-visual.css; do
+            unzip -p "$APK" "assets/public/$asset" > "$RUNNER_TEMP/$asset"
+            cmp "$RUNNER_TEMP/$asset" ".android-r7-staging/$asset"
+          done
+          grep -Fq 'dfc39-lobby-layout' .android-r7-staging/z39-visual.js
+          node --check .android-r7-staging/z39-visual.js
           unzip -p "$APK" assets/public/index.html > "$RUNNER_TEMP/r7-launch"
           unzip -p "$APK" assets/public/juego-z41-r7.html > "$RUNNER_TEMP/r7-game"
           grep -Fq "location.replace('./juego-z41-r7.html'" "$RUNNER_TEMP/r7-launch"
@@ -56,7 +62,7 @@ jobs:
           emulator -list-avds | grep -Fx dfc_r7_test
           adb start-server
           emulator -accel-check || true
-          emulator -avd dfc_r7_test -no-window -noaudio -no-snapshot -no-boot-anim -no-metrics -gpu swiftshader -no-vulkan -camera-back none -camera-front none > "$RUNNER_TEMP/r7-emulator.log" 2>&1 &
+          emulator -avd dfc_r7_test -no-window -noaudio -no-snapshot -no-boot-anim -no-metrics -gpu swiftshader -camera-back none -camera-front none > "$RUNNER_TEMP/r7-emulator.log" 2>&1 &
           pid=$!
           cleanup() { rc=$?; if [[ "$rc" != 0 ]]; then tail -120 "$RUNNER_TEMP/r7-emulator.log" || true; adb devices -l || true; fi; kill "$pid" 2>/dev/null || true; }
           trap cleanup EXIT
@@ -91,6 +97,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          cp .android-r7-staging/z39-visual.js z39-visual.js
+          cp .android-r7-staging/z39-visual.css z39-visual.css
           cp .android-r7-staging/guide.html descarga-z41-r5.html
           cp .android-r7-staging/guide.html descarga-z41-r6.html
           python3 - <<'PY'
@@ -99,11 +107,15 @@ jobs:
           old=p.read_bytes()
           ref=b"Domino-Flash-Coin-Z41-R6.apk"
           assert old.count(ref)==1
-          p.write_bytes(old.replace(ref,b"Domino-Flash-Coin-Z41-R7.apk"))
+          new=old.replace(ref,b"Domino-Flash-Coin-Z41-R7.apk")
+          js=b"./z39-visual.js?v=z41r5d2"
+          css=b"./z39-visual.css?v=z41"
+          assert new.count(js)==2 and new.count(css)==1
+          p.write_bytes(new.replace(js,b"./z39-visual.js?v=z41-r7-mesas").replace(css,b"./z39-visual.css?v=z41-r7-mesas"))
           PY
           git rm -r -- .android-r7-staging
-          git add -- "$APK" index.html descarga-z41-r5.html descarga-z41-r6.html
-          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Android: activar descarga Z41 R7 tras prueba de instalación'
+          git add -- "$APK" index.html descarga-z41-r5.html descarga-z41-r6.html z39-visual.js z39-visual.css
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Mesas: publicar carrusel central y APK Android Z41 R7 verificada'
           git push origin HEAD:main
       - name: Publicar Pages
         env:
@@ -120,6 +132,10 @@ jobs:
                cmp -s descarga-z41-r5.html "$RUNNER_TEMP/r7-guide-a" &&
                curl -fsS --max-time 10 "$base/descarga-z41-r6.html$q" -o "$RUNNER_TEMP/r7-guide-b" &&
                cmp -s descarga-z41-r6.html "$RUNNER_TEMP/r7-guide-b" &&
+               curl -fsS --max-time 10 "$base/z39-visual.js$q" -o "$RUNNER_TEMP/r7-web-visual.js" &&
+               cmp -s z39-visual.js "$RUNNER_TEMP/r7-web-visual.js" &&
+               curl -fsS --max-time 10 "$base/z39-visual.css$q" -o "$RUNNER_TEMP/r7-web-visual.css" &&
+               cmp -s z39-visual.css "$RUNNER_TEMP/r7-web-visual.css" &&
                curl -fsS --max-time 22 "$base/$APK$q" -o "$RUNNER_TEMP/r7-public.apk" &&
                printf '%s  %s\n' "$APK_HASH" "$RUNNER_TEMP/r7-public.apk" | sha256sum --check --status; then
               exit 0
