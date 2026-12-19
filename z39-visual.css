@@ -1970,3 +1970,51 @@ html body .dfc39-notice-detail .dfc39-open-actions button.dfc39-primary{backgrou
   #dfc39-app #dfc39-lobby .dfc39-filters [data-mode="points-unido"] {grid-area:2 / 3;}
   #dfc39-app #dfc39-lobby .dfc39-filters button[data-mode] {max-height:125px; min-height:44px;}
 }
+
+/* Mesas usa la altura visible y los carriles laterales de Inicio. */
+#dfc39-app .dfc39-content:has(#dfc39-lobby:not([hidden])) {
+  height:100%; min-height:0; display:flex; flex-direction:column;
+  padding-block:max(5px,env(safe-area-inset-top)) 4px;
+}
+#dfc39-app .dfc39-content:has(#dfc39-lobby:not([hidden])) > :is(.dfc39-header,.dfc39-seat) {flex:none}
+#dfc39-app #dfc39-lobby:not([hidden]) {display:flex; flex:1 1 auto; flex-direction:column; min-block-size:0}
+#dfc39-app #dfc39-lobby-title {flex:none; margin:3px 0 5px}
+#dfc39-app #dfc39-lobby .dfc39-lobby-layout {display:flex; flex:1 1 auto; flex-direction:column; min-block-size:0; gap:4px}
+#dfc39-app #dfc39-lobby .dfc39-lobby-center {display:flex; flex:1 1 auto; flex-direction:column; min-block-size:0; gap:3px}
+#dfc39-app #dfc39-lobby .dfc39-filters {flex:none; gap:4px; margin-block:0}
+#dfc39-app #dfc39-lobby .dfc39-filters button[data-mode] {aspect-ratio:auto; min-height:48px; padding:4px!important}
+#dfc39-app #dfc39-lobby .dfc39-filters button > span {font-size:clamp(16px,4.7vmin,26px)}
+#dfc39-app #dfc39-lobby .dfc39-lobby-count {margin:0}
+#dfc39-app #dfc39-lobby :is(.dfc39-room-controls,.dfc39-lobby-tools,.dfc39-lobby-count,.dfc39-lobby-status) {flex:none}
+#dfc39-app #dfc39-lobby :is(.dfc39-room-controls,.dfc39-lobby-tools) button {min-height:34px; padding-block:3px}
+html.dfc39-electric body #dfc39-lobby #dominoLobbyModes {
+  flex:1 1 auto; min-block-size:0!important; align-items:stretch!important;
+  touch-action:pan-x; padding-block:0 3px!important;
+}
+html.dfc39-electric body #dfc39-lobby #dominoLobbyModes > .dfc39-room-card:not([data-dfc39-filtered]) {
+  aspect-ratio:auto!important; height:auto!important; min-block-size:88px!important; align-content:space-between!important;
+}
+@media(min-width:1000px),(orientation:landscape) and (min-width:570px){
+  #dfc39-app #dfc39-lobby .dfc39-lobby-layout {
+    --dfc39-mesas-gap:calc(var(--dfc39-rail-gap) + min(3px,max(0px,calc(8px - max(env(safe-area-inset-left),env(safe-area-inset-right))))) + var(--side-shift,0px));
+    display:grid; position:relative; left:50%; transform:translateX(-50%);
+    width:min(calc(100vw - var(--dfc39-rail-edge) - var(--dfc39-rail-edge)),calc(var(--dfc39-wide-content) + var(--dfc39-rail-width) + var(--dfc39-rail-width) + var(--dfc39-mesas-gap) + var(--dfc39-mesas-gap)));
+    max-width:none; margin:0;
+    grid-template-columns:var(--dfc39-rail-width) minmax(0,1fr) var(--dfc39-rail-width);
+    grid-template-rows:repeat(2,minmax(0,1fr));
+    column-gap:var(--dfc39-mesas-gap); row-gap:6px; align-items:stretch;
+  }
+  #dfc39-app #dfc39-lobby .dfc39-lobby-center {grid-area:1 / 2 / span 2; align-self:stretch; max-width:100%; padding-inline:clamp(7px,2vw,22px)}
+  #dfc39-app #dfc39-lobby .dfc39-filters {display:contents}
+  #dfc39-app #dfc39-lobby .dfc39-filters [data-mode=points-individual] {grid-area:1 / 1; align-self:end}
+  #dfc39-app #dfc39-lobby .dfc39-filters [data-mode=pintintin] {grid-area:2 / 1; align-self:start}
+  #dfc39-app #dfc39-lobby .dfc39-filters [data-mode=gane] {grid-area:1 / 3; align-self:end}
+  #dfc39-app #dfc39-lobby .dfc39-filters [data-mode=points-unido] {grid-area:2 / 3; align-self:start}
+  #dfc39-app #dfc39-lobby .dfc39-filters button[data-mode] {height:clamp(48px,19dvh,108px); max-height:none}
+}
+@media(orientation:landscape) and (max-height:465px){
+  #dfc39-app #dfc39-lobby-title {font-size:clamp(13px,4.2dvh,20px); line-height:1.06; margin:2px 0 4px}
+  #dfc39-app #dfc39-lobby .dfc39-lobby-count {font-size:11px; line-height:1.05}
+  html.dfc39-electric body #dfc39-lobby #dominoLobbyModes > .dfc39-room-card :is(.mode-desc,.table-stats,.online-line) {display:none!important}
+  html.dfc39-electric body #dfc39-lobby #dominoLobbyModes > .dfc39-room-card > .dfc39-room-actions > button {min-height:35px!important}
+}
