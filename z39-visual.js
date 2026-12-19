@@ -1110,8 +1110,14 @@ html.dfc39-electric body #dfc39-coin-notices button[data-dfc39-personality="conf
     roomControls.hidden = true;
     for (const [direction, label] of [[-1, '‹ Anterior'], [1, 'Siguiente ›']]) {
       roomControls.append(button(label, () => {
-        const card = lobby.querySelector('.dfc39-room-card:not([data-dfc39-filtered])');
-        if (card) lobby.scrollBy({left:direction*(card.offsetWidth+(parseFloat(getComputedStyle(lobby).columnGap)||0)),behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+        const cards = [...lobby.querySelectorAll(':scope > .dfc39-room-card:not([data-dfc39-filtered])')];
+        if (cards.length < 2) return;
+        const edge = lobby.getBoundingClientRect().left + lobby.clientLeft;
+        const offsets = cards.map(card => card.getBoundingClientRect().left - edge);
+        const index = offsets.reduce((best, offset, i) => Math.abs(offset) < Math.abs(offsets[best]) ? i : best, 0);
+        const target = Math.max(0, Math.min(cards.length - 1, index + direction));
+        if (target === index) return;
+        lobby.scrollTo({left:lobby.scrollLeft + offsets[target],behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
       }));
     }
     lobbyCenter.append(lobby, roomControls);
