@@ -85,7 +85,7 @@ SELECT set_config('fixture.verify_rematch_carry','on',true);
 
 CREATE FUNCTION dfc_private.fixture_assert_replay_carry(p_old uuid,p_winner uuid,p_other uuid)
 RETURNS void LANGUAGE plpgsql SET search_path='' AS $test$
-DECLARE nxt uuid:='50000000-0000-0000-0000-000000000031'; old_row public.dfc_z37_points_matches; k uuid;
+DECLARE nxt uuid:='50000000-0000-0000-0000-000000000031'; old_row public.dfc_z37_points_matches; k uuid; started boolean;
 BEGIN
  SELECT * INTO STRICT old_row FROM public.dfc_z37_points_matches WHERE id=p_old;
  BEGIN
@@ -124,10 +124,13 @@ BEGIN
    -- Existing result intermission genuinely gates the new hand. Advance only
    -- the disposable clock value to avoid sleeping in the test.
    UPDATE public.rf_domino_hands SET settled_at=pg_catalog.clock_timestamp()-interval '60 seconds' WHERE table_id=41 AND status='settled';
-   IF NOT dfc_private.start_waiting_points_match(old_row.config_id,41)
+   started:=dfc_private.start_waiting_points_match(old_row.config_id,41);
+   IF started IS DISTINCT FROM true
     OR NOT EXISTS(SELECT FROM public.dfc_z37_points_matches WHERE id=nxt AND state='playing')
     OR NOT EXISTS(SELECT FROM public.rf_domino_hands WHERE table_id=41 AND status='shuffling')
-   THEN RAISE EXCEPTION 'confirmed private continuation did not start successor';END IF;
+   THEN RAISE EXCEPTION 'confirmed private continuation: started %, successor %, holds %', started,
+     (SELECT jsonb_build_array(state,starts_at,engine_table_id) FROM public.dfc_z37_points_matches WHERE id=nxt),
+     (SELECT count(*) FROM public.rf_domino_hands WHERE table_id=41 AND status='shuffling');END IF;
    -- Preserve the other test branch that rejects public rematch and claims
    -- the old match's awards after a normal exit.
    RAISE SQLSTATE 'P6601';
