@@ -465,7 +465,30 @@ BEGIN
  DELETE FROM dfc_private.fixture_join_context AS c WHERE c.tx=pg_catalog.txid_current() AND c.actor=v_actor;
  RETURN result;
 END $body$;
+CREATE OR REPLACE FUNCTION public.rf_domino_heartbeat_v184(p_table_id bigint)
+ RETURNS boolean
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare uid uuid:=auth.uid(); present boolean;
+begin
+ if uid is null then return false; end if;
+ update public.rf_domino_seats set last_seen_at=now()
+ where table_id=p_table_id and user_id=uid and state='active';
+ present:=found;
+ if present then
+   update public.dfc_z37_points_participants p set absent_at=null
+   from public.dfc_z37_points_matches m
+   where m.id=p.match_id and m.engine_table_id=p_table_id
+     and m.state='playing' and p.user_id=uid and p.absent_at is not null;
+ end if;
+ return present;
+end $function$
+;
 CREATE ROLE dfc_fixture_points_client NOLOGIN;
+REVOKE ALL ON FUNCTION public.rf_domino_heartbeat_v184(bigint) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.rf_domino_heartbeat_v184(bigint) TO dfc_fixture_points_client;
 REVOKE ALL ON FUNCTION public.fixture_points_join_both(uuid,uuid,bigint,jsonb,numeric,numeric) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.fixture_points_join_both(uuid,uuid,bigint,jsonb,numeric,numeric),public.dfc_z37_points_join_with_balance(uuid,uuid,jsonb,bigint,numeric) TO dfc_fixture_points_client;
 -- Omitted from fixture: hosted token verification, arbitrary actions from a
@@ -529,12 +552,19 @@ BEGIN
  r:=public.fixture_points_join_both('50000000-0000-0000-0000-000000000010','50000000-0000-0000-0000-000000000022',41,q,1,4);
  IF r->>'state'<>'playing' OR (r->>'table_id')::bigint<>41 THEN RAISE EXCEPTION 'second join did not really start ordinary Points match: %',r;END IF;
 END $join$;
+RESET ROLE;
+UPDATE public.dfc_z37_points_participants SET absent_at=now()-interval '1 minute'
+ WHERE match_id='50000000-0000-0000-0000-000000000011' AND user_id='50000000-0000-0000-0000-000000000001';
+UPDATE public.rf_domino_seats SET last_seen_at=now()-interval '1 minute'
+ WHERE table_id=41 AND user_id='50000000-0000-0000-0000-000000000001';
+SET LOCAL ROLE dfc_fixture_points_client;
 -- Same authenticated actor regains an active seat without a new reservation.
 -- This proves re-entry idempotence, not WebSocket/network reconnection.
 SELECT set_config('fixture.synthetic_actor','50000000-0000-0000-0000-000000000001',true);
 DO $reentry$
 DECLARE q jsonb:='{"players":2,"target_points":10,"entry_fc":0.5,"entry_diamonds":5,"admin_pct":0,"diamond_admin_pct":10,"pass_fee_fc":0.125,"scoring_mode":"individual","candidate_fc_pass_fee":0.325,"diamond_pass_fee":2.5}'; r jsonb;
 BEGIN
+ IF NOT public.rf_domino_heartbeat_v184(41) OR public.rf_domino_heartbeat_v184(42) THEN RAISE EXCEPTION 'heartbeat not scoped to exact held seat';END IF;
  r:=public.fixture_points_join_both('50000000-0000-0000-0000-000000000010','50000000-0000-0000-0000-000000000021',41,q,1,4);
  IF r->>'state'<>'playing' OR (r->>'table_id')::bigint<>41 THEN RAISE EXCEPTION 'existing seat re-entry lost: %',r;END IF;
 END $reentry$;
@@ -546,6 +576,8 @@ BEGIN
  IF (SELECT count(*) FROM dfc_private.fixture_points_float WHERE match_id=match_key)<>2 OR
     (SELECT balance FROM public.rf_profiles WHERE public_id='000501')<>18.5 OR
     (SELECT balance FROM public.dfc_diamond_wallet_z9 WHERE user_id='50000000-0000-0000-0000-000000000001')<>11 OR
+    EXISTS(SELECT FROM public.dfc_z37_points_participants WHERE match_id=match_key AND user_id=opener AND absent_at IS NOT NULL) OR
+    NOT EXISTS(SELECT FROM public.rf_domino_seats WHERE table_id=41 AND user_id=opener AND last_seen_at>now()-interval '10 seconds') OR
     (SELECT count(*) FROM public.dfc_z37_points_participants WHERE match_id=match_key AND ((seat_number=1 AND team=1) OR (seat_number=2 AND team=2)))<>2
  OR (SELECT count(*) FROM public.rf_domino_seats WHERE table_id=41 AND table_balance=1 AND is_ready=true)<>2
  OR (SELECT count(*) FROM public.dfc_z16_table_diamond_wallet WHERE table_id=41 AND balance=4)<>2
