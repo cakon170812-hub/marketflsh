@@ -41,7 +41,7 @@ function ownAction(action,hand=null,after=null){
 }
 window.installTestOnlyPass=async()=>{
  const state=await fixtureView(), h=state.snapshot?.hand;
- if(dominoCurrentTableId!==51||!state.owned_seat_id||h?.status!=='playing'||h.turn_user_id!==me.id)throw Error('No hay turno propio exacto');
+ if(dominoCurrentTableId!==51||!state.owned_seat_id||h?.status!=='playing'||h.turn_user_id!==access.actor)throw Error('No hay turno propio exacto');
  const stage=document.getElementById('dominoStage');
  const controls=document.createElement('div');controls.id='testOnlyPointsActions';
  controls.style.cssText='position:absolute;z-index:100000;top:12px;left:12px;display:grid;background:#15243b;color:white;padding:8px';
@@ -81,6 +81,7 @@ window.fixtureRuntimeRead=async(name,args={})=>{
   return result.exact_table_id===51&&result.match_id===current.match_id?data(result):{data:null,error:{message:'Destino de salida inválido'}};
  }
  if(name==='rf_domino_012r_my_seat'){
+  if(window.lastExactExit?.state!=='left')return data(null);
   const v=await fixtureView();
   return v.owned_seat_id?data({ok:true,state:'active',table_id:51}):data({ok:true,state:'free',table_id:null,waiting_table_id:null});
  }
@@ -136,6 +137,7 @@ test('actual app Points spectator CTA → real disposable Postgres on localhost'
     document.getElementById('appView').classList.remove('hidden');
     const initial=await fixtureView();
     if(initial.exact_table_id!==51||!initial.snapshot?.me)throw Error('No exact fixture state');
+    window.__exactTestAccess.actor=initial.snapshot.me;
     me={id:initial.snapshot.me,name:'Jugadora de pruebas',role:'user',balance:20};
    });
   }
@@ -177,7 +179,7 @@ test('actual app Points spectator CTA → real disposable Postgres on localhost'
    const ownership=await page.evaluate(async ()=>{
     const receipt=await window.getExactTestReceipt(sessionStorage.getItem('review:exact-seat-request'));
     const view=await window.fixtureView();
-    if(receipt.exact_table_id!==51||view.exact_table_id!==51||view.match_id!==receipt.match_id||!view.owned_seat_id||view.owned_by!==me.id)throw Error('No exact owned seat '+JSON.stringify({receipt:receipt.exact_table_id,view:view.exact_table_id,match:receipt.match_id,viewMatch:view.match_id,seat:!!view.owned_seat_id,own:view.owned_by,me:me?.id,state:view.state}));
+    if(receipt.exact_table_id!==51||view.exact_table_id!==51||view.match_id!==receipt.match_id||!view.owned_seat_id||view.owned_by!==window.__exactTestAccess.actor)throw Error('No exact owned seat '+JSON.stringify({receipt:receipt.exact_table_id,view:view.exact_table_id,match:receipt.match_id,viewMatch:view.match_id,seat:!!view.owned_seat_id,own:view.owned_by,me:window.__exactTestAccess.actor,state:view.state}));
     hide('dominoTablePanel');
     await window.openDominoLobby();
     // Existing app's resumeReservedSeat also invokes this handler directly after an authoritative seat.
