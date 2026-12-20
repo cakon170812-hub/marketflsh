@@ -217,10 +217,52 @@ create trigger dfc_z16_diamonds_seat_insert after insert on public.rf_domino_sea
 create trigger dfc_z16_diamonds_seat_delete after delete on public.rf_domino_seats
   for each row execute function public.dfc_z16_table_diamond_seat_trigger();
 
+-- Exact bodies of the two enabled legacy AFTER INSERT hooks plus synthetic
+-- tables/effect record. Bot reconciliation itself is not invoked against real data.
+create table public.rf_domino_bot_instances_v18(user_id uuid);
+create table public.rf_domino_bot_tables_v18(table_id bigint,enabled boolean);
+create table public.mock_bot_calls(table_id bigint);
+create table public.rf_domino_012z_auto_consent(
+ table_id bigint,user_id uuid,consent_at timestamptz,primary key(table_id,user_id)
+);
+create function public.rf_domino_bot_manage_v18(p_table bigint) returns void language sql as $$
+ insert into public.mock_bot_calls values(p_table)
+$$;
+CREATE OR REPLACE FUNCTION public.rf_domino_012z_record_join()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+BEGIN
+ INSERT INTO public.rf_domino_012z_auto_consent(table_id,user_id,consent_at)
+ VALUES(NEW.table_id,NEW.user_id,clock_timestamp())
+ ON CONFLICT(table_id,user_id) DO UPDATE SET consent_at=excluded.consent_at;
+ RETURN NEW;
+END $function$;
+CREATE TRIGGER rf_domino_012z_record_join_trigger AFTER INSERT ON public.rf_domino_seats FOR EACH ROW EXECUTE FUNCTION rf_domino_012z_record_join();
+CREATE OR REPLACE FUNCTION public.rf_domino_bot_on_join_v18()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+BEGIN
+ IF NOT EXISTS(SELECT 1 FROM public.rf_domino_bot_instances_v18 WHERE user_id=NEW.user_id)
+  AND NOT EXISTS(SELECT 1 FROM public.dfc_z37_points_matches m WHERE m.engine_table_id=NEW.table_id AND m.state='waiting' AND m.config_id<>'b3abde40-ea42-4a52-ab24-0ce93c090200'::uuid)
+  AND EXISTS(SELECT 1 FROM public.rf_domino_bot_tables_v18 WHERE table_id=NEW.table_id AND enabled) THEN
+  PERFORM public.rf_domino_bot_manage_v18(NEW.table_id);
+ END IF;
+ RETURN NEW;
+END $function$;
+CREATE TRIGGER rf_domino_bot_join_v18 AFTER INSERT ON public.rf_domino_seats FOR EACH ROW EXECUTE FUNCTION rf_domino_bot_on_join_v18();
+
 \ir monedas-mesa-control-plane.sql
 \ir monedas-mesa-admision-provisional.sql
+\ir monedas-mesa-admision-guard.sql
 
 insert into public.rf_domino_tables values(1),(2),(3),(4);
+insert into public.rf_domino_bot_tables_v18 values(1,true),(2,true),(3,true);
 insert into public.dfc_z39_tournament_tables values(1,'50000000-0000-0000-0000-000000000001',3);
 insert into public.rf_profiles values
  ('10000000-0000-0000-0000-000000000002',50,now()),
@@ -300,6 +342,9 @@ begin
  not exists(select 1 from public.rf_domino_seats where user_id=a and table_id=1 and is_ready=false and table_balance=4)
  or exists(select 1 from public.rf_domino_seats where table_id=2) then
    raise exception 'Fondos o asiento no coinciden con confirmación exacta'; end if;
+ if exists(select 1 from public.mock_bot_calls) or exists(select 1 from public.rf_domino_012z_auto_consent)
+ or exists(select 1 from dfc_private.table_currency_provisional_context_v1)
+ then raise exception 'El asiento provisional lanzó legados o dejó un marcador persistente'; end if;
  perform public.mock_reject_statement(
    format('select dfc_private.table_currency_admit_provisional_regular_v1(2,1,%L,4,12)',req),'Referencia ya usada');
  perform public.mock_reject_statement(
@@ -320,6 +365,30 @@ begin
  or (select sum(delta) from public.rf_wallet_ledger where user_id=a)<>0
  or (select sum(delta) from public.dfc_z16_table_diamond_ledger where user_id=a)<>0 then
    raise exception 'Se perdió saldo, quedó asiento o se devolvió dos veces'; end if;
+ receipt:=dfc_private.table_currency_admit_provisional_regular_v1(1,1,req,4,12);
+ if (receipt->>'replayed')::boolean is distinct from true
+ or (receipt->>'seat_current')::boolean is distinct from false
+ or exists(select 1 from public.rf_domino_seats)
+ then raise exception 'La referencia histórica volvió a sentar al jugador'; end if;
 end;
 $$;
 select 'PASS: tabla exacta, ambas monedas, rollback con fallo tardío, referencia propia y retornos de saldo';
+
+-- An unmarked legacy seat that is also NOT ready must still fire both hooks.
+insert into public.rf_domino_seats(id,table_id,user_id,seat_no,table_balance,state,is_ready)
+values('40000000-0000-0000-0000-000000000002',2,'10000000-0000-0000-0000-000000000003',1,0,'active',false);
+-- A synthetic matching marker never intercepts the tournament route.
+begin;
+insert into dfc_private.table_currency_provisional_context_v1 values
+ ('40000000-0000-0000-0000-000000000003',3,'10000000-0000-0000-0000-000000000002',txid_current());
+insert into public.rf_domino_seats(id,table_id,user_id,seat_no,table_balance,state,is_ready)
+values('40000000-0000-0000-0000-000000000003',3,'10000000-0000-0000-0000-000000000002',1,0,'active',false);
+do $$
+begin
+ if (select count(*) from public.rf_domino_012z_auto_consent where table_id in (2,3))<>2
+ or (select count(*) from public.mock_bot_calls where table_id in (2,3))<>2
+ then raise exception 'Se interfirió con asiento normal o de torneo'; end if;
+end;
+$$;
+rollback;
+select 'PASS: solo se omiten bots y consentimiento en el asiento provisional marcado';
