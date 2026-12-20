@@ -518,7 +518,10 @@ BEGIN
    OR (SELECT count(*) FROM public.dfc_z37_points_payouts WHERE match_id=g)<>(CASE WHEN v_mode='individual' THEN 1 ELSE 2 END)
    OR (SELECT sum(diamond_principal+diamond_profit) FROM public.dfc_z37_points_payouts WHERE match_id=g)<>18
    OR (SELECT sum(fc_principal+fc_profit) FROM public.dfc_z37_points_payouts WHERE match_id=g)<>(CASE WHEN v_mode='individual' THEN 2.0 ELSE 0 END)
-   THEN RAISE EXCEPTION 'match payouts persisted incorrectly after candidate Points pass: %',v_mode;END IF;
+   THEN RAISE EXCEPTION 'candidate %: match %, events %, payouts %',v_mode,
+ (SELECT jsonb_build_array(state,team_a_points,winner_team) FROM public.dfc_z37_points_matches WHERE id=g),
+ (SELECT coalesce(jsonb_agg(jsonb_build_array(points,event_type,bonus_points)), '[]') FROM public.dfc_z37_points_events WHERE engine_hand_id=v_h),
+ (SELECT coalesce(jsonb_agg(jsonb_build_array(fc_principal,fc_profit,diamond_principal,diamond_profit)), '[]') FROM public.dfc_z37_points_payouts WHERE match_id=g);END IF;
    FOR seats_back IN SELECT id FROM public.rf_domino_seats WHERE table_id=v_table ORDER BY id LOOP
      PERFORM public.rf_domino_return_seat_v11(seats_back.id,'fixture Points pass float close');
      PERFORM public.rf_domino_return_seat_v11(seats_back.id,'fixture Points pass float replay');
