@@ -18,7 +18,7 @@ const channel=()=>new Proxy({}, {get(_,name){if(name==='then')return undefined;r
 window.supabase={createClient(){
  return {
   from:()=>query(),channel,removeChannel:async()=>null,
-  rpc:async name=>{window.__appMockRPC.push(name);return data(null);},
+  rpc:async (name,args)=>{window.__appMockRPC.push(name);return window.fixtureRuntimeRead?window.fixtureRuntimeRead(name,args):data(null);},
   auth:{getSession:async()=>data({session:null}),getUser:async()=>data({user:null}),onAuthStateChange:()=>data({subscription:{unsubscribe(){}}})},
   storage:{from:()=>({getPublicUrl:()=>data({publicUrl:null})})}
  };
@@ -33,6 +33,23 @@ async function exactFixture(path,body){
  const data=await res.json();if(!res.ok)throw Error(data.error||'requiere revisión');return data;
 }
 window.getExactTestReceipt=uuid=>exactFixture('receipt',{request:uuid});
+window.fixtureView=()=>exactFixture('view',{table:51});
+window.fixtureRuntimeRead=async(name,args={})=>{
+ const data=data=>({data,error:null});
+ if(['dfc_domino_styled_state','rf_domino_get_state_v160','rf_domino_012z8_spectate_state','dfc_points_scoreboard_victory','rf_domino_resume_v11'].includes(name)){
+  if(args.p_table_id!==51)return {data:null,error:{message:'Reject nonexact destination'}};
+  const v=await fixtureView();
+  if(v.exact_table_id!==51||!v.snapshot)return {data:null,error:{message:'No exact source state'}};
+  if(name==='dfc_points_scoreboard_victory')return data(v.scoreboard);
+  if(name==='rf_domino_resume_v11')return v.owned_seat_id?data(true):{data:null,error:{message:'No exact owned seat'}};
+  return data(v.snapshot);
+ }
+ if(name==='rf_domino_get_lobby_v11'){
+  const v=await fixtureView();
+  return data({configs:[{id:51,name:v.snapshot.config.name,mode:'normal',active:true,min_entry:0,hand_stake:0}],tables:[{id:51,config_id:51,table_no:1,players:v.snapshot.seats.length,is_visible:true}],my_table:v.owned_seat_id?51:null,my_state:v.owned_seat_id?'active':null});
+ }
+ return data(null);
+};
 window.__DFC_REVIEW_CURRENCY_PROVIDER__={
  protocol:'dfc-regular-currency/v1',isolated:true,
  lookup:(c,act)=>act==='join'&&c.table===51&&c.config===access.config&&c.rules==='individual',
@@ -71,7 +88,7 @@ test('actual app Points spectator CTA → real disposable Postgres on localhost'
     if(u.href==='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2')return r.fulfill({contentType:'application/javascript',body:tls});
     if(u.origin!==origin||!['GET','POST'].includes(method))return r.abort();
     if(method==='POST'){
-     if(!/^\/fixture\/points\/(quote|join|receipt)$/.test(u.pathname)){unexpected.push(u.pathname);return r.abort();}
+     if(!/^\/fixture\/points\/(quote|join|receipt|view)$/.test(u.pathname)){unexpected.push(u.pathname);return r.abort();}
      assert.equal(r.request().headers().authorization,'Bearer '+access.tokens[actor]);
      seen.push({actor,path:u.pathname,args:r.request().postDataJSON()});
      return r.continue();
@@ -92,27 +109,18 @@ test('actual app Points spectator CTA → real disposable Postgres on localhost'
    const source=await readFile('table-currency-review.js','utf8');
    assert.match(source,/const REVIEW_BUILD=false;/);
    await p.addScriptTag({content:source.replace('const REVIEW_BUILD=false;','const REVIEW_BUILD=true;')});
-   // Hydrate spectator state as the app's scoreboard callback normally would. Legacy live Supabase is deliberately absent.
-   await p.evaluate(cfg=>{
-    // Same post-auth visibility transition as app boot, without invoking real auth/profile RPCs.
+   // Open the actual spectator view with a gate-checked loopback read, without an auth server.
+   await p.evaluate(async () =>{
     document.getElementById('authView').classList.add('hidden');
     document.getElementById('appView').classList.remove('hidden');
-    document.body.classList.add('domino-spectating');
-    window.dominoSpectatorMode=true;
-    dominoCurrentTableId=51;
-    document.getElementById('dominoTablePanel').classList.add('active');
-    window.dfcZ37UI.syncSpectator({config_id:cfg,table_name:'Fixture Individual Ambos',state:'waiting',capacity:2,players:[],can_join:true,
-      entry_terms:{scoring_mode:'individual',players:2,target_points:10,entry_fc:.5,entry_diamonds:5}},51);
-   },access.config);
+    const initial=await fixtureView();
+    if(initial.exact_table_id!==51||!initial.snapshot?.me)throw Error('No exact fixture state');
+    me={id:initial.snapshot.me,name:'Jugadora de pruebas',role:'user',balance:20};
+    if(!await window.enterDominoSpectatorTable(51))throw Error('The normal spectator route did not open');
+   });
    const cta=p.locator('#dfcPointsSpectatorJoin button[data-action=join]');
-   await cta.waitFor({state:'attached',timeout:8000});
-   if(await cta.isVisible())await cta.click({timeout:6000});
-   else {
-    const presentation=await cta.evaluate(el=>{const a=[];for(let n=el;n&&a.length<6;n=n.parentElement){const s=getComputedStyle(n);a.push([n.id,n.className,s.display,s.visibility,n.hidden]);}return a;});
-    console.log('Synthetic spectator visibility:',JSON.stringify(presentation));
-    // A simulated signed-out inner panel can stay hidden; still exercise the real app button listener.
-    await cta.dispatchEvent('click');
-   }
+   await cta.waitFor({state:'visible',timeout:12000});
+   await cta.click({timeout:10000});
    const modal=p.locator('dialog.dfc-currency-review').filter({hasText:'Confirmar y sentarme'});
    await modal.getByText('Aporte al bote: 0.5 FC',{exact:true}).waitFor({timeout:10000});
    assert.equal(await modal.getByText('Aporte al bote: 5 diamantes',{exact:true}).isVisible(),true);
@@ -133,6 +141,18 @@ test('actual app Points spectator CTA → real disposable Postgres on localhost'
    assert.equal(result.match_id,'51000000-0000-0000-0000-000000000011');
    const receipt=await x.p.evaluate(()=>getExactTestReceipt(window.lastExactTestRequest));
    assert.deepEqual(receipt,result);
+   await x.modal.getByRole('button',{name:'Salir',exact:true}).click();
+   const ownership=await x.p.evaluate(async ()=>{
+    const receipt=await window.getExactTestReceipt(window.lastExactTestRequest);
+    const view=await window.fixtureView();
+    if(receipt.exact_table_id!==51||view.exact_table_id!==51||view.match_id!==receipt.match_id||!view.owned_seat_id||view.owned_by!==me.id)throw Error('No exact owned seat');
+    hide('dominoTablePanel');
+    await window.openDominoLobby();
+    return {id:view.owned_seat_id,user:view.owned_by};
+   });
+   await x.p.locator('#dominoResumeTableBtn').click({timeout:10000});
+   await x.p.waitForFunction(owner=>dominoCurrentTableId===51&&window.dominoSpectatorMode===false&&dominoState?.seats?.some(seat=>seat.id===owner.id&&seat.user_id===owner.user),ownership,{timeout:12000});
+   await x.p.locator('#dominoTablePanel.active #dominoStage').waitFor();
    return result;
   };
   const pa=await join(a);assert.equal(pa.state,'waiting');
@@ -140,7 +160,11 @@ test('actual app Points spectator CTA → real disposable Postgres on localhost'
   assert.ok(await b.modal.getByText('Bote de la partida: 0.5 FC',{exact:true}).isVisible());
   assert.ok(await b.modal.getByText('Bote de la partida: 5 diamantes',{exact:true}).isVisible());
   const pb=await join(b);assert.equal(pb.state,'playing');
-  assert.deepEqual(seen.map(r=>r.path),['/fixture/points/quote','/fixture/points/join','/fixture/points/receipt','/fixture/points/quote','/fixture/points/join','/fixture/points/receipt']);
+  await b.p.waitForFunction(()=>dominoState?.hand?.id&&['shuffling','playing'].includes(dominoState.hand.status),null,{timeout:12000});
+  const pot=b.p.locator('#dfcUnifiedPots');
+  await pot.locator('.dfc-pot-fc b[aria-label="Bote Flash Coin 1.00"]').waitFor();
+  await pot.locator('.dfc-pot-diamonds b[aria-label="Bote de diamantes 10"]').waitFor();
+  assert.deepEqual(seen.filter(r=>!r.path.endsWith('/view')).map(r=>r.path),['/fixture/points/quote','/fixture/points/join','/fixture/points/receipt','/fixture/points/receipt','/fixture/points/quote','/fixture/points/join','/fixture/points/receipt','/fixture/points/receipt']);
   assert.ok(seen.filter(r=>r.path.endsWith('/join')).every(r=>r.args.fc==='1'&&r.args.diamonds==='4'));
   assert.deepEqual(unexpected,[]);
  }finally{await browser?.close();s.kill();}
