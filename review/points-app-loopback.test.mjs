@@ -94,6 +94,10 @@ test('actual app Points spectator CTA → real disposable Postgres on localhost'
    await p.addScriptTag({content:source.replace('const REVIEW_BUILD=false;','const REVIEW_BUILD=true;')});
    // Hydrate spectator state as the app's scoreboard callback normally would. Legacy live Supabase is deliberately absent.
    await p.evaluate(cfg=>{
+    // Same post-auth visibility transition as app boot, without invoking real auth/profile RPCs.
+    document.getElementById('authView').classList.add('hidden');
+    document.getElementById('appView').classList.remove('hidden');
+    document.body.classList.add('domino-spectating');
     window.dominoSpectatorMode=true;
     dominoCurrentTableId=51;
     document.getElementById('dominoTablePanel').classList.add('active');
@@ -101,9 +105,9 @@ test('actual app Points spectator CTA → real disposable Postgres on localhost'
       entry_terms:{scoring_mode:'individual',players:2,target_points:10,entry_fc:.5,entry_diamonds:5}},51);
    },access.config);
    const cta=p.locator('#dfcPointsSpectatorJoin button[data-action=join]');
-   await cta.click();
+   await cta.click({timeout:10000});
    const modal=p.locator('dialog.dfc-currency-review').filter({hasText:'Confirmar y sentarme'});
-   await modal.getByText('Aporte al bote: 0.5 FC',{exact:true}).waitFor();
+   await modal.getByText('Aporte al bote: 0.5 FC',{exact:true}).waitFor({timeout:10000});
    assert.equal(await modal.getByText('Aporte al bote: 5 diamantes',{exact:true}).isVisible(),true);
    return {p,modal};
   }
