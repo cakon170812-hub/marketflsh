@@ -144,10 +144,13 @@ test('physical Pintintín BOTH catalog → exact checkout → actor board in rea
    return p;
   }
   const turn=async p=>{
+   await p.locator('button[data-page="tables"]').click({timeout:10000});
+   await p.locator('.dfc39-filters button[data-mode="pintintin"]').click({timeout:10000});
    const card=p.locator('#dominoLobbyModes .dfc012o-table-card[data-table-id="7602"]');
    await card.waitFor({state:'visible',timeout:10000});
    assert.equal(await p.locator('#dominoLobbyModes .dfc012o-table-card[data-table-id="7601"]').count(),0);
-   await card.locator('button.dfc012o-join').click({timeout:10000});
+   await card.locator('.dfc39-room-detail-trigger').click({timeout:10000});
+   await p.locator('#dfc39-room-details').getByRole('button',{name:/Entrar/}).click({timeout:10000});
    const modal=p.locator('dialog.dfc-currency-review');
    await modal.getByText('Aporte por mano: 0.24 FC',{exact:true}).waitFor();
    assert.equal(await modal.getByText('Aporte por mano: 1.5 diamantes',{exact:true}).isVisible(),true);
