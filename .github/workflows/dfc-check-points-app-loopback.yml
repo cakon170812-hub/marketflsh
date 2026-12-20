@@ -38,7 +38,7 @@ jobs:
           awk '/^DO [$]game[$]$/{exit} {print}' review/engine-points-authenticated-join.fixture.sql
           cat review/engine-points-prize-setup.fixture.sql review/engine-points-rematch-guard.fixture.sql review/engine-points-rematch-carry.fixture.sql review/engine-points-rematch-confirm.fixture.sql
           awk '/^DO [$]game[$]$/{keep=1} keep{print}' review/engine-points-authenticated-join.fixture.sql
-          cat review/engine-points-api-contract.fixture.sql
+          cat review/engine-points-api-contract.fixture.sql ../review/points-app-loopback-view.fixture.sql
           echo 'UPDATE dfc_private.fixture_api_gate SET enabled=true;'
           echo 'COMMIT;'
         } | docker exec -i "$PG_CONTAINER" psql -Xq -v ON_ERROR_STOP=1 -U postgres -d engine_guard_fixture
