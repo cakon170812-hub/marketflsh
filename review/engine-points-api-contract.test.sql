@@ -63,6 +63,9 @@ BEGIN
  PERFORM public.rf_domino_progress_v012h(51);
  UPDATE public.rf_domino_hands SET turn_user_id=a WHERE id=hand_key;
  UPDATE public.rf_domino_hand_players SET tiles=CASE WHEN user_id=a THEN '[[5,6],[1,6]]'::jsonb ELSE '[[3,4],[2,3]]'::jsonb END WHERE hand_id=hand_key;
+ IF current_setting('fixture.verify_points_presence',true)='on' THEN
+   PERFORM dfc_private.fixture_assert_points_presence(51,hand_key,a,b);
+ END IF;
  IF current_setting('fixture.verify_api_actions',true)='on' THEN
    -- Running case must not authorize manual refunds or unsafe match cancellation.
    PERFORM set_config('fixture.synthetic_actor',b::text,true);
