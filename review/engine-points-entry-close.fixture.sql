@@ -518,13 +518,11 @@ BEGIN
    INSERT INTO public.rf_domino_hands(table_id,status,board,open_left,open_right,last_play_user_id,turn_user_id)
     VALUES(table_no,'playing','[{"a":6,"b":6}]',6,6,winner,winner) RETURNING id INTO v_h;
    INSERT INTO public.rf_domino_hand_players(hand_id,user_id,seat_no,tiles)
-    SELECT v_h,user_id,seat_no,CASE seat_no WHEN 1 THEN '[[5,6]]'::jsonb WHEN 2 THEN '[[5,6]]'::jsonb WHEN 3 THEN '[[2,3]]'::jsonb ELSE '[[1,2]]'::jsonb END
+    SELECT v_h,user_id,seat_no,CASE seat_no WHEN 1 THEN '[[5,6]]'::jsonb WHEN 2 THEN '[[4,6]]'::jsonb WHEN 3 THEN '[[2,3]]'::jsonb ELSE '[[1,2]]'::jsonb END
     FROM public.rf_domino_seats WHERE table_id=table_no;
-   -- No duplicate physical tile: opponent seat 2 holds a same-pip alternative.
-   UPDATE public.rf_domino_hand_players SET tiles='[[6,6]]' WHERE hand_id=v_h AND seat_no=2;
    PERFORM public.rf_domino_play_internal_v11(v_h,winner,0,'right',false);
    PERFORM public.rf_domino_settle_v11(v_h,winner,'CAPICUA');
-   expected_score:=CASE WHEN v_mode='individual' THEN 20 ELSE 15 END;
+   expected_score:=CASE WHEN v_mode='individual' THEN 18 ELSE 13 END;
    expected_winners:=CASE WHEN v_mode='unido' THEN 2 ELSE 1 END;
    IF NOT EXISTS(SELECT FROM public.dfc_z37_points_matches WHERE id=g AND state='settled' AND winner_team=1 AND team_a_points=expected_score)
    OR (SELECT count(*) FROM public.dfc_z37_points_events WHERE engine_hand_id=v_h AND points=expected_score)<>1
