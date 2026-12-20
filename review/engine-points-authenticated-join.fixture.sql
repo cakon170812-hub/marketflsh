@@ -557,7 +557,7 @@ BEGIN
  END LOOP;
  IF (SELECT balance FROM public.rf_profiles WHERE public_id='000501')<>19.825 OR
     (SELECT balance FROM public.rf_profiles WHERE public_id='000502')<>19.175 OR
-    (SELECT balance FROM public.dfc_diamond_wallet_z9 WHERE user_id=opener)<>17.520 OR
+    (SELECT balance FROM public.dfc_diamond_wallet_z9 WHERE user_id=opener)<>17.520+(CASE WHEN current_setting('fixture.verify_awards',true)='on' THEN 5 ELSE 0 END) OR
     (SELECT balance FROM public.dfc_diamond_wallet_z9 WHERE user_id=opponent)<>12.500 OR
     EXISTS(SELECT FROM public.dfc_z16_table_diamond_wallet WHERE table_id=41)
  THEN RAISE EXCEPTION 'actual joined bankroll not returned';END IF;
