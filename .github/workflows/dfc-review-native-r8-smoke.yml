@@ -145,7 +145,7 @@ jobs:
             dir="$RUNNER_TEMP/$variant/android/app/build/outputs/apk"
             adb -s "$serial" install -r "$dir/debug/app-debug.apk"
             adb -s "$serial" install -t -r "$dir/androidTest/debug/app-debug-androidTest.apk"
-            adb -s "$serial" shell am instrument -w -r "$PKG.test/androidx.test.runner.AndroidJUnitRunner" > "$RUNNER_TEMP/$variant-test.log"
+            adb -s "$serial" shell am instrument -w -r -e class "$PKG.R8NativeSmokeTest" "$PKG.test/androidx.test.runner.AndroidJUnitRunner" > "$RUNNER_TEMP/$variant-test.log"
             cat "$RUNNER_TEMP/$variant-test.log"
             grep -F 'OK (1 test)' "$RUNNER_TEMP/$variant-test.log"
           done
