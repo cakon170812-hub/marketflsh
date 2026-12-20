@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="es-DO"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>Laboratorio · Monedas de mesa</title>
+<style>
+:root{color-scheme:dark;font-family:system-ui;background:#0d1832;color:#f5f8ff}body{margin:auto;max-width:56rem;padding:1rem}h1{color:#ffe097;font-size:1.5rem}h2{font-size:1.1rem;margin-top:0}section,aside{padding:.9rem;margin:.75rem 0;border:1px solid #668ac0;border-radius:.8rem;background:#15264b}label{display:block;margin-bottom:.4rem}select,input,button{font:inherit;box-sizing:border-box;min-height:44px;background:#202e56;border:1px solid #a7c6ff;border-radius:6px;padding:.4rem;color:white;max-width:100%}button{background:#204e84;cursor:pointer}button:disabled{opacity:.5;cursor:not-allowed}fieldset{border:0;padding:0;margin:0;width:100%;min-width:0}.coins{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.55rem}.fc,.diamonds{padding:.5rem;border-radius:.55rem}.fc{color:#ffe19c;background:#3a2c2a}.diamonds{color:#d2f7ff;background:#37365e}.coins label{font-size:.8rem}.coins input{width:100%}dt{font-size:.8rem}dd{margin:0;font-weight:800;overflow-wrap:anywhere}[hidden]{display:none!important}.network{color:#ffdf9e}
+</style>
+<h1>Monedas por mesa</h1><p class="network">Prototipo local: sin red, sin cuentas y sin saldos reales. No habilitado en Dominó Flash Coin.</p>
+<label>Mesa de ejemplo <select id="table"><option value="gane">Por gane</option><option value="pintintin">Pintintín</option><option value="individual">Por puntos Individual</option><option value="unidos">Por puntos Unidos</option></select></label>
+<label>Estado simulado <select id="scenario"><option value="safe">Mesa libre</option><option value="seated">Jugador sentado</option><option value="playing">Partida en curso</option><option value="pending">Bote pendiente</option><option value="insufficient">Saldo de diamantes insuficiente</option><option value="unavailable">Capacidad no confirmada</option></select></label>
+<section aria-labelledby="admin-title"><h2 id="admin-title">Administración · Configurar mesa</h2>
+ <label>Tipo de mesa <select id="fee"><option value="free">Gratis</option><option value="paid">Con cobro</option></select></label>
+ <fieldset id="paid"><label>Monedas <select id="currency"><option value="fc">Solo Flashcoin</option><option value="diamonds">Solo diamantes</option><option value="both">Ambas monedas</option></select></label>
+ <div class="coins"><div class="fc" id="admin-fc"><strong>Flashcoin · FC</strong><label>Aporte al bote <input id="entry-fc" type="number" value="2" min="0" step=".001"></label><label>Importe por pase <input id="pass-fc" type="number" value="0.04" min="0" step=".001"></label></div><div class="diamonds" id="admin-diamonds"><strong>Diamantes</strong><label>Aporte al bote <input id="entry-diamonds" type="number" value="10" min="0" step="1"></label><label>Importe por pase <input id="pass-diamonds" type="number" value="1" min="0" step="1"></label></div></div></fieldset>
+ <p id="lock"></p><button id="save" type="button">Guardar configuración simulada</button><p role="status" id="admin-status"></p></section>
+<section aria-labelledby="join-title"><h2 id="join-title">Entrada a la mesa · Confirmar y sentarme</h2><p id="terms"></p><div class="coins" id="quotes"></div><p id="join-note"></p><button id="join" type="button">Confirmar entrada simulada</button><p role="status" id="join-status"></p></section>
+<aside aria-labelledby="pot-title"><h2 id="pot-title">Bote de la partida</h2><div class="coins" id="pot"></div></aside>
+<script>
+'use strict';
+const el=id=>document.getElementById(id);
+const rules=['gane','pintintin','individual','unidos'];
+const keys=['fc','diamonds'];
+const titles={fc:'Flashcoin',diamonds:'Diamantes'};
+const unit={fc:'FC',diamonds:'diamantes'};
+const starting={mode:'both',revision:1,entry:{fc:2,diamonds:10},pass:{fc:.04,diamonds:1}};
+const tables=Object.fromEntries(rules.map(k=>[k,structuredClone(starting)]));
+const enabled=mode=>mode==='both'?keys:keys.filter(k=>k===mode);
+const valid=(v,k)=>v!==''&&new RegExp(k==='fc'?'^\\d{1,6}(?:\\.\\d{1,3})?$':'^\\d{1,6}$').test(v);
+const format=(n,k)=>new Intl.NumberFormat('es-DO',{maximumFractionDigits:3}).format(n)+' '+unit[k];
+const amount=(p,k)=>Math.round((p.entry[k]+p.funds[k])*1000)/1000;
+const msg={seated:'Hay un jugador sentado.',playing:'Hay una partida en curso.',pending:'Hay un bote pendiente.',unavailable:'El servidor no ha confirmado esta función.'};
+let quote=null;
+function current(){
+ const config=tables[el('table').value], state=el('scenario').value;
+ return {config,availability:{supported:state!=='unavailable',canEdit:!msg[state],canJoin:['safe','insufficient'].includes(state)},state,wallet:{fc:15,diamonds:state==='insufficient'?3:100}};
+}
+function showAdmin(){
+ const {config}=current();el('fee').value=config.mode==='free'?'free':'paid';el('currency').value=config.mode==='free'?'fc':config.mode;
+ for(const k of keys){el('entry-'+k).value=config.entry[k];el('pass-'+k).value=config.pass[k];}
+}
+function draft(){
+ const mode=el('fee').value==='free'?'free':el('currency').value;
+ el('paid').hidden=mode==='free';
+ for(const k of keys)el('admin-'+k).hidden=!enabled(mode).includes(k);
+ const can=current().availability.canEdit;
+ el('save').disabled=!can;el('fee').disabled=!can;el('paid').disabled=!can;
+ el('lock').textContent=can?'El cambio requiere una mesa vacía, sin partida ni bote pendiente.':msg[current().state];
+ return mode;
+}
+function plain(tag,text){const n=document.createElement(tag);n.textContent=text;return n;}
+function row(host,label,value){host.append(plain('dt',label),plain('dd',value));}
+function block(k){const box=plain('div','');box.className=k;box.append(plain('strong',titles[k]));return box;}
+function verify(){
+ const {config,availability,wallet}=current();
+ if(!quote||!availability.supported||!availability.canJoin||quote.revision!==config.revision){el('join').disabled=true;return;}
+ const invalid=enabled(quote.mode).find(k=>!valid(el('wallet-'+k).value,k));
+ const funds=Object.fromEntries(enabled(quote.mode).map(k=>[k,Number(el('wallet-'+k).value)]));
+ quote.funds=funds;
+ const insufficient=enabled(quote.mode).find(k=>amount(quote,k)>wallet[k]);
+ for(const k of enabled(quote.mode))el('total-'+k).textContent=invalid?'—':format(amount(quote,k),k);
+ el('join').disabled=Boolean(invalid||insufficient);
+ el('join-note').textContent=invalid?'Revisa los importes.':insufficient?'Saldo insuficiente en '+titles[insufficient]+'. No se cobra nada ni se ocupa asiento.':quote.mode==='both'?'Al confirmar se simulan ambos movimientos juntos.':'La recarga se aparta en la mesa; no se suma al bote.';
+}
+function renderQuote(){
+ const {config,availability,state,wallet}=current();
+ for(const id of ['quotes','pot'])el(id).replaceChildren();
+ for(const id of ['terms','join-note','join-status'])el(id).textContent='';
+ el('join').disabled=true;quote=null;
+ if(!availability.supported){el('terms').textContent='Sin cotización autorizada. No se habilita la entrada.';el('pot').textContent='Datos del bote no disponibles.';return;}
+ for(const k of enabled(config.mode)){const box=block(k), d=plain('dl','');row(d,'Saldo del bote',format(state==='pending'?k==='fc'?6:30:0,k));box.append(d);el('pot').append(box);}
+ if(config.mode==='free')el('pot').textContent='Mesa gratis · sin aportes.';
+ if(!availability.canJoin){el('terms').textContent=msg[state];return;}
+ quote={...structuredClone(config),funds:{}};
+ el('terms').textContent=config.mode==='free'?'Entrada gratis.':'Se muestra por separado lo que va al bote y lo que quedaría como saldo de mesa.';
+ for(const k of enabled(config.mode)){
+  const box=block(k), d=plain('dl',''), label=plain('label','Importe para mi saldo de mesa'), input=plain('input','');
+  input.id='wallet-'+k;input.type='number';input.value='0';input.min='0';input.step=k==='fc'?'.001':'1';
+  input.setAttribute('aria-label','Recarga de mesa en '+titles[k]);input.addEventListener('input',verify);
+  row(d,'Aporte al bote',format(config.entry[k],k)); row(d,'Costo por pase',format(config.pass[k],k));row(d,'Saldo disponible',format(wallet[k],k));row(d,'Total a descontar','—');d.lastChild.id='total-'+k;
+  label.append(input);box.append(d,label);el('quotes').append(box);
+ }verify();
+}
+el('save').onclick=()=>{
+ const mode=draft(), {config,availability}=current();
+ if(!availability.canEdit)return;
+ const selected=enabled(mode);
+ if(selected.some(k=>!valid(el('entry-'+k).value,k)||!valid(el('pass-'+k).value,k))){
+  el('admin-status').textContent='Revisa la precisión y el importe de ambas monedas.';return;
+ }
+ tables[el('table').value]={mode,revision:config.revision+1,entry:Object.fromEntries(keys.map(k=>[k,selected.includes(k)?Number(el('entry-'+k).value):0])),pass:Object.fromEntries(keys.map(k=>[k,selected.includes(k)?Number(el('pass-'+k).value):0]))};
+ el('admin-status').textContent='Preferencias de ejemplo guardadas.';renderQuote();
+};
+el('join').onclick=()=>{
+ verify();if(el('join').disabled)return;
+ el('join-status').textContent='Confirmación simulada. No se cobró nada y no se ocupó asiento.';
+};
+for(const id of ['fee','currency'])el(id).onchange=draft;
+for(const id of ['table','scenario'])el(id).onchange=()=>{el('admin-status').textContent='';showAdmin();draft();renderQuote();};
+showAdmin();draft();renderQuote();
+</script></html>
