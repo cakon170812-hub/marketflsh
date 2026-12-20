@@ -8,6 +8,7 @@ on:
       - review/engine-points-authenticated-join.fixture.sql
       - review/engine-points-prize-setup.fixture.sql
       - review/engine-points-rematch-guard.fixture.sql
+      - review/engine-points-rematch-carry.fixture.sql
       - review/engine-points-prize-claim.fixture.sql
       - .github/workflows/dfc-review-points-engine.yml
 permissions:
@@ -35,7 +36,7 @@ jobs:
             cat review/engine-normal-dual-pass.fixture.sql review/engine-normal-dual-settlement.fixture.sql
             cat review/engine-points-entry-close.fixture.sql review/engine-points-dual-pass.fixture.sql
             awk '/^DO [$]game[$]$/{exit} {print}' review/engine-points-authenticated-join.fixture.sql
-            cat review/engine-points-prize-setup.fixture.sql review/engine-points-rematch-guard.fixture.sql
+            cat review/engine-points-prize-setup.fixture.sql review/engine-points-rematch-guard.fixture.sql review/engine-points-rematch-carry.fixture.sql
             awk '/^DO [$]game[$]$/{keep=1} keep{print}' review/engine-points-authenticated-join.fixture.sql
             cat review/engine-points-prize-claim.fixture.sql
             echo 'ROLLBACK;'
