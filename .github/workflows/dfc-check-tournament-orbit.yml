@@ -1,0 +1,13 @@
+name: Diagnóstico offline de la esfera
+on:
+  push:
+    branches: ['review/dfc-esfera-torneo-diagnostico-20261220']
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+    - run: npm install --no-save playwright && npx playwright install --with-deps chromium webkit
+    - run: node --test review/tournament-orbit-diagnostic.test.mjs
