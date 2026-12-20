@@ -44,10 +44,10 @@ for(const engine of [chromium,webkit]) test(engine.name()+' full local page rend
   });
   await context.routeWebSocket('**/*',ws=>ws.close({code:1008,reason:'offline fixture'}));
   const p=await context.newPage();const errors=[];p.on('pageerror',e=>errors.push(e.message));
-  const response=await p.goto(origin+'/',{waitUntil:'domcontentloaded'});
+  const response=await p.goto(origin+'/',{waitUntil:'load'});
   assert.match(await response.headerValue('content-security-policy'),/connect-src 'none'/);
   try {
-   await p.waitForFunction(()=>typeof renderDominoState==='function'&&Boolean(window.dfcTablePots)&&Array.isArray(window.__appMockRPC));
+   await p.waitForFunction(()=>typeof renderDominoState==='function'&&Boolean(window.dfcTablePots)&&Array.isArray(window.__appMockRPC)&&Boolean(document.getElementById('dfcZ40Wallet')));
    assert.equal(await p.evaluate(()=>typeof window.dfcReviewTableCurrency),'undefined');
    const pot=p.locator('#dfcUnifiedPots');
    await p.evaluate(()=>{
@@ -79,7 +79,8 @@ for(const engine of [chromium,webkit]) test(engine.name()+' full local page rend
    const rpcs=await p.evaluate(()=>window.__appMockRPC);
    assert.ok(rpcs.every(x=>!/(currency|confirm|buyin|join|pay)/i.test(x)),rpcs.join(','));
   } catch(e){
-   throw Error(e.message+'; page errors: '+errors.slice(0,10).join(' / '));
+   const state=await p.evaluate(()=>({pot:document.getElementById('dfcUnifiedPots')?.textContent,table:typeof dominoCurrentTableId==='undefined'?null:dominoCurrentTableId,active:document.getElementById('dominoTablePanel')?.className,lang:new Intl.NumberFormat('es-DO').format(7.25),wrapper:String(window.renderDominoState).slice(-220)}));
+   throw Error(e.message+'; DOM: '+JSON.stringify(state)+'; page errors: '+errors.slice(0,10).join(' / '));
   }
  }finally{await b.close();}
 });
