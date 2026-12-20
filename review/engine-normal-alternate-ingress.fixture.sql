@@ -2906,6 +2906,10 @@ BEGIN
  IF joined NOT IN(7201,7202) OR (SELECT balance FROM public.rf_profiles WHERE id=u)<>11.8
  OR (SELECT balance FROM public.dfc_z16_table_diamond_wallet WHERE user_id=u)<>0
  THEN RAISE EXCEPTION 'ordinary config legacy FC regression';END IF;
+ PERFORM public.rf_domino_topup_v012j(joined,1);
+ IF (SELECT balance FROM public.rf_profiles WHERE id=u)<>10.8
+ OR (SELECT table_balance FROM public.rf_domino_seats WHERE table_id=joined AND user_id=u)<>4.2
+ THEN RAISE EXCEPTION 'legacy FC top-up regression';END IF;
 END $legacy_guard$;
 
 
@@ -2928,6 +2932,16 @@ BEGIN
   RAISE EXCEPTION 'alternate insertion escaped invariant';
  EXCEPTION WHEN raise_exception THEN IF SQLERRM<>'EXACT_SEAT_INGRESS_DENIED' THEN RAISE; END IF; END;
  PERFORM set_config('fixture.synthetic_actor',u::text,true);
+ BEGIN
+   UPDATE public.rf_domino_seats SET state='leave_after_hand' WHERE id=sid;
+   UPDATE public.rf_domino_hand_players hp SET left_table=true FROM public.rf_domino_hands h
+   WHERE h.id=hp.hand_id AND h.table_id=7302 AND h.status='playing' AND hp.user_id=u;
+   BEGIN
+    PERFORM public.rf_domino_resume_v11(7302);
+    RAISE EXCEPTION 'detached roster member resumed';
+   EXCEPTION WHEN raise_exception THEN IF SQLERRM<>'EXACT_RESUME_NOT_MEMBER' THEN RAISE; END IF; END;
+   RAISE SQLSTATE 'P4412';
+ EXCEPTION WHEN SQLSTATE 'P4412' THEN NULL; END;
  BEGIN
   PERFORM public.rf_domino_012y_rejoin(7302);
   RAISE EXCEPTION 'old detached rejoin ran';
