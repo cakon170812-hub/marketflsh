@@ -509,15 +509,15 @@ BEGIN
    OR (SELECT balance FROM public.dfc_z16_table_diamond_wallet WHERE table_id=v_table AND user_id=payer)<>1.5
    OR (SELECT balance FROM public.dfc_z16_table_diamond_wallet WHERE table_id=v_table AND user_id=opener)<>6.5
    OR (SELECT sum(amount) FROM public.dfc_z37_points_diamond_reserves WHERE match_id=g AND state='reserved')<>20
-   OR (SELECT coalesce(sum(amount),0) FROM public.dfc_z37_points_fc_reserves WHERE match_id=g AND status='reserved')<>CASE WHEN v_mode='individual' THEN 2.0 ELSE 0 END
-   OR (SELECT balance FROM public.dfc_z15_admin_diamond_vault WHERE id=1)<>old_vault+CASE WHEN v_mode='individual' THEN 0 ELSE 2 END
+   OR (SELECT coalesce(sum(amount),0) FROM public.dfc_z37_points_fc_reserves WHERE match_id=g AND status='reserved')<>(CASE WHEN v_mode='individual' THEN 2.0 ELSE 0 END)
+   OR (SELECT balance FROM public.dfc_z15_admin_diamond_vault WHERE id=1)<>old_vault+(CASE WHEN v_mode='individual' THEN 0 ELSE 2 END)
    THEN RAISE EXCEPTION 'incorrect Points pass or legacy VIP fee for %',v_mode;END IF;
    PERFORM public.rf_domino_play_internal_v11(v_h,opener,0,'right',false);
    expected_points:=CASE WHEN v_mode='individual' THEN 15 ELSE 10 END;
    IF NOT EXISTS(SELECT FROM public.dfc_z37_points_matches WHERE id=g AND state='settled' AND team_a_points=expected_points)
-   OR (SELECT count(*) FROM public.dfc_z37_points_payouts WHERE match_id=g)<>CASE WHEN v_mode='individual' THEN 1 ELSE 2 END
+   OR (SELECT count(*) FROM public.dfc_z37_points_payouts WHERE match_id=g)<>(CASE WHEN v_mode='individual' THEN 1 ELSE 2 END)
    OR (SELECT sum(diamond_principal+diamond_profit) FROM public.dfc_z37_points_payouts WHERE match_id=g)<>18
-   OR (SELECT sum(fc_principal+fc_profit) FROM public.dfc_z37_points_payouts WHERE match_id=g)<>CASE WHEN v_mode='individual' THEN 2.0 ELSE 0 END
+   OR (SELECT sum(fc_principal+fc_profit) FROM public.dfc_z37_points_payouts WHERE match_id=g)<>(CASE WHEN v_mode='individual' THEN 2.0 ELSE 0 END)
    THEN RAISE EXCEPTION 'match payouts persisted incorrectly after candidate Points pass: %',v_mode;END IF;
    FOR seats_back IN SELECT id FROM public.rf_domino_seats WHERE table_id=v_table ORDER BY id LOOP
      PERFORM public.rf_domino_return_seat_v11(seats_back.id,'fixture Points pass float close');
