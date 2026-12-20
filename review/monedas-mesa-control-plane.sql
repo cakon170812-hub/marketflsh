@@ -119,6 +119,9 @@ begin
   if not coalesce((select r.ready from dfc_private.table_currency_release_v1 r where r.singleton),false) then
     raise exception 'El selector de moneda no está habilitado';
   end if;
+  if pg_catalog.current_setting('transaction_isolation') is distinct from 'read committed' then
+    raise exception 'El cambio de moneda requiere una transacción READ COMMITTED';
+  end if;
   perform dfc_private.table_currency_validate_terms_v1(p_mode,p_terms);
   perform dfc_private.table_currency_lock_v1(p_table);
   v_block := dfc_private.table_currency_blockers_v1(p_table);
