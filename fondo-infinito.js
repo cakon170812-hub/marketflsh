@@ -4,7 +4,28 @@ const title='Enviar Flashcoin Fondo Infinito';
 const root=document.getElementById('leaderPanel')?.querySelector('.panel');
 if(!root||document.getElementById('dfcInfiniteFcOpen'))return;
 const btn=document.createElement('button');btn.id='dfcInfiniteFcOpen';btn.type='button';btn.className='action blue';btn.textContent=title;btn.setAttribute('aria-expanded','false');
-const box=document.createElement('section');box.className='section';box.hidden=true;
+const box=document.createElement('section');box.className='section';box.id='dfcInfiniteFcBox';box.hidden=true;
+
+const sheet=document.createElement('style');
+sheet.textContent=`
+#dfcInfiniteFcOpen{display:block;width:100%;margin:.55rem 0;padding:.75rem .9rem;border:1px solid #ffd36a;border-radius:14px;background:linear-gradient(130deg,#082a64 0%,#154caa 48%,#211846 100%);color:#fff4cb;font-weight:850;letter-spacing:.01em;box-shadow:inset 0 1px #ffffff35,0 4px 16px #060c23ab;text-shadow:0 1px 2px #071326}
+#dfcInfiniteFcOpen::before{content:'⚡';margin-inline-end:.45em;color:#ffdc72}
+#dfcInfiniteFcOpen:focus-visible,#dfcInfiniteFcBox :focus-visible{outline:3px solid #ffe496;outline-offset:2px}
+#dfcInfiniteFcBox[hidden],#dfcInfiniteFcBox [hidden]{display:none!important}
+#dfcInfiniteFcBox{display:grid;gap:.65rem;padding:.65rem;border:1px solid #456cb3;border-radius:14px;background:#08172c;color:#edf4ff}
+#dfcInfiniteFcBox .card{margin:0;padding:.75rem;border:1px solid #2b4e86;background:#102646}
+#dfcInfiniteFcBox h3{color:#ffdc85;margin:.1rem 0 .55rem}
+#dfcInfiniteFcBox label{display:grid;gap:.25rem;margin:0 0 .5rem;color:#edf4ff}
+#dfcInfiniteFcBox input,#dfcInfiniteFcBox select{width:100%;min-height:42px;border:1px solid #5a81bb;border-radius:8px;background:#081a33;color:#fff;padding:.35rem .55rem}
+#dfcInfiniteFcBox button{min-height:44px;margin:.2rem 0}
+#dfcInfiniteFcBox [data-f="config"]{background:#224b94;color:#fff}
+#dfcInfiniteFcBox [data-f="grant"]{background:#82520e;color:#fff}
+#dfcInfiniteFcBox [data-f="send"]{background:#12613f;color:#fff}
+#dfcInfiniteFcBox button:disabled{opacity:.55}
+#dfcInfiniteFcBox ol{max-height:13rem;overflow:auto;overflow-wrap:anywhere;padding-inline-start:1.25rem}
+`;
+document.head.append(sheet);
+
 box.innerHTML=`<p role="status" aria-live="polite"></p>
 <div class="card"><h3>Límite de envíos</h3><label>Modo <select data-f="mode"><option value="paused">En pausa</option><option value="daily">Tope diario</option><option value="manual">Cupo manual</option></select></label>
 <label data-f="capline">Tope diario en FC <input data-f="cap" inputmode="decimal" placeholder="Ej. 100"></label>
