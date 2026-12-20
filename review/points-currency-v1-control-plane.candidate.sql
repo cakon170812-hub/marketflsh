@@ -4,6 +4,9 @@
 BEGIN;
 DO $preflight$
 BEGIN
+ IF pg_catalog.current_database()<>'engine_guard_fixture' OR pg_catalog.current_setting('fixture.review_control_plane',true) IS DISTINCT FROM 'on' THEN
+  RAISE EXCEPTION 'POINTS_CURRENCY_REVIEW_DATABASE_ONLY';
+ END IF;
  IF pg_catalog.to_regprocedure('public.dfc_z37_points_join_with_balance(uuid,uuid,jsonb,bigint,numeric)') IS NULL
  OR pg_catalog.to_regprocedure('dfc_private.join_points_at_terms(uuid,uuid,jsonb,bigint)') IS NULL
  OR pg_catalog.to_regprocedure('public.rf_domino_pass_internal_v11(bigint,uuid,boolean)') IS NULL
