@@ -271,7 +271,7 @@ test('actual app Points spectator CTA → real disposable Postgres on localhost'
   control('settle');
   // Settle uses the real final legal tile in the worker fixture; exit uses the existing app button.
   await a.p.getByRole('button',{name:'Abandonar',exact:true}).click({timeout:14000});
-  await a.p.waitForFunction(()=>lastExactExit?.state==='left'&&dominoCurrentTableId===null,null,{timeout:12000});
+  await a.p.waitForFunction(()=>window.lastExactExit?.state==='left'&&dominoCurrentTableId===null,null,{timeout:12000});
   const afterExit=await a.p.evaluate(()=>fixtureView());
   assert.equal(afterExit.owned_seat_id,null);
   assert.deepEqual(afterExit.own_principal,{fc:19.825,diamonds:22.52});
