@@ -467,33 +467,33 @@ $function$
 REVOKE EXECUTE ON FUNCTION public.rf_domino_settle_v11(bigint,uuid,text), public.rf_domino_return_seat_v11(uuid,text), public.dfc_z16_table_diamond_close(uuid), public.dfc_z16_table_diamond_seat_trigger() FROM PUBLIC;
 
 DO $two_player$
-DECLARE h bigint; w uuid; l uuid; old_balance numeric; fc_before numeric; d_before numeric;
+DECLARE v_h bigint; w uuid; l uuid; old_balance numeric; fc_before numeric; d_before numeric;
 BEGIN
- SELECT id,turn_user_id INTO STRICT h,w FROM public.rf_domino_hands WHERE table_id=2 AND status='playing';
- SELECT user_id INTO STRICT l FROM public.rf_domino_hand_players WHERE hand_id=h AND user_id<>w;
+ SELECT id,turn_user_id INTO STRICT v_h,w FROM public.rf_domino_hands WHERE table_id=2 AND status='playing';
+ SELECT user_id INTO STRICT l FROM public.rf_domino_hand_players WHERE hand_id=v_h AND user_id<>w;
  UPDATE dfc_private.fixture_dual_gate SET enabled=true;
  INSERT INTO public.dfc_diamond_wallet_z9(user_id,high_water) VALUES(w,100),(l,100);
- PERFORM dfc_private.fixture_dual_reserve(h,1,0.333);
- PERFORM dfc_private.fixture_dual_reserve(h,1,0.333);
- IF (SELECT count(*) FROM dfc_private.fixture_dual_stakes WHERE fixture_dual_stakes.h=h)<>2 THEN RAISE EXCEPTION 'not two stakes';END IF;
+ PERFORM dfc_private.fixture_dual_reserve(v_h,1,0.333);
+ PERFORM dfc_private.fixture_dual_reserve(v_h,1,0.333);
+ IF (SELECT count(*) FROM dfc_private.fixture_dual_stakes WHERE fixture_dual_stakes.h=v_h)<>2 THEN RAISE EXCEPTION 'not two stakes';END IF;
  -- Test unresolved detach bookkeeping first, without letting it pay out.
  BEGIN
-  UPDATE public.rf_domino_hand_players SET left_table=true WHERE hand_id=h AND user_id=l;
-  PERFORM public.rf_domino_settle_v11(h,w,'FIXTURE_TERMINAL');
+  UPDATE public.rf_domino_hand_players SET left_table=true WHERE hand_id=v_h AND user_id=l;
+  PERFORM public.rf_domino_settle_v11(v_h,w,'FIXTURE_TERMINAL');
   RAISE EXCEPTION 'expected detached bridge failure';
  EXCEPTION WHEN raise_exception THEN IF sqlerrm<>'DUAL_FINAL_CUSTODY_NOT_WIRED' THEN RAISE;END IF;END;
- IF (SELECT status FROM public.rf_domino_hands WHERE id=h)<>'playing' OR
+ IF (SELECT status FROM public.rf_domino_hands WHERE id=v_h)<>'playing' OR
     (SELECT balance FROM public.dfc_z15_admin_diamond_vault WHERE id=1)<>0
  THEN RAISE EXCEPTION 'failed dual close changed live fixture hand';END IF;
  -- Legal last tile on the board opened in Stage C. This runs exact PLAY, its
  -- legacy last-tile VIP award, and the instrumented original settle/seat-return.
- UPDATE public.rf_domino_hand_players SET tiles='[[5,6]]' WHERE hand_id=h AND user_id=w;
+ UPDATE public.rf_domino_hand_players SET tiles='[[5,6]]' WHERE hand_id=v_h AND user_id=w;
  UPDATE public.rf_domino_seats SET state='leave_after_hand' WHERE table_id=2;
- PERFORM public.rf_domino_play_internal_v11(h,w,0,'right',false);
- PERFORM public.rf_domino_settle_v11(h,w,'FIXTURE_REPLAY');
- IF (SELECT status FROM public.rf_domino_hands WHERE id=h)<>'settled' OR
-    (SELECT winner_user_id FROM public.rf_domino_hands WHERE id=h) IS DISTINCT FROM w OR
-    (SELECT count(*) FROM public.rf_domino_moves WHERE hand_id=h AND action='WIN')<>1 OR
+ PERFORM public.rf_domino_play_internal_v11(v_h,w,0,'right',false);
+ PERFORM public.rf_domino_settle_v11(v_h,w,'FIXTURE_REPLAY');
+ IF (SELECT status FROM public.rf_domino_hands WHERE id=v_h)<>'settled' OR
+    (SELECT winner_user_id FROM public.rf_domino_hands WHERE id=v_h) IS DISTINCT FROM w OR
+    (SELECT count(*) FROM public.rf_domino_moves WHERE hand_id=v_h AND action='WIN')<>1 OR
     EXISTS(SELECT FROM public.rf_domino_seats WHERE table_id=2) OR
     EXISTS(SELECT FROM public.dfc_z16_table_diamond_wallet WHERE table_id=2) OR
     (SELECT balance FROM public.rf_profiles WHERE id=w)<>3.480 OR
@@ -501,8 +501,49 @@ BEGIN
     (SELECT balance FROM public.dfc_diamond_wallet_z9 WHERE user_id=w)<>13.187 OR
     (SELECT balance FROM public.dfc_diamond_wallet_z9 WHERE user_id=l)<>6.500 OR
     (SELECT balance FROM public.dfc_z15_admin_diamond_vault WHERE id=1)<>0.333 OR
-    (SELECT count(*) FROM public.dfc_z15_admin_diamond_ledger WHERE event_key='fixture-pot:'||h||':house')<>1
+    (SELECT count(*) FROM public.dfc_z15_admin_diamond_ledger WHERE event_key='fixture-pot:'||v_h||':house')<>1
  THEN RAISE EXCEPTION 'wrong dual terminal winner, rake, balance, release or replay'; END IF;
  UPDATE dfc_private.fixture_dual_gate SET enabled=false;
 END
 $two_player$;
+
+DO $four_player$
+DECLARE v_h bigint; w uuid:='00000000-0100-0000-0000-000000000001'; teammate uuid:='00000000-0100-0000-0000-000000000003';
+ third uuid:='00000000-0100-0000-0000-000000000004'; row_ record;
+BEGIN
+ INSERT INTO auth.users VALUES(teammate),(third);
+ INSERT INTO public.rf_profiles(id,public_id) VALUES(teammate,'000003'),(third,'000004');
+ INSERT INTO public.dfc_diamond_wallet_z9(user_id,high_water) VALUES(teammate,100),(third,100);
+ INSERT INTO public.rf_domino_tables(id,config_id,table_no) VALUES(3,1,3);
+ INSERT INTO public.rf_domino_seats(table_id,user_id,seat_no,table_balance)
+ VALUES(3,w,1,5),(3,'00000000-0100-0000-0000-000000000002',2,5),(3,teammate,3,5),(3,third,4,5);
+ INSERT INTO public.dfc_z16_table_diamond_wallet(seat_id,table_id,user_id,balance)
+ SELECT id,table_id,user_id,10 FROM public.rf_domino_seats WHERE table_id=3;
+ -- Trusted fixture terminal snapshot for four-player partnership, not game simulation.
+ INSERT INTO public.rf_domino_hands(table_id,status,pot,board) VALUES(3,'playing',0.060,'[{"a":5,"b":6}]') RETURNING id INTO v_h;
+ INSERT INTO public.rf_domino_hand_players(hand_id,user_id,seat_no) SELECT v_h,user_id,seat_no FROM public.rf_domino_seats WHERE table_id=3;
+ INSERT INTO dfc_private.fixture_dual_terms VALUES(v_h,3,0.450,2.500);
+ UPDATE dfc_private.fixture_dual_gate SET enabled=true;
+ PERFORM dfc_private.fixture_dual_reserve(v_h,1,0.001);
+ PERFORM public.rf_domino_settle_v11(v_h,w,'TRANQUE_MENOS_PUNTOS');
+ PERFORM public.rf_domino_settle_v11(v_h,w,'TRANQUE_MENOS_PUNTOS');
+ IF (SELECT paid_partner FROM dfc_private.fixture_dual_pots WHERE h=v_h) IS DISTINCT FROM teammate OR
+    (SELECT table_balance FROM public.rf_domino_seats WHERE table_id=3 AND user_id=w)<>5.030 OR
+    (SELECT table_balance FROM public.rf_domino_seats WHERE table_id=3 AND user_id=teammate)<>5.030 OR
+    (SELECT balance FROM public.dfc_z16_table_diamond_wallet WHERE table_id=3 AND user_id=w)<>11.000 OR
+    (SELECT balance FROM public.dfc_z16_table_diamond_wallet WHERE table_id=3 AND user_id=teammate)<>10.999 OR
+    (SELECT sum(balance) FROM public.dfc_z16_table_diamond_wallet WHERE table_id=3)<>39.999 OR
+    (SELECT balance FROM public.dfc_z15_admin_diamond_vault WHERE id=1)<>0.334 OR
+    (SELECT count(*) FROM public.rf_domino_moves WHERE hand_id=v_h AND action='WIN')<>1
+ THEN RAISE EXCEPTION 'wrong partner, odd-dust conservation or settlement replay';END IF;
+ FOR row_ IN SELECT id FROM public.rf_domino_seats WHERE table_id=3 ORDER BY id LOOP
+   PERFORM public.rf_domino_return_seat_v11(row_.id,'fixture return');
+   PERFORM public.rf_domino_return_seat_v11(row_.id,'fixture return replay');
+ END LOOP;
+ IF EXISTS(SELECT FROM public.rf_domino_seats WHERE table_id=3) OR EXISTS(SELECT FROM public.dfc_z16_table_diamond_wallet WHERE table_id=3) OR
+   (SELECT balance FROM public.dfc_diamond_wallet_z9 WHERE user_id=teammate)<>10.999 OR
+   (SELECT balance FROM public.rf_profiles WHERE id=teammate)<>5.030
+ THEN RAISE EXCEPTION 'partner outstanding custody or repeated refund'; END IF;
+ UPDATE dfc_private.fixture_dual_gate SET enabled=false;
+END
+$four_player$;
