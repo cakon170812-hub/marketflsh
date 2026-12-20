@@ -1,0 +1,3145 @@
+{
+  "purpose": "Exact read-only catalog evidence for initial allowlist; not a complete transitive closure, executable migration, or production seed.",
+  "checkout": "b2cb07a9603b71d5e5c57bb4aa8981a588b90665",
+  "method": "Allowlisted pg_proc and pg_attribute for named engine roots and direct static references; triggers from pg_trigger. Function and relation references in bodies are lexical, some duplicate inserts, not a dependency guarantee. No relation rows or function source exported.",
+  "tuple_keys": {
+    "columns": [
+      "name",
+      "postgres_type",
+      "not_null",
+      "has_default"
+    ],
+    "triggers": [
+      "name",
+      "fully_qualified_function",
+      "enabled_kind"
+    ]
+  },
+  "roots": [
+    {
+      "proname": "dfc_z16_table_delta",
+      "rels": [
+        "public.dfc_z16_table_diamond_ledger",
+        "public.dfc_z16_table_diamond_wallet"
+      ],
+      "refs": [
+        "public.dfc_z16_table_diamond_ledger"
+      ]
+    },
+    {
+      "proname": "dfc_z16_table_diamond_close",
+      "rels": [
+        "public.dfc_diamond_wallet_z9",
+        "public.dfc_z16_table_diamond_ledger",
+        "public.dfc_z16_table_diamond_wallet"
+      ],
+      "refs": [
+        "public.dfc_diamond_wallet_z9",
+        "public.dfc_z16_table_diamond_ledger",
+        "public.dfc_z9_level_progress"
+      ]
+    },
+    {
+      "proname": "dfc_z16_table_diamond_seat_trigger",
+      "rels": [
+        "public.dfc_z16_table_diamond_wallet",
+        "public.dfc_z39_tournament_tables"
+      ],
+      "refs": [
+        "public.dfc_z16_table_diamond_close",
+        "public.dfc_z16_table_diamond_wallet"
+      ]
+    },
+    {
+      "proname": "rf_domino_012x_vip_moves",
+      "rels": [
+        "public.dfc_diamond_moves_z9",
+        "public.dfc_z15_admin_diamond_ledger",
+        "public.dfc_z15_admin_diamond_vault",
+        "public.dfc_z16_table_diamond_wallet",
+        "public.dfc_z39_tournament_tables",
+        "public.rf_domino_hand_players",
+        "public.rf_domino_hands",
+        "public.rf_domino_moves",
+        "public.rf_domino_seats"
+      ],
+      "refs": [
+        "public.dfc_diamond_moves_z9",
+        "public.dfc_z15_admin_diamond_ledger",
+        "public.dfc_z16_table_delta",
+        "public.dfc_z9_diamond_transfer"
+      ]
+    },
+    {
+      "proname": "rf_domino_finish_shuffle_v012h",
+      "rels": [
+        "public.rf_domino_hand_players",
+        "public.rf_domino_hands",
+        "public.rf_domino_moves",
+        "public.rf_domino_seats"
+      ],
+      "refs": [
+        "auth.uid",
+        "public.rf_domino_tiles_pips_v11"
+      ]
+    },
+    {
+      "proname": "rf_domino_get_state_v11",
+      "rels": [
+        "public.rf_domino_configs",
+        "public.rf_domino_hand_players",
+        "public.rf_domino_hands",
+        "public.rf_domino_moves",
+        "public.rf_domino_seats",
+        "public.rf_domino_tables",
+        "public.rf_profiles"
+      ],
+      "refs": [
+        "auth.uid",
+        "public.rf_is_leader"
+      ]
+    },
+    {
+      "proname": "rf_domino_join_v11",
+      "rels": [
+        "dfc_private.z405_archived_domino_configs",
+        "public.rf_domino_012o_table_modes",
+        "public.rf_domino_configs",
+        "public.rf_domino_hand_players",
+        "public.rf_domino_hands",
+        "public.rf_domino_seats",
+        "public.rf_domino_tables",
+        "public.rf_profiles"
+      ],
+      "refs": [
+        "auth.uid",
+        "dfc_private.z4014_public_regular_table",
+        "dfc_private.z405_regular_config",
+        "public.rf_add_ledger",
+        "public.rf_domino_return_seat_v11",
+        "public.rf_domino_seats",
+        "public.rf_domino_tables"
+      ]
+    },
+    {
+      "proname": "rf_domino_maybe_start_hand_v11",
+      "rels": [],
+      "refs": [
+        "public.rf_domino_try_start_v189"
+      ]
+    },
+    {
+      "proname": "rf_domino_pass_internal_v11",
+      "rels": [
+        "public.dfc_z37_points_matches",
+        "public.rf_domino_configs",
+        "public.rf_domino_hand_players",
+        "public.rf_domino_hands",
+        "public.rf_domino_moves",
+        "public.rf_domino_seats",
+        "public.rf_domino_tables"
+      ],
+      "refs": [
+        "dfc_private.debit_pass_seat",
+        "public.dfc_z37_points_blocked_winner",
+        "public.rf_domino_has_legal_v11",
+        "public.rf_domino_moves",
+        "public.rf_domino_next_user_v11",
+        "public.rf_domino_settle_v11",
+        "public.rf_domino_tiles_pips_v11"
+      ]
+    },
+    {
+      "proname": "rf_domino_play_internal_v11",
+      "rels": [
+        "public.rf_domino_configs",
+        "public.rf_domino_hand_players",
+        "public.rf_domino_hands",
+        "public.rf_domino_moves",
+        "public.rf_domino_tables"
+      ],
+      "refs": [
+        "public.rf_domino_moves",
+        "public.rf_domino_next_user_v11",
+        "public.rf_domino_settle_v11"
+      ]
+    },
+    {
+      "proname": "rf_domino_progress_v012h",
+      "rels": [
+        "public.rf_domino_hand_players",
+        "public.rf_domino_hands",
+        "public.rf_domino_moves",
+        "public.rf_domino_seats"
+      ],
+      "refs": [
+        "auth.uid",
+        "public.rf_domino_finish_shuffle_v012h",
+        "public.rf_domino_tick_v11"
+      ]
+    },
+    {
+      "proname": "rf_domino_return_seat_v11",
+      "rels": [
+        "public.dfc_z37_points_matches",
+        "public.dfc_z37_tournament_players",
+        "public.dfc_z37_tournaments",
+        "public.dfc_z39_tournament_tables",
+        "public.rf_domino_seats"
+      ],
+      "refs": [
+        "auth.uid",
+        "dfc_private.settle_pass_wallet",
+        "public.rf_add_ledger"
+      ]
+    },
+    {
+      "proname": "rf_domino_settle_v11",
+      "rels": [
+        "public.dfc_z37_points_matches",
+        "public.dfc_z37_points_participants",
+        "public.rf_domino_012n_matches",
+        "public.rf_domino_configs",
+        "public.rf_domino_hand_players",
+        "public.rf_domino_hands",
+        "public.rf_domino_moves",
+        "public.rf_domino_seats",
+        "public.rf_domino_tables",
+        "public.rf_profiles"
+      ],
+      "refs": [
+        "auth.uid",
+        "dfc_private.settle_pass_wallet",
+        "public.rf_add_ledger",
+        "public.rf_domino_012n_settle_points",
+        "public.rf_domino_moves",
+        "public.rf_domino_return_seat_v11"
+      ]
+    },
+    {
+      "proname": "rf_domino_spectator_join_v110",
+      "rels": [
+        "public.rf_domino_bot_instances_v18",
+        "public.rf_domino_configs",
+        "public.rf_domino_hands",
+        "public.rf_domino_seats",
+        "public.rf_domino_tables",
+        "public.rf_profiles"
+      ],
+      "refs": [
+        "auth.uid",
+        "dfc_private.z4014_public_regular_table",
+        "public.rf_add_ledger",
+        "public.rf_domino_bot_reconcile_idle_v199",
+        "public.rf_domino_bot_sweep_v18",
+        "public.rf_domino_maybe_start_hand_v11",
+        "public.rf_domino_return_seat_v11",
+        "public.rf_domino_seats"
+      ]
+    },
+    {
+      "proname": "rf_domino_tick_v11",
+      "rels": [
+        "public.dfc_z11_seat_control",
+        "public.dfc_z37_points_matches",
+        "public.dfc_z37_points_participants",
+        "public.rf_domino_bot_instances_v18",
+        "public.rf_domino_configs",
+        "public.rf_domino_hand_players",
+        "public.rf_domino_hands",
+        "public.rf_domino_moves",
+        "public.rf_domino_seats",
+        "public.rf_domino_tables"
+      ],
+      "refs": [
+        "auth.uid",
+        "public.rf_domino_auto_action_v11",
+        "public.rf_domino_bot_play_v18",
+        "public.rf_domino_finish_shuffle_v012d",
+        "public.rf_domino_has_legal_v11",
+        "public.rf_domino_maybe_start_hand_v11",
+        "public.rf_domino_pass_internal_v11"
+      ]
+    },
+    {
+      "proname": "rf_domino_try_start_v189",
+      "rels": [
+        "dfc_private.points_panel_closures",
+        "public.dfc_z37_points_events",
+        "public.dfc_z37_points_matches",
+        "public.dfc_z37_points_participants",
+        "public.dfc_z37_tournament_players",
+        "public.dfc_z37_tournaments",
+        "public.dfc_z39_tournament_tables",
+        "public.rf_domino_012n_matches",
+        "public.rf_domino_012o_table_modes",
+        "public.rf_domino_012r_escrow",
+        "public.rf_domino_012z_auto_consent",
+        "public.rf_domino_bot_instances_v18",
+        "public.rf_domino_configs",
+        "public.rf_domino_hand_players",
+        "public.rf_domino_hands",
+        "public.rf_domino_seats",
+        "public.rf_domino_tables"
+      ],
+      "refs": [
+        "auth.uid",
+        "dfc_private.points_activate_spectator_seats",
+        "dfc_private.release_tournament_previous_seat",
+        "dfc_private.solo_allowed",
+        "dfc_private.start_tournament_hand",
+        "dfc_private.tournament_merge_pending",
+        "public.rf_domino_012n_matches",
+        "public.rf_domino_bot_reconcile_idle_v199",
+        "public.rf_domino_credit_admin_v11",
+        "public.rf_domino_hand_players",
+        "public.rf_domino_hands",
+        "public.rf_domino_return_seat_v11"
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "qualified": "dfc_private.points_panel_closures",
+      "relrowsecurity": false,
+      "columns": [
+        [
+          "match_id",
+          "uuid",
+          true,
+          false
+        ],
+        [
+          "hand_id",
+          "bigint",
+          true,
+          false
+        ],
+        [
+          "phase",
+          "text",
+          true,
+          false
+        ],
+        [
+          "closed_by",
+          "uuid[]",
+          true,
+          true
+        ],
+        [
+          "completed_at",
+          "timestamp with time zone",
+          false,
+          false
+        ],
+        [
+          "is_final",
+          "boolean",
+          true,
+          false
+        ]
+      ],
+      "triggers": null
+    },
+    {
+      "qualified": "dfc_private.z405_archived_domino_configs",
+      "relrowsecurity": true,
+      "columns": [
+        [
+          "config_id",
+          "smallint",
+          true,
+          false
+        ],
+        [
+          "archived_at",
+          "timestamp with time zone",
+          true,
+          true
+        ],
+        [
+          "archived_by",
+          "uuid",
+          true,
+          false
+        ]
+      ],
+      "triggers": null
+    },
+    {
+      "qualified": "public.dfc_diamond_moves_z9",
+      "relrowsecurity": true,
+      "columns": [
+        [
+          "id",
+          "bigint",
+          true,
+          false
+        ],
+        [
+          "event_key",
+          "text",
+          true,
+          false
+        ],
+        [
+          "sender",
+          "uuid",
+          false,
+          false
+        ],
+        [
+          "recipient",
+          "uuid",
+          false,
+          false
+        ],
+        [
+          "amount",
+          "numeric(18,3)",
+          true,
+          false
+        ],
+        [
+          "category",
+          "text",
+          true,
+          false
+        ],
+        [
+          "details",
+          "jsonb",
+          true,
+          true
+        ],
+        [
+          "created_at",
+          "timestamp with time zone",
+          true,
+          true
+        ]
+      ],
+      "triggers": null
+    },
+    {
+      "qualified": "public.dfc_diamond_wallet_z9",
+      "relrowsecurity": true,
+      "columns": [
+        [
+          "user_id",
+          "uuid",
+          true,
+          false
+        ],
+        [
+          "balance",
+          "numeric(18,3)",
+          true,
+          true
+        ],
+        [
+          "high_water",
+          "numeric(18,3)",
+          true,
+          true
+        ],
+        [
+          "created_at",
+          "timestamp with time zone",
+          true,
+          true
+        ],
+        [
+          "updated_at",
+          "timestamp with time zone",
+          true,
+          true
+        ]
+      ],
+      "triggers": null
+    },
+    {
+      "qualified": "public.dfc_z11_seat_control",
+      "relrowsecurity": true,
+      "columns": [
+        [
+          "user_id",
+          "uuid",
+          true,
+          false
+        ],
+        [
+          "table_id",
+          "bigint",
+          true,
+          false
+        ],
+        [
+          "auto_mode",
+          "boolean",
+          true,
+          true
+        ],
+        [
+          "updated_at",
+          "timestamp with time zone",
+          true,
+          true
+        ]
+      ],
+      "triggers": null
+    },
+    {
+      "qualified": "public.dfc_z15_admin_diamond_ledger",
+      "relrowsecurity": true,
+      "columns": [
+        [
+          "id",
+          "bigint",
+          true,
+          false
+        ],
+        [
+          "event_key",
+          "text",
+          true,
+          false
+        ],
+        [
+          "delta",
+          "numeric(18,3)",
+          true,
+          false
+        ],
+        [
+          "balance_after",
+          "numeric(18,3)",
+          true,
+          false
+        ],
+        [
+          "movement_type",
+          "text",
+          true,
+          false
+        ],
+        [
+          "actor_id",
+          "uuid",
+          false,
+          false
+        ],
+        [
+          "target_id",
+          "uuid",
+          false,
+          false
+        ],
+        [
+          "created_at",
+          "timestamp with time zone",
+          true,
+          true
+        ]
+      ],
+      "triggers": [
+        [
+          "dfc_collect_reserve_044",
+          "dfc_private.collect_reserve_044",
+          "O"
+        ]
+      ]
+    },
+    {
+      "qualified": "public.dfc_z15_admin_diamond_vault",
+      "relrowsecurity": true,
+      "columns": [
+        [
+          "id",
+          "integer",
+          true,
+          false
+        ],
+        [
+          "balance",
+          "numeric(18,3)",
+          true,
+          true
+        ],
+        [
+          "updated_at",
+          "timestamp with time zone",
+          true,
+          true
+        ]
+      ],
+      "triggers": null
+    },
+    {
+      "qualified": "public.dfc_z16_table_diamond_ledger",
+      "relrowsecurity": true,
+      "columns": [
+        [
+          "event_key",
+          "text",
+          true,
+          false
+        ],
+        [
+          "seat_id",
+          "uuid",
+          true,
+          false
+        ],
+        [
+          "user_id",
+          "uuid",
+          true,
+          false
+        ],
+        [
+          "table_id",
+          "bigint",
+          true,
+          false
+        ],
+        [
+          "delta",
+          "numeric(18,3)",
+          true,
+          false
+        ],
+        [
+          "balance_after",
+          "numeric(18,3)",
+          true,
+          false
+        ],
+        [
+          "category",
+          "text",
+          true,
+          false
+        ],
+        [
+          "created_at",
+          "timestamp with time zone",
+          true,
+          true
+        ]
+      ],
+      "triggers": null
+    },
+    {
+      "qualified": "public.dfc_z16_table_diamond_wallet",
+      "relrowsecurity": true,
+      "columns": [
+        [
+          "seat_id",
+          "uuid",
+          true,
+          false
+        ],
+        [
+          "user_id",
+          "uuid",
+          true,
+          false
+        ],
+        [
+          "table_id",
+          "bigint",
+          true,
+          false
+        ],
+        [
+          "generation",
+          "integer",
+          true,
+          true
+        ],
+        [
+          "balance",
+          "numeric(18,3)",
+          true,
+          true
+        ],
+        [
+          "updated_at",
+          "timestamp with time zone",
+          true,
+          true
+        ]
+      ],
+      "triggers": null
+    },
+    {
+      "qualified": "public.dfc_z37_points_events",
+      "relrowsecurity": true,
+      "columns": [
+        [
+          "id",
+          "uuid",
+          true,
+          true
+        ],
+        [
+          "match_id",
+          "uuid",
+          true,
+          false
+        ],
+        [
+          "external_request_id",
+          "uuid",
+          true,
+          false
+        ],
+        [
+          "user_id",
+          "uuid",
+          true,
+          false
+        ],
+        [
+          "team",
+          "smallint",
+          true,
+          false
+        ],
+        [
+          "event_type",
+          "text",
+          true,
+          false
+        ],
+        [
+          "points",
+          "integer",
+          true,
+          false
+        ],
+        [
+          "created_at",
+          "timestamp with time zone",
+          true,
+          true
+        ],
+        [
+          "engine_hand_id",
+          "bigint",
+          false,
+          false
+        ],
+        [
+          "bonus_points",
+          "integer",
+          false,
+          false
+        ],
+        [
+          "bonus_reason",
+          "text",
+          false,
+          false
+        ]
+      ],
+      "triggers": null
+    },
+    {
+      "qualified": "public.dfc_z37_points_matches",
+      "relrowsecurity": true,
+      "columns": [
+        [
+          "id",
+          "uuid",
+          true,
+          true
+        ],
+        [
+          "config_id",
+          "uuid",
+          true,
+          false
+        ],
+        [
+          "players",
+          "smallint",
+          true,
+          false
+        ],
+        [
+          "target_points",
+          "integer",
+          true,
+          false
+        ],
+        [
+          "entry_fc",
+          "numeric(20,2)",
+          true,
+          false
+        ],
+        [
+          "entry_diamonds",
+          "bigint",
+          true,
+          false
+        ],
+        [
+          "admin_pct",
+          "numeric(5,2)",
+          true,
+          false
+        ],
+        [
+          "state",
+          "text",
+          true,
+          true
+        ],
+        [
+          "team_a_points",
+          "integer",
+          true,
+          true
+        ],
+        [
+          "team_b_points",
+          "integer",
+          true,
+          true
+        ],
+        [
+          "winner_team",
+          "smallint",
+          false,
+          false
+        ],
+        [
+          "created_at",
+          "timestamp with time zone",
+          true,
+          true
+        ],
+        [
+          "settled_at",
+          "timestamp with time zone",
+          false,
+          false
+        ],
+        [
+          "engine_table_id",
+          "bigint",
+          false,
+          false
+        ],
+        [
+          "diamond_admin_pct",
+          "numeric",
+          true,
+          true
+        ],
+        [
+          "starts_at",
+          "timestamp with time zone",
+          false,
+          false
+        ],
+        [
+          "replay_from",
+          "uuid",
+          false,
+          false
+        ],
+        [
+          "replay_v2",
+          "boolean",
+          true,
+          true
+        ],
+        [
+          "pass_fee_fc",
+          "numeric(18,3)",
+          false,
+          false
+        ],
+        [
+          "flexible_capacity",
+          "smallint",
+          false,
+          false
+        ],
+        [
+          "scoring_mode",
+          "text",
+          true,
+          true
+        ]
+      ],
+      "triggers": [
+        [
+          "dfc_points_enable_replay",
+          "dfc_private.enable_points_replay_on_close",
+          "O"
+        ],
+        [
+          "dfc_points_pass_fee_at_start",
+          "dfc_private.set_points_pass_fee",
+          "O"
+        ],
+        [
+          "dfc_points_snapshot_capacity",
+          "dfc_private.snapshot_points_capacity",
+          "O"
+        ],
+        [
+          "dfc_z37_close_diamonds",
+          "public.dfc_z37_points_process_diamonds",
+          "O"
+        ],
+        [
+          "dfc_z37_close_fc",
+          "public.dfc_z37_points_close_fc",
+          "O"
+        ],
+        [
+          "zy_dfc_points_fc_card",
+          "dfc_private.issue_points_fc_card",
+          "O"
+        ],
+        [
+          "zz_dfc_z37_points_mark_auto_departures",
+          "dfc_private.points_mark_auto_departures",
+          "O"
+        ],
+        [
+          "zzz_dfc_points_release_bots_at_settlement",
+          "dfc_private.points_release_bots_at_settlement",
+          "O"
+        ],
+        [
+          "zzzz_dfc_cup_points_match",
+          "dfc_private.cup_credit_points_match",
+          "O"
+        ]
+      ]
+    },
+    {
+      "qualified": "public.dfc_z37_points_participants",
+      "relrowsecurity": true,
+      "columns": [
+        [
+          "match_id",
+          "uuid",
+          true,
+          false
+        ],
+        [
+          "user_id",
+          "uuid",
+          true,
+          false
+        ],
+        [
+          "seat_number",
+          "smallint",
+          true,
+          false
+        ],
+        [
+          "team",
+          "smallint",
+          true,
+          false
+        ],
+        [
+          "points_individual",
+          "integer",
+          true,
+          true
+        ],
+        [
+          "charged",
+          "boolean",
+          true,
+          true
+        ],
+        [
+          "joined_at",
+          "timestamp with time zone",
+          true,
+          true
+        ],
+        [
+          "replay_confirmed_at",
+          "timestamp with time zone",
+          false,
+          false
+        ],
+        [
+          "absent_at",
+          "timestamp with time zone",
+          false,
+          false
+        ]
+      ],
+      "triggers": [
+        [
+          "dfc_z37_check_funds_before_confirmation",
+          "dfc_private.points_check_funds_before_confirmation",
+          "O"
+        ],
+        [
+          "dfc_z37_refund_diamonds",
+          "public.dfc_z37_points_process_diamonds",
+          "O"
+        ],
+        [
+          "dfc_z37_release_waiting_fc",
+          "public.dfc_z37_points_release_waiting_fc",
+          "O"
+        ],
+        [
+          "dfc_z37_reserve_diamonds",
+          "public.dfc_z37_points_reserve_diamonds",
+          "O"
+        ],
+        [
+          "dfc_z37_reserve_fc",
+          "public.dfc_z37_points_reserve_fc",
+          "O"
+        ],
+        [
+          "dfc_z37_verify_reservations_after_confirmation",
+          "dfc_private.points_require_confirmed_reservations",
+          "O"
+        ]
+      ]
+    },
+    {
+      "qualified": "public.dfc_z37_tournament_players",
+      "relrowsecurity": true,
+      "columns": [
+        [
+          "tournament_id",
+          "uuid",
+          true,
+          false
+        ],
+        [
+          "user_id",
+          "uuid",
+          true,
+          false
+        ],
+        [
+          "registered_at",
+          "timestamp with time zone",
+          true,
+          true
+        ],
+        [
+          "status",
+          "text",
+          true,
+          true
+        ],
+        [
+          "seat_table_id",
+          "uuid",
+          false,
+          false
+        ],
+        [
+          "diamonds_remaining",
+          "bigint",
+          true,
+          true
+        ],
+        [
+          "rebuys_used",
+          "smallint",
+          true,
+          true
+        ],
+        [
+          "rebuy_deadline",
+          "timestamp with time zone",
+          false,
+          false
+        ],
+        [
+          "eliminated_at",
+          "timestamp with time zone",
+          false,
+          false
+        ],
+        [
+          "elimination_order",
+          "bigint",
+          false,
+          false
+        ],
+        [
+          "final_position",
+          "integer",
+          false,
+          false
+        ],
+        [
+          "signup_currency",
+          "text",
+          false,
+          false
+        ],
+        [
+          "signup_amount",
+          "numeric(18,3)",
+          false,
+          false
+        ],
+        [
+          "signup_cancelled_at",
+          "timestamp with time zone",
+          false,
+          false
+        ],
+        [
+          "entry_confirmed_at",
+          "timestamp with time zone",
+          false,
+          false
+        ],
+        [
+          "signup_both_diamonds",
+          "numeric(18,3)",
+          true,
+          true
+        ]
+      ],
+      "triggers": [
+        [
+          "dfc_z39_guard_tournament_diamond_balance",
+          "dfc_private.guard_tournament_diamond_balance",
+          "O"
+        ]
+      ]
+    },
+    {
+      "qualified": "public.dfc_z37_tournaments",
+      "relrowsecurity": true,
+      "columns": [
+        [
+          "id",
+          "uuid",
+          true,
+          true
+        ],
+        [
+          "name",
+          "text",
+          true,
+          false
+        ],
+        [
+          "description",
+          "text",
+          true,
+          true
+        ],
+        [
+          "artwork_key",
+          "text",
+          true,
+          false
+        ],
+        [
+          "starts_at",
+          "timestamp with time zone",
+          true,
+          false
+        ],
+        [
+          "registration_closes_at",
+          "timestamp with time zone",
+          true,
+          false
+        ],
+        [
+          "min_players",
+          "integer",
+          true,
+          true
+        ],
+        [
+          "entry_fc",
+          "numeric(20,2)",
+          true,
+          true
+        ],
+        [
+          "guaranteed_fc",
+          "numeric(20,2)",
+          true,
+          true
+        ],
+        [
+          "funded_fc",
+          "numeric(20,2)",
+          true,
+          true
+        ],
+        [
+          "diamond_initial",
+          "bigint",
+          true,
+          false
+        ],
+        [
+          "diamond_pass_cost",
+          "bigint",
+          true,
+          false
+        ],
+        [
+          "diamond_minimum",
+          "bigint",
+          true,
+          false
+        ],
+        [
+          "rebuy_fc",
+          "numeric(20,2)",
+          true,
+          true
+        ],
+        [
+          "rebuy_diamonds",
+          "bigint",
+          true,
+          true
+        ],
+        [
+          "rebuy_max",
+          "smallint",
+          true,
+          true
+        ],
+        [
+          "paid_places",
+          "smallint",
+          true,
+          false
+        ],
+        [
+          "signup_admin_pct",
+          "numeric(5,2)",
+          true,
+          true
+        ],
+        [
+          "prize_pct",
+          "jsonb",
+          true,
+          true
+        ],
+        [
+          "card_expiry_days",
+          "integer",
+          true,
+          true
+        ],
+        [
+          "state",
+          "text",
+          true,
+          true
+        ],
+        [
+          "frozen_at",
+          "timestamp with time zone",
+          false,
+          false
+        ],
+        [
+          "created_at",
+          "timestamp with time zone",
+          true,
+          true
+        ],
+        [
+          "updated_at",
+          "timestamp with time zone",
+          true,
+          true
+        ],
+        [
+          "visible",
+          "boolean",
+          true,
+          true
+        ],
+        [
+          "entry_diamonds",
+          "numeric(18,3)",
+          true,
+          true
+        ],
+        [
+          "prize_sponsor_id",
+          "uuid",
+          false,
+          false
+        ],
+        [
+          "entry_minutes",
+          "integer",
+          true,
+          true
+        ],
+        [
+          "entry_closed_at",
+          "timestamp with time zone",
+          false,
+          false
+        ],
+        [
+          "max_negative_diamonds",
+          "bigint",
+          true,
+          true
+        ],
+        [
+          "rebuy_prize_pct",
+          "numeric(5,2)",
+          true,
+          true
+        ],
+        [
+          "hand_fee_start",
+          "bigint",
+          true,
+          true
+        ],
+        [
+          "hand_fee_cap",
+          "bigint",
+          true,
+          true
+        ],
+        [
+          "hand_fee_step",
+          "bigint",
+          true,
+          true
+        ],
+        [
+          "hand_fee_every",
+          "integer",
+          true,
+          true
+        ],
+        [
+          "archived_at",
+          "timestamp with time zone",
+          false,
+          false
+        ],
+        [
+          "signup_mode",
+          "text",
+          true,
+          true
+        ]
+      ],
+      "triggers": [
+        [
+          "dfc_z39_assign_tournament_tables_on_entry_close",
+          "dfc_private.assign_tournament_tables_on_entry_close",
+          "O"
+        ]
+      ]
+    },
+    {
+      "qualified": "public.dfc_z39_tournament_tables",
+      "relrowsecurity": true,
+      "columns": [
+        [
+          "id",
+          "uuid",
+          true,
+          true
+        ],
+        [
+          "tournament_id",
+          "uuid",
+          true,
+          false
+        ],
+        [
+          "table_no",
+          "integer",
+          true,
+          false
+        ],
+        [
+          "engine_table_id",
+          "bigint",
+          false,
+          false
+        ],
+        [
+          "last_balance_hand_id",
+          "bigint",
+          false,
+          false
+        ]
+      ],
+      "triggers": null
+    },
+    {
+      "qualified": "public.rf_domino_012n_matches",
+      "relrowsecurity": true,
+      "columns": [
+        [
+          "id",
+          "bigint",
+          true,
+          false
+        ],
+        [
+          "table_id",
+          "bigint",
+          true,
+          false
+        ],
+        [
+          "config_id",
+          "smallint",
+          true,
+          false
+        ],
+        [
+          "roster",
+          "jsonb",
+          true,
+          false
+        ],
+        [
+          "target",
+          "integer",
+          true,
+          false
+        ],
+        [
+          "capicua_bonus",
+          "integer",
+          true,
+          false
+        ],
+        [
+          "pass_round_bonus",
+          "integer",
+          true,
+          false
+        ],
+        [
+          "score_a",
+          "integer",
+          true,
+          true
+        ],
+        [
+          "score_b",
+          "integer",
+          true,
+          true
+        ],
+        [
+          "stake_pot",
+          "numeric(18,3)",
+          true,
+          false
+        ],
+        [
+          "commission",
+          "numeric(18,3)",
+          true,
+          false
+        ],
+        [
+          "winner_side",
+          "smallint",
+          false,
+          false
+        ],
+        [
+          "status",
+          "text",
+          true,
+          true
+        ],
+        [
+          "started_at",
+          "timestamp with time zone",
+          true,
+          true
+        ],
+        [
+          "finished_at",
+          "timestamp with time zone",
+          false,
+          false
+        ],
+        [
+          "winner_user_id",
+          "uuid",
+          false,
+          false
+        ]
+      ],
+      "triggers": [
+        [
+          "rf_domino_012p_autostand_match_trg",
+          "public.rf_domino_012p_autostand_match",
+          "O"
+        ]
+      ]
+    },
+    {
+      "qualified": "public.rf_domino_012o_table_modes",
+      "relrowsecurity": true,
+      "columns": [
+        [
+          "table_id",
+          "bigint",
+          true,
+          false
+        ],
+        [
+          "game_mode",
+          "text",
+          true,
+          true
+        ],
+        [
+          "points_target",
+          "integer",
+          true,
+          true
+        ],
+        [
+          "capicua_bonus",
+          "integer",
+          true,
+          true
+        ],
+        [
+          "pass_round_bonus",
+          "integer",
+          true,
+          true
+        ],
+        [
+          "theme",
+          "text",
+          true,
+          true
+        ],
+        [
+          "updated_at",
+          "timestamp with time zone",
+          true,
+          true
+        ],
+        [
+          "is_visible",
+          "boolean",
+          true,
+          true
+        ],
+        [
+          "entry_stake",
+          "numeric(18,3)",
+          false,
+          false
+        ],
+        [
+          "commission_pct",
+          "numeric(7,3)",
+          false,
+          false
+        ],
+        [
+          "points_seats_target",
+          "integer",
+          true,
+          true
+        ]
+      ],
+      "triggers": [
+        [
+          "dfc_z36_guard_points_tables",
+          "public.dfc_z36_guard_legacy_points",
+          "O"
+        ],
+        [
+          "rf_domino_012q_guard_rates_trg",
+          "public.rf_domino_012q_guard_rates",
+          "O"
+        ],
+        [
+          "rf_domino_012r_guard_seats_trg",
+          "public.rf_domino_012r_guard_seats",
+          "O"
+        ],
+        [
+          "rf_domino_012r_guard_waiting_terms_trg",
+          "public.rf_domino_012r_guard_waiting_terms",
+          "O"
+        ],
+        [
+          "z405_guard_archived_visibility",
+          "dfc_private.z405_guard_archived_visibility",
+          "O"
+        ]
+      ]
+    },
+    {
+      "qualified": "public.rf_domino_012r_escrow",
+      "relrowsecurity": true,
+      "columns": [
+        [
+          "table_id",
+          "bigint",
+          true,
+          false
+        ],
+        [
+          "user_id",
+          "uuid",
+          true,
+          false
+        ],
+        [
+          "amount",
+          "numeric(18,3)",
+          true,
+          false
+        ],
+        [
+          "status",
+          "text",
+          true,
+          false
+        ],
+        [
+          "match_id",
+          "bigint",
+          false,
+          false
+        ],
+        [
+          "created_at",
+          "timestamp with time zone",
+          true,
+          true
+        ],
+        [
+          "updated_at",
+          "timestamp with time zone",
+          true,
+          true
+        ]
+      ],
+      "triggers": null
+    },
+    {
+      "qualified": "public.rf_domino_012z_auto_consent",
+      "relrowsecurity": true,
+      "columns": [
+        [
+          "table_id",
+          "bigint",
+          true,
+          false
+        ],
+        [
+          "user_id",
+          "uuid",
+          true,
+          false
+        ],
+        [
+          "consent_at",
+          "timestamp with time zone",
+          true,
+          true
+        ]
+      ],
+      "triggers": null
+    },
+    {
+      "qualified": "public.rf_domino_bot_instances_v18",
+      "relrowsecurity": true,
+      "columns": [
+        [
+          "table_id",
+          "bigint",
+          true,
+          false
+        ],
+        [
+          "slot",
+          "smallint",
+          true,
+          false
+        ],
+        [
+          "user_id",
+          "uuid",
+          false,
+          false
+        ]
+      ],
+      "triggers": null
+    },
+    {
+      "qualified": "public.rf_domino_configs",
+      "relrowsecurity": true,
+      "columns": [
+        [
+          "id",
+          "smallint",
+          true,
+          false
+        ],
+        [
+          "name",
+          "text",
+          true,
+          false
+        ],
+        [
+          "mode",
+          "text",
+          true,
+          false
+        ],
+        [
+          "active",
+          "boolean",
+          true,
+          true
+        ],
+        [
+          "min_entry",
+          "numeric(18,3)",
+          true,
+          true
+        ],
+        [
+          "hand_stake",
+          "numeric(18,3)",
+          true,
+          true
+        ],
+        [
+          "commission_pct",
+          "numeric(6,3)",
+          true,
+          true
+        ],
+        [
+          "pass_fee",
+          "numeric(18,3)",
+          true,
+          true
+        ],
+        [
+          "min_continue_balance",
+          "numeric(18,3)",
+          true,
+          true
+        ],
+        [
+          "turn_seconds",
+          "integer",
+          true,
+          true
+        ],
+        [
+          "shuffle_seconds",
+          "numeric(6,2)",
+          true,
+          true
+        ],
+        [
+          "updated_at",
+          "timestamp with time zone",
+          true,
+          true
+        ]
+      ],
+      "triggers": [
+        [
+          "dfc_z36_guard_points_configs",
+          "public.dfc_z36_guard_legacy_points",
+          "O"
+        ],
+        [
+          "z405_guard_archived_config",
+          "dfc_private.z405_guard_archived_config",
+          "O"
+        ]
+      ]
+    },
+    {
+      "qualified": "public.rf_domino_hand_players",
+      "relrowsecurity": true,
+      "columns": [
+        [
+          "hand_id",
+          "bigint",
+          true,
+          false
+        ],
+        [
+          "user_id",
+          "uuid",
+          true,
+          false
+        ],
+        [
+          "seat_no",
+          "smallint",
+          true,
+          false
+        ],
+        [
+          "tiles",
+          "jsonb",
+          true,
+          true
+        ],
+        [
+          "exit_forfeit_prize",
+          "boolean",
+          true,
+          true
+        ],
+        [
+          "left_table",
+          "boolean",
+          true,
+          true
+        ],
+        [
+          "detached_balance",
+          "numeric(18,3)",
+          true,
+          true
+        ]
+      ],
+      "triggers": null
+    },
+    {
+      "qualified": "public.rf_domino_hands",
+      "relrowsecurity": true,
+      "columns": [
+        [
+          "id",
+          "bigint",
+          true,
+          false
+        ],
+        [
+          "table_id",
+          "bigint",
+          true,
+          false
+        ],
+        [
+          "status",
+          "text",
+          true,
+          true
+        ],
+        [
+          "board",
+          "jsonb",
+          true,
+          true
+        ],
+        [
+          "open_left",
+          "integer",
+          false,
+          false
+        ],
+        [
+          "open_right",
+          "integer",
+          false,
+          false
+        ],
+        [
+          "turn_user_id",
+          "uuid",
+          false,
+          false
+        ],
+        [
+          "turn_deadline",
+          "timestamp with time zone",
+          false,
+          false
+        ],
+        [
+          "play_starts_at",
+          "timestamp with time zone",
+          false,
+          false
+        ],
+        [
+          "consecutive_passes",
+          "integer",
+          true,
+          true
+        ],
+        [
+          "last_play_user_id",
+          "uuid",
+          false,
+          false
+        ],
+        [
+          "pot",
+          "numeric(18,3)",
+          true,
+          true
+        ],
+        [
+          "commission",
+          "numeric(18,3)",
+          true,
+          true
+        ],
+        [
+          "winner_user_id",
+          "uuid",
+          false,
+          false
+        ],
+        [
+          "winner_reason",
+          "text",
+          false,
+          false
+        ],
+        [
+          "created_at",
+          "timestamp with time zone",
+          true,
+          true
+        ],
+        [
+          "settled_at",
+          "timestamp with time zone",
+          false,
+          false
+        ],
+        [
+          "auto_pass_started_at",
+          "timestamp with time zone",
+          false,
+          false
+        ]
+      ],
+      "triggers": [
+        [
+          "aaa_dfc_cup_standard_hand",
+          "dfc_private.cup_credit_standard_hand",
+          "O"
+        ],
+        [
+          "dfc_points_opening_pass",
+          "dfc_private.credit_points_opening_pass",
+          "O"
+        ],
+        [
+          "dfc_points_round_pass",
+          "dfc_private.credit_points_round_pass",
+          "O"
+        ],
+        [
+          "dfc_snapshot_table_style",
+          "dfc_table_style.snapshot_hand",
+          "O"
+        ],
+        [
+          "dfc_z29_mark_exit_after_hand_trg",
+          "public.dfc_z29_mark_exit_after_hand",
+          "O"
+        ],
+        [
+          "dfc_z32_domino_card_on_settle_trg",
+          "dfc_private.z32_domino_card_on_settle",
+          "O"
+        ],
+        [
+          "dfc_z37_score_completed_hand",
+          "public.dfc_z37_record_points_hand",
+          "O"
+        ],
+        [
+          "dfc_z39_pay_tournament_hand_fee",
+          "dfc_private.pay_tournament_hand_fee",
+          "O"
+        ],
+        [
+          "rf_domino_012p_autostand_hand_trg",
+          "public.rf_domino_012p_autostand_hand",
+          "O"
+        ],
+        [
+          "rf_domino_hands_emit_v12",
+          "public.rf_domino_emit_event_v12",
+          "O"
+        ],
+        [
+          "zz_mf_domino_capicua_detect_v15",
+          "public.rf_domino_identify_capicua_v15",
+          "O"
+        ],
+        [
+          "zz_mf_domino_tranque_reparto_v16",
+          "public.rf_domino_distribuir_tranque_v16",
+          "O"
+        ]
+      ]
+    },
+    {
+      "qualified": "public.rf_domino_moves",
+      "relrowsecurity": true,
+      "columns": [
+        [
+          "id",
+          "bigint",
+          true,
+          false
+        ],
+        [
+          "hand_id",
+          "bigint",
+          true,
+          false
+        ],
+        [
+          "user_id",
+          "uuid",
+          false,
+          false
+        ],
+        [
+          "action",
+          "text",
+          true,
+          false
+        ],
+        [
+          "tile",
+          "jsonb",
+          false,
+          false
+        ],
+        [
+          "amount",
+          "numeric(18,3)",
+          false,
+          false
+        ],
+        [
+          "created_at",
+          "timestamp with time zone",
+          true,
+          true
+        ],
+        [
+          "side",
+          "text",
+          false,
+          false
+        ]
+      ],
+      "triggers": [
+        [
+          "dfc012x_vip_after_move",
+          "public.rf_domino_012x_vip_moves",
+          "O"
+        ],
+        [
+          "dfc_domino_auto_play_takeover",
+          "dfc_private.domino_auto_play_takeover",
+          "O"
+        ],
+        [
+          "dfc_z39_tournament_diamond_pass",
+          "dfc_private.charge_tournament_diamond_pass",
+          "O"
+        ],
+        [
+          "rf_domino_012n_moves_hook_trg",
+          "public.rf_domino_012n_moves_hook",
+          "O"
+        ]
+      ]
+    },
+    {
+      "qualified": "public.rf_domino_seats",
+      "relrowsecurity": true,
+      "columns": [
+        [
+          "id",
+          "uuid",
+          true,
+          true
+        ],
+        [
+          "table_id",
+          "bigint",
+          true,
+          false
+        ],
+        [
+          "user_id",
+          "uuid",
+          true,
+          false
+        ],
+        [
+          "seat_no",
+          "smallint",
+          true,
+          false
+        ],
+        [
+          "table_balance",
+          "numeric(18,3)",
+          true,
+          true
+        ],
+        [
+          "state",
+          "text",
+          true,
+          true
+        ],
+        [
+          "joined_at",
+          "timestamp with time zone",
+          true,
+          true
+        ],
+        [
+          "last_seen_at",
+          "timestamp with time zone",
+          false,
+          false
+        ],
+        [
+          "is_ready",
+          "boolean",
+          true,
+          true
+        ]
+      ],
+      "triggers": [
+        [
+          "dfc012x_empty_delete",
+          "public.rf_domino_012x_track_empty",
+          "O"
+        ],
+        [
+          "dfc012x_empty_insert",
+          "public.rf_domino_012x_track_empty",
+          "O"
+        ],
+        [
+          "dfc012x_empty_update",
+          "public.rf_domino_012x_track_empty",
+          "O"
+        ],
+        [
+          "dfc_guard_flashcoin_seat_debt",
+          "dfc_private.guard_flashcoin_debt",
+          "O"
+        ],
+        [
+          "dfc_z16_diamonds_seat_delete",
+          "public.dfc_z16_table_diamond_seat_trigger",
+          "O"
+        ],
+        [
+          "dfc_z16_diamonds_seat_insert",
+          "public.dfc_z16_table_diamond_seat_trigger",
+          "O"
+        ],
+        [
+          "dfc_z16_diamonds_seat_move",
+          "public.dfc_z16_table_diamond_seat_trigger",
+          "O"
+        ],
+        [
+          "dfc_z37_keep_trial_seat",
+          "public.dfc_z37_trial_keep_seat",
+          "O"
+        ],
+        [
+          "dfc_z37_points_pay_on_exit",
+          "public.dfc_z37_points_pay_on_exit",
+          "O"
+        ],
+        [
+          "dfc_z9_bot_leave_after_delete",
+          "public.dfc_z9_bot_leave",
+          "O"
+        ],
+        [
+          "rf_domino_012p_guard_new_seat_trg",
+          "public.rf_domino_012p_guard_new_seat",
+          "O"
+        ],
+        [
+          "rf_domino_012r_refund_delete",
+          "public.rf_domino_012r_refund_reserved",
+          "O"
+        ],
+        [
+          "rf_domino_012r_refund_update",
+          "public.rf_domino_012r_refund_reserved",
+          "O"
+        ],
+        [
+          "rf_domino_012y_seat_exit_trg",
+          "public.rf_domino_012y_seat_hook",
+          "O"
+        ],
+        [
+          "rf_domino_012z_departure_consent_trg",
+          "public.rf_domino_012z_departure_consent",
+          "O"
+        ],
+        [
+          "rf_domino_012z_record_join_trigger",
+          "public.rf_domino_012z_record_join",
+          "O"
+        ],
+        [
+          "rf_domino_bot_join_v18",
+          "public.rf_domino_bot_on_join_v18",
+          "O"
+        ],
+        [
+          "rf_domino_seats_emit_v12",
+          "public.rf_domino_emit_event_v12",
+          "O"
+        ]
+      ]
+    },
+    {
+      "qualified": "public.rf_domino_tables",
+      "relrowsecurity": true,
+      "columns": [
+        [
+          "id",
+          "bigint",
+          true,
+          false
+        ],
+        [
+          "config_id",
+          "smallint",
+          true,
+          false
+        ],
+        [
+          "table_no",
+          "integer",
+          true,
+          false
+        ],
+        [
+          "created_at",
+          "timestamp with time zone",
+          true,
+          true
+        ]
+      ],
+      "triggers": null
+    },
+    {
+      "qualified": "public.rf_profiles",
+      "relrowsecurity": true,
+      "columns": [
+        [
+          "id",
+          "uuid",
+          true,
+          false
+        ],
+        [
+          "public_id",
+          "character varying(6)",
+          true,
+          false
+        ],
+        [
+          "first_name",
+          "text",
+          true,
+          true
+        ],
+        [
+          "last_name",
+          "text",
+          true,
+          true
+        ],
+        [
+          "role",
+          "text",
+          true,
+          true
+        ],
+        [
+          "balance",
+          "numeric(18,3)",
+          true,
+          true
+        ],
+        [
+          "whatsapp",
+          "text",
+          false,
+          false
+        ],
+        [
+          "auto_repeat",
+          "boolean",
+          true,
+          true
+        ],
+        [
+          "saved_plays",
+          "jsonb",
+          true,
+          true
+        ],
+        [
+          "created_at",
+          "timestamp with time zone",
+          true,
+          true
+        ],
+        [
+          "updated_at",
+          "timestamp with time zone",
+          true,
+          true
+        ],
+        [
+          "saved_play_taps",
+          "jsonb",
+          true,
+          true
+        ],
+        [
+          "fixed_stake_enabled",
+          "boolean",
+          true,
+          true
+        ],
+        [
+          "fixed_stake_amount",
+          "numeric(18,3)",
+          false,
+          false
+        ],
+        [
+          "sound_enabled",
+          "boolean",
+          true,
+          true
+        ],
+        [
+          "flash_enabled",
+          "boolean",
+          true,
+          true
+        ],
+        [
+          "registration_bonus_paid",
+          "boolean",
+          true,
+          true
+        ],
+        [
+          "avatar_url",
+          "text",
+          false,
+          false
+        ]
+      ],
+      "triggers": [
+        [
+          "dfc_guard_flashcoin_wallet_debt",
+          "dfc_private.guard_flashcoin_debt",
+          "O"
+        ],
+        [
+          "rf_012n_credit_new_profile_trg",
+          "public.rf_012n_credit_new_profile",
+          "O"
+        ]
+      ]
+    }
+  ],
+  "functions": [
+    {
+      "qualified": "auth.uid",
+      "args": "",
+      "lanname": "sql",
+      "prosecdef": false,
+      "body_chars": 176
+    },
+    {
+      "qualified": "dfc_private.assign_tournament_tables_on_entry_close",
+      "args": "",
+      "lanname": "plpgsql",
+      "prosecdef": true,
+      "body_chars": 83
+    },
+    {
+      "qualified": "dfc_private.charge_tournament_diamond_pass",
+      "args": "",
+      "lanname": "plpgsql",
+      "prosecdef": false,
+      "body_chars": 2803
+    },
+    {
+      "qualified": "dfc_private.collect_reserve_044",
+      "args": "",
+      "lanname": "plpgsql",
+      "prosecdef": true,
+      "body_chars": 906
+    },
+    {
+      "qualified": "dfc_private.credit_points_opening_pass",
+      "args": "",
+      "lanname": "plpgsql",
+      "prosecdef": true,
+      "body_chars": 1610
+    },
+    {
+      "qualified": "dfc_private.credit_points_round_pass",
+      "args": "",
+      "lanname": "plpgsql",
+      "prosecdef": true,
+      "body_chars": 1417
+    },
+    {
+      "qualified": "dfc_private.cup_credit_points_match",
+      "args": "",
+      "lanname": "plpgsql",
+      "prosecdef": true,
+      "body_chars": 790
+    },
+    {
+      "qualified": "dfc_private.cup_credit_standard_hand",
+      "args": "",
+      "lanname": "plpgsql",
+      "prosecdef": true,
+      "body_chars": 1909
+    },
+    {
+      "qualified": "dfc_private.debit_pass_seat",
+      "args": "p_seat uuid, p_fee numeric",
+      "lanname": "plpgsql",
+      "prosecdef": false,
+      "body_chars": 266
+    },
+    {
+      "qualified": "dfc_private.domino_auto_play_takeover",
+      "args": "",
+      "lanname": "plpgsql",
+      "prosecdef": true,
+      "body_chars": 1381
+    },
+    {
+      "qualified": "dfc_private.enable_points_replay_on_close",
+      "args": "",
+      "lanname": "plpgsql",
+      "prosecdef": false,
+      "body_chars": 46
+    },
+    {
+      "qualified": "dfc_private.guard_flashcoin_debt",
+      "args": "",
+      "lanname": "plpgsql",
+      "prosecdef": true,
+      "body_chars": 524
+    },
+    {
+      "qualified": "dfc_private.guard_tournament_diamond_balance",
+      "args": "",
+      "lanname": "plpgsql",
+      "prosecdef": false,
+      "body_chars": 307
+    },
+    {
+      "qualified": "dfc_private.issue_points_fc_card",
+      "args": "",
+      "lanname": "plpgsql",
+      "prosecdef": true,
+      "body_chars": 3372
+    },
+    {
+      "qualified": "dfc_private.pay_tournament_hand_fee",
+      "args": "",
+      "lanname": "plpgsql",
+      "prosecdef": true,
+      "body_chars": 873
+    },
+    {
+      "qualified": "dfc_private.points_activate_spectator_seats",
+      "args": "p_table bigint, p_previous uuid",
+      "lanname": "plpgsql",
+      "prosecdef": false,
+      "body_chars": 4980
+    },
+    {
+      "qualified": "dfc_private.points_check_funds_before_confirmation",
+      "args": "",
+      "lanname": "plpgsql",
+      "prosecdef": true,
+      "body_chars": 389
+    },
+    {
+      "qualified": "dfc_private.points_mark_auto_departures",
+      "args": "",
+      "lanname": "plpgsql",
+      "prosecdef": true,
+      "body_chars": 272
+    },
+    {
+      "qualified": "dfc_private.points_release_bots_at_settlement",
+      "args": "",
+      "lanname": "plpgsql",
+      "prosecdef": true,
+      "body_chars": 147
+    },
+    {
+      "qualified": "dfc_private.points_require_confirmed_reservations",
+      "args": "",
+      "lanname": "plpgsql",
+      "prosecdef": true,
+      "body_chars": 772
+    },
+    {
+      "qualified": "dfc_private.release_tournament_previous_seat",
+      "args": "p_user uuid",
+      "lanname": "plpgsql",
+      "prosecdef": false,
+      "body_chars": 2459
+    },
+    {
+      "qualified": "dfc_private.set_points_pass_fee",
+      "args": "",
+      "lanname": "plpgsql",
+      "prosecdef": true,
+      "body_chars": 282
+    },
+    {
+      "qualified": "dfc_private.settle_pass_wallet",
+      "args": "p_user uuid, p_delta numeric",
+      "lanname": "plpgsql",
+      "prosecdef": false,
+      "body_chars": 269
+    },
+    {
+      "qualified": "dfc_private.snapshot_points_capacity",
+      "args": "",
+      "lanname": "plpgsql",
+      "prosecdef": true,
+      "body_chars": 310
+    },
+    {
+      "qualified": "dfc_private.solo_allowed",
+      "args": "t bigint",
+      "lanname": "sql",
+      "prosecdef": true,
+      "body_chars": 157
+    },
+    {
+      "qualified": "dfc_private.start_tournament_hand",
+      "args": "p_table bigint",
+      "lanname": "plpgsql",
+      "prosecdef": false,
+      "body_chars": 1993
+    },
+    {
+      "qualified": "dfc_private.tournament_merge_pending",
+      "args": "p_engine_table bigint",
+      "lanname": "sql",
+      "prosecdef": false,
+      "body_chars": 259
+    },
+    {
+      "qualified": "dfc_private.z32_domino_card_on_settle",
+      "args": "",
+      "lanname": "plpgsql",
+      "prosecdef": true,
+      "body_chars": 2022
+    },
+    {
+      "qualified": "dfc_private.z4014_public_regular_table",
+      "args": "p_table_id bigint",
+      "lanname": "sql",
+      "prosecdef": false,
+      "body_chars": 287
+    },
+    {
+      "qualified": "dfc_private.z405_guard_archived_config",
+      "args": "",
+      "lanname": "plpgsql",
+      "prosecdef": true,
+      "body_chars": 228
+    },
+    {
+      "qualified": "dfc_private.z405_guard_archived_visibility",
+      "args": "",
+      "lanname": "plpgsql",
+      "prosecdef": true,
+      "body_chars": 280
+    },
+    {
+      "qualified": "dfc_private.z405_regular_config",
+      "args": "p_id smallint",
+      "lanname": "sql",
+      "prosecdef": false,
+      "body_chars": 396
+    },
+    {
+      "qualified": "dfc_table_style.snapshot_hand",
+      "args": "",
+      "lanname": "plpgsql",
+      "prosecdef": true,
+      "body_chars": 335
+    },
+    {
+      "qualified": "public.dfc_z16_table_delta",
+      "args": "p_seat_id uuid, p_amount numeric, p_event text, p_category text",
+      "lanname": "plpgsql",
+      "prosecdef": true,
+      "body_chars": 896
+    },
+    {
+      "qualified": "public.dfc_z16_table_diamond_close",
+      "args": "p_seat_id uuid",
+      "lanname": "plpgsql",
+      "prosecdef": true,
+      "body_chars": 1459
+    },
+    {
+      "qualified": "public.dfc_z16_table_diamond_seat_trigger",
+      "args": "",
+      "lanname": "plpgsql",
+      "prosecdef": true,
+      "body_chars": 1326
+    },
+    {
+      "qualified": "public.dfc_z29_mark_exit_after_hand",
+      "args": "",
+      "lanname": "plpgsql",
+      "prosecdef": true,
+      "body_chars": 751
+    },
+    {
+      "qualified": "public.dfc_z36_guard_legacy_points",
+      "args": "",
+      "lanname": "plpgsql",
+      "prosecdef": false,
+      "body_chars": 254
+    },
+    {
+      "qualified": "public.dfc_z37_points_blocked_winner",
+      "args": "p_hand_id bigint",
+      "lanname": "sql",
+      "prosecdef": false,
+      "body_chars": 1009
+    },
+    {
+      "qualified": "public.dfc_z37_points_close_fc",
+      "args": "",
+      "lanname": "plpgsql",
+      "prosecdef": true,
+      "body_chars": 2184
+    },
+    {
+      "qualified": "public.dfc_z37_points_pay_on_exit",
+      "args": "",
+      "lanname": "plpgsql",
+      "prosecdef": true,
+      "body_chars": 2747
+    },
+    {
+      "qualified": "public.dfc_z37_points_process_diamonds",
+      "args": "",
+      "lanname": "plpgsql",
+      "prosecdef": true,
+      "body_chars": 2780
+    },
+    {
+      "qualified": "public.dfc_z37_points_release_waiting_fc",
+      "args": "",
+      "lanname": "plpgsql",
+      "prosecdef": true,
+      "body_chars": 296
+    },
+    {
+      "qualified": "public.dfc_z37_points_reserve_diamonds",
+      "args": "",
+      "lanname": "plpgsql",
+      "prosecdef": true,
+      "body_chars": 1508
+    },
+    {
+      "qualified": "public.dfc_z37_points_reserve_fc",
+      "args": "",
+      "lanname": "plpgsql",
+      "prosecdef": true,
+      "body_chars": 1705
+    },
+    {
+      "qualified": "public.dfc_z37_record_points_hand",
+      "args": "",
+      "lanname": "plpgsql",
+      "prosecdef": true,
+      "body_chars": 3564
+    },
+    {
+      "qualified": "public.dfc_z37_trial_keep_seat",
+      "args": "",
+      "lanname": "plpgsql",
+      "prosecdef": true,
+      "body_chars": 993
+    },
+    {
+      "qualified": "public.dfc_z9_bot_leave",
+      "args": "",
+      "lanname": "plpgsql",
+      "prosecdef": true,
+      "body_chars": 771
+    },
+    {
+      "qualified": "public.dfc_z9_diamond_transfer",
+      "args": "p_sender uuid, p_recipient uuid, p_amount numeric, p_event text, p_category text, p_require_funds boolean, p_details jsonb",
+      "lanname": "plpgsql",
+      "prosecdef": true,
+      "body_chars": 1972
+    },
+    {
+      "qualified": "public.dfc_z9_level_progress",
+      "args": "p_user uuid, p_increase numeric",
+      "lanname": "plpgsql",
+      "prosecdef": true,
+      "body_chars": 1660
+    },
+    {
+      "qualified": "public.rf_012n_credit_new_profile",
+      "args": "",
+      "lanname": "plpgsql",
+      "prosecdef": true,
+      "body_chars": 809
+    },
+    {
+      "qualified": "public.rf_add_ledger",
+      "args": "p_user uuid, p_delta numeric, p_type text, p_reference text, p_created_by uuid",
+      "lanname": "plpgsql",
+      "prosecdef": true,
+      "body_chars": 276
+    },
+    {
+      "qualified": "public.rf_domino_012n_moves_hook",
+      "args": "",
+      "lanname": "plpgsql",
+      "prosecdef": true,
+      "body_chars": 2805
+    },
+    {
+      "qualified": "public.rf_domino_012n_settle_points",
+      "args": "p_hand_id bigint, p_winner uuid, p_reason text",
+      "lanname": "plpgsql",
+      "prosecdef": true,
+      "body_chars": 3494
+    },
+    {
+      "qualified": "public.rf_domino_012p_autostand_hand",
+      "args": "",
+      "lanname": "plpgsql",
+      "prosecdef": true,
+      "body_chars": 1476
+    },
+    {
+      "qualified": "public.rf_domino_012p_autostand_match",
+      "args": "",
+      "lanname": "plpgsql",
+      "prosecdef": true,
+      "body_chars": 622
+    },
+    {
+      "qualified": "public.rf_domino_012p_guard_new_seat",
+      "args": "",
+      "lanname": "plpgsql",
+      "prosecdef": true,
+      "body_chars": 1447
+    },
+    {
+      "qualified": "public.rf_domino_012q_guard_rates",
+      "args": "",
+      "lanname": "plpgsql",
+      "prosecdef": true,
+      "body_chars": 499
+    },
+    {
+      "qualified": "public.rf_domino_012r_guard_seats",
+      "args": "",
+      "lanname": "plpgsql",
+      "prosecdef": true,
+      "body_chars": 393
+    },
+    {
+      "qualified": "public.rf_domino_012r_guard_waiting_terms",
+      "args": "",
+      "lanname": "plpgsql",
+      "prosecdef": true,
+      "body_chars": 596
+    },
+    {
+      "qualified": "public.rf_domino_012r_refund_reserved",
+      "args": "",
+      "lanname": "plpgsql",
+      "prosecdef": true,
+      "body_chars": 746
+    },
+    {
+      "qualified": "public.rf_domino_012x_track_empty",
+      "args": "",
+      "lanname": "plpgsql",
+      "prosecdef": true,
+      "body_chars": 413
+    },
+    {
+      "qualified": "public.rf_domino_012x_vip_moves",
+      "args": "",
+      "lanname": "plpgsql",
+      "prosecdef": true,
+      "body_chars": 5679
+    },
+    {
+      "qualified": "public.rf_domino_012y_seat_hook",
+      "args": "",
+      "lanname": "plpgsql",
+      "prosecdef": true,
+      "body_chars": 419
+    },
+    {
+      "qualified": "public.rf_domino_012z_departure_consent",
+      "args": "",
+      "lanname": "plpgsql",
+      "prosecdef": true,
+      "body_chars": 319
+    },
+    {
+      "qualified": "public.rf_domino_012z_record_join",
+      "args": "",
+      "lanname": "plpgsql",
+      "prosecdef": true,
+      "body_chars": 230
+    },
+    {
+      "qualified": "public.rf_domino_auto_action_v11",
+      "args": "p_hand_id bigint, p_user uuid",
+      "lanname": "plpgsql",
+      "prosecdef": true,
+      "body_chars": 1607
+    },
+    {
+      "qualified": "public.rf_domino_bot_on_join_v18",
+      "args": "",
+      "lanname": "plpgsql",
+      "prosecdef": true,
+      "body_chars": 471
+    },
+    {
+      "qualified": "public.rf_domino_bot_play_v18",
+      "args": "p_hand_id bigint, p_bot uuid",
+      "lanname": "plpgsql",
+      "prosecdef": true,
+      "body_chars": 2322
+    },
+    {
+      "qualified": "public.rf_domino_bot_reconcile_idle_v199",
+      "args": "p_table_id bigint",
+      "lanname": "plpgsql",
+      "prosecdef": true,
+      "body_chars": 3042
+    },
+    {
+      "qualified": "public.rf_domino_bot_sweep_v18",
+      "args": "",
+      "lanname": "plpgsql",
+      "prosecdef": true,
+      "body_chars": 907
+    },
+    {
+      "qualified": "public.rf_domino_credit_admin_v11",
+      "args": "p_amount numeric, p_type text, p_reference text, p_target uuid",
+      "lanname": "plpgsql",
+      "prosecdef": true,
+      "body_chars": 797
+    },
+    {
+      "qualified": "public.rf_domino_distribuir_tranque_v16",
+      "args": "",
+      "lanname": "plpgsql",
+      "prosecdef": true,
+      "body_chars": 4848
+    },
+    {
+      "qualified": "public.rf_domino_emit_event_v12",
+      "args": "",
+      "lanname": "plpgsql",
+      "prosecdef": true,
+      "body_chars": 600
+    },
+    {
+      "qualified": "public.rf_domino_finish_shuffle_v012d",
+      "args": "p_hand_id bigint",
+      "lanname": "plpgsql",
+      "prosecdef": true,
+      "body_chars": 7024
+    },
+    {
+      "qualified": "public.rf_domino_finish_shuffle_v012h",
+      "args": "p_hand_id bigint",
+      "lanname": "plpgsql",
+      "prosecdef": true,
+      "body_chars": 8685
+    },
+    {
+      "qualified": "public.rf_domino_get_state_v11",
+      "args": "p_table_id bigint",
+      "lanname": "plpgsql",
+      "prosecdef": true,
+      "body_chars": 3058
+    },
+    {
+      "qualified": "public.rf_domino_has_legal_v11",
+      "args": "p_tiles jsonb, p_left integer, p_right integer, p_board_empty boolean",
+      "lanname": "sql",
+      "prosecdef": false,
+      "body_chars": 183
+    },
+    {
+      "qualified": "public.rf_domino_identify_capicua_v15",
+      "args": "",
+      "lanname": "plpgsql",
+      "prosecdef": true,
+      "body_chars": 1185
+    },
+    {
+      "qualified": "public.rf_domino_join_v11",
+      "args": "p_config_id smallint, p_buyin numeric",
+      "lanname": "plpgsql",
+      "prosecdef": true,
+      "body_chars": 4729
+    },
+    {
+      "qualified": "public.rf_domino_maybe_start_hand_v11",
+      "args": "p_table_id bigint",
+      "lanname": "plpgsql",
+      "prosecdef": true,
+      "body_chars": 192
+    },
+    {
+      "qualified": "public.rf_domino_next_user_v11",
+      "args": "p_hand bigint, p_current_seat integer",
+      "lanname": "sql",
+      "prosecdef": true,
+      "body_chars": 411
+    },
+    {
+      "qualified": "public.rf_domino_pass_internal_v11",
+      "args": "p_hand_id bigint, p_user uuid, p_auto boolean",
+      "lanname": "plpgsql",
+      "prosecdef": true,
+      "body_chars": 4949
+    },
+    {
+      "qualified": "public.rf_domino_pass_v11",
+      "args": "p_table_id bigint",
+      "lanname": "plpgsql",
+      "prosecdef": true,
+      "body_chars": 293
+    },
+    {
+      "qualified": "public.rf_domino_play_internal_v11",
+      "args": "p_hand_id bigint, p_user uuid, p_tile_index integer, p_side text, p_auto boolean",
+      "lanname": "plpgsql",
+      "prosecdef": true,
+      "body_chars": 3586
+    },
+    {
+      "qualified": "public.rf_domino_play_v11",
+      "args": "p_table_id bigint, p_tile_index integer, p_side text",
+      "lanname": "plpgsql",
+      "prosecdef": true,
+      "body_chars": 313
+    },
+    {
+      "qualified": "public.rf_domino_progress_v012h",
+      "args": "p_table_id bigint",
+      "lanname": "plpgsql",
+      "prosecdef": true,
+      "body_chars": 4428
+    },
+    {
+      "qualified": "public.rf_domino_return_seat_v11",
+      "args": "p_seat_id uuid, p_reason text",
+      "lanname": "plpgsql",
+      "prosecdef": true,
+      "body_chars": 1163
+    },
+    {
+      "qualified": "public.rf_domino_settle_v11",
+      "args": "p_hand_id bigint, p_winner uuid, p_reason text",
+      "lanname": "plpgsql",
+      "prosecdef": true,
+      "body_chars": 5909
+    },
+    {
+      "qualified": "public.rf_domino_spectator_join_v110",
+      "args": "p_table_id bigint, p_buyin numeric",
+      "lanname": "plpgsql",
+      "prosecdef": true,
+      "body_chars": 4114
+    },
+    {
+      "qualified": "public.rf_domino_tick_v11",
+      "args": "p_table_id bigint",
+      "lanname": "plpgsql",
+      "prosecdef": true,
+      "body_chars": 8166
+    },
+    {
+      "qualified": "public.rf_domino_tiles_pips_v11",
+      "args": "p_tiles jsonb",
+      "lanname": "sql",
+      "prosecdef": false,
+      "body_chars": 118
+    },
+    {
+      "qualified": "public.rf_domino_try_start_v189",
+      "args": "p_table_id bigint",
+      "lanname": "plpgsql",
+      "prosecdef": true,
+      "body_chars": 19316
+    },
+    {
+      "qualified": "public.rf_is_leader",
+      "args": "p_uid uuid",
+      "lanname": "sql",
+      "prosecdef": true,
+      "body_chars": 113
+    }
+  ],
+  "direct_wallet_secondary_relations": [
+    {
+      "proname": "debit_pass_seat",
+      "nspname": "dfc_private",
+      "rels": [
+        "dfc_private.flashcoin_pass_debit_context",
+        "public.rf_domino_seats"
+      ]
+    },
+    {
+      "proname": "dfc_z9_diamond_transfer",
+      "nspname": "public",
+      "rels": [
+        "public.dfc_diamond_moves_z9",
+        "public.dfc_diamond_wallet_z9"
+      ]
+    },
+    {
+      "proname": "dfc_z9_level_progress",
+      "nspname": "public",
+      "rels": [
+        "public.rf_domino_012x_vip",
+        "public.rf_domino_012x_vip_tier_awards",
+        "public.rf_domino_bot_claims_v17",
+        "public.rf_profiles"
+      ]
+    },
+    {
+      "proname": "guard_flashcoin_debt",
+      "nspname": "dfc_private",
+      "rels": [
+        "dfc_private.flashcoin_pass_debit_context"
+      ]
+    },
+    {
+      "proname": "rf_012n_credit_new_profile",
+      "nspname": "public",
+      "rels": [
+        "public.dfc_z31_gift_campaigns",
+        "public.dfc_z31_gift_cards",
+        "public.rf_wallet_ledger"
+      ]
+    },
+    {
+      "proname": "rf_add_ledger",
+      "nspname": "public",
+      "rels": [
+        "public.rf_profiles",
+        "public.rf_wallet_ledger"
+      ]
+    },
+    {
+      "proname": "rf_domino_credit_admin_v11",
+      "nspname": "public",
+      "rels": [
+        "public.rf_admin_wallet",
+        "public.rf_admin_wallet_ledger"
+      ]
+    },
+    {
+      "proname": "settle_pass_wallet",
+      "nspname": "dfc_private",
+      "rels": [
+        "dfc_private.flashcoin_pass_debit_context",
+        "public.rf_profiles"
+      ]
+    }
+  ],
+  "next": [
+    "Capture actual CREATE TABLE defaults and types, constraints, indexes and sequences from this allowlist. Require a closure report and separately review any function literal before moving bodies.",
+    "Dependency role/auth fixture can come from local Supabase as an upstream baseline; no production provider configs or user data.",
+    "Capture exact trigger timing and order, code bodies and permissions with normal-mode scoping. Unqualified and dynamic queries and helper invocation require human/source audit before allowlisting.",
+    "Block network and cron; where a side-effect must be substituted, retain predicates, assert path dispatch, and do not describe that test as full original trigger parity.",
+    "Reject deployment if table scope, source-to-test parity, full playable two-account normal/points coverage, or UI spheres remain unverified."
+  ]
+}
