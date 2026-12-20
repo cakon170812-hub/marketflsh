@@ -1679,7 +1679,316 @@ begin
 end
 $function$
 ;
-REVOKE EXECUTE ON FUNCTION public.rf_domino_try_start_v189(bigint),public.rf_domino_finish_shuffle_v012h(bigint) FROM PUBLIC;
+CREATE OR REPLACE FUNCTION public.rf_domino_tick_v11(p_table_id bigint)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_hand public.rf_domino_hands;
+  v_cfg public.rf_domino_configs;
+  v_state text;
+  v_left_table boolean:=false;
+  v_tiles jsonb;
+  v_has_legal boolean:=true;
+  v_auto_started timestamptz;
+  v_trial boolean;
+  v_trial_absent boolean;
+begin
+  perform pg_advisory_xact_lock(1241000000::bigint+p_table_id);
+
+  select dh.*
+  into v_hand
+  from public.rf_domino_hands dh
+  where dh.table_id=p_table_id
+    and dh.status in ('shuffling','playing')
+  order by dh.id desc
+  limit 1
+  for update;
+
+  if not found then
+    perform public.rf_domino_maybe_start_hand_v11(p_table_id);
+    return;
+  end if;
+
+  select dc.*
+  into v_cfg
+  from public.rf_domino_tables dt
+  join public.rf_domino_configs dc on dc.id=dt.config_id
+  where dt.id=p_table_id;
+
+  -- Sólo se pasa a jugando cuando TODOS recibieron 7 fichas distintas.
+  -- La mano se reparte en el servidor, incluso si sólo hay robots.
+  if v_hand.status='shuffling' and clock_timestamp()>=v_hand.play_starts_at then
+    if exists (select 1 from public.rf_domino_hand_players hp
+               where hp.hand_id=v_hand.id and jsonb_array_length(hp.tiles)=0) then
+      if session_user='postgres' or exists (
+        select 1 from public.rf_domino_hand_players hp
+        where hp.hand_id=v_hand.id and hp.user_id=auth.uid()) then
+         perform public.rf_domino_finish_shuffle_v012d(v_hand.id);
+      else
+         return;  -- El cron del servidor terminará el reparto.
+      end if;
+    end if;
+    if (select count(*) from public.rf_domino_hand_players hp where hp.hand_id=v_hand.id) not between 2 and 4
+       or exists (select 1 from public.rf_domino_hand_players hp where hp.hand_id=v_hand.id
+                   and (jsonb_typeof(hp.tiles)<>'array' or jsonb_array_length(hp.tiles)<>7))
+       or (select count(distinct tile.tile::text) from public.rf_domino_hand_players hp
+           cross join lateral jsonb_array_elements(hp.tiles) tile(tile)
+           where hp.hand_id=v_hand.id) <>
+          (select count(*)*7 from public.rf_domino_hand_players hp where hp.hand_id=v_hand.id)
+    then return; end if;
+    -- Si el reparto se hizo ahora, conservar los siete segundos de visualización.
+    if clock_timestamp() < (select h.play_starts_at from public.rf_domino_hands h where h.id=v_hand.id) then return; end if;
+    update public.rf_domino_hands
+    set status='playing', turn_deadline=clock_timestamp()+make_interval(secs=>v_cfg.turn_seconds),
+        auto_pass_started_at=null where id=v_hand.id;
+    return;
+  end if;
+
+  -- Sólo reparar una mano antigua atascada sin movimientos, sin tablero y sin fichas.
+  -- No reinicia cobros, no recrea mano y no toca jugadas ya válidas.
+  if v_hand.status='playing' and jsonb_array_length(v_hand.board)=0
+     and not exists (select 1 from public.rf_domino_moves m where m.hand_id=v_hand.id)
+     and (select count(*) from public.rf_domino_hand_players hp where hp.hand_id=v_hand.id) between 2 and 4
+     and not exists(select 1 from public.rf_domino_hand_players hp where hp.hand_id=v_hand.id
+             and (jsonb_typeof(hp.tiles)<>'array' or jsonb_array_length(hp.tiles)<>0))
+  then
+    update public.rf_domino_hands
+    set status='shuffling', play_starts_at=clock_timestamp()+interval '8 seconds',
+        turn_deadline=null, auto_pass_started_at=null where id=v_hand.id;
+    return;
+  end if;
+
+  if v_hand.status='playing' then
+    select ds.state
+    into v_state
+    from public.rf_domino_seats ds
+    where ds.table_id=p_table_id
+      and ds.user_id=v_hand.turn_user_id;
+
+    select hp.tiles,coalesce(hp.left_table,false)
+    into v_tiles,v_left_table
+    from public.rf_domino_hand_players hp
+    where hp.hand_id=v_hand.id
+      and hp.user_id=v_hand.turn_user_id;
+
+    select true, (p.absent_at is not null or coalesce(s.last_seen_at,'-infinity'::timestamptz)<clock_timestamp()-interval '30 seconds')
+    into v_trial,v_trial_absent
+    from public.dfc_z37_points_matches m join public.dfc_z37_points_participants p on p.match_id=m.id
+    left join public.rf_domino_seats s on s.table_id=m.engine_table_id and s.user_id=p.user_id
+    where m.engine_table_id=p_table_id and m.state='playing'
+      and p.user_id=v_hand.turn_user_id
+      and not exists(select 1 from public.rf_domino_bot_instances_v18 b where b.table_id=p_table_id and b.user_id=p.user_id);
+    if coalesce(v_trial_absent,false) then
+      if v_hand.auto_pass_started_at is null then
+        update public.rf_domino_hands set auto_pass_started_at=clock_timestamp(),turn_deadline=clock_timestamp()+interval '2 seconds' where id=v_hand.id;
+      elsif clock_timestamp()>=v_hand.auto_pass_started_at+interval '2 seconds' then
+        update public.rf_domino_hands set auto_pass_started_at=null where id=v_hand.id;
+        perform public.rf_domino_auto_action_v11(v_hand.id,v_hand.turn_user_id);
+      end if;
+      return;
+    end if;
+
+    -- 1.9.9: robot sentado y participante: usar siempre la rapidez guardada
+    -- en la plantilla. Evita el auto-pase alternativo de 2 s del tick
+    -- y la auto-jugada de vencimiento, que ignoraban el tiempo elegido.
+    -- Un participante real conserva las reglas originales del tick.
+    if v_state='active' and not coalesce(v_left_table,false)
+       and exists (
+         select 1 from public.rf_domino_bot_instances_v18 bi
+         join public.rf_domino_seats ds on ds.user_id=bi.user_id
+         where bi.user_id=v_hand.turn_user_id
+           and bi.table_id=p_table_id
+           and ds.table_id=p_table_id and ds.state='active'
+       ) then
+      perform public.rf_domino_bot_play_v18(v_hand.id,v_hand.turn_user_id);
+      return;
+    end if;
+
+    if v_state='active' and exists (
+      select 1 from public.dfc_z11_seat_control a
+      where a.table_id=p_table_id and a.user_id=v_hand.turn_user_id and a.auto_mode
+    ) then
+      if v_hand.auto_pass_started_at is null then
+        update public.rf_domino_hands set auto_pass_started_at=clock_timestamp(),
+          turn_deadline=clock_timestamp()+interval '2 seconds' where id=v_hand.id;
+      elsif clock_timestamp()>=v_hand.auto_pass_started_at+interval '2 seconds' then
+        update public.rf_domino_hands set auto_pass_started_at=null where id=v_hand.id;
+        perform public.rf_domino_auto_action_v11(v_hand.id,v_hand.turn_user_id);
+      end if;
+      return;
+    end if;
+
+    v_has_legal:=public.rf_domino_has_legal_v11(
+      coalesce(v_tiles,'[]'::jsonb),
+      v_hand.open_left,
+      v_hand.open_right,
+      jsonb_array_length(v_hand.board)=0
+    );
+
+    -- Abandono definitivo / asiento ya separado: acción inmediata del servidor.
+    if not coalesce(v_trial,false) and (coalesce(v_left_table,false)
+       or coalesce(v_state,'')='abandoned') then
+      update public.rf_domino_hands
+      set auto_pass_started_at=null
+      where id=v_hand.id;
+
+      perform public.rf_domino_auto_action_v11(
+        v_hand.id,v_hand.turn_user_id
+      );
+      return;
+    end if;
+
+    -- Sin ficha válida: exactamente una ventana corta de 2 segundos.
+    if not v_has_legal then
+      v_auto_started:=v_hand.auto_pass_started_at;
+
+      if v_auto_started is null then
+        update public.rf_domino_hands
+        set auto_pass_started_at=now(),
+            turn_deadline=now()+interval '2 seconds'
+        where id=v_hand.id;
+        return;
+      end if;
+
+      if now()>=v_auto_started+interval '2 seconds' then
+        update public.rf_domino_hands
+        set auto_pass_started_at=null
+        where id=v_hand.id;
+
+        perform public.rf_domino_pass_internal_v11(
+          v_hand.id,v_hand.turn_user_id,true
+        );
+      end if;
+      return;
+    end if;
+
+    -- Si ahora sí existe una jugada válida, elimina cualquier marca vieja.
+    if v_hand.auto_pass_started_at is not null then
+      update public.rf_domino_hands
+      set auto_pass_started_at=null
+      where id=v_hand.id;
+    end if;
+
+    -- Incluye leave_after_hand: al salir solo un momento NO juega de inmediato.
+    -- Puede volver mientras su turno siga vivo; al vencer, el servidor actúa.
+    if v_hand.turn_deadline is not null
+       and now()>=v_hand.turn_deadline then
+      perform public.rf_domino_auto_action_v11(
+        v_hand.id,v_hand.turn_user_id
+      );
+    end if;
+  end if;
+end
+$function$
+;
+CREATE OR REPLACE FUNCTION public.rf_domino_progress_v012h(p_table_id bigint)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+DECLARE
+ v_hand_id bigint;
+ v_hand_status text;
+ v_start timestamptz;
+ v_result jsonb;
+ v_players integer:=0;
+ v_full integer:=0;
+ v_partial integer:=0;
+ v_board_size integer:=0;
+ v_moves integer:=0;
+ v_dealt boolean:=false;
+ v_after_status text;
+ v_after_start timestamptz;
+BEGIN
+ IF auth.uid() IS NULL THEN RAISE EXCEPTION 'Inicia sesión para jugar'; END IF;
+ IF p_table_id IS NULL THEN RETURN jsonb_build_object('ok',false,'status','invalid_table'); END IF;
+ IF NOT EXISTS (SELECT 1 FROM public.rf_domino_seats s
+   WHERE s.table_id=p_table_id AND s.user_id=auth.uid() AND s.state='active') THEN
+   RETURN jsonb_build_object('ok',true,'status','spectator','assigned',false);
+ END IF;
+ PERFORM pg_advisory_xact_lock(1241000000::bigint+p_table_id);
+ SELECT h.id,h.status,h.play_starts_at,coalesce(jsonb_array_length(h.board),0)
+ INTO v_hand_id,v_hand_status,v_start,v_board_size
+ FROM public.rf_domino_hands h
+ WHERE h.table_id=p_table_id AND h.status IN ('shuffling','playing')
+ ORDER BY h.id DESC LIMIT 1 FOR UPDATE;
+ IF v_hand_id IS NOT NULL THEN
+   SELECT count(*)::integer,
+          count(*) FILTER (WHERE coalesce(jsonb_array_length(hp.tiles),0)=7)::integer,
+          count(*) FILTER (WHERE coalesce(jsonb_array_length(hp.tiles),0) NOT IN (0,7))::integer
+     INTO v_players,v_full,v_partial
+   FROM public.rf_domino_hand_players hp WHERE hp.hand_id=v_hand_id;
+   SELECT count(*)::integer INTO v_moves
+     FROM public.rf_domino_moves m WHERE m.hand_id=v_hand_id;
+
+   -- Una mano en curso pierde fichas al jugar: 6,5,4... no es un reparto parcial.
+   -- No se invoca ningún repartidor ni se tocan fichas/pagos si ya hubo acciones.
+   IF v_hand_status='playing' AND (v_board_size>0 OR v_moves>0) THEN
+     PERFORM public.rf_domino_tick_v11(p_table_id);
+     RETURN jsonb_build_object('ok',true,'status','in_progress',
+       'hand_id',v_hand_id,'assigned',true,'board_tiles',v_board_size);
+   END IF;
+
+   -- Caso anormal: el servidor dice que se baraja pero ya hay acciones.
+   -- Nunca rebarajar una mano con historial de movimientos.
+   IF v_hand_status='shuffling' AND (v_board_size>0 OR v_moves>0) THEN
+     RETURN jsonb_build_object('ok',false,'status','state_mismatch','hand_id',v_hand_id,
+       'error','La mano figura barajando pero ya tiene jugadas; requiere revisión');
+   END IF;
+
+   IF v_players NOT BETWEEN 2 AND 4 THEN
+     RETURN jsonb_build_object('ok',false,'status','invalid_roster','hand_id',v_hand_id,
+       'error','Cantidad inválida de participantes de la mano');
+   END IF;
+
+   -- Solo antes de la primera jugada tiene sentido validar 7 fichas por persona.
+   -- Si de verdad está parcial, no borrar/duplicar/repartir automáticamente.
+   IF v_partial>0 OR (v_full>0 AND v_full<>v_players) THEN
+     RETURN jsonb_build_object('ok',false,'status','partial_deal','hand_id',v_hand_id,
+       'players',v_players,'full_seven',v_full,'partial_players',v_partial,
+       'error','Reparto incompleto sin jugadas; conservar fichas para revisión');
+   END IF;
+
+   IF v_full=0 THEN
+     IF v_start IS NULL THEN
+       RETURN jsonb_build_object('ok',false,'status','missing_start','hand_id',v_hand_id,
+         'error','La mano no tiene hora de inicio');
+     END IF;
+     IF clock_timestamp()<v_start - interval '7 seconds' THEN
+       RETURN jsonb_build_object('ok',true,'status','shuffling','hand_id',v_hand_id,
+         'assigned',false,'play_starts_at',v_start);
+     END IF;
+     -- Solo si TODOS siguen a cero y no hay ni movimientos ni tablero.
+     v_result:=public.rf_domino_finish_shuffle_v012h(v_hand_id);
+     IF NOT coalesce((v_result->>'ok')::boolean,false) THEN
+       RETURN jsonb_build_object('ok',false,'status','deal_failed','hand_id',v_hand_id,
+         'error',coalesce(v_result->>'error',v_result->>'status','No se pudo repartir'),
+         'detail',v_result);
+     END IF;
+     v_dealt:=true;
+   ELSE
+     v_dealt:=true;
+   END IF;
+ END IF;
+
+ -- El motor sólo avanza sin mano o una mano con todas las fichas repartidas.
+ PERFORM public.rf_domino_tick_v11(p_table_id);
+ SELECT h.id,h.status,h.play_starts_at
+   INTO v_hand_id,v_after_status,v_after_start
+ FROM public.rf_domino_hands h
+ WHERE h.table_id=p_table_id AND h.status IN ('shuffling','playing')
+ ORDER BY h.id DESC LIMIT 1;
+ RETURN jsonb_build_object('ok',true,'status',coalesce(v_after_status,'waiting'),
+   'hand_id',v_hand_id,'assigned',v_dealt,'play_starts_at',v_after_start,
+   'recovered',v_result IS NOT NULL);
+END;
+$function$
+;
+REVOKE EXECUTE ON FUNCTION public.rf_domino_try_start_v189(bigint),public.rf_domino_finish_shuffle_v012h(bigint),public.rf_domino_tick_v11(bigint),public.rf_domino_progress_v012h(bigint) FROM PUBLIC;
 
 -- New physical table and two manually seeded ready seats. No join RPC,
 -- commission wallet, seat triggers, browser, timer sleep, or live services.
@@ -1711,10 +2020,15 @@ BEGIN
   IF result->>'status' <> 'shuffling' THEN RAISE EXCEPTION 'early shuffle was not rejected: %',result; END IF;
   UPDATE public.rf_domino_hands SET play_starts_at=clock_timestamp()-interval '1 second' WHERE id=hand_no;
   result:=public.rf_domino_finish_shuffle_v012h(hand_no);
-  IF NOT EXISTS(SELECT FROM public.rf_domino_hands WHERE id=hand_no AND status='playing' AND turn_user_id IS NOT NULL) OR
+  IF result->>'status' <> 'assigned' OR NOT EXISTS(SELECT FROM public.rf_domino_hands WHERE id=hand_no AND status='shuffling' AND turn_user_id IS NOT NULL) OR
     (SELECT count(*) FROM public.rf_domino_hand_players WHERE hand_id=hand_no AND jsonb_array_length(tiles)=7)<>2 OR
     (SELECT count(distinct tile) FROM public.rf_domino_hand_players CROSS JOIN LATERAL jsonb_array_elements(tiles) tile WHERE hand_id=hand_no)<>14
   THEN RAISE EXCEPTION 'normal shuffle did not deal correctly: %',result; END IF;
+  UPDATE public.rf_domino_hands SET play_starts_at=clock_timestamp()-interval '1 second' WHERE id=hand_no;
+  result:=public.rf_domino_progress_v012h(2);
+  IF result->>'status'<>'playing' OR NOT EXISTS(SELECT FROM public.rf_domino_hands WHERE id=hand_no AND status='playing' AND turn_deadline>clock_timestamp()) THEN
+   RAISE EXCEPTION 'normal tick did not open the playable turn: %',result;
+  END IF;
 END
 $start_test$;
 
