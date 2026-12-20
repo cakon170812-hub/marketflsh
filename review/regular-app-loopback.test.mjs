@@ -29,7 +29,7 @@ const csp="default-src 'self' data: blob:; script-src 'self' 'unsafe-inline' htt
 
 const install=String.raw`
 const access=window.__exactRegularTest;
-const cfg={id:10,name:'Por gane fixture',mode:'normal',min_entry:0.3,hand_stake:0.24,pass_fee:0.8,min_continue_balance:0,commission_pct:0};
+const cfg={id:10,name:'Por gane fixture',mode:'normal',min_entry:0.3,hand_stake:0,pass_fee:0.275,min_continue_balance:0,commission_pct:0};
 window.attemptedLegacyFallback=[];
 window.wrongTableReads=[];
 const HOUSE=7702;
@@ -46,7 +46,7 @@ window.fixtureRuntimeRead=async(name,args={})=>{
  const data=data=>({data,error:null});
  if(name==='rf_domino_012o_table_list')return data([
   {table_id:7701,config_id:10,game_mode:'normal',is_visible:false},
-  {table_id:HOUSE,config_id:10,game_mode:'normal',is_visible:true,config_hand_stake:.24},
+  {table_id:HOUSE,config_id:10,game_mode:'normal',is_visible:true,config_hand_stake:0},
  ]);
  if(name==='rf_domino_get_lobby_v11'){
   const own=target();
@@ -130,7 +130,7 @@ test('physical Por gane diamond-only catalog → exact checkout → actor board 
     if(u.origin!==origin||!['GET','POST'].includes(method))return r.abort();
     if(method==='POST'){
      if(!['/q','/join','/board'].includes(u.pathname)){unexpected.push(u.pathname);return r.abort();}
-     assert.equal(r.request().headers().authorization,'Bearer '+keys.tokens[actor]);
+     assert.equal(r.request().headers().authorization,'Bearer '+keys.tokens[actor+2]);
      seen.push({actor,path:u.pathname,args:r.request().postDataJSON()});return r.continue();
     }
     const path=resolve(root,'.'+decodeURIComponent(u.pathname==='/'?'/index.html':u.pathname));
