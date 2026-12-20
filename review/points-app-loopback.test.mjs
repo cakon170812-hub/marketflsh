@@ -102,7 +102,7 @@ test('actual app Points spectator CTA → real disposable Postgres on localhost'
    },access.config);
    const cta=p.locator('#dfcPointsSpectatorJoin button[data-action=join]');
    await cta.click();
-   const modal=p.getByRole('dialog',{name:'Confirmar y sentarme'});
+   const modal=p.locator('dialog.dfc-currency-review').filter({hasText:'Confirmar y sentarme'});
    await modal.getByText('Aporte al bote: 0.5 FC',{exact:true}).waitFor();
    assert.equal(await modal.getByText('Aporte al bote: 5 diamantes',{exact:true}).isVisible(),true);
    return {p,modal};
