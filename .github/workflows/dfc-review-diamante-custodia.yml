@@ -6,6 +6,7 @@ on:
       - review/monedas-mesa-diamante-custodia.fixture.sql
       - review/monedas-mesa-pase.fixture.sql
       - review/monedas-mesa-bote.fixture.sql
+      - review/monedas-mesa-integrado.fixture.sql
       - .github/workflows/dfc-review-diamante-custodia.yml
 permissions:
   contents: read
@@ -88,3 +89,48 @@ jobs:
         env:
           PG_CONTAINER: ${{ job.services.pg.id }}
         run: docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d fixture < review/monedas-mesa-bote.fixture.sql
+      - name: Probar dos jugadores, dos cobros, pase, dos reservas y devoluciones
+        shell: bash
+        env:
+          PG_CONTAINER: ${{ job.services.pg.id }}
+        run: |
+          set -euo pipefail
+          psql_fixture() { docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d fixture "$@"; }
+          psql_fixture < review/monedas-mesa-integrado.fixture.sql
+          log=$(mktemp)
+          psql_fixture > "$log" 2>&1 <<'SQL' &
+          begin;
+          select pair_fixture.admit(9101,101,30,50);
+          \echo FIRST_JOIN_LOCKED
+          select pg_sleep(4);
+          commit;
+          SQL
+          pid=$!
+          for _ in {1..60}; do grep -q FIRST_JOIN_LOCKED "$log" && break; sleep 0.1; done
+          grep -q FIRST_JOIN_LOCKED "$log"
+          psql_fixture <<'SQL'
+          set statement_timeout='9s';
+          select pair_fixture.admit(9101,102,30,50);
+          SQL
+          wait "$pid"
+          psql_fixture <<'SQL'
+          update pass_fixture.gate set enabled=true;
+          update pot_fixture.enabled set on_now=true;
+          select pair_fixture.finish(9101);
+          select pair_fixture.finish(9101);
+          select pair_fixture.admit(9101,102,30,50);
+          do $$begin
+            if not exists(select from pass_fixture.journal where h=91 and move=901 and actor=102 and recipient=101 and fc=2 and dia=4)
+            or not exists(select from pot_fixture.event where h=91 and actor=101 and fc=5 and dia=8)
+            or not exists(select from pot_fixture.event where h=91 and actor=0 and fc=1 and dia=2)
+            or not exists(select from pair_fixture.main where actor=101 and fc=299 and dia=499)
+            or not exists(select from pair_fixture.main where actor=102 and fc=295 and dia=491)
+            or (select count(*) from pair_fixture.refund where h=91)<>2
+            or (select fc+dia from pass_fixture.pot where h=91)<>0
+            or (select status from pair_fixture.exact_table where table_id=9201)<>'waiting'
+            then raise exception 'combined synthetic conservation or isolation failed'; end if;
+          end$$;
+          update pass_fixture.gate set enabled=false;
+          update pot_fixture.enabled set on_now=false;
+          update pair_fixture.gate set enabled=false;
+          SQL
