@@ -70,7 +70,9 @@ for(const engine of [chromium,webkit]) test(engine.name()+' full local page rend
     renderDominoState(s);
     window.dfcTablePots.syncPoints({match_id:3,state:'playing',live_pot_fc:'3.125',live_pot_diamonds:'19'},902,'');
    });
-   await pot.locator('.dfc-pot-fc').getByText(/^(?:\$3\.125|3\.125 FC)$/).waitFor({timeout:7000});
+   await pot.locator('.dfc-pot-fc').getByText(/^(?:\$3\.(?:125|13)|3\.125 FC)$/).waitFor({timeout:7000});
+   // Existing global FC formatter can round the visible dollar-style token. The underlying pot reports the exact accessible amount.
+   assert.equal(await pot.locator('.dfc-pot-fc b').getAttribute('aria-label'),'Bote Flash Coin 3.125');
    await pot.locator('.dfc-pot-diamonds').getByText('19 diamantes').waitFor({timeout:7000});
    await p.evaluate(()=>window.dfcTablePots.syncPoints({match_id:3,state:'settled',pot_fc:'8'},902,''));
    await pot.locator('.dfc-pot-fc').getByText(/^(?:\$8\.00|8\.00 FC)$/).waitFor({timeout:7000});
