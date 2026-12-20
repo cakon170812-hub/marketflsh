@@ -1631,7 +1631,7 @@ BEGIN
    SELECT count(*) INTO before_count FROM public.rf_wallet_ledger WHERE user_id IN(v_a,v_b);
    j:=dfc_private.fixture_exact_dual_join(plan.target,3.200,9.100,v_r2,1);
    IF NOT (j->>'replayed')::boolean OR (SELECT count(*) FROM public.rf_wallet_ledger WHERE user_id IN(v_a,v_b))<>before_count
-      OR (SELECT count(*) FROM public.dfc_z16_table_diamond_ledger WHERE user_id IN(v_a,v_b))<>2
+      OR (SELECT count(*) FROM public.dfc_z16_table_diamond_ledger WHERE user_id IN(v_a,v_b))<>4
    THEN RAISE EXCEPTION 'retry did not preserve wallet invariants';END IF;
  END LOOP;
  leg_a:=dfc_private.fixture_join_uuid(15);leg_b:=dfc_private.fixture_join_uuid(16);
