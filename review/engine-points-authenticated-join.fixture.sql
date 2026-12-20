@@ -162,21 +162,6 @@ AS $function$
  );
 $function$
 ;
-CREATE OR REPLACE FUNCTION dfc_private.start_waiting_points_match(p_config uuid)
- RETURNS boolean
- LANGUAGE sql
- SECURITY DEFINER
- SET search_path TO ''
-AS $function$
- SELECT coalesce((
-   SELECT dfc_private.start_waiting_points_match(m.config_id,m.engine_table_id)
-   FROM public.dfc_z37_points_matches m
-   WHERE m.config_id=p_config AND m.state='waiting' AND m.starts_at<=clock_timestamp()
-     AND m.engine_table_id IS NOT NULL
-   ORDER BY m.starts_at,m.id LIMIT 1
- ),false);
-$function$
-;
 CREATE OR REPLACE FUNCTION dfc_private.start_waiting_points_match(p_config uuid, p_table bigint)
  RETURNS boolean
  LANGUAGE plpgsql
