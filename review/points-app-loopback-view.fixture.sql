@@ -23,7 +23,7 @@ BEGIN
  IF NOT FOUND THEN RETURN jsonb_build_object('state','not_available');END IF;
  SELECT * INTO m FROM public.dfc_z37_points_matches WHERE id=p.match_id AND config_id=p.config_id AND engine_table_id=p_table;
  IF NOT FOUND OR m.state NOT IN ('waiting','playing','settled') THEN
-  RETURN jsonb_build_object('state','not_available');
+  RETURN jsonb_build_object('state','not_available','reason','missing_policy_match_or_status','match_state',m.state);
  END IF;
  SELECT * INTO q FROM public.dfc_z37_points_configs WHERE id=p.config_id;
  SELECT s.* INTO owned FROM public.rf_domino_seats s
