@@ -529,12 +529,24 @@ BEGIN
  r:=public.fixture_points_join_both('50000000-0000-0000-0000-000000000010','50000000-0000-0000-0000-000000000022',41,q,1,4);
  IF r->>'state'<>'playing' OR (r->>'table_id')::bigint<>41 THEN RAISE EXCEPTION 'second join did not really start ordinary Points match: %',r;END IF;
 END $join$;
+-- Same authenticated actor regains an active seat without a new reservation.
+-- This proves re-entry idempotence, not WebSocket/network reconnection.
+SELECT set_config('fixture.synthetic_actor','50000000-0000-0000-0000-000000000001',true);
+DO $reentry$
+DECLARE q jsonb:='{"players":2,"target_points":10,"entry_fc":0.5,"entry_diamonds":5,"admin_pct":0,"diamond_admin_pct":10,"pass_fee_fc":0.125,"scoring_mode":"individual","candidate_fc_pass_fee":0.325,"diamond_pass_fee":2.5}'; r jsonb;
+BEGIN
+ r:=public.fixture_points_join_both('50000000-0000-0000-0000-000000000010','50000000-0000-0000-0000-000000000021',41,q,1,4);
+ IF r->>'state'<>'playing' OR (r->>'table_id')::bigint<>41 THEN RAISE EXCEPTION 'existing seat re-entry lost: %',r;END IF;
+END $reentry$;
 RESET ROLE;
 DO $game$
 DECLARE v_h bigint; opener uuid:='50000000-0000-0000-0000-000000000001'; opponent uuid:='50000000-0000-0000-0000-000000000002'; match_key uuid:='50000000-0000-0000-0000-000000000011'; row_ record;
 BEGIN
  SELECT id INTO STRICT v_h FROM public.rf_domino_hands WHERE table_id=41 AND status='shuffling';
- IF (SELECT count(*) FROM public.dfc_z37_points_participants WHERE match_id=match_key AND ((seat_number=1 AND team=1) OR (seat_number=2 AND team=2)))<>2
+ IF (SELECT count(*) FROM dfc_private.fixture_points_float WHERE match_id=match_key)<>2 OR
+    (SELECT balance FROM public.rf_profiles WHERE public_id='000501')<>18.5 OR
+    (SELECT balance FROM public.dfc_diamond_wallet_z9 WHERE user_id='50000000-0000-0000-0000-000000000001')<>11 OR
+    (SELECT count(*) FROM public.dfc_z37_points_participants WHERE match_id=match_key AND ((seat_number=1 AND team=1) OR (seat_number=2 AND team=2)))<>2
  OR (SELECT count(*) FROM public.rf_domino_seats WHERE table_id=41 AND table_balance=1 AND is_ready=true)<>2
  OR (SELECT count(*) FROM public.dfc_z16_table_diamond_wallet WHERE table_id=41 AND balance=4)<>2
  OR EXISTS(SELECT FROM public.rf_domino_seats WHERE table_id=42) THEN RAISE EXCEPTION 'wrong exact ready or joined wallet';END IF;
