@@ -1,0 +1,63 @@
+name: Publicar Enviar módulos en la web
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/dfc-web-enviar-modulos.yml']
+permissions:
+  contents: write
+  pages: write
+concurrency:
+  group: dfc-web-enviar-modulos
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Comprobar integración y referencias
+        run: |
+          node --check fondo-infinito.js
+          node --check z39-visual.js
+          node --check script.js
+          grep -Fq 'fondo-infinito.js?v=6' z39-visual.js
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('index.html')
+          h=p.read_bytes()
+          edits=[(b'./z39-visual.js?v=z43-mesas-inicio-fondo-infinito-5',b'./z39-visual.js?v=z43-mesas-inicio-fondo-infinito-6',2),
+                 (b'./script.js?v=0.12Z.41"',b'./script.js?v=0.12Z.41-envios-6"',1)]
+          for old,new,n in edits:
+              if h.count(new)==n and (h.count(old)==0 or old in new): continue
+              assert h.count(old)==n,(old,h.count(old))
+              h=h.replace(old,new)
+          p.write_bytes(h)
+          PY
+          if ! git diff --quiet -- index.html; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add index.html
+            git commit -m "Web: renovar referencias del menú de envíos"
+            git push origin HEAD:main
+          fi
+      - name: Solicitar publicación web
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds"
+      - name: Comprobar la página y los módulos públicos
+        run: |
+          set -euo pipefail
+          u='https://cakon170812-hub.github.io/marketflsh'
+          for n in $(seq 1 24); do
+            check="$GITHUB_RUN_ID-$n"
+            if curl -fsS --max-time 10 "$u/?envios_check=$check" -o /tmp/dfc.html &&
+               grep -Fq './z39-visual.js?v=z43-mesas-inicio-fondo-infinito-6' /tmp/dfc.html &&
+               grep -Fq './script.js?v=0.12Z.41-envios-6' /tmp/dfc.html &&
+               curl -fsS --max-time 10 "$u/z39-visual.js?v=z43-mesas-inicio-fondo-infinito-6&check=$check" -o /tmp/visual.js &&
+               curl -fsS --max-time 10 "$u/fondo-infinito.js?v=6&check=$check" -o /tmp/fondo.js &&
+               curl -fsS --max-time 10 "$u/script.js?v=0.12Z.41-envios-6&check=$check" -o /tmp/script.js &&
+               cmp -s z39-visual.js /tmp/visual.js && cmp -s fondo-infinito.js /tmp/fondo.js && cmp -s script.js /tmp/script.js; then exit 0; fi
+            sleep 8
+          done
+          exit 1

@@ -148,3 +148,91 @@ q('retry').onclick=()=>{if(pending&&!busy)void execute(pending);};
 q('more').onclick=async()=>{if(!cursor||busy)return;busy=true;controls();try{await read(true);}catch(e){msg(e.message);}finally{busy=false;controls();}};
 controls();
 })();
+
+/* Enviar módulos: organiza accesos existentes, sin ejecutar envíos al navegar. */
+(()=>{
+'use strict';
+const admin=document.getElementById('leaderPanel'), root=admin?.querySelector(':scope > .panel');
+const sphere=document.getElementById('dfcInfiniteFcOpen'), sphereLabel=document.getElementById('dfcInfiniteFcLabel'), sphereBox=document.getElementById('dfcInfiniteFcBox');
+if(!root||!sphere||!sphereLabel||!sphereBox||document.getElementById('dfcSendModulesOpen'))return;
+const wallet=document.getElementById('adminWalletPanel');
+const by=id=>document.getElementById(id);
+const make=(tag,label)=>{const n=document.createElement(tag);if(label)n.textContent=label;return n};
+const button=(label,run)=>{const n=make('button',label);n.type='button';n.className='action';n.addEventListener('click',run);return n};
+const canOpen=()=>admin.classList.contains('active')&&typeof me!=='undefined'&&me?.role==='leader';
+const absent=()=>{if(canOpen())status.textContent='Este módulo todavía no ha cargado. Vuelve a abrir Administración.'};
+const shell=make('section');
+shell.id='dfcSendModules';shell.hidden=true;shell.setAttribute('aria-labelledby','dfcSendModulesTitle');
+const heading=make('h3','Enviar módulos');heading.id='dfcSendModulesTitle';
+const open=button('✦ Enviar módulos',()=>{
+ if(!canOpen())return;
+ shell.hidden=!shell.hidden;open.setAttribute('aria-expanded',String(!shell.hidden));
+ if(!shell.hidden){status.textContent='';heading.focus();}
+});
+open.id='dfcSendModulesOpen';open.setAttribute('aria-expanded','false');open.setAttribute('aria-controls',shell.id);
+heading.tabIndex=-1;
+const close=button('Cerrar módulos',()=>{shell.hidden=true;open.setAttribute('aria-expanded','false');open.focus()});
+const status=make('p');status.setAttribute('role','status');
+const outgoing=make('div'),incoming=make('div'),infinite=make('div');
+outgoing.className=incoming.className='dfc-remit-grid';infinite.className='dfc-remit-infinite';
+shell.append(heading,close,make('h4','Enviar'),outgoing,make('h4','Solicitar o recibir'),incoming,infinite,status);
+sphere.before(open,shell);
+infinite.append(sphere,sphereLabel,sphereBox);
+const walletRoute=(mode,kind)=>{
+ if(!canOpen())return;
+ if(!wallet||!by('adminWalletBtn')||!by('dfcZ40Wallet'))return absent();
+ if(kind){
+  const picker=by('z40SendKind');
+  if(!picker||![...picker.options].some(o=>o.value===kind))return absent();
+  picker.value=kind;
+  const title=by('dfcZ40ManualTitle');
+  if(title)title.textContent={fc:'Enviar Flashcoin',diamond:'Enviar diamantes',chest:'Enviar cofre Flashcoin'}[kind];
+ }
+ wallet.dataset.dfcRemit=mode;
+ by('adminWalletBtn').click();
+};
+const personalRoute=mode=>{
+ if(!canOpen())return;
+ const panel=by('mfAdmin16_personal'),launch=root.querySelector('[data-admin-section="personal"]');
+ if(!panel||!launch)return absent();
+ panel.dataset.dfcRemit=mode;launch.click();
+};
+const launchCards=()=>{if(!canOpen())return;const trigger=by('dfcZ31AdminGiftsBtn');if(!trigger)return absent();trigger.click();};
+outgoing.append(
+ button('⚡ Enviar Flashcoin',()=>walletRoute('manual','fc')),
+ button('💎 Enviar diamantes',()=>walletRoute('manual','diamond')),
+ button('🎁 Enviar cofre Flashcoin',()=>walletRoute('manual','chest')),
+ button('🃏 Tarjeta Flashcoin',launchCards),
+ button('📅 Regalos programados',()=>walletRoute('scheduled')),
+ button('💼 Envío desde mi saldo',()=>personalRoute('send')),
+ button('🏦 Envío por cartera (ID)',()=>walletRoute('legacy-send'))
+);
+incoming.append(
+ button('Solicitar desde mi cuenta',()=>personalRoute('request')),
+ button('Solicitar desde Cartera Administrativa',()=>walletRoute('request'))
+);
+admin.dataset.dfcSendMenu='ready';
+const walletTitle=root.querySelector('[data-admin-section="wallet"] strong');
+if(walletTitle)walletTitle.textContent='Cartera';
+const css=make('style');
+css.textContent=`
+ #leaderPanel[data-dfc-send-menu="ready"] :is(#dfcZ31AdminGiftsBtn,[data-admin-section="personal"],[data-diamond-action="send"],#leaderSendFcBtn,#leaderUsersSendBtn){display:none!important}
+ #dfcSendModules[hidden]{display:none!important}
+ #dfcSendModules {margin:.5rem auto 1rem;max-width:52rem;padding:.25rem 0;color:#fff4cd;text-shadow:0 1px 4px #060b16}
+ #dfcSendModulesOpen{display:block;margin:.55rem auto!important;min-height:44px!important;background:linear-gradient(145deg,#845413,#4a291b)!important;border:1px solid #ffe499!important;color:#fff4cd!important}
+ #dfcSendModules h3,#dfcSendModules h4{text-align:center;margin:.5rem 0;color:#ffe09b}
+ #dfcSendModules .dfc-remit-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(155px,100%),1fr));gap:.35rem}
+ #dfcSendModules .dfc-remit-grid button{min-width:0;margin:0!important;min-height:44px!important}
+ #dfcSendModules .dfc-remit-infinite{margin-top:1rem}
+ #adminWalletPanel:not([data-dfc-remit="scheduled"]) #dfcZ40Scheduled,
+ #adminWalletPanel:not([data-dfc-remit="manual"]) #dfcZ40Manual,
+ #adminWalletPanel:not([data-dfc-remit="legacy-send"]) #adminWalletSendBtn,
+ #adminWalletPanel:not([data-dfc-remit="request"]) #adminWalletRequestBtn,
+ #adminWalletPanel:is([data-dfc-remit="manual"],[data-dfc-remit="scheduled"]) #z40SendKind,
+ #adminWalletPanel:is([data-dfc-remit="manual"],[data-dfc-remit="scheduled"]) label[for="z40SendKind"],
+ #mfAdmin16_personal[data-dfc-remit="send"] #leaderRequestFcBtn,
+ #mfAdmin16_personal[data-dfc-remit="request"] #leaderSendFcBtn,
+ html:has(#leaderPanel[data-dfc-send-menu="ready"]) #leaderUsersSendBtn{display:none!important}
+`;
+document.head.append(css);
+})();
