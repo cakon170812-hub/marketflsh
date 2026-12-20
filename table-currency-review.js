@@ -9,11 +9,10 @@ const modes=['free','fc','diamonds','both'],keys=['fc','diamonds'],terms={fc:'Fl
 const units={fc:'FC',diamonds:'diamantes'};
 const enabled=mode=>mode==='both'?keys:keys.filter(k=>mode===k);
 const parse=(value,k)=>{
- if(typeof value!=='string'||!(k==='fc'?/^\d{1,14}(?:\.\d{1,3})?$/:/^\d{1,14}$/).test(value))return null;
- const [whole,fraction='']=value.split('.');return k==='fc'?BigInt(whole)*1000n+BigInt(fraction.padEnd(3,'0')):BigInt(whole);
+ if(typeof value!=='string'||!/^\d{1,14}(?:\.\d{1,3})?$/.test(value))return null;
+ const [whole,fraction='']=value.split('.');return BigInt(whole)*1000n+BigInt(fraction.padEnd(3,'0'));
 };
 const format=(n,k)=>{
- if(k==='diamonds')return n.toString();
  const whole=n/1000n, decimal=(n%1000n).toString().padStart(3,'0').replace(/0+$/,'');return whole.toString()+(decimal?'.'+decimal:'');
 };
 const make=(tag,text,parent)=>{
@@ -34,8 +33,10 @@ function control(parent,label,callback){
 }
 function id(ctx){
  if(!ctx||!['gane','pintintin','individual','unidos'].includes(ctx.rules))return null;
- const config=Number(ctx.config),table=Number(ctx.table)||0;
- return Number.isSafeInteger(config)&&config>0&&Number.isSafeInteger(table)&&table>=0?{config,table,rules:ctx.rules}:null;
+ const points=ctx.rules==='individual'||ctx.rules==='unidos';
+ const config=points?String(ctx.config??'').toLowerCase():Number(ctx.config),table=ctx.table==null?0:Number(ctx.table);
+ const okConfig=points?/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(config):Number.isSafeInteger(config)&&config>0;
+ return okConfig&&Number.isSafeInteger(table)&&table>=0?{config,table,rules:ctx.rules}:null;
 }
 function supports(ctx,act){
  try{return provider.lookup(ctx,act)===true;}catch(_){return false;}
@@ -62,7 +63,7 @@ async function beginJoin(raw){
    make('p','Saldo principal: '+format(wallet,k)+' '+units[k],card);
    const pot=parse(q.pot?.[k],k);make('p',pot===null?'Bote de la partida: sin dato':'Bote de la partida: '+format(pot,k)+' '+units[k],card);
    const label=make('label','Saldo que quieres llevar a la mesa ('+units[k]+')',card);
-   const input=make('input','',label);input.inputMode=k==='fc'?'decimal':'numeric';input.value=format(min,k);inputs[k]=input;
+   const input=make('input','',label);input.inputMode='decimal';input.value=format(min,k);inputs[k]=input;
    totals[k]=make('p','',card);
   }
   let submitting=false;
@@ -71,7 +72,8 @@ async function beginJoin(raw){
    const funds=scan();if(!funds)return;
    submitting=true;button.disabled=true;
    try{
-    const result=await provider.confirm({context:ctx,revision:q.revision,mode:q.mode,funds});
+    const request=crypto.randomUUID();
+    const result=await provider.confirm({context:ctx,revision:q.revision,mode:q.mode,request,funds});
     if(dialog!==node||!node.open)return;
     if(result?.simulated!==true||result?.accepted!==true)throw Error('La mesa cambió o falta saldo; no se hizo ningún cobro.');
     status.textContent='Confirmación simulada. No hay cobro ni asiento real.';
@@ -114,7 +116,7 @@ function attachAdmin(host,raw){
     const section=make('section','',node);section.dataset.currency=k;
     make('h3',terms[k],section);
     const entry=make('input','',make('label','Aporte al bote',section)),pass=make('input','',make('label','Costo por pase',section));
-    entry.inputMode=pass.inputMode=k==='fc'?'decimal':'numeric';
+    entry.inputMode=pass.inputMode='decimal';
     entry.value=q.amounts?.[k]?.entry??'';pass.value=q.amounts?.[k]?.pass??'';inputs[k]={section,entry,pass};
    }
    let pending=false;
