@@ -7,6 +7,7 @@ on:
       - review/points-currency-v1-control-plane.candidate.sql
       - review/engine-points-api-contract.fixture.sql
       - review/engine-points-api-contract.test.sql
+      - review/engine-points-api-actions.fixture.sql
       - review/points-local-http-browser.fixture.py
       - review/engine-points-dual-pass.fixture.sql
       - review/engine-points-authenticated-join.fixture.sql
@@ -67,7 +68,10 @@ jobs:
           END $candidate$;
           RESET ROLE;
           SQL
-            cat review/engine-points-api-contract.fixture.sql review/engine-points-api-contract.test.sql
+            cat review/engine-points-api-contract.fixture.sql review/engine-points-api-actions.fixture.sql
+            echo 'UPDATE dfc_private.fixture_api_action_gate SET enabled=true;'
+            echo "SELECT set_config('fixture.verify_api_actions','on',true);"
+            cat review/engine-points-api-contract.test.sql
             echo 'ROLLBACK;'
           } | docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d engine_guard_fixture
       - name: Competir confirmación con salida usando dos conexiones aisladas
@@ -164,9 +168,9 @@ jobs:
           set -euo pipefail
           {
             echo 'BEGIN;'
-            cat review/engine-points-api-contract.fixture.sql
-            echo 'UPDATE dfc_private.fixture_api_gate SET enabled=true;'
+            cat review/engine-points-api-contract.fixture.sql review/engine-points-api-actions.fixture.sql
+            echo 'UPDATE dfc_private.fixture_api_gate SET enabled=true; UPDATE dfc_private.fixture_api_action_gate SET enabled=true;'
             echo 'COMMIT;'
           } | docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d engine_guard_fixture
           python3 review/points-local-http-browser.fixture.py
-          docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d engine_guard_fixture -c 'UPDATE dfc_private.fixture_api_gate SET enabled=false'
+          docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d engine_guard_fixture -c 'UPDATE dfc_private.fixture_api_gate SET enabled=false; UPDATE dfc_private.fixture_api_action_gate SET enabled=false'
