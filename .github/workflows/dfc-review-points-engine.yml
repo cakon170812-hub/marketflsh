@@ -10,6 +10,7 @@ on:
       - review/engine-points-api-actions.fixture.sql
       - review/engine-points-leave-presence.fixture.sql
       - review/engine-points-leave-race.fixture.sql
+      - review/engine-points-leave-diamonds.fixture.sql
       - review/points-local-http-browser.fixture.py
       - review/engine-points-dual-pass.fixture.sql
       - review/engine-points-authenticated-join.fixture.sql
@@ -245,3 +246,9 @@ jobs:
             THEN RAISE EXCEPTION 'competing settlement and leave repeated financial effect';END IF;
           END $t$;
           SQL
+      - name: Probar salida Unidos diamantes con cuatro asientos reales del fixture
+        shell: bash
+        env:
+          PG_CONTAINER: ${{ job.services.pg.id }}
+        run: |
+          docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d engine_guard_fixture < review/engine-points-leave-diamonds.fixture.sql
