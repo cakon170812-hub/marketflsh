@@ -24,7 +24,7 @@ EXACT={
 }
 RES=re.compile(r"android/app/src/main/res/(?:drawable|mipmap|layout|values|xml)(?:-[a-zA-Z0-9-]+)?/[a-z0-9_]+\.(?:xml|png|webp|jpg)\Z")
 OFFLINE_PAGE="""<!doctype html><meta charset=utf-8>
-<meta http-equiv="Content-Security-Policy" content="default-src 'none';connect-src 'none';img-src 'none';form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'self' 'unsafe-inline';connect-src 'none';img-src 'none';form-action 'none'">
 <title>Disposable Android smoke only</title><h1 id="dfc-smoke">Disposable Android smoke only</h1>
 """
 def exact(text,old,new):
