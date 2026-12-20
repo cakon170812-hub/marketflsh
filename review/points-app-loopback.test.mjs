@@ -177,7 +177,7 @@ test('actual app Points spectator CTA → real disposable Postgres on localhost'
    const ownership=await page.evaluate(async ()=>{
     const receipt=await window.getExactTestReceipt(sessionStorage.getItem('review:exact-seat-request'));
     const view=await window.fixtureView();
-    if(receipt.exact_table_id!==51||view.exact_table_id!==51||view.match_id!==receipt.match_id||!view.owned_seat_id||view.owned_by!==me.id)throw Error('No exact owned seat');
+    if(receipt.exact_table_id!==51||view.exact_table_id!==51||view.match_id!==receipt.match_id||!view.owned_seat_id||view.owned_by!==me.id)throw Error('No exact owned seat '+JSON.stringify({receipt:receipt.exact_table_id,view:view.exact_table_id,match:receipt.match_id,viewMatch:view.match_id,seat:!!view.owned_seat_id,own:view.owned_by,me:me?.id,state:view.state}));
     hide('dominoTablePanel');
     await window.openDominoLobby();
     // Existing app's resumeReservedSeat also invokes this handler directly after an authoritative seat.
