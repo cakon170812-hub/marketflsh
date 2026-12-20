@@ -64,6 +64,12 @@ begin
  -- Synthetic winner 101; room stores two reserves and the per-unit commissions.
  insert into pot_fixture.room(h,winner,fc,dia,fee_fc,fee_dia) values(t.h,101,a.fc,a.dia,1,2);
  perform pot_fixture.pay(t.h);
+ -- Import the awarded player credit to the synthetic principal, leaving
+ -- commission in the house and clearing the test prize-routing balance.
+ update main m set fc=m.fc+e.fc,dia=m.dia+e.dia from pot_fixture.event e
+ where e.h=t.h and e.role='winner' and m.actor=e.actor;
+ update pot_fixture.balance z set fc=z.fc-e.fc,dia=z.dia-e.dia from pot_fixture.event e
+ where e.h=t.h and e.role='winner' and z.actor=e.actor;
  update pass_fixture.pot set fc=0,dia=0 where h=t.h;
  for b in select * from pass_fixture.money where h=t.h order by actor for update loop
    insert into refund values(t.h,b.actor,b.fc,b.dia);
