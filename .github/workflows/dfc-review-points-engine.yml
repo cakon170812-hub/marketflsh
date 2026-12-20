@@ -10,6 +10,7 @@ on:
       - review/engine-points-api-actions.fixture.sql
       - review/engine-points-leave-presence.fixture.sql
       - review/engine-points-leave-race.fixture.sql
+      - review/engine-points-leave-reconcile.fixture.sql
       - review/engine-points-leave-diamonds.fixture.sql
       - review/points-local-http-browser.fixture.py
       - review/engine-points-dual-pass.fixture.sql
@@ -187,19 +188,24 @@ jobs:
           psql_fixture() { docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d engine_guard_fixture "$@"; }
           {
             echo 'BEGIN;'
-            cat review/engine-points-leave-presence.fixture.sql review/engine-points-leave-race.fixture.sql
+            cat review/engine-points-leave-presence.fixture.sql review/engine-points-leave-reconcile.fixture.sql
+            echo 'UPDATE dfc_private.fixture_points_leave_gate SET enabled=true;'
+            cat review/engine-points-leave-race.fixture.sql
             echo 'COMMIT;'
           } | psql_fixture
+          hand=$(psql_fixture -c "select id from public.rf_domino_hands where table_id=61 and status='playing'")
+          [[ "$hand" =~ ^[0-9]+$ ]]
           race_log=$(mktemp)
-          psql_fixture > "$race_log" 2>&1 <<'SQL' &
+          psql_fixture -v hand="$hand" > "$race_log" 2>&1 <<'SQL' &
           BEGIN;
           SET LOCAL ROLE dfc_fixture_points_client;
           SELECT set_config('fixture.synthetic_actor','61000000-0000-0000-0000-000000000002',true);
+          SELECT set_config('fixture.race_hand',:'hand',true);
           DO $t$
           DECLARE r jsonb;
           BEGIN
-            r:=public.dfc_z29_request_leave(61);
-            IF r->>'status'<>'automatic_until_hand_ends' THEN RAISE EXCEPTION 'expected automatic presence';END IF;
+            r:=public.fixture_points_begin_leave('61000000-0000-0000-0000-000000000022','61000000-0000-0000-0000-000000000032',current_setting('fixture.race_hand')::bigint);
+            IF r->>'state'<>'automatic_until_hand_ends' THEN RAISE EXCEPTION 'expected receipt-bound automatic presence';END IF;
           END $t$;
           \echo LEAVE_SEAT_LOCKED
           SELECT pg_sleep(4);
@@ -221,18 +227,46 @@ jobs:
           SQL
           wait "$pid"
           psql_fixture <<'SQL'
-          SELECT case when exists(select from public.rf_domino_seats where table_id=61 and user_id='61000000-0000-0000-0000-000000000002')
-           then 'deferred original seat still held before safe retry'
-           else 'original seat closed in terminal settlement' end as observed_race;
-          SET ROLE dfc_fixture_points_client;
           SELECT set_config('fixture.synthetic_actor','61000000-0000-0000-0000-000000000002',false);
           DO $t$
-          DECLARE r jsonb;
+          DECLARE b uuid:='61000000-0000-0000-0000-000000000002'; r uuid:='61000000-0000-0000-0000-000000000032';
+            sid uuid; newer uuid; out jsonb;
           BEGIN
-            r:=public.dfc_z29_request_leave(61);
-            IF r->>'status' NOT IN('exited','already_out') THEN RAISE EXCEPTION 'post-race safe exit failed: %',r;END IF;
-            r:=public.dfc_z29_request_leave(61);
-            IF r->>'status'<>'already_out' THEN RAISE EXCEPTION 'post-race retry should be already out';END IF;
+           SELECT id INTO STRICT sid FROM public.rf_domino_seats WHERE table_id=61 AND user_id=b;
+           BEGIN
+             UPDATE public.dfc_z16_table_diamond_wallet SET generation=generation+1 WHERE seat_id=sid;
+             out:=public.fixture_points_reconcile_leave(r);
+             IF out->>'state'<>'stale_seat' OR NOT EXISTS(SELECT FROM public.rf_domino_seats WHERE id=sid)
+                OR (SELECT balance FROM public.dfc_z16_table_diamond_wallet WHERE seat_id=sid)<>1.5
+             THEN RAISE EXCEPTION 'generation mismatch removed exact seat or moved money';END IF;
+             RAISE SQLSTATE 'P6192';
+           EXCEPTION WHEN SQLSTATE 'P6192' THEN NULL;END;
+           BEGIN
+             PERFORM public.rf_domino_return_seat_v11(sid,'fixture engine already settled and returned');
+             out:=public.fixture_points_reconcile_leave(r);
+             IF out->>'state'<>'already_closed' OR (SELECT balance FROM public.dfc_diamond_wallet_z9 WHERE user_id=b)<>12.5
+             THEN RAISE EXCEPTION 'already-returned payment did not remain one event';END IF;
+             RAISE SQLSTATE 'P6193';
+           EXCEPTION WHEN SQLSTATE 'P6193' THEN NULL;END;
+           BEGIN
+             PERFORM public.rf_domino_return_seat_v11(sid,'fixture predecessor closed');
+             INSERT INTO public.rf_domino_seats(table_id,user_id,seat_no,table_balance) VALUES(61,b,2,2) RETURNING id INTO newer;
+             UPDATE public.dfc_z16_table_diamond_wallet SET balance=3.5 WHERE seat_id=newer;
+             out:=public.fixture_points_reconcile_leave(r);
+             IF out->>'state'<>'stale_seat' OR newer=sid OR (SELECT table_balance FROM public.rf_domino_seats WHERE id=newer)<>2
+               OR (SELECT balance FROM public.dfc_z16_table_diamond_wallet WHERE seat_id=newer)<>3.5
+             THEN RAISE EXCEPTION 'successor seat was touched';END IF;
+             RAISE SQLSTATE 'P6194';
+           EXCEPTION WHEN SQLSTATE 'P6194' THEN NULL;END;
+          END $t$;
+          SET ROLE dfc_fixture_points_client;
+          DO $t$
+          DECLARE r jsonb; again jsonb;
+          BEGIN
+            r:=public.fixture_points_reconcile_leave('61000000-0000-0000-0000-000000000032');
+            again:=public.fixture_points_reconcile_leave('61000000-0000-0000-0000-000000000032');
+            IF r->>'state'<>'released_after_settlement' OR again IS DISTINCT FROM r THEN
+              RAISE EXCEPTION 'matched receipt did not release and replay safely: % %',r,again; END IF;
           END $t$;
           RESET ROLE;
           DO $t$
