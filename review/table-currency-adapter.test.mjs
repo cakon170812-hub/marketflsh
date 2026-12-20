@@ -27,7 +27,7 @@ for(const engine of [chromium,webkit])test(engine.name()+' actual entry hook exp
   await p.addScriptTag({content:String.raw`
 let me={role:'leader'};
 window.transactions=[];
-const makeQuote=ctx=>({protocol:'dfc-regular-currency/v1',...ctx,revision:'test.1',mode:'both',canEdit:ctx.config!==3,joinable:true,
+const makeQuote=ctx=>({protocol:'dfc-regular-currency/v1',...ctx,revision:'test.1',mode:'both',canEdit:ctx.config!=='30000000-0000-0000-0000-000000000001',joinable:true,
   amounts:{fc:{entry:'2',pass:'0.04',min_balance:'1',wallet:'15'},diamonds:{entry:'10',pass:'1',min_balance:'0',wallet:ctx.rules==='unidos'?'3':'100'}},pot:{fc:'4',diamonds:'20'}});
 window.__DFC_REVIEW_CURRENCY_PROVIDER__={protocol:'dfc-regular-currency/v1',isolated:true,lookup:ctx=>ctx.config!==99,
  quote:async ctx=>makeQuote(ctx),admin:async ctx=>makeQuote(ctx),
@@ -36,7 +36,7 @@ window.__DFC_REVIEW_CURRENCY_PROVIDER__={protocol:'dfc-regular-currency/v1',isol
 `});
   await p.addScriptTag({content:adapter});assert.equal(await p.evaluate(()=>typeof dfcReviewTableCurrency),'undefined');
   assert.equal(await p.evaluate(()=>regular({id:1,config_id:1},{game_mode:'normal'})),'legacy');
-  assert.equal(await p.evaluate(()=>points({id:1,terms:{scoring_mode:'individual'}},1)),'legacy');
+  assert.equal(await p.evaluate(()=>points({id:'10000000-0000-0000-0000-000000000001',terms:{scoring_mode:'individual'}},1)),'legacy');
   await p.addScriptTag({content:adapter.replace('const REVIEW_BUILD=false;','const REVIEW_BUILD=true;')});
   assert.equal(await p.evaluate(()=>regular({id:5,config_id:99},{game_mode:'normal'})),'legacy');
   assert.equal(await p.evaluate(()=>regular({id:5,config_id:1},{game_mode:'normal'},true)),'legacy');
@@ -44,17 +44,20 @@ window.__DFC_REVIEW_CURRENCY_PROVIDER__={protocol:'dfc-regular-currency/v1',isol
   async function close(){await p.getByRole('button',{name:'Salir'}).click();}
   await p.evaluate(()=>regular({id:5,config_id:1},{game_mode:'normal'}));await ready();
   await p.getByText('Bote de la partida: 4 FC').waitFor();await p.getByText('Bote de la partida: 20 diamantes').waitFor();
+  await p.getByLabel('Saldo que quieres llevar a la mesa (diamantes)',{exact:true}).fill('0.125');
   await p.getByRole('button',{name:'Confirmar entrada simulada'}).click();
-  assert.deepEqual(await p.evaluate(()=>transactions[0]),{context:{config:1,table:5,rules:'gane'},revision:'test.1',mode:'both',funds:{fc:'1',diamonds:'0'}});
+  const {request,...payload}=await p.evaluate(()=>transactions[0]);
+  assert.match(request,/^[0-9a-f-]{36}$/);
+  assert.deepEqual(payload,{context:{config:1,table:5,rules:'gane'},revision:'test.1',mode:'both',funds:{fc:'1',diamonds:'0.125'}});
   await close();
   await p.evaluate(()=>regular({id:5,config_id:1},{game_mode:'paid_pass'}));await ready();await close();
-  await p.evaluate(()=>points({id:1,terms:{scoring_mode:'individual'}},7));await ready();await close();
-  await p.evaluate(()=>points({id:1,terms:{scoring_mode:'unido'}},7));
+  await p.evaluate(()=>points({id:'10000000-0000-0000-0000-000000000001',terms:{scoring_mode:'individual'}},7));await ready();await close();
+  await p.evaluate(()=>points({id:'10000000-0000-0000-0000-000000000001',terms:{scoring_mode:'unido'}},7));
   await p.getByText('Importe o saldo insuficiente. No se confirma ninguna moneda.').waitFor();
   assert.equal(await p.getByRole('button',{name:'Confirmar entrada simulada'}).isDisabled(),true);
   await close();assert.equal(await p.evaluate(()=>transactions.length),1);
   await p.evaluate(()=>adminRegular(document.querySelector('#main'),{table_id:1,config_id:1,game_mode:'paid_pass'}));
-  await p.evaluate(()=>adminPoint(document.querySelector('form'),{id:3,scoring_mode:'unido'}));
+  await p.evaluate(()=>adminPoint(document.querySelector('form'),{id:'30000000-0000-0000-0000-000000000001',scoring_mode:'unido'}));
   const triggers=p.getByRole('button',{name:'Moneda de mesa · revisión'});
   assert.equal(await triggers.count(),2);await triggers.first().click();
   await p.getByLabel('Moneda de la mesa').selectOption('diamonds');
