@@ -29,10 +29,10 @@ const csp="default-src 'self' data: blob:; script-src 'self' 'unsafe-inline' htt
 
 const install=String.raw`
 const access=window.__exactRegularTest;
-const cfg={id:9,name:'Pintintín fixture',mode:'paid_pass',min_entry:0.3,hand_stake:0.24,pass_fee:0.8,min_continue_balance:0,commission_pct:0};
+const cfg={id:10,name:'Por gane fixture',mode:'normal',min_entry:0.3,hand_stake:0.24,pass_fee:0.8,min_continue_balance:0,commission_pct:0};
 window.attemptedLegacyFallback=[];
 window.wrongTableReads=[];
-const HOUSE=7602;
+const HOUSE=7702;
 async function contract(path,body){
  const res=await fetch(path,{method:'POST',headers:{Authorization:'Bearer '+access.token,'Content-Type':'application/json'},body:JSON.stringify(body)});
  const data=await res.json();if(!res.ok)throw Error(data.error||'rejected');return data;
@@ -45,14 +45,14 @@ window.readRegularExactBoard=()=>contract('/board',{table:HOUSE});
 window.fixtureRuntimeRead=async(name,args={})=>{
  const data=data=>({data,error:null});
  if(name==='rf_domino_012o_table_list')return data([
-  {table_id:7601,config_id:9,game_mode:'paid_pass',is_visible:false},
-  {table_id:HOUSE,config_id:9,game_mode:'paid_pass',is_visible:true,config_hand_stake:.24},
+  {table_id:7701,config_id:10,game_mode:'normal',is_visible:false},
+  {table_id:HOUSE,config_id:10,game_mode:'normal',is_visible:true,config_hand_stake:.24},
  ]);
  if(name==='rf_domino_get_lobby_v11'){
   const own=target();
   const v=own?await readRegularExactBoard():null;
   if(v&&(v.table_id!==HOUSE||v.seat_id!==own.seat_id))throw Error('Reject changed seat ownership');
-  return data({configs:[cfg],tables:[{id:7601,config_id:9,table_no:1,players:0,is_visible:false},{id:HOUSE,config_id:9,table_no:2,players:v?.participants||0,is_visible:true}],
+  return data({configs:[cfg],tables:[{id:7701,config_id:10,table_no:1,players:0,is_visible:false},{id:HOUSE,config_id:10,table_no:2,players:v?.participants||0,is_visible:true}],
    my_table:v?HOUSE:null,my_state:v?'active':null});
  }
  if(['dfc_domino_styled_state','rf_domino_get_state_v160','rf_domino_012z8_spectate_state','rf_domino_resume_v11'].includes(name)){
@@ -74,19 +74,19 @@ window.fixtureRuntimeRead=async(name,args={})=>{
 const currentQuotes=new Map();
 window.__DFC_REVIEW_CURRENCY_PROVIDER__={
  protocol:'dfc-regular-currency/v1',isolated:true,
- lookup:(c,act)=>act==='join'&&c.table===HOUSE&&c.config===9&&c.rules==='pintintin',
+ lookup:(c,act)=>act==='join'&&c.table===HOUSE&&c.config===10&&c.rules==='gane',
  async quote(c){
   const r=await contract('/q',{table:c.table,config:c.config});
-  if(r.state!=='quoted'||r.table_id!==HOUSE||r.config_id!==9||r.mode!=='both'||r.game_mode!=='paid_pass'||typeof r.token!=='string')throw Error('Wrong exact terms');
+  if(r.state!=='quoted'||r.table_id!==HOUSE||r.config_id!==10||r.mode!=='diamond'||r.game_mode!=='normal'||typeof r.token!=='string')throw Error('Wrong exact terms');
   currentQuotes.set(c.table,r);
   const parts=(k,wallet)=>({entry:'0',min_balance:String(r['minimum_'+k]),hand_stake:String(r['hand_stake_'+k]),wallet});
-  return {protocol:'dfc-regular-currency/v1',...c,joinable:true,mode:r.mode,revision:String(r.revision),buyin_kind:'regular',
-   amounts:{fc:parts('fc','15'),diamonds:parts('diamonds','22')},pot:{}};
+  return {protocol:'dfc-regular-currency/v1',...c,joinable:true,mode:'diamonds',revision:String(r.revision),buyin_kind:'regular',
+   amounts:{fc:parts('fc','0'),diamonds:parts('diamonds','22')},pot:{}};
  },
  async confirm(a){
   const quote=currentQuotes.get(a.context.table);
   if(!quote||String(quote.revision)!==a.revision)throw Error('No exact quote');
-  const body={token:quote.token,request:a.request,fc:a.funds.fc,diamonds:a.funds.diamonds};
+  const body={token:quote.token,request:a.request,fc:a.funds.fc??'0',diamonds:a.funds.diamonds};
   const r=await contract('/join',body);
   if(r.status!=='joined'||r.table_id!==HOUSE||r.mode!==quote.mode||typeof r.seat_id!=='string')throw Error('Wrong exact admission receipt');
   const v=await readRegularExactBoard();
@@ -97,7 +97,7 @@ window.__DFC_REVIEW_CURRENCY_PROVIDER__={
  }
 };
 `;
-test('physical Pintintín BOTH catalog → exact checkout → actor board in real disposable engine',async()=>{
+test('physical Por gane diamond-only catalog → exact checkout → actor board in real disposable engine',async()=>{
  const proc=spawn('python3',['review/regular-app-loopback-server.py'],{stdio:['ignore','pipe','inherit']});
  let browser;
  try{
@@ -108,7 +108,7 @@ test('physical Pintintín BOTH catalog → exact checkout → actor board in rea
   async function bootstrap(p,actor){
    await p.goto(origin+'/',{waitUntil:'load'});
    assert.equal(await p.evaluate(()=>window.dfcReviewTableCurrency),undefined);
-   await p.evaluate(access=>window.__exactRegularTest=access,{token:keys.tokens[actor],actor:keys.actors[actor]});
+   await p.evaluate(access=>window.__exactRegularTest=access,{token:keys.tokens[actor+2],actor:keys.actors[actor+2]});
    await p.addScriptTag({content:install});
    const source=await readFile('table-currency-review.js','utf8');
    assert.match(source,/const REVIEW_BUILD=false;/);
@@ -116,7 +116,7 @@ test('physical Pintintín BOTH catalog → exact checkout → actor board in rea
    await p.evaluate(async ()=>{
     document.getElementById('authView').classList.add('hidden');
     document.getElementById('appView').classList.remove('hidden');
-    me={id:window.__exactRegularTest.actor,name:'Jugadora sintética',role:'user',balance:15};
+    me={id:window.__exactRegularTest.actor,name:'Jugadora sintética',role:'user',balance:0};
     await window.dfcZ16RefreshTableInfo();
     await window.openDominoLobby();
    });
@@ -145,23 +145,22 @@ test('physical Pintintín BOTH catalog → exact checkout → actor board in rea
   }
   const turn=async p=>{
    await p.locator('button[data-page="tables"]').click({timeout:10000});
-   await p.locator('.dfc39-filters button[data-mode="pintintin"]').click({timeout:10000});
-   const card=p.locator('#dominoLobbyModes .dfc012o-table-card[data-table-id="7602"]');
+   await p.locator('.dfc39-filters button[data-mode="gane"]').click({timeout:10000});
+   const card=p.locator('#dominoLobbyModes .dfc012o-table-card[data-table-id="7702"]');
    await card.waitFor({state:'visible',timeout:10000});
-   assert.equal(await p.locator('#dominoLobbyModes .dfc012o-table-card[data-table-id="7601"]').count(),0);
+   assert.equal(await p.locator('#dominoLobbyModes .dfc012o-table-card[data-table-id="7701"]').count(),0);
    await card.locator('.dfc39-room-detail-trigger').click({timeout:10000});
    await p.locator('#dfc39-room-details').getByRole('button',{name:/Entrar/}).click({timeout:10000});
    const modal=p.locator('dialog.dfc-currency-review');
-   await modal.getByText('Aporte por mano: 0.24 FC',{exact:true}).waitFor();
-   assert.equal(await modal.getByText('Aporte por mano: 1.5 diamantes',{exact:true}).isVisible(),true);
-   await modal.getByLabel('Saldo que quieres llevar a la mesa (FC)',{exact:true}).fill('3.2');
+   await modal.getByText('Aporte por mano: 1 diamantes',{exact:true}).waitFor();
+   assert.equal(await modal.locator('section[data-currency="fc"]').count(),0);
+   assert.equal(await modal.getByText('Flashcoin',{exact:true}).count(),0);
    await modal.getByLabel('Saldo que quieres llevar a la mesa (diamantes)',{exact:true}).fill('9.1');
-   assert.ok(await modal.getByText('Total: 3.2 FC',{exact:true}).isVisible());
    assert.ok(await modal.getByText('Total: 9.1 diamantes',{exact:true}).isVisible());
    await modal.getByRole('button',{name:'Confirmar entrada simulada'}).click();
    await modal.getByText('Confirmación simulada. No hay cobro ni asiento real.').waitFor();
    const receipt=await p.evaluate(()=>window.exactRegularReceipt);
-   assert.equal(receipt.table_id,7602);
+   assert.equal(receipt.table_id,7702);
    await modal.getByRole('button',{name:'Salir',exact:true}).click();
    return receipt;
   };
@@ -169,14 +168,14 @@ test('physical Pintintín BOTH catalog → exact checkout → actor board in rea
    const owner=await p.evaluate(async()=>{
     const owner=JSON.parse(sessionStorage.getItem('review:regular-exact-owner'));
     const b=await readRegularExactBoard();
-    if(b.table_id!==7602||b.seat_id!==owner.seat_id||window.__exactRegularTest.actor!==owner.actor)throw Error('Cannot resume other seat');
+    if(b.table_id!==7702||b.seat_id!==owner.seat_id||window.__exactRegularTest.actor!==owner.actor)throw Error('Cannot resume other seat');
     await window.openDominoLobby();
     const resume=document.getElementById('dominoResumeTableBtn');
     if(typeof resume?.onclick!=='function')throw Error('No exact resume handler');
     await resume.onclick();
     return owner;
    });
-   await p.waitForFunction(owner=>dominoCurrentTableId===7602&&dominoState?.seats?.some(x=>x.id===owner.seat_id&&x.user_id===owner.actor),owner,{timeout:12000});
+   await p.waitForFunction(owner=>dominoCurrentTableId===7702&&dominoState?.seats?.some(x=>x.id===owner.seat_id&&x.user_id===owner.actor),owner,{timeout:12000});
    await p.locator('#dominoTablePanel.active #dominoStage').waitFor({timeout:12000});
    return owner;
   };
@@ -185,18 +184,19 @@ test('physical Pintintín BOTH catalog → exact checkout → actor board in rea
   const stage=b.locator('#dominoTablePanel.active #dominoStage');
   await b.waitForFunction(id=>dominoState?.hand?.id===id&&dominoState.hand.status==='playing',rb.hand_id,{timeout:12000});
   assert.equal(await stage.locator('#dominoHand .hand-piece').count(),7);
-  await stage.locator('.dfc-pot-fc b[aria-label="Bote Flash Coin 0.48"]').waitFor();
-  await stage.locator('.dfc-pot-diamonds b[aria-label="Bote de diamantes 3"]').waitFor();
+  await stage.locator('.dfc-pot-fc b[aria-label="Bote Flash Coin 0.00"]').waitFor();
+  await stage.locator('.dfc-pot-diamonds b[aria-label="Bote de diamantes 2"]').waitFor();
   const ba=await a.evaluate(()=>readRegularExactBoard()),bb=await b.evaluate(()=>readRegularExactBoard());
   assert.equal(ba.hand_id,bb.hand_id);
   assert.equal(ba.seat_id,ra.seat_id);assert.equal(bb.seat_id,rb.seat_id);
-  for(const board of [ba,bb]){assert.equal(board.your_tiles.length,7);assert.ok(!('opponent_tiles' in board));assert.equal(board.wallet_fc,2.96);assert.equal(board.wallet_diamonds,7.6);}
+  for(const board of [ba,bb]){assert.equal(board.your_tiles.length,7);assert.ok(!('opponent_tiles' in board));assert.equal(board.wallet_fc,0);assert.equal(board.wallet_diamonds,8.1);}
   assert.equal(new Set([...ba.your_tiles,...bb.your_tiles].map(JSON.stringify)).size,14);
   const joinCount=seen.filter(v=>v.path==='/join').length;
   await bootstrap(b,1);const recovered=await resume(b);assert.equal(recovered.seat_id,rb.seat_id);
   assert.equal(seen.filter(v=>v.path==='/join').length,joinCount);assert.equal(joinCount,2);
-  assert.deepEqual(seen.filter(v=>v.path==='/q').map(v=>v.args),[{table:7602,config:9},{table:7602,config:9}]);
-  assert.ok(seen.filter(v=>v.path==='/board').every(v=>v.args.table===7602));
+  assert.deepEqual(seen.filter(v=>v.path==='/q').map(v=>v.args),[{table:7702,config:10},{table:7702,config:10}]);
+  assert.ok(seen.filter(v=>v.path==='/board').every(v=>v.args.table===7702));
+  assert.ok(seen.filter(v=>v.path==='/join').every(v=>v.args.fc==='0'&&v.args.diamonds==='9.1'));
   assert.deepEqual(await a.evaluate(()=>attemptedLegacyFallback),[]);assert.deepEqual(await b.evaluate(()=>attemptedLegacyFallback),[]);
   assert.deepEqual(await a.evaluate(()=>wrongTableReads),[]);assert.deepEqual(await b.evaluate(()=>wrongTableReads),[]);
   assert.deepEqual(unexpected,[]);
