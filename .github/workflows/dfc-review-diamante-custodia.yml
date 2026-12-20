@@ -4,6 +4,7 @@ on:
     branches: [review/dfc-monedas-motor-20261220]
     paths:
       - review/monedas-mesa-diamante-custodia.fixture.sql
+      - review/monedas-mesa-pase.fixture.sql
       - .github/workflows/dfc-review-diamante-custodia.yml
 permissions:
   contents: read
@@ -52,3 +53,32 @@ jobs:
           SQL
           wait "$pid"
           psql_fixture -c 'update custody_fixture.flag set on_now=false'
+      - name: Probar pases de dos monedas y liquidación concurrente
+        shell: bash
+        env:
+          PG_CONTAINER: ${{ job.services.pg.id }}
+        run: |
+          set -euo pipefail
+          psql_fixture() { docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d fixture "$@"; }
+          psql_fixture < review/monedas-mesa-pase.fixture.sql
+          log=$(mktemp)
+          psql_fixture > "$log" 2>&1 <<'SQL' &
+          begin;
+          update pass_fixture.hand set status='settled' where id=8;
+          \echo TERMINAL_LOCKED
+          select pg_sleep(4);
+          commit;
+          SQL
+          pid=$!
+          for _ in {1..60}; do grep -q TERMINAL_LOCKED "$log" && break; sleep 0.1; done
+          grep -q TERMINAL_LOCKED "$log"
+          psql_fixture <<'SQL'
+          set statement_timeout='9s';
+          do $$begin
+            begin perform pass_fixture.apply_pass(8,208,10); raise exception 'late pass accepted';
+            exception when raise_exception then if sqlerrm<>'PASS_STALE' then raise; end if; end;
+            if exists(select from pass_fixture.journal where h=8) then raise exception 'late pass booked';end if;
+          end$$;
+          SQL
+          wait "$pid"
+          psql_fixture -c 'update pass_fixture.gate set enabled=false'
