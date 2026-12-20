@@ -14,8 +14,6 @@ jobs:
           POSTGRES_DB: engine_guard_fixture
           POSTGRES_PASSWORD: fixture_only
         options: --health-cmd pg_isready --health-interval 5s --health-timeout 3s --health-retries 12
-    env:
-      PG_CONTAINER: ${{ job.services.pg.id }}
     steps:
     - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
     - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -23,6 +21,10 @@ jobs:
         ref: a0153b5b9aaa177d7d3e4150501823e9e6d39b3b
         path: fixture-engine
         persist-credentials: false
+    - name: Seleccionar contenedor temporal
+      env:
+        PGTMP: ${{ job.services.pg.id }}
+      run: echo "PG_CONTAINER=$PGTMP" >> "$GITHUB_ENV"
     - run: npm install --no-save playwright && npx playwright install --with-deps chromium
     - name: Inicializar fixtures privadas exactas, sin conexiones a producción
       shell: bash
