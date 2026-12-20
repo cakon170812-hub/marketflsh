@@ -10,10 +10,10 @@ const fixture=String.raw`
 const $=s=>document.querySelector(s);
 let sharedNow=Date.now(), virtualNow=sharedNow, own='mock-user', chargeCalls=0;
 Date.now=()=>virtualNow;
-let schedule=[], catalogue=[], settings=[], adminWrites=[], action=[], orbitHandles;
+let schedule=[], catalogue=[], settings=[], adminWrites=[], action=[], orbitHandles, releaseSignup;
 const accountId=()=>own,dominoSoundIsEnabled=()=>false, tableOpen=()=>false;
 const state={screen:document.body,items:[],slide:0,infoOpen:false};
-const registerTournament=async(t,button,msg)=>{++chargeCalls;action.push(['signup-preview',t.id]);msg.textContent='Saldo insuficiente';};
+const registerTournament=async(t,button,msg)=>{++chargeCalls;action.push(['signup-preview',t.id]);await new Promise(resolve=>releaseSignup=resolve);msg.textContent='Saldo insuficiente';};
 const confirmTournamentEntry=async()=>{},openAssignedTournamentTable=async()=>true,rememberTournamentEntry=()=>{};
 const rpc=async(name)=>{ if(name==='dfc_orbita_feed')return {data:schedule.map(x=>({...x,server_now:new Date(virtualNow).toISOString()}))};
  if(name==='dfc_z39_tournament_entry_catalog')return {data:catalogue.map(x=>({...x,server_now:new Date(virtualNow).toISOString()}))};
@@ -42,10 +42,12 @@ for(const engine of [chromium,webkit])test(engine.name()+' actual sphere UI butt
   await orb.tap();assert.equal(await cta.isVisible(),true);
   await p.locator('#close').click();assert.match(await section.getAttribute('class'),/mini/);
   await orb.focus();await orb.press('Enter');assert.equal(await cta.isVisible(),true);
-  // Current keyboard gap: focused expanded role=button does not forward Enter/Space to CTA; CTA remains separately focusable and works.
-  await orb.press('Enter');await orb.press('Space');assert.deepEqual(await p.evaluate(()=>action),[]);
-  await cta.click();await cta.getByText('Recargar con un promotor').waitFor();
-  await cta.click();assert.deepEqual(await p.evaluate(()=>action),[['signup-preview','Solo'],['promoter']]);
+  // Enter triggers the expanded action; Space reopens mini, and neither key repeats a pending action.
+  await orb.press('Enter');await p.waitForFunction(()=>typeof releaseSignup==='function');
+  await orb.press('Space');assert.deepEqual(await p.evaluate(()=>action),[['signup-preview','Solo']]);
+  await p.evaluate(()=>releaseSignup());
+  await p.getByRole('button',{name:'Recargar con un promotor'}).waitFor();
+  await orb.press('Space');assert.deepEqual(await p.evaluate(()=>action),[['signup-preview','Solo'],['promoter']]);
   assert.match(await section.getAttribute('class'),/mini/);
   // Sign-out/account change resets prior notices and private mini state; two-event mock gives stable fresh pair.
   await p.evaluate(()=>{configure(['Uno','Dos']);own='mock-other';});
@@ -68,7 +70,7 @@ for(const engine of [chromium,webkit])test(engine.name()+' actual sphere UI butt
   await p.mouse.down();await p.mouse.move(rect.x+rect.width/2+shift,rect.y+rect.height/2,{steps:4});await p.mouse.up();
   let after=await section.boundingBox();assert.ok(Math.abs(after.x-card.x)>20);
   assert.equal(await cta.isVisible(),false);
-  await orb.tap();assert.equal(await cta.isVisible(),true);
+  await orb.focus();await orb.press('Space');assert.equal(await cta.isVisible(),true);
   // Omit full event then scheduled reminder qualifies again at the revised one-minute threshold.
   await p.locator('#skip').click();assert.match(await section.getAttribute('class'),/mini/);
   await p.evaluate(()=>{virtualNow=sharedNow+33000;});await cta.waitFor();
