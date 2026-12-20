@@ -49,3 +49,17 @@ BEGIN
     (SELECT count(*) FROM public.dfc_diamond_moves_z9 WHERE recipient=w AND event_key='points-diamond-principal:50000000-0000-0000-0000-000000000011:'||w)<>1
  THEN RAISE EXCEPTION 'wallet/ledger duplicate or missing actual award';END IF;
 END $balances$;
+
+-- Legacy settled match created earlier remains eligible for the same quote.
+UPDATE public.dfc_z37_points_configs SET enabled=true WHERE name='Synthetic individual';
+SELECT set_config('fixture.legacy_replay_match',(SELECT m.id::text FROM public.dfc_z37_points_matches m JOIN public.dfc_z37_points_configs c ON m.config_id=c.id WHERE c.name='Synthetic individual'),true);
+SET LOCAL ROLE dfc_fixture_points_client;
+SELECT set_config('fixture.synthetic_actor','00000000-0000-0000-0000-000000000111',true);
+DO $legacy$
+DECLARE q jsonb:='{"players":4,"target_points":10,"entry_fc":0.5,"entry_diamonds":5,"admin_pct":0,"diamond_admin_pct":10,"pass_fee_fc":0.125,"scoring_mode":"individual"}'; r jsonb;
+BEGIN
+ r:=public.dfc_points_replay_choice_terms(current_setting('fixture.legacy_replay_match')::uuid,'check',q);
+ IF r->>'state'<>'pending' OR (r->>'minimum_fc')::numeric IS DISTINCT FROM 0::numeric OR
+ (r->>'wallet_fc')::numeric IS DISTINCT FROM 19.500::numeric THEN RAISE EXCEPTION 'legacy current replay quote was changed: %',r;END IF;
+END $legacy$;
+RESET ROLE;
