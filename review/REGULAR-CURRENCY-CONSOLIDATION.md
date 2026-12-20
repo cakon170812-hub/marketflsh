@@ -1,0 +1,25 @@
+# Regular currency integration contract
+
+**Inert review asset; do not deploy.** SQL only accepts the named disposable database. The rollout row has an enforced false constraint. No existing RPC, grants, ACL, trigger, scheduler or production draft is edited. There is no movement method, binding creator or activation API in this candidate. A dedicated future **new** config plus physical table must be created hidden in one private transaction and bound there; never convert an existing table. Versions are immutable; draft revision CAS may edit only a hidden empty exact bound table and requires the actual leader check. Current legacy and tournament entry/settlement remain authoritative and untouched.
+
+## Activity and APIs to wire in a future release
+
+- **Admit** `admit_exact(table_id, revision, fc, diamonds, client_request)`: actor from auth; must quote exact revision and currency mode before funds. Apply one exact-table admission transaction. Validate two balances atomically, never charge twice, and require the linked seat/wallet before readiness. One unique idempotency request bound to actor, terms, physical table and amounts. Confirmed Diamonds uses zero FC; Both uses both. Free and Flashcoin stay legacy until the new adapter supports them explicitly.
+- **Start and reserve** `reserve_hand(table_id, hand_id)`: private, in real start after roster construction and before deal. Validate eligible config and open bound exact table, snapshot revision and roster, lock deterministic seat order, persist both original per-seat reserves with canonical currency-specific movements. No generic config inference or caller-configured fee at this boundary. Reuse same owned locks; never call when holding later locks alone.
+- **Pass** `post_pass(hand_id, trusted_move_id)`: private, read the already validated real move under hand lock; verify prior actual recipient, payer and matching retained custody. Debit/credit same transaction or nothing; no billable move on insufficient balance. Suppress redundant legacy VIP pass accounting only on recognized exact scoped hand.
+- **Terminal** `finalize(hand_id, trusted_outcome)`: derives result from game or certified departure policy, never a caller-provided winner. One receipt per hand. Legacy FC and diamond values must separately conserve canonical ledger funds, with known fees and original reserves; no aggregate coins. Rule-correct FC tie/block distribution and optional Capicúa remain distinct. For verified all explicit exits, no surviving player and all custody retained, use exact per-player reserve refunds without reversing previous valid paid passes. Do not collect cancellation diamond rake. Legacy pre-collected nonzero FC commission requires an audited reversal or new deferred fee protocol. One-survivor deadline/award and detached holdings not solved by this candidate.
+- **Return/Resume**: same funded exact receipt and seat; preserve pending active-hand custody, no re-buy on resume. Between hands, canonical return closes both balances idempotently. Allow terminal deletion only after an authoritative terminal receipt; reject legacy replacement or relocation. UI must say deferred exit, not immediate return. Top-up, withdrawals, bots and alternate custody routes are not enabled by this candidate.
+- **Idempotency contract**: same request with same canonical input returns prior result. Reused request with different actor/table/revision/amount/outcome is denied. Unknown hand/seat ownership does not cause a balancing transfer. Promotion separate from schema install; no accidental visibility. Receipt tables do not replace accounting ledgers.
+
+## Lock discipline and open gates
+
+Use config enable 1242000000+config → config seating 1242990000+config → exact table 1242900000+table → physical table row → hand row (existing) → seats and their wallets in stable order. Pre-flight lock proofs cover admission vs draft edits in a real two-session PostgreSQL test. Actual watchdog/tick acquires additional per-table turn locks; review all lock intersections, use ordered nonblocking retry or split no-hand start out of the tick, and validate with actual scheduler paths. Exact sale is blocked structurally today.
+
+Before enabling: port review fixtures to deployed runtime/roles; integrate canonical settlement for genuine detach and one survivor, audited nonzero-FC fee reversal/deferred commission, real watchdog and post-hand autostand, all deployed payout and Capicúa/blocked-hand triggers, shared Points integration, and old-client routing. Test public render and OTA independently. No separate ledger or liability totals across currencies. No production deploy included.
+
+## Evidence chain
+
+- Exact normal BOTH, zero-FC Diamonds-only, actual Pintintín and older FC fixtures passed.
+- Automated reserve has all-or-none funds plus start, and exact config race proof.
+- Same-seat manual resume does not charge again. Alternate legacy routes fail closed in reviewed tests.
+- Typed cancellation is partial; passes valid both/diamond-only cases with retained seats and zero FC commission only. See `REGULAR-MONEDA-CANCELACION.md` and `REGULAR-MONEDA-CUSTODIA.md`.
