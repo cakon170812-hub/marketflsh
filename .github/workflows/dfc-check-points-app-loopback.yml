@@ -46,7 +46,7 @@ jobs:
       run: |
         docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d engine_guard_fixture <<'SQL'
         DO $check$ BEGIN
-          IF (SELECT count(*) FROM dfc_private.fixture_api_receipt WHERE table_id=51)<>2
+          IF (SELECT count(*) FROM dfc_private.fixture_api_receipt WHERE result->>'exact_table_id'='51')<>2
             OR (SELECT count(*) FROM public.rf_domino_seats WHERE table_id=51 AND is_ready AND table_balance=1)<>2
             OR (SELECT count(*) FROM public.dfc_z16_table_diamond_wallet WHERE table_id=51 AND balance=4)<>2
             OR (SELECT count(*) FROM public.rf_profiles WHERE public_id IN('000511','000512') AND balance=18.5)<>2
