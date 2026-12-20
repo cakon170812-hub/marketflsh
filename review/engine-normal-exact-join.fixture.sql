@@ -7,7 +7,8 @@ END $guard$;
 CREATE TABLE dfc_private.fixture_exact_gate(enabled boolean NOT NULL);
 INSERT INTO dfc_private.fixture_exact_gate VALUES(false);
 CREATE TABLE dfc_private.fixture_exact_terms(table_id bigint PRIMARY KEY,revision bigint NOT NULL,
- min_diamond numeric(18,3) NOT NULL,pass_fc numeric(18,3) NOT NULL,pass_dia numeric(18,3) NOT NULL);
+ min_diamond numeric(18,3) NOT NULL,pass_fc numeric(18,3) NOT NULL,pass_dia numeric(18,3) NOT NULL,
+ mode text NOT NULL DEFAULT 'both' CHECK(mode IN ('both','diamond')));
 CREATE TABLE dfc_private.fixture_exact_receipt(request uuid PRIMARY KEY,actor uuid NOT NULL,table_id bigint NOT NULL,
  revision bigint NOT NULL,fc numeric(18,3) NOT NULL,dia numeric(18,3) NOT NULL,receipt jsonb NOT NULL);
 REVOKE ALL ON dfc_private.fixture_exact_gate,dfc_private.fixture_exact_terms,dfc_private.fixture_exact_receipt FROM PUBLIC;
@@ -335,7 +336,7 @@ BEGIN
  IF v_uid IS NULL THEN RAISE EXCEPTION 'Inicia sesión para sentarte'; END IF;
  IF current_database()<>'engine_guard_fixture' OR NOT (SELECT enabled FROM dfc_private.fixture_exact_gate) THEN
    RAISE EXCEPTION 'EXACT_FIXTURE_DISABLED'; END IF;
- IF p_request IS NULL OR p_revision IS NULL OR p_buyin IS NULL OR p_buyin NOT BETWEEN 0.001 AND 1000000
+ IF p_request IS NULL OR p_revision IS NULL OR p_buyin IS NULL OR p_buyin NOT BETWEEN 0 AND 1000000
    OR p_buyin<>round(p_buyin,3) OR p_diamond IS NULL OR p_diamond NOT BETWEEN 0.001 AND 1000000
    OR p_diamond<>round(p_diamond,3) THEN RAISE EXCEPTION 'EXACT_TERMS_INVALID'; END IF;
  PERFORM pg_advisory_xact_lock(hashtextextended('fixture-exact-admission:'||p_request::text,0));
@@ -363,8 +364,15 @@ BEGIN
   RAISE EXCEPTION 'Esta modalidad no está disponible';END IF;
  SELECT * INTO v_terms FROM dfc_private.fixture_exact_terms WHERE table_id=p_table_id FOR UPDATE;
  IF NOT FOUND OR v_terms.revision<>p_revision THEN RAISE EXCEPTION 'EXACT_TERMS_STALE'; END IF;
- IF p_buyin<greatest(v_cfg.min_entry,v_cfg.hand_stake,v_cfg.min_continue_balance)
-  OR p_diamond<v_terms.min_diamond THEN RAISE EXCEPTION 'EXACT_AMOUNTS_TOO_LOW'; END IF;
+ IF p_diamond<v_terms.min_diamond THEN RAISE EXCEPTION 'EXACT_AMOUNTS_TOO_LOW'; END IF;
+ IF v_terms.mode='diamond' THEN
+   -- Explicit fixture-only config: no fake FC and no relaxation of legacy settings.
+   IF p_buyin<>0 OR v_cfg.hand_stake<>0 OR v_cfg.min_continue_balance<>0 THEN
+     RAISE EXCEPTION 'EXACT_DIAMOND_NO_FC';
+   END IF;
+ ELSIF p_buyin<greatest(v_cfg.min_entry,v_cfg.hand_stake,v_cfg.min_continue_balance) THEN
+   RAISE EXCEPTION 'EXACT_AMOUNTS_TOO_LOW';
+ END IF;
  IF EXISTS(SELECT 1 FROM public.rf_domino_bot_instances_v18 b WHERE b.table_id=p_table_id OR b.user_id=v_uid) THEN
   RAISE EXCEPTION 'EXACT_FIXTURE_BOTS_UNSUPPORTED'; END IF;
  -- Serializar intentos repetidos del mismo usuario.
@@ -379,10 +387,10 @@ BEGIN
  END IF;
  IF NOT dfc_private.z4014_public_regular_table(p_table_id) THEN RAISE EXCEPTION 'Esta mesa no está habilitada'; END IF;
  v_amount:=round(coalesce(p_buyin,0),3);
- IF v_amount<v_cfg.min_entry OR v_amount<=0 THEN
+ IF v_terms.mode='both' AND (v_amount<v_cfg.min_entry OR v_amount<=0) THEN
   RAISE EXCEPTION 'La entrada mínima para esta mesa es % FC',v_cfg.min_entry;
  END IF;
- IF v_balance<v_amount THEN
+ IF v_amount>0 AND v_balance<v_amount THEN
   RETURN jsonb_build_object('ok',false,'status','insufficient_balance',
          'message','Saldo Flash Coin insuficiente');
  END IF;
@@ -410,6 +418,7 @@ BEGIN
   RETURN jsonb_build_object('ok',false,'status','waiting',
      'message','La mesa está llena. Sigue observando y confirma cuando termine la mano; no se descontó saldo.');
  END IF;
+ IF v_amount>0 THEN
  UPDATE public.rf_profiles
  SET balance=balance-v_amount,updated_at=now()
  WHERE id=v_uid AND balance>=v_amount
@@ -417,6 +426,7 @@ BEGIN
  IF NOT FOUND THEN RAISE EXCEPTION 'Saldo insuficiente. Actualiza tu saldo'; END IF;
  PERFORM public.rf_add_ledger(v_uid,-v_amount,'DOMINO_ENTRADA_MESA',
   'Entrada a la mesa de Dominó como espectador',v_uid);
+ END IF;
  INSERT INTO public.rf_domino_seats(
   table_id,user_id,seat_no,table_balance,state,is_ready,last_seen_at
  ) VALUES(p_table_id,v_uid,v_seat,v_amount,'active',false,clock_timestamp())
@@ -433,7 +443,7 @@ BEGIN
  UPDATE public.rf_domino_seats SET is_ready=true WHERE id=v_seat_id;
  -- No entrometer al nuevo jugador en una mano repartida: entra en la siguiente.
  v_start:=public.rf_domino_maybe_start_hand_v11(p_table_id);
- IF v_start IS NOT NULL THEN
+ IF v_start IS NOT NULL AND v_terms.mode='both' THEN
    -- Immutable metadata consumed by the separately tested pass adapter.
    INSERT INTO dfc_private.fixture_dual_terms(h,table_id,fc,dia)
    VALUES(v_start,p_table_id,v_terms.pass_fc,v_terms.pass_dia);
@@ -457,7 +467,7 @@ INSERT INTO public.rf_domino_configs(id,name,mode,min_entry,min_continue_balance
  (4,'Fixture legacy FC exact','normal',0.300,0.100,0.150,0.450,0,true);
 INSERT INTO public.rf_domino_tables(id,config_id,table_no) VALUES
  (7001,2,1),(7002,2,2),(7101,3,1),(7102,3,2),(7201,4,1),(7202,4,2);
-INSERT INTO dfc_private.fixture_exact_terms VALUES (7002,1,6.500,0.450,2.500),(7102,1,6.500,0.800,4.250);
+INSERT INTO dfc_private.fixture_exact_terms VALUES (7002,1,6.500,0.450,2.500,'both'),(7102,1,6.500,0.800,4.250,'both');
 CREATE FUNCTION dfc_private.fixture_join_uuid(n integer) RETURNS uuid
 LANGUAGE sql IMMUTABLE SET search_path=pg_catalog AS $$ SELECT ('00000000-0300-0000-0000-'||lpad(n::text,12,'0'))::uuid $$;
 INSERT INTO auth.users SELECT dfc_private.fixture_join_uuid(n) FROM generate_series(11,18) n;
@@ -552,6 +562,92 @@ BEGIN
   OR (SELECT sum(balance) FROM public.dfc_diamond_wallet_z9 WHERE user_id IN(leg_a,leg_b))<>44
   OR EXISTS(SELECT FROM public.dfc_z16_table_diamond_ledger WHERE user_id IN(leg_a,leg_b))
  THEN RAISE EXCEPTION 'legacy FC comparison broke or touched diamonds: %',j;END IF;
- UPDATE dfc_private.fixture_exact_gate SET enabled=false;
 END $join_tests$;
-SELECT 'PASS: exact physical table, legacy FC, both atomically, real 2-player normal/Pintintin start' AS result;
+-- Separate create-new fixture: inactive config and explicitly hidden exact table.
+-- This only inserts terms and draft metadata, never funds any profile.
+CREATE FUNCTION dfc_private.fixture_new_hidden_diamond_config()
+RETURNS bigint LANGUAGE plpgsql SECURITY DEFINER SET search_path='pg_catalog' AS $draft$
+BEGIN
+ IF current_database()<>'engine_guard_fixture' THEN RAISE EXCEPTION 'Not a disposable engine fixture';END IF;
+ INSERT INTO public.rf_domino_configs(id,name,mode,min_entry,min_continue_balance,hand_stake,pass_fee,commission_pct,active)
+ VALUES (5,'Fixture diamonds only, hidden draft','normal',0.300,0,0,0,0,false);
+ INSERT INTO public.rf_domino_tables(id,config_id,table_no) VALUES(7301,5,1),(7302,5,2);
+ INSERT INTO public.rf_domino_012o_table_modes(table_id,is_visible) VALUES(7301,false),(7302,false);
+ INSERT INTO dfc_private.fixture_exact_terms VALUES(7302,1,6.500,0,3.750,'diamond');
+ RETURN 7302;
+END $draft$;
+REVOKE EXECUTE ON FUNCTION dfc_private.fixture_new_hidden_diamond_config() FROM PUBLIC;
+
+DO $diamond_only$
+DECLARE u_a uuid:=dfc_private.fixture_join_uuid(17);u_b uuid:=dfc_private.fixture_join_uuid(18);
+        r_a uuid:=dfc_private.fixture_join_uuid(107);r_b uuid:=dfc_private.fixture_join_uuid(108);
+        reply jsonb;hand_id_new bigint;wallet_before numeric;diamond_before numeric;ledger_before bigint;
+BEGIN
+ SELECT sum(balance) INTO wallet_before FROM public.rf_profiles;
+ SELECT sum(balance) INTO diamond_before FROM public.dfc_diamond_wallet_z9;
+ SELECT count(*) INTO ledger_before FROM public.rf_wallet_ledger;
+ IF dfc_private.fixture_new_hidden_diamond_config()<>7302
+  OR dfc_private.z4014_public_regular_table(7302) OR dfc_private.z4014_public_regular_table(7301)
+  OR (SELECT sum(balance) FROM public.rf_profiles)<>wallet_before
+  OR (SELECT sum(balance) FROM public.dfc_diamond_wallet_z9)<>diamond_before
+  OR (SELECT count(*) FROM public.rf_wallet_ledger)<>ledger_before
+ THEN RAISE EXCEPTION 'fresh hidden draft leaked visibility or wallet effects'; END IF;
+ PERFORM set_config('fixture.synthetic_actor',u_a::text,true);
+ BEGIN
+   PERFORM dfc_private.fixture_exact_dual_join(7302,0,9.1,r_a,1);
+   RAISE EXCEPTION 'inactive draft seated dual user';
+ EXCEPTION WHEN raise_exception THEN IF SQLERRM<>'Esta modalidad no está disponible' THEN RAISE;END IF;END;
+ -- Enabling the configuration alone does not open an exact hidden physical table.
+ UPDATE public.rf_domino_configs SET active=true WHERE id=5;
+ BEGIN
+   PERFORM public.rf_domino_spectator_join_v110(7302,1.200);
+   RAISE EXCEPTION 'hidden draft seated through old exact route';
+ EXCEPTION WHEN raise_exception THEN IF SQLERRM<>'Esta mesa no está habilitada' THEN RAISE;END IF;END;
+ BEGIN
+   PERFORM dfc_private.fixture_exact_dual_join(7302,0,9.1,r_a,1);
+   RAISE EXCEPTION 'hidden draft seated through new route';
+ EXCEPTION WHEN raise_exception THEN IF SQLERRM<>'Esta mesa no está habilitada' THEN RAISE;END IF;END;
+ IF EXISTS(SELECT FROM public.rf_domino_seats WHERE table_id IN(7301,7302))
+  OR EXISTS(SELECT FROM public.rf_domino_hands WHERE table_id IN(7301,7302))
+  OR (SELECT sum(balance) FROM public.rf_profiles)<>wallet_before
+  OR (SELECT sum(balance) FROM public.dfc_diamond_wallet_z9)<>diamond_before
+  OR (SELECT count(*) FROM public.rf_wallet_ledger)<>ledger_before
+ THEN RAISE EXCEPTION 'hidden guard made a money/seat/hand change'; END IF;
+ -- Deliberate open of only the selected test fixture; sibling stays hidden.
+ UPDATE public.rf_domino_012o_table_modes SET is_visible=true WHERE table_id=7302;
+ IF NOT dfc_private.z4014_public_regular_table(7302) OR dfc_private.z4014_public_regular_table(7301) THEN
+   RAISE EXCEPTION 'deliberate exact fixture publication changed sibling'; END IF;
+ -- A positive FC minimum remains in the isolated config (required by legacy DDL);
+ -- no positive FC balance, amount, ledger or pot may be needed by the new path.
+ UPDATE public.rf_profiles SET balance=0 WHERE id IN(u_a,u_b);
+ PERFORM set_config('fixture.synthetic_actor',u_a::text,true);
+ BEGIN
+   PERFORM dfc_private.fixture_exact_dual_join(7302,1.2,9.1,r_a,1);
+   RAISE EXCEPTION 'wrong FC amount accepted';
+ EXCEPTION WHEN raise_exception THEN IF SQLERRM<>'EXACT_DIAMOND_NO_FC' THEN RAISE;END IF;END;
+ reply:=dfc_private.fixture_exact_dual_join(7302,0,9.1,r_a,1);
+ IF reply->>'status'<>'joined' OR reply->>'hand_id' IS NOT NULL THEN RAISE EXCEPTION 'first diamonds-only seat: %',reply; END IF;
+ PERFORM set_config('fixture.synthetic_actor',u_b::text,true);
+ reply:=dfc_private.fixture_exact_dual_join(7302,0,9.1,r_b,1);
+ hand_id_new:=(reply->>'hand_id')::bigint;
+ IF hand_id_new IS NULL OR NOT EXISTS(SELECT FROM public.rf_domino_hands WHERE id=hand_id_new AND table_id=7302 AND status='shuffling' AND pot=0)
+   OR EXISTS(SELECT FROM public.rf_domino_seats WHERE table_id=7301)
+   OR EXISTS(SELECT FROM public.rf_wallet_ledger WHERE user_id IN(u_a,u_b))
+   OR NOT EXISTS(SELECT FROM public.rf_profiles WHERE id=u_a AND balance=0)
+   OR NOT EXISTS(SELECT FROM public.rf_profiles WHERE id=u_b AND balance=0)
+   OR (SELECT count(*) FROM public.rf_domino_seats s JOIN public.dfc_z16_table_diamond_wallet w ON w.seat_id=s.id
+      WHERE s.table_id=7302 AND s.user_id IN(u_a,u_b) AND s.table_balance=0 AND w.balance=9.100)<>2
+   OR (SELECT count(*) FROM public.dfc_diamond_wallet_z9 WHERE user_id IN(u_a,u_b) AND balance=12.900)<>2
+ THEN RAISE EXCEPTION 'diamonds-only failed or unexpectedly touched FC'; END IF;
+ UPDATE public.rf_domino_hands SET play_starts_at=clock_timestamp()-interval '1s' WHERE id=hand_id_new;
+ reply:=public.rf_domino_finish_shuffle_v012h(hand_id_new);
+ IF reply->>'status'<>'assigned' THEN RAISE EXCEPTION 'diamond-only tiles not dealt %',reply; END IF;
+ UPDATE public.rf_domino_hands SET play_starts_at=clock_timestamp()-interval '1s' WHERE id=hand_id_new;
+ reply:=public.rf_domino_progress_v012h(7302);
+ IF reply->>'status'<>'playing'
+   OR (SELECT count(*) FROM public.rf_domino_hand_players WHERE hand_id=hand_id_new AND user_id IN(u_a,u_b) AND jsonb_array_length(tiles)=7)<>2
+ THEN RAISE EXCEPTION 'diamond-only hand not active: %',reply; END IF;
+ -- This fixture does not call a diamond-only pass or issue a prize.
+ UPDATE dfc_private.fixture_exact_gate SET enabled=false;
+END $diamond_only$;
+SELECT 'PASS: exact physical table, legacy FC, both atomically, real 2-player normal/Pintintin start plus diamonds-only zero-FC admission' AS result;
