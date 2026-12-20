@@ -28,7 +28,7 @@ BEGIN
  SELECT * INTO q FROM public.dfc_z37_points_configs WHERE id=p.config_id;
  SELECT s.* INTO owned FROM public.rf_domino_seats s
  JOIN public.dfc_z37_points_participants part ON part.match_id=m.id AND part.user_id=s.user_id AND part.charged
- WHERE s.table_id=p_table AND s.user_id=a AND s.state='active' AND s.is_ready;
+ WHERE s.table_id=p_table AND s.user_id=a AND s.state='active' AND (s.is_ready OR m.state='settled');
  SELECT * INTO h FROM public.rf_domino_hands WHERE table_id=p_table AND status IN('shuffling','playing') ORDER BY id DESC LIMIT 1;
  -- Public seat markers only; read the caller's own float for their seat.
  SELECT coalesce(jsonb_agg(jsonb_build_object('id',s.id,'seat_no',s.seat_no,'user_id',s.user_id,'state',s.state,
