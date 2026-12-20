@@ -1,6 +1,17 @@
 -- Stage H.2: fail closed on candidate rematches while preserving legacy exits.
 \set ON_ERROR_STOP on
 DO $guard$ BEGIN IF current_database()<>'engine_guard_fixture' THEN RAISE EXCEPTION 'Not disposable engine fixture';END IF;END $guard$;
+CREATE OR REPLACE FUNCTION dfc_private.points_victory_opens(m dfc_z37_points_matches)
+ RETURNS timestamp with time zone
+ LANGUAGE sql
+ STABLE
+ SET search_path TO ''
+AS $function$
+  select least(m.settled_at+interval '15 seconds', (
+    select min(c.completed_at) from dfc_private.points_panel_closures c
+    where c.match_id=m.id and c.phase='hand' and c.is_final))
+$function$
+;
 CREATE OR REPLACE FUNCTION dfc_private.points_replay_opens(m dfc_z37_points_matches)
  RETURNS timestamp with time zone
  LANGUAGE sql
