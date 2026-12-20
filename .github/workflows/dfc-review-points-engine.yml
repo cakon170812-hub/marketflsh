@@ -8,6 +8,7 @@ on:
       - review/engine-points-api-contract.fixture.sql
       - review/engine-points-api-contract.test.sql
       - review/engine-points-api-actions.fixture.sql
+      - review/engine-points-leave-presence.fixture.sql
       - review/points-local-http-browser.fixture.py
       - review/engine-points-dual-pass.fixture.sql
       - review/engine-points-authenticated-join.fixture.sql
@@ -70,6 +71,7 @@ jobs:
           SQL
             cat review/engine-points-api-contract.fixture.sql review/engine-points-api-actions.fixture.sql
             echo 'UPDATE dfc_private.fixture_api_action_gate SET enabled=true;'
+            cat review/engine-points-leave-presence.fixture.sql
             echo "SELECT set_config('fixture.verify_api_actions','on',true);"
             cat review/engine-points-api-contract.test.sql
             echo 'ROLLBACK;'
