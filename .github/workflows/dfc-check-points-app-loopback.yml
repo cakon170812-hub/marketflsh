@@ -1,0 +1,60 @@
+name: Web Puntos con motor Postgres desechable
+on:
+  push:
+    branches: ['review/dfc-monedas-app-loopback-20261220']
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    services:
+      pg:
+        image: postgres:17.5
+        env:
+          POSTGRES_DB: engine_guard_fixture
+          POSTGRES_PASSWORD: fixture_only
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 3s --health-retries 12
+    env:
+      PG_CONTAINER: ${{ job.services.pg.id }}
+    steps:
+    - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+    - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      with:
+        ref: a0153b5b9aaa177d7d3e4150501823e9e6d39b3b
+        path: fixture-engine
+        persist-credentials: false
+    - run: npm install --no-save playwright && npx playwright install --with-deps chromium
+    - name: Inicializar fixtures privadas exactas, sin conexiones a producción
+      shell: bash
+      run: |
+        set -euo pipefail
+        cd fixture-engine
+        {
+          sed '/^ROLLBACK;$/d' review/engine-normal-guard.fixture.sql
+          cat review/engine-normal-dual-pass.fixture.sql review/engine-normal-dual-settlement.fixture.sql
+          cat review/engine-points-entry-close.fixture.sql review/engine-points-dual-pass.fixture.sql
+          awk '/^DO [$]game[$]$/{exit} {print}' review/engine-points-authenticated-join.fixture.sql
+          cat review/engine-points-prize-setup.fixture.sql review/engine-points-rematch-guard.fixture.sql review/engine-points-rematch-carry.fixture.sql review/engine-points-rematch-confirm.fixture.sql
+          awk '/^DO [$]game[$]$/{keep=1} keep{print}' review/engine-points-authenticated-join.fixture.sql
+          cat review/engine-points-api-contract.fixture.sql
+          echo 'UPDATE dfc_private.fixture_api_gate SET enabled=true;'
+          echo 'COMMIT;'
+        } | docker exec -i "$PG_CONTAINER" psql -Xq -v ON_ERROR_STOP=1 -U postgres -d engine_guard_fixture
+    - run: node --test review/points-app-loopback.test.mjs
+    - name: Verificar efectos exactos solo en Postgres desechable
+      shell: bash
+      run: |
+        docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d engine_guard_fixture <<'SQL'
+        DO $check$ BEGIN
+          IF (SELECT count(*) FROM dfc_private.fixture_api_receipt WHERE table_id=51)<>2
+            OR (SELECT count(*) FROM public.rf_domino_seats WHERE table_id=51 AND is_ready AND table_balance=1)<>2
+            OR (SELECT count(*) FROM public.dfc_z16_table_diamond_wallet WHERE table_id=51 AND balance=4)<>2
+            OR (SELECT count(*) FROM public.rf_profiles WHERE public_id IN('000511','000512') AND balance=18.5)<>2
+            OR (SELECT count(*) FROM public.dfc_diamond_wallet_z9 w JOIN public.rf_profiles p ON p.id=w.user_id WHERE p.public_id IN('000511','000512') AND w.balance=11)<>2
+            OR EXISTS(SELECT 1 FROM public.rf_domino_seats WHERE table_id=52)
+          THEN RAISE EXCEPTION 'Unexpected effects for exact fixture checkout'; END IF;
+        END $check$;
+        SQL
+    - name: Apagar puerta de la fixture
+      if: always()
+      run: docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d engine_guard_fixture -c "DO \$down\$ BEGIN IF to_regclass('dfc_private.fixture_api_gate') IS NOT NULL THEN UPDATE dfc_private.fixture_api_gate SET enabled=false; END IF; END \$down\$"
