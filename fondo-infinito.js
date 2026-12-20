@@ -338,7 +338,13 @@ async function refresh(){
   status.textContent='Totales no disponibles. Cierra y vuelve a abrir Administración para reintentar.';
  }
 }
-new MutationObserver(()=>void refresh()).observe(admin,{attributes:true,attributeFilter:['class','hidden']});
-new MutationObserver(()=>void refresh()).observe(shell,{attributes:true,attributeFilter:['hidden']});
+new MutationObserver(records=>{
+ if(records.some(r=>r.attributeName==='class'&&!String(r.oldValue||'').split(/\s+/).includes('active'))&&view)clear();
+ void refresh();
+}).observe(admin,{attributes:true,attributeOldValue:true,attributeFilter:['class','hidden']});
+new MutationObserver(records=>{
+ if(records.some(r=>r.oldValue!==null)&&view)clear();
+ void refresh();
+}).observe(shell,{attributes:true,attributeOldValue:true,attributeFilter:['hidden']});
 void refresh();
 })();
