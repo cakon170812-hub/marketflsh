@@ -48,3 +48,29 @@ do $$begin
  exception when raise_exception then if sqlerrm<>'INSUFFICIENT_DEPOSIT' then raise;end if;end;
  if (select fc from main where actor=103)<>300 or exists(select from tickets where actor=103) then raise exception 'partial admission';end if;
 end$$;
+
+create function pair_fixture.finish(p_table bigint)
+returns void language plpgsql set search_path=pair_fixture,pg_temp as $$
+declare t exact_table; a pass_fixture.pot%rowtype; b pass_fixture.money%rowtype;
+begin
+ if not(select enabled from gate) then raise exception 'PAIR_DISABLED';end if;
+ select * into strict t from exact_table where table_id=p_table for update;
+ if t.status='settled' then return;end if;
+ if (select count(*) from tickets where table_id=p_table)<>2 then raise exception 'EXPECTED_TWO';end if;
+ perform 1 from pass_fixture.hand where id=t.h and status='playing' for update;
+ if not found then raise exception 'HAND_NOT_PLAYING';end if;
+ perform pass_fixture.apply_pass(t.h,901,102);
+ select * into strict a from pass_fixture.pot where h=t.h for update;
+ -- Synthetic winner 101; room stores two reserves and the per-unit commissions.
+ insert into pot_fixture.room(h,winner,fc,dia,fee_fc,fee_dia) values(t.h,101,a.fc,a.dia,1,2);
+ perform pot_fixture.pay(t.h);
+ update pass_fixture.pot set fc=0,dia=0 where h=t.h;
+ for b in select * from pass_fixture.money where h=t.h order by actor for update loop
+   insert into refund values(t.h,b.actor,b.fc,b.dia);
+   update main set fc=fc+b.fc,dia=dia+b.dia where actor=b.actor;
+   update pass_fixture.money set fc=0,dia=0,state='released' where h=b.h and actor=b.actor;
+ end loop;
+ update pass_fixture.hand set status='settled' where id=t.h;
+ update exact_table set status='settled' where table_id=p_table;
+end $$;
+revoke all on function pair_fixture.finish(bigint) from public;
