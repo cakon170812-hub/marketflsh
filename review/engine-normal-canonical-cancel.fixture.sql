@@ -3267,7 +3267,7 @@ DO $cancel_exact$
 DECLARE p record; u uuid;v uuid; r1 uuid;r2 uuid; v_hand bigint; s uuid; z jsonb; old_house numeric; movements bigint; fc numeric;dia numeric;
 BEGIN
  SELECT balance INTO old_house FROM public.dfc_z15_admin_diamond_vault WHERE id=1;
- FOR p IN SELECT * FROM (VALUES (6,7402,22,23,'both',.137::numeric,3.2::numeric), (7,7502,24,25,'diamond',0::numeric,0::numeric))
+ FOR p IN SELECT * FROM (VALUES (6,7402,22,23,'both',.137::numeric,3.2::numeric), (8,7502,24,25,'diamond',0::numeric,0::numeric))
   f(cfg,t,a,b,kind,stake,entry_fc)
  LOOP
    u:=dfc_private.fixture_join_uuid(p.a);v:=dfc_private.fixture_join_uuid(p.b);
