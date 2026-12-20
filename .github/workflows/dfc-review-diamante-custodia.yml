@@ -1,0 +1,54 @@
+name: Custodia de diamantes (solo fixture)
+on:
+  push:
+    branches: [review/dfc-monedas-motor-20261220]
+    paths:
+      - review/monedas-mesa-diamante-custodia.fixture.sql
+      - .github/workflows/dfc-review-diamante-custodia.yml
+permissions:
+  contents: read
+jobs:
+  pg-fixture:
+    runs-on: ubuntu-latest
+    services:
+      pg:
+        image: postgres:17.5
+        env:
+          POSTGRES_DB: fixture
+          POSTGRES_PASSWORD: fixture_only
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 3s --health-retries 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Probar custodia y dos sesiones PostgreSQL
+        shell: bash
+        env:
+          PG_CONTAINER: ${{ job.services.pg.id }}
+        run: |
+          set -euo pipefail
+          psql_fixture() { docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d fixture "$@"; }
+          psql_fixture < review/monedas-mesa-diamante-custodia.fixture.sql
+          log=$(mktemp)
+          psql_fixture > "$log" 2>&1 <<'SQL' &
+          begin;
+          select custody_fixture.exit_or_finish(5,5);
+          \echo EXIT_LOCKED
+          select pg_sleep(4);
+          commit;
+          SQL
+          pid=$!
+          for _ in {1..60}; do grep -q EXIT_LOCKED "$log" && break; sleep 0.1; done
+          grep -q EXIT_LOCKED "$log"
+          psql_fixture <<'SQL'
+          set statement_timeout='9s';
+          select custody_fixture.exit_or_finish(5,null,'settled');
+          select custody_fixture.exit_or_finish(5,5);
+          select custody_fixture.exit_or_finish(5,null,'settled');
+          do $$begin
+            if (select balance from custody_fixture.wallet where actor=5)<>11700 or
+               (select count(*) from custody_fixture.credit where h=5)<>1 then
+               raise exception 'concurrent exit did not settle exactly once';
+            end if;
+          end$$;
+          SQL
+          wait "$pid"
+          psql_fixture -c 'update custody_fixture.flag set on_now=false'
