@@ -53,11 +53,14 @@ export function createAndroidNotices(deps) {
     if(signingOut)return 'session-changing';
     if(activeRequest)return activeRequest;
     const run=async()=>{
-      const s=await getSession(), owner=keyOf(s), curEpoch=epoch;
+      const curEpoch=epoch;
+      const s=await getSession(), owner=keyOf(s);
+      if(released||signingOut||epoch!==curEpoch)return signal('session-changing');
       if(!owner||!s.access_token)return signal('sign-in');
       const still=async()=>!released&&!signingOut&&epoch===curEpoch&&owner===keyOf(await getSession());
       try {
         let perm=await push.checkPermissions();
+        if(!await still())return signal('session-changed');
         if(perm.receive==='prompt'||perm.receive==='prompt-with-rationale')perm=await push.requestPermissions();
         if(perm.receive!=='granted')return signal('permission-denied');
         if(!await still())return signal('session-changed');
