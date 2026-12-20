@@ -26,7 +26,7 @@ create table public.dfc_z37_tournaments(id uuid primary key,state text);
 create table public.dfc_z37_tournament_players(
  tournament_id uuid,user_id uuid,seat_table_id int,entry_confirmed_at timestamptz,
  signup_cancelled_at timestamptz,status text);
-create table public.dfc_z37_points_matches(id int primary key,engine_table_id bigint,state text);
+create table public.dfc_z37_points_matches(id int primary key,engine_table_id bigint,state text,config_id uuid);
 create table public.dfc_z37_points_fc_reserves(match_id int,status text);
 create table public.dfc_z37_points_diamond_reserves(match_id int,state text);
 create table public.dfc_z16_table_diamond_wallet(
