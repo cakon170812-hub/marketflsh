@@ -62,7 +62,9 @@ test('notification arrival during an in-flight sign-out cannot open the old acco
   assert.deepEqual(f.opens,[]);
   release();await leaving;
   f.tap();await wait();assert.deepEqual(f.opens,[]);
-  f.setUser(null);await f.client.sessionChanged({signedOut:true});
+  f.setUser(null);await f.client.sessionChanged();
+  assert.equal(await f.client.enable(),'session-changing');
+  await f.client.sessionChanged({signedOut:true});
   f.tap();await wait();assert.deepEqual(f.opens,[]);
   f.setUser(A);await f.client.sessionChanged();assert.deepEqual(f.opens,[{key,owner:A}]);
 });

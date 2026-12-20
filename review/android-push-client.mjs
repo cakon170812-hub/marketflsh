@@ -107,7 +107,8 @@ export function createAndroidNotices(deps) {
   async function sessionChanged({signedOut=false}={}) {
     if(signingOut&&!signedOut){
       const s=await getSession();
-      if(!departingOwner||keyOf(s)===departingOwner)return;
+      const nextOwner=keyOf(s);
+      if(!nextOwner||!departingOwner||nextOwner===departingOwner)return;
     }
     signingOut=false;departingOwner='';signOutTask=null;
     ++epoch;enabled=false;seen.clear();binding=null;pendingBinding=null;
