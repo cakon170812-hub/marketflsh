@@ -61,6 +61,22 @@ jobs:
             echo 'COMMIT;'
           } | psql_fixture
           psql_fixture <<'SQL'
+          BEGIN;
+          SET LOCAL ROLE dfc_fixture_points_client;
+          DO $test$
+          DECLARE m uuid:='50000000-0000-0000-0000-000000000011'; q jsonb; r jsonb;
+          BEGIN
+            PERFORM set_config('fixture.synthetic_actor','50000000-0000-0000-0000-000000000001',true);
+            q:=public.fixture_points_replay_choice(m,'quote')->'terms';
+            r:=public.fixture_points_replay_choice(m,'confirm','50000000-0000-0000-0000-000000000041',q,0,0);
+            IF r->>'state'<>'pending' THEN RAISE EXCEPTION 'restricted actor 1 should consent only';END IF;
+            PERFORM set_config('fixture.synthetic_actor','50000000-0000-0000-0000-000000000002',true);
+            r:=public.fixture_points_replay_choice(m,'confirm','50000000-0000-0000-0000-000000000042',q,0,1);
+            IF r->>'state'<>'complete' OR r->>'successor' IS NULL THEN RAISE EXCEPTION 'restricted actor 2 should complete same-currency replay';END IF;
+          END $test$;
+          ROLLBACK;
+          SQL
+          psql_fixture <<'SQL'
           SET ROLE dfc_fixture_points_client;
           SELECT set_config('fixture.synthetic_actor','50000000-0000-0000-0000-000000000001',false);
           DO $test$
