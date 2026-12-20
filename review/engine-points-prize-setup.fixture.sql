@@ -311,6 +311,7 @@ end $function$
 CREATE TRIGGER dfc_points_enable_replay BEFORE UPDATE OF state ON dfc_z37_points_matches FOR EACH ROW WHEN (old.state IS DISTINCT FROM new.state AND new.state = 'settled'::text) EXECUTE FUNCTION dfc_private.enable_points_replay_on_close();
 CREATE TRIGGER zy_dfc_points_fc_card AFTER UPDATE OF state ON dfc_z37_points_matches FOR EACH ROW WHEN (old.state IS DISTINCT FROM new.state AND new.state = 'settled'::text) EXECUTE FUNCTION dfc_private.issue_points_fc_card();
 CREATE TRIGGER dfc_z32_gift_expiry_on_create BEFORE INSERT ON dfc_z31_gift_cards FOR EACH ROW EXECUTE FUNCTION dfc_private.z32_set_new_card_expiry();
+ALTER TRIGGER fixture_z16_diamonds_seat_delete ON public.rf_domino_seats RENAME TO dfc_z16_diamonds_seat_delete;
 CREATE TRIGGER dfc_z37_points_pay_on_exit AFTER DELETE OR UPDATE OF state ON rf_domino_seats FOR EACH ROW EXECUTE FUNCTION dfc_z37_points_pay_on_exit();
 REVOKE ALL ON FUNCTION public.dfc_lab_gift_redeem_v008(uuid),public.dfc_z37_diamond_prize_redeem(uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.dfc_lab_gift_redeem_v008(uuid),public.dfc_z37_diamond_prize_redeem(uuid) TO dfc_fixture_points_client;
