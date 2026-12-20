@@ -160,6 +160,10 @@ BEGIN
     OR (SELECT balance FROM public.dfc_z16_table_diamond_wallet WHERE table_id=41 AND user_id=a)<>6.520
     OR (SELECT balance FROM public.dfc_z16_table_diamond_wallet WHERE table_id=41 AND user_id=b)<>2.500
    THEN RAISE EXCEPTION 'repeat purchased successor again or changed old float'; END IF;
+   -- Once confirm wins, stale predecessor exit cannot remove the new seat.
+   r:=public.dfc_points_replay_choice_with_balance(p_match,'exit','{}',0);
+   IF r->>'state'<>'confirmed' OR (SELECT count(*) FROM public.rf_domino_seats WHERE table_id=41)<>2
+   THEN RAISE EXCEPTION 'stale predecessor exit removed a successor seat';END IF;
    -- Quote path only moves resources when all confirmations succeed.
    RAISE SQLSTATE 'P7701';
  EXCEPTION WHEN SQLSTATE 'P7701' THEN NULL;END;
@@ -193,6 +197,19 @@ BEGIN
    THEN RAISE EXCEPTION 'expired candidate revived';END IF;
    RAISE SQLSTATE 'P7703';
  EXCEPTION WHEN SQLSTATE 'P7703' THEN NULL;END;
+ PERFORM set_config('fixture.synthetic_actor',a::text,true);
+ BEGIN
+   r:=public.fixture_points_replay_choice(p_match,'confirm',ia,q,0,0);
+   PERFORM set_config('fixture.synthetic_actor',b::text,true);
+   r:=public.fixture_points_replay_choice(p_match,'decline');
+   IF r->>'state'<>'left' THEN RAISE EXCEPTION 'decline did not return old seat and float'; END IF;
+   PERFORM set_config('fixture.synthetic_actor',a::text,true);
+   r:=public.fixture_points_replay_choice(p_match,'quote');
+   IF r->>'state'<>'closed' OR EXISTS(SELECT FROM public.dfc_z37_points_matches WHERE replay_from=p_match)
+    OR (SELECT balance FROM public.rf_profiles WHERE id=a)<>18.500
+   THEN RAISE EXCEPTION 'decline failed to close both consents without charge'; END IF;
+   RAISE SQLSTATE 'P7704';
+ EXCEPTION WHEN SQLSTATE 'P7704' THEN NULL; END;
  UPDATE dfc_private.fixture_replay_offer_gate SET enabled=false;
 END $test$;
 REVOKE ALL ON FUNCTION dfc_private.fixture_assert_replay_offer(uuid,uuid,uuid) FROM PUBLIC;
