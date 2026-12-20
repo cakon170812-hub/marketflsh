@@ -450,12 +450,12 @@ END $function$
 ;
 CREATE FUNCTION public.fixture_points_join_both(p_config uuid,p_ticket uuid,p_table bigint,p_quote jsonb,p_fc_float numeric,p_diamond_float numeric)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $body$
-DECLARE actor uuid:=auth.uid(); m public.dfc_z37_points_matches; fee dfc_private.fixture_points_fee; result jsonb; legacy_quote jsonb; saved dfc_private.fixture_points_float;
+DECLARE v_actor uuid:=auth.uid(); m public.dfc_z37_points_matches; fee dfc_private.fixture_points_fee; result jsonb; legacy_quote jsonb; saved dfc_private.fixture_points_float;
 BEGIN
- IF actor IS NULL OR p_ticket IS NULL OR p_table IS NULL THEN RAISE EXCEPTION 'FIXTURE_JOIN_AUTH';END IF;
+ IF v_actor IS NULL OR p_ticket IS NULL OR p_table IS NULL THEN RAISE EXCEPTION 'FIXTURE_JOIN_AUTH';END IF;
  IF NOT(SELECT enabled FROM dfc_private.fixture_points_gate) THEN RAISE EXCEPTION 'FIXTURE_JOIN_DISABLED';END IF;
  IF p_diamond_float IS NULL OR p_diamond_float<=0 OR p_diamond_float>10000 OR round(p_diamond_float,3)<>p_diamond_float THEN RAISE EXCEPTION 'FIXTURE_JOIN_INVALID_FLOAT';END IF;
- PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(actor::text,38));
+ PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(v_actor::text,38));
  PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(p_config::text,37));
  SELECT g.* INTO STRICT m FROM public.dfc_z37_points_matches g JOIN dfc_private.fixture_points_fee f ON f.match_id=g.id
  WHERE g.config_id=p_config AND g.engine_table_id=p_table AND g.state IN ('waiting','playing') FOR UPDATE OF g;
@@ -463,11 +463,11 @@ BEGIN
  legacy_quote:=dfc_private.points_terms(m.players,m.target_points,m.entry_fc,m.entry_diamonds,m.admin_pct,m.diamond_admin_pct,m.pass_fee_fc,m.scoring_mode);
  IF p_quote IS DISTINCT FROM legacy_quote||pg_catalog.jsonb_build_object('candidate_fc_pass_fee',fee.fc_fee,'diamond_pass_fee',fee.diamond_pass_fee) OR
     p_diamond_float<fee.diamond_pass_fee OR p_fc_float<fee.fc_fee THEN RAISE EXCEPTION 'FIXTURE_JOIN_TERMS_CHANGED';END IF;
- SELECT * INTO saved FROM dfc_private.fixture_points_float WHERE match_id=m.id AND fixture_points_float.actor=actor AND ticket=p_ticket;
+ SELECT * INTO saved FROM dfc_private.fixture_points_float WHERE match_id=m.id AND fixture_points_float.actor=v_actor AND ticket=p_ticket;
  IF FOUND AND saved.amount IS DISTINCT FROM p_diamond_float THEN RAISE EXCEPTION 'FIXTURE_JOIN_REFERENCE_CHANGED';END IF;
- INSERT INTO dfc_private.fixture_join_context VALUES(pg_catalog.txid_current(),actor,m.id,p_ticket,p_diamond_float);
+ INSERT INTO dfc_private.fixture_join_context VALUES(pg_catalog.txid_current(),v_actor,m.id,p_ticket,p_diamond_float);
  result:=public.dfc_z37_points_join_with_balance(p_config,p_ticket,legacy_quote,p_table,p_fc_float);
- DELETE FROM dfc_private.fixture_join_context AS c WHERE c.tx=pg_catalog.txid_current() AND c.actor=actor;
+ DELETE FROM dfc_private.fixture_join_context AS c WHERE c.tx=pg_catalog.txid_current() AND c.actor=v_actor;
  RETURN result;
 END $body$;
 CREATE ROLE dfc_fixture_points_client NOLOGIN;
