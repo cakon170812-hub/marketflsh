@@ -9422,7 +9422,7 @@ function mfShowVerifiedTieWin(result,key,uid){
   function normalize(node){
     if(!node||node.nodeType!==3||!node.parentElement)return;
     const parent=node.parentElement;
-    if(parent.closest('script,style,textarea,.domino-chat-list,.domino-mini-chat-list,.domino-seat-bubble,.public-notice-side'))return;
+    if(parent.closest('script,style,textarea,.domino-chat-list,.domino-mini-chat-list,.domino-seat-bubble,.public-notice-side,[data-dfc-currency-exact]'))return;
     const text=node.nodeValue||'';
     let changed=text.replace(moneyRx,(_m,sign,space,_symbol,raw)=>(sign==='-'||sign==='−'?'-':sign)+space+mfCash(Number(raw)));
     if(parent.matches(bareMoney)&&!changed.includes('$')){
