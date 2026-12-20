@@ -1,0 +1,41 @@
+name: Publicar corrección de la esfera del torneo
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/dfc-web-esfera-entrada.yml']
+permissions:
+  contents: read
+  pages: write
+concurrency:
+  group: dfc-web-esfera-entrada
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validar la esfera y sus referencias
+        run: |
+          set -euo pipefail
+          node --check z37-ui.js
+          node --check script.js
+          grep -Fq './script.js?v=0.12Z.41-envios-6-orbita-1' index.html
+          grep -Fq './z37-ui.js?v=41-orbita-entrada-1' script.js
+      - name: Solicitar publicación en Pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds"
+      - name: Confirmar en la web que se sirven los archivos nuevos
+        run: |
+          set -euo pipefail
+          u='https://cakon170812-hub.github.io/marketflsh'
+          for n in $(seq 1 28); do
+            q="$GITHUB_RUN_ID-$n"
+            if curl -fsS --max-time 10 "$u/?torneo_check=$q" -o /tmp/dfc.html &&
+               grep -Fq './script.js?v=0.12Z.41-envios-6-orbita-1' /tmp/dfc.html &&
+               curl -fsS --max-time 10 "$u/script.js?v=0.12Z.41-envios-6-orbita-1&check=$q" -o /tmp/script.js &&
+               curl -fsS --max-time 10 "$u/z37-ui.js?v=41-orbita-entrada-1&check=$q" -o /tmp/z37-ui.js &&
+               cmp -s script.js /tmp/script.js && cmp -s z37-ui.js /tmp/z37-ui.js; then exit 0; fi
+            sleep 8
+          done
+          exit 1
