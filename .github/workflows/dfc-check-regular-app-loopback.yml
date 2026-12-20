@@ -1,7 +1,7 @@
-name: Web Pintintín con motor normal desechable
+name: Web Por gane solo diamantes con motor normal desechable
 on:
   push:
-    branches: ['review/dfc-mesa-normal-app-loopback-20261220']
+    branches: ['review/dfc-gane-diamantes-app-20261220']
 permissions:
   contents: read
 jobs:
@@ -46,9 +46,10 @@ jobs:
       run: |
         docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d engine_guard_fixture <<'SQL'
         DO $post$ BEGIN
-          IF EXISTS(SELECT FROM public.rf_domino_seats WHERE table_id IN(7601,7701,7702))
-             OR (SELECT count(*) FROM public.rf_domino_seats WHERE table_id=7602 AND table_balance=2.96)<>2
-             OR (SELECT count(*) FROM public.dfc_z16_table_diamond_wallet WHERE table_id=7602 AND balance=7.6)<>2
+          IF EXISTS(SELECT FROM public.rf_domino_seats WHERE table_id IN(7601,7602,7701))
+             OR (SELECT count(*) FROM public.rf_domino_seats WHERE table_id=7702 AND table_balance=0)<>2
+             OR (SELECT count(*) FROM public.dfc_z16_table_diamond_wallet WHERE table_id=7702 AND balance=8.1)<>2
+             OR EXISTS(SELECT FROM public.rf_wallet_ledger WHERE user_id IN(dfc_private.fixture_join_uuid(33),dfc_private.fixture_join_uuid(34)))
              OR NOT EXISTS(SELECT FROM dfc_regular_money_v1.rollout WHERE singleton AND NOT enabled)
           THEN RAISE EXCEPTION 'exact seat, ledger or inert public gate invariant failed'; END IF;
         END $post$;
