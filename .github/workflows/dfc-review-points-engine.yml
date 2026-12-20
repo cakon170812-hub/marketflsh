@@ -5,6 +5,8 @@ on:
     paths:
       - review/engine-points-entry-close.fixture.sql
       - review/points-currency-v1-control-plane.candidate.sql
+      - review/engine-points-api-contract.fixture.sql
+      - review/engine-points-api-contract.test.sql
       - review/engine-points-dual-pass.fixture.sql
       - review/engine-points-authenticated-join.fixture.sql
       - review/engine-points-prize-setup.fixture.sql
@@ -64,6 +66,7 @@ jobs:
           END $candidate$;
           RESET ROLE;
           SQL
+            cat review/engine-points-api-contract.fixture.sql review/engine-points-api-contract.test.sql
             echo 'ROLLBACK;'
           } | docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d engine_guard_fixture
       - name: Competir confirmación con salida usando dos conexiones aisladas
