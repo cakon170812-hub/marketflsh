@@ -125,3 +125,75 @@ BEGIN
 END $f$;
 REVOKE ALL ON FUNCTION public.fixture_points_replay_choice(uuid,text,uuid,jsonb,numeric,numeric) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.fixture_points_replay_choice(uuid,text,uuid,jsonb,numeric,numeric) TO dfc_fixture_points_client;
+
+CREATE FUNCTION dfc_private.fixture_assert_replay_offer(p_match uuid,a uuid,b uuid)
+RETURNS void LANGUAGE plpgsql SET search_path='' AS $test$
+DECLARE q jsonb; r jsonb; ia uuid:='50000000-0000-0000-0000-000000000041'; ib uuid:='50000000-0000-0000-0000-000000000042'; nxt uuid; rc int;
+BEGIN
+ PERFORM set_config('fixture.synthetic_actor',a::text,true);
+ BEGIN
+   PERFORM public.fixture_points_replay_choice(p_match,'quote');RAISE EXCEPTION 'expected default OFF';
+ EXCEPTION WHEN raise_exception THEN IF sqlerrm<>'POINTS_REPLAY_GATE_DISABLED' THEN RAISE;END IF;END;
+ UPDATE dfc_private.fixture_replay_offer_gate SET enabled=true;
+ q:=public.fixture_points_replay_choice(p_match,'quote')->'terms';
+ IF q->>'scoring_mode'<>'individual' OR (q->>'pass_fee_fc')::numeric<>0.325 OR (q->>'diamond_pass_fee')::numeric<>2.500
+ THEN RAISE EXCEPTION 'wrong bound replay quote: %',q;END IF;
+ BEGIN
+   r:=public.fixture_points_replay_choice(p_match,'confirm',ia,q,0,0);
+   IF r->>'state'<>'pending' OR EXISTS(SELECT FROM public.dfc_z37_points_matches WHERE replay_from=p_match)
+      OR (SELECT balance FROM public.rf_profiles WHERE id=a)<>18.500
+      OR (SELECT balance FROM public.dfc_diamond_wallet_z9 WHERE user_id=a)<>11
+   THEN RAISE EXCEPTION 'first consent performed money movement';END IF;
+   PERFORM set_config('fixture.synthetic_actor',b::text,true);
+   BEGIN
+     PERFORM public.fixture_points_replay_choice(p_match,'confirm',ib,q,0,0);
+     RAISE EXCEPTION 'expected second consent diamond shortage';
+   EXCEPTION WHEN raise_exception THEN IF sqlerrm<>'POINTS_REPLAY_AGGREGATE_FUNDS_UNAVAILABLE' THEN RAISE;END IF;END;
+   IF EXISTS(SELECT FROM public.dfc_z37_points_matches WHERE replay_from=p_match) OR
+      (SELECT count(*) FROM dfc_private.fixture_replay_intent WHERE old_match=p_match)<>1
+   THEN RAISE EXCEPTION 'insufficient acceptance leaked successor funds';END IF;
+   r:=public.fixture_points_replay_choice(p_match,'confirm',ib,q,0,1);
+   IF r->>'state'<>'complete' THEN RAISE EXCEPTION 'second authorized choice did not carry: %',r;END IF;
+   nxt:=(r->>'successor')::uuid;
+   IF (public.fixture_points_replay_choice(p_match,'confirm',ib,q,0,1)->>'successor')::uuid IS DISTINCT FROM nxt
+    OR (SELECT count(*) FROM dfc_private.fixture_replay_carry_event WHERE old_match=p_match AND new_match=nxt)<>2
+    OR (SELECT balance FROM public.dfc_z16_table_diamond_wallet WHERE table_id=41 AND user_id=a)<>6.520
+    OR (SELECT balance FROM public.dfc_z16_table_diamond_wallet WHERE table_id=41 AND user_id=b)<>2.500
+   THEN RAISE EXCEPTION 'repeat purchased successor again or changed old float'; END IF;
+   -- Quote path only moves resources when all confirmations succeed.
+   RAISE SQLSTATE 'P7701';
+ EXCEPTION WHEN SQLSTATE 'P7701' THEN NULL;END;
+
+ PERFORM set_config('fixture.synthetic_actor',a::text,true);
+ BEGIN
+   r:=public.fixture_points_replay_choice(p_match,'confirm',ia,q,0,0);
+   IF r->>'state'<>'pending' THEN RAISE EXCEPTION 'expected pending before exit';END IF;
+   PERFORM set_config('fixture.synthetic_actor',b::text,true);
+   r:=public.dfc_points_replay_choice_with_balance(p_match,'exit','{}',0);
+   IF r->>'state'<>'left' THEN RAISE EXCEPTION 'legacy exit did not return the non-consenting seat: %',r;END IF;
+   r:=public.fixture_points_replay_choice(p_match,'confirm',ib,q,0,1);
+   IF r->>'state'<>'closed' OR EXISTS(SELECT FROM public.dfc_z37_points_matches WHERE replay_from=p_match)
+      OR (SELECT balance FROM public.rf_profiles WHERE id=a)<>18.500
+      OR (SELECT balance FROM public.dfc_diamond_wallet_z9 WHERE user_id=a)<>11
+   THEN RAISE EXCEPTION 'competing exit failed to cancel pending replay safely';END IF;
+   RAISE SQLSTATE 'P7702';
+ EXCEPTION WHEN SQLSTATE 'P7702' THEN NULL;END;
+
+ PERFORM set_config('fixture.synthetic_actor',a::text,true);
+ BEGIN
+   r:=public.fixture_points_replay_choice(p_match,'confirm',ia,q,0,0);
+   PERFORM set_config('fixture.synthetic_actor',b::text,true);
+   r:=public.fixture_points_replay_choice(p_match,'timeout');
+   IF r->>'state'<>'pending' THEN RAISE EXCEPTION 'closed prematurely';END IF;
+   UPDATE public.dfc_z37_points_matches SET settled_at=clock_timestamp()-interval '60 seconds' WHERE id=p_match;
+   r:=public.fixture_points_replay_choice(p_match,'timeout');
+   IF r->>'state'<>'left' THEN RAISE EXCEPTION 'timeout did not exit';END IF;
+   r:=public.fixture_points_replay_choice(p_match,'confirm',ib,q,0,1);
+   IF r->>'state'<>'closed' OR EXISTS(SELECT FROM public.dfc_z37_points_matches WHERE replay_from=p_match)
+   THEN RAISE EXCEPTION 'expired candidate revived';END IF;
+   RAISE SQLSTATE 'P7703';
+ EXCEPTION WHEN SQLSTATE 'P7703' THEN NULL;END;
+ UPDATE dfc_private.fixture_replay_offer_gate SET enabled=false;
+END $test$;
+REVOKE ALL ON FUNCTION dfc_private.fixture_assert_replay_offer(uuid,uuid,uuid) FROM PUBLIC;
+SELECT set_config('fixture.verify_rematch_confirm','on',true);
