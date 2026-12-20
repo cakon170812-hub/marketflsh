@@ -59,7 +59,11 @@ async function beginJoin(raw){
    if([entry,min,wallet].includes(null))throw Error('Importes no disponibles.');
    limits[k]={entry,min,wallet};
    const card=make('section','',node);card.dataset.currency=k;
-   make('h3',terms[k],card);make('p','Aporte al bote: '+format(entry,k)+' '+units[k],card);
+   make('h3',terms[k],card);
+   if(q.buyin_kind==='regular'){
+    const stake=parse(coin?.hand_stake,k);if(stake===null)throw Error('No se pudo leer el aporte por mano.');
+    make('p','Aporte por mano: '+format(stake,k)+' '+units[k],card);
+   }else make('p','Aporte al bote: '+format(entry,k)+' '+units[k],card);
    make('p','Saldo principal: '+format(wallet,k)+' '+units[k],card);
    const pot=parse(q.pot?.[k],k);make('p',pot===null?'Bote de la partida: sin dato':'Bote de la partida: '+format(pot,k)+' '+units[k],card);
    const label=make('label','Saldo que quieres llevar a la mesa ('+units[k]+')',card);
