@@ -595,6 +595,9 @@ BEGIN
  PERFORM public.rf_domino_play_internal_v11(v_h,opener,0,'right',false);
  IF NOT EXISTS(SELECT FROM public.dfc_z37_points_payouts WHERE match_id=match_key AND user_id=opener AND fc_principal+fc_profit=1
   AND diamond_principal+diamond_profit=9 AND paid_at IS NULL) THEN RAISE EXCEPTION 'no authoritative Points payout plan';END IF;
+ IF current_setting('fixture.keep_replay_for_concurrency',true)='on' THEN
+   RETURN; -- second disposable runner continues with two PostgreSQL sessions
+ END IF;
  IF current_setting('fixture.verify_rematch_guard',true)='on' THEN
    PERFORM set_config('fixture.synthetic_actor',opener::text,true);
    rematch_result:=public.dfc_points_replay_choice_with_balance(match_key,'check','{}',0);
