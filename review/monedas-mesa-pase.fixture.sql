@@ -72,6 +72,13 @@ end$$;
 update gate set enabled=true;
 update money set dia=1999 where h=2 and actor=10;
 update money set state='released' where h=4 and actor=13;
+-- Fail the destination posting after the source account has been debited.
+create function pass_fixture.fixture_reject_destination() returns trigger language plpgsql as $
+begin
+ if new.h=7 and new.actor=13 then raise sqlstate 'P4455'; end if;
+ return new;
+end $;
+create trigger fixture_fault before update on money for each row execute function pass_fixture.fixture_reject_destination();
 do $$
 declare j journal;
 begin
@@ -98,7 +105,7 @@ begin
  if j.fc<>500 or j.dia<>0 then raise exception 'FC-only'; end if;
  begin update hand set dia_fee=100 where id=7; raise exception 'expected frozen';
  exception when raise_exception then if sqlerrm<>'TERMS_FROZEN' then raise; end if; end;
- begin perform pass_fixture.apply_pass(7,207,10); raise sqlstate 'P4455';
+ begin perform pass_fixture.apply_pass(7,207,10); raise exception 'expected injected destination fault';
  exception when sqlstate 'P4455' then null; end;
  if exists(select from journal where h=7) or (select fc from money where h=7 and actor=10)<>2000
  or (select dia from money where h=7 and actor=13)<>100 then raise exception 'rollback escaped'; end if;
