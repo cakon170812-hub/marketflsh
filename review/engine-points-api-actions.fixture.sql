@@ -63,12 +63,13 @@ BEGIN
      END IF;
    END IF;
  ELSE
+   IF NOT (SELECT enabled FROM dfc_private.fixture_points_gate) THEN RAISE EXCEPTION 'API_ACTION_GATE_DISABLED';END IF;
    IF g.state<>'playing' OR NOT EXISTS(SELECT FROM public.rf_domino_seats
            WHERE table_id=q.table_id AND user_id=a AND state='active') THEN RAISE EXCEPTION 'API_ACTION_NOT_SEATED_PLAYING';END IF;
    SELECT * INTO h FROM public.rf_domino_hands WHERE id=p_hand AND table_id=q.table_id AND status='playing' FOR UPDATE;
    IF NOT FOUND THEN RAISE EXCEPTION 'API_ACTION_TURN_STALE';END IF;
    SELECT coalesce(max(id),0) INTO last_move FROM public.rf_domino_moves WHERE hand_id=h.id;
-   IF last_move<>p_after OR h.turn_user_id IS DISTINCT FROM a OR h.turn_deadline<=pg_catalog.clock_timestamp() THEN
+   IF last_move<>p_after OR h.turn_user_id IS DISTINCT FROM a OR h.turn_deadline IS NULL OR h.turn_deadline<=pg_catalog.clock_timestamp() THEN
      RAISE EXCEPTION 'API_ACTION_TURN_STALE';
    END IF;
    SELECT hp.tiles INTO tiles FROM public.rf_domino_hand_players hp WHERE hp.hand_id=h.id AND hp.user_id=a AND NOT hp.left_table;
