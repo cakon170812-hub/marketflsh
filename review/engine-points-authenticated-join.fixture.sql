@@ -615,6 +615,9 @@ BEGIN
      RAISE EXCEPTION 'candidate rematch changed original custody or match';
    END IF;
  END IF;
+ IF current_setting('fixture.verify_rematch_carry',true)='on' THEN
+   PERFORM dfc_private.fixture_assert_replay_carry(match_key,opener,opponent);
+ END IF;
  FOR row_ IN SELECT id,user_id FROM public.rf_domino_seats WHERE table_id=41 ORDER BY id LOOP
    IF current_setting('fixture.verify_rematch_guard',true)='on' THEN
      PERFORM set_config('fixture.synthetic_actor',row_.user_id::text,true);
