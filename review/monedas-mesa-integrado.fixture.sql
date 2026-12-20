@@ -59,7 +59,7 @@ begin
  if (select count(*) from tickets where table_id=p_table)<>2 then raise exception 'EXPECTED_TWO';end if;
  perform 1 from pass_fixture.hand where id=t.h and status='playing' for update;
  if not found then raise exception 'HAND_NOT_PLAYING';end if;
- perform pass_fixture.apply_pass(t.h,901,102);
+ perform pass_fixture.apply_pass(t.h::integer,901::bigint,102);
  select * into strict a from pass_fixture.pot where h=t.h for update;
  -- Synthetic winner 101; room stores two reserves and the per-unit commissions.
  insert into pot_fixture.room(h,winner,fc,dia,fee_fc,fee_dia) values(t.h,101,a.fc,a.dia,1,2);
