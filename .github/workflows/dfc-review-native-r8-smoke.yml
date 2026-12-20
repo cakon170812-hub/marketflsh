@@ -67,7 +67,7 @@ jobs:
           {"appId":"com.dominoflashcoin.app","appName":"Dominó Flash Coin","webDir":"www","android":{"allowMixedContent":false},"plugins":{"CapacitorUpdater":{"autoUpdate":false,"resetWhenUpdate":true}}}
           CONFIG
             cat > www/index.html <<'PAGE'
-          <!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'none'; img-src 'none'; form-action 'none'"><h1 id="dfc-smoke">Disposable Android smoke only</h1>
+          <!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; connect-src 'none'; img-src 'none'; form-action 'none'"><h1 id="dfc-smoke">Disposable Android smoke only</h1>
           PAGE
             npm install --package-lock-only --no-audit --no-fund
             npm ci --no-audit --no-fund
