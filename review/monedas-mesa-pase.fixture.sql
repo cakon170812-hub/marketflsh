@@ -21,7 +21,7 @@ create trigger immutable_terms before update on hand for each row execute functi
 -- Caller must prove the move is legal before this primitive (not a game engine).
 create function pass_fixture.apply_pass(p_h int,p_move bigint,p_actor int)
 returns journal language plpgsql set search_path=pass_fixture,pg_temp as $$
-declare g hand; old_event journal; src money; dst money; f bigint:=0; d bigint:=0; receiver int;
+declare g hand; old_event journal; src pass_fixture.money%rowtype; dst pass_fixture.money%rowtype; f bigint:=0; d bigint:=0; receiver int;
 begin
  if not (select enabled from gate) then raise exception 'PASS_DISABLED'; end if;
  if p_move is null or p_actor is null then raise exception 'PASS_INVALID'; end if;
