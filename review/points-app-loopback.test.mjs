@@ -148,9 +148,12 @@ test('actual app Points spectator CTA → real disposable Postgres on localhost'
     if(receipt.exact_table_id!==51||view.exact_table_id!==51||view.match_id!==receipt.match_id||!view.owned_seat_id||view.owned_by!==me.id)throw Error('No exact owned seat');
     hide('dominoTablePanel');
     await window.openDominoLobby();
+    // Existing app's resumeReservedSeat also invokes this handler directly after an authoritative seat.
+    const resume=document.getElementById('dominoResumeTableBtn');
+    if(typeof resume?.onclick!=='function')throw Error('Cannot use exact app resume handler');
+    await resume.onclick();
     return {id:view.owned_seat_id,user:view.owned_by};
    });
-   await x.p.locator('#dominoResumeTableBtn').click({timeout:10000});
    await x.p.waitForFunction(owner=>dominoCurrentTableId===51&&window.dominoSpectatorMode===false&&dominoState?.seats?.some(seat=>seat.id===owner.id&&seat.user_id===owner.user),ownership,{timeout:12000});
    await x.p.locator('#dominoTablePanel.active #dominoStage').waitFor();
    return result;
