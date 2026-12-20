@@ -12989,6 +12989,8 @@ function buildPhysicalLobby(){
      if(myTable){
        window.mf19Toast?.('Ya tienes un asiento. Utiliza VOLVER A MI MESA para recuperarlo.','error');return;
      }
+     const currencyReview=window.dfcReviewTableCurrency;
+     if(!tournament&&currencyReview&&info.game_mode!=='points'&&await currencyReview.beginJoin({config:t.config_id,table:tid,rules:info.game_mode==='paid_pass'?'pintintin':'gane'}))return;
      if(Number(me?.balance||0)+.0000001<required){
        window.mf19Toast?.('Saldo FC insuficiente. Puedes entrar a VER MESA sin ocupar asiento.','error');return;
      }
@@ -13186,6 +13188,12 @@ async function tableAdminPanel(){
   });
  }
  host.prepend(panel);
+ if(window.dfcReviewTableCurrency){
+  [...panel.querySelectorAll('.dfc012v-detail')].forEach((card,i)=>{
+   const t=entries[i];if(!t||t.game_mode==='points')return;
+   window.dfcReviewTableCurrency.attachAdmin(card.querySelector('.dfc012v-inside'),{config:t.config_id,table:t.table_id,rules:t.game_mode==='paid_pass'||t.paid_pass?'pintintin':'gane'});
+  });
+ }
 }
 const oldAdmin=typeof loadDominoAdminConfigs==='function'?loadDominoAdminConfigs:null;
 if(oldAdmin)loadDominoAdminConfigs=async function(...args){const r=await oldAdmin.apply(this,args);await fetchTableModes(true);await tableAdminPanel();return r;};
@@ -17144,6 +17152,7 @@ body.domino-spectating #dominoTablePanel #dominoSpectatorNext{display:flex!impor
 </script>
 <script id="dfc-z27-html-ready-signal">document.dispatchEvent(new Event("dfc-z27-html-ready"));</script>
 <link rel="stylesheet" href="./style.css?v=0.12Z.31">
+<script src="./table-currency-review.js?v=1" defer></script>
 <script src="./table-pots.js?v=41r3" defer></script>
 <script src="./script.js?v=0.12Z.41-envios-6" defer></script>
 <script id="dfc-z40-visual-script" src="./z39-visual.js?v=z43-mesas-inicio-fondo-infinito-6" defer></script>
