@@ -570,7 +570,7 @@ BEGIN
 END $reentry$;
 RESET ROLE;
 DO $game$
-DECLARE v_h bigint; opener uuid:='50000000-0000-0000-0000-000000000001'; opponent uuid:='50000000-0000-0000-0000-000000000002'; match_key uuid:='50000000-0000-0000-0000-000000000011'; row_ record;
+DECLARE v_h bigint; opener uuid:='50000000-0000-0000-0000-000000000001'; opponent uuid:='50000000-0000-0000-0000-000000000002'; match_key uuid:='50000000-0000-0000-0000-000000000011'; row_ record; rematch_result jsonb;
 BEGIN
  SELECT id INTO STRICT v_h FROM public.rf_domino_hands WHERE table_id=41 AND status='shuffling';
  IF (SELECT count(*) FROM dfc_private.fixture_points_float WHERE match_id=match_key)<>2 OR
@@ -595,8 +595,34 @@ BEGIN
  PERFORM public.rf_domino_play_internal_v11(v_h,opener,0,'right',false);
  IF NOT EXISTS(SELECT FROM public.dfc_z37_points_payouts WHERE match_id=match_key AND user_id=opener AND fc_principal+fc_profit=1
   AND diamond_principal+diamond_profit=9 AND paid_at IS NULL) THEN RAISE EXCEPTION 'no authoritative Points payout plan';END IF;
- FOR row_ IN SELECT id FROM public.rf_domino_seats WHERE table_id=41 ORDER BY id LOOP
-   PERFORM public.rf_domino_return_seat_v11(row_.id,'fixture seat float return');
+ IF current_setting('fixture.verify_rematch_guard',true)='on' THEN
+   PERFORM set_config('fixture.synthetic_actor',opener::text,true);
+   rematch_result:=public.dfc_points_replay_choice_with_balance(match_key,'check','{}',0);
+   IF rematch_result->>'state'<>'replay_currency_validation_required' THEN RAISE EXCEPTION 'candidate replay quoted legacy terms: %',rematch_result;END IF;
+   BEGIN
+     PERFORM public.dfc_points_replay_choice_terms(match_key,'confirm','{}');RAISE EXCEPTION 'expected public confirmation block';
+   EXCEPTION WHEN raise_exception THEN IF sqlerrm<>'POINTS_CANDIDATE_REPLAY_NOT_VALIDATED' THEN RAISE;END IF;END;
+   BEGIN
+     PERFORM dfc_private.confirm_points_replay_at_terms(match_key,'{}');RAISE EXCEPTION 'expected internal confirmation block';
+   EXCEPTION WHEN raise_exception THEN IF sqlerrm<>'POINTS_CANDIDATE_REPLAY_NOT_VALIDATED' THEN RAISE;END IF;END;
+   IF (SELECT dfc_private.points_replay_can_rotate(m) FROM public.dfc_z37_points_matches m WHERE id=match_key) THEN
+     RAISE EXCEPTION 'background rotation can bypass candidate guard';
+   END IF;
+   PERFORM dfc_private.rotate_paid_points(41);
+   IF EXISTS(SELECT FROM public.dfc_z37_points_matches WHERE replay_from=match_key) OR
+      (SELECT count(*) FROM public.rf_domino_seats WHERE table_id=41)<>2 OR
+      EXISTS(SELECT FROM public.dfc_z37_points_participants WHERE match_id=match_key AND replay_confirmed_at IS NOT NULL) THEN
+     RAISE EXCEPTION 'candidate rematch changed original custody or match';
+   END IF;
+ END IF;
+ FOR row_ IN SELECT id,user_id FROM public.rf_domino_seats WHERE table_id=41 ORDER BY id LOOP
+   IF current_setting('fixture.verify_rematch_guard',true)='on' THEN
+     PERFORM set_config('fixture.synthetic_actor',row_.user_id::text,true);
+     rematch_result:=public.dfc_points_replay_choice_with_balance(match_key,'exit','{}',0);
+     IF rematch_result->>'state'<>'left' THEN RAISE EXCEPTION 'guard blocked rightful exit: %',rematch_result;END IF;
+   ELSE
+     PERFORM public.rf_domino_return_seat_v11(row_.id,'fixture seat float return');
+   END IF;
    PERFORM public.rf_domino_return_seat_v11(row_.id,'fixture seat float replay');
  END LOOP;
  IF (SELECT balance FROM public.rf_profiles WHERE public_id='000501')<>19.825 OR
