@@ -7,6 +7,7 @@ on:
       - review/monedas-mesa-pase.fixture.sql
       - review/monedas-mesa-bote.fixture.sql
       - review/monedas-mesa-integrado.fixture.sql
+      - review/engine-normal-guard.fixture.sql
       - .github/workflows/dfc-review-diamante-custodia.yml
 permissions:
   contents: read
@@ -135,3 +136,11 @@ jobs:
           update pot_fixture.enabled set on_now=false;
           update pair_fixture.gate set enabled=false;
           SQL
+      - name: Probar pase regular de Flashcoin con las funciones legadas exactas
+        shell: bash
+        env:
+          PG_CONTAINER: ${{ job.services.pg.id }}
+        run: |
+          set -euo pipefail
+          docker exec "$PG_CONTAINER" createdb -U postgres engine_guard_fixture
+          docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d engine_guard_fixture < review/engine-normal-guard.fixture.sql
