@@ -37,6 +37,7 @@ async function rpc(name,args){
  }
  if(name==='dfc_z39_tournament_entry_catalog')return options.catalogError?{error:{message:'sin conexión'}}:{data:options.fresh||[{...t}]};
  if(name==='rf_domino_resume_v11')return {data:options.resume!==false};
+ if(name==='dfc_z29_table_screen')return {data:{ok:true}};
  if(name==='dfc_z39_confirm_tournament_entry')return options.entryClosed?{error:{message:'Se agotó el tiempo para entrar'}}:{data:{status:'confirmed',confirmed_at:'test'}};
  throw Error('Unexpected RPC: '+name);
 }
@@ -73,6 +74,16 @@ for(const engine of [chromium,webkit])test(engine.name()+' exact public CTA and 
   await p.evaluate(r=>setup(r,{fresh:[{id:'event-other',entry_engine_table_id:900},{...r,entry_engine_table_id:819}]}),row({entry_engine_table_id:717}));
   await cta.click();await p.waitForFunction(()=>snapshot().current===819);
   assert.deepEqual((await p.evaluate(()=>snapshot())).notes,[{name:'dfc_z39_tournament_entry_catalog',args:undefined},{name:'rf_domino_resume_v11',args:{p_table_id:819}}]);
+  // Retomar auto verifies same physical ID both for resume and for player control.
+  await p.evaluate(r=>setup(r),row({entry_engine_table_id:899,playing_auto:true}));
+  await cta.click();await p.waitForFunction(()=>snapshot().current===899);
+  let sent=(await p.evaluate(()=>snapshot())).notes;
+  assert.deepEqual(sent.slice(1),[{name:'rf_domino_resume_v11',args:{p_table_id:899}},{name:'dfc_z29_table_screen',args:{p_table_id:899,p_inside:true}}]);
+  // Previously confirmed but still on a different table: never resume early or reconfirm.
+  await p.evaluate(r=>setup(r,{alreadyAtTable:true}),row({entry_engine_table_id:819,entry_other_table:true,entry_confirmed_at:'test'}));
+  await cta.click();await p.waitForFunction(()=>t.message?.includes('Termina tu partida actual'));
+  sent=(await p.evaluate(()=>snapshot())).notes;
+  assert.deepEqual(sent.map(r=>r.name),['dfc_z39_tournament_entry_catalog']);
   // No matching event: no other assigned ID, no silent collapse; retry remains visible.
   await p.evaluate(r=>setup(r,{fresh:[{id:'event-other',entry_engine_table_id:900}]}),row({entry_engine_table_id:717}));
   await cta.click();await p.waitForFunction(()=>t.message.includes('Vuelve a intentarlo'));
