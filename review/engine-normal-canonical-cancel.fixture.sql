@@ -3264,7 +3264,7 @@ BEGIN
 END $diamond_complete$;
 
 DO $cancel_exact$
-DECLARE p record; u uuid;v uuid; r1 uuid;r2 uuid; v_hand bigint; s uuid; z jsonb; old_house numeric; movements bigint; fc numeric;dia numeric;
+DECLARE p record; u uuid;v uuid; r1 uuid;r2 uuid; v_hand bigint; s uuid; z jsonb; old_house numeric; movements bigint; opener uuid; passer uuid; expected_state text;
 BEGIN
  SELECT balance INTO old_house FROM public.dfc_z15_admin_diamond_vault WHERE id=1;
  FOR p IN SELECT * FROM (VALUES (6,7402,22,23,'both',.137::numeric,3.2::numeric), (8,7502,24,25,'diamond',0::numeric,0::numeric))
@@ -3291,6 +3291,20 @@ BEGIN
    IF v_hand IS NULL OR NOT EXISTS(SELECT FROM public.rf_domino_hands WHERE id=v_hand AND status='shuffling')
     OR (SELECT count(*) FROM dfc_private.fixture_dual_stakes WHERE fixture_dual_stakes.h=(z->>'hand_id')::bigint AND original_fc=p.stake AND amount=1.123)<>2
    THEN RAISE EXCEPTION 'canonical actual starts failed to persist both exact reserves: %',z; END IF;
+
+   expected_state:='shuffling';
+   IF p.kind='both' THEN
+     UPDATE public.rf_domino_hands SET play_starts_at=clock_timestamp()-interval '1s' WHERE id=v_hand;
+     PERFORM public.rf_domino_finish_shuffle_v012h(v_hand);
+     UPDATE public.rf_domino_hands SET play_starts_at=clock_timestamp()-interval '1s' WHERE id=v_hand;
+     PERFORM public.rf_domino_progress_v012h(p.t);
+     SELECT turn_user_id INTO STRICT opener FROM public.rf_domino_hands WHERE id=v_hand AND status='playing';
+     SELECT user_id INTO STRICT passer FROM public.rf_domino_hand_players WHERE hand_id=v_hand AND user_id<>opener;
+     UPDATE public.rf_domino_hand_players SET tiles=CASE WHEN user_id=opener THEN '[[6,6],[5,6]]'::jsonb ELSE '[[1,2],[2,3]]'::jsonb END WHERE hand_id=v_hand;
+     PERFORM public.rf_domino_play_internal_v11(v_hand,opener,0,'right',false);
+     PERFORM public.rf_domino_pass_internal_v11(v_hand,passer,false);
+     expected_state:='playing';
+   END IF;
    PERFORM public.rf_domino_exit_now_v11(p.t);
    BEGIN
      PERFORM dfc_private.fixture_cancel_exact(v_hand,'all_explicitly_left');
@@ -3313,7 +3327,7 @@ BEGIN
      EXCEPTION WHEN raise_exception THEN IF SQLERRM<>'EXACT_CANCEL_DUPLICATE_REFUND_EVENT' THEN RAISE;END IF;END;
      IF (SELECT count(*) FROM public.dfc_z16_table_diamond_ledger WHERE table_id=p.t AND category='FIXTURE_POT_REFUND')<>1
        OR EXISTS(SELECT FROM dfc_private.fixture_terminal_cancel tc WHERE tc.h=v_hand)
-       OR NOT EXISTS(SELECT FROM public.rf_domino_hands WHERE id=v_hand AND status='shuffling')
+       OR NOT EXISTS(SELECT FROM public.rf_domino_hands WHERE id=v_hand AND status=expected_state)
      THEN RAISE EXCEPTION 'refund failure leaked a credit or terminal state'; END IF;
      RAISE SQLSTATE 'P4412';
    EXCEPTION WHEN SQLSTATE 'P4412' THEN NULL; END;
@@ -3330,6 +3344,11 @@ BEGIN
     OR NOT EXISTS(SELECT FROM public.rf_domino_hands WHERE id=v_hand AND status='settled' AND winner_user_id IS NULL AND winner_reason='ALL_EXPLICITLY_LEFT')
     OR (SELECT sum(balance) FROM public.dfc_diamond_wallet_z9 WHERE user_id IN(u,v))<>44
     OR (SELECT sum(balance) FROM public.rf_profiles WHERE id IN(u,v))<>(CASE WHEN p.entry_fc=0 THEN 0 ELSE 30 END)
+
+    OR (p.kind='both' AND ((SELECT balance FROM public.rf_profiles WHERE id=opener)<>15.45
+      OR (SELECT balance FROM public.rf_profiles WHERE id=passer)<>14.55
+      OR (SELECT balance FROM public.dfc_diamond_wallet_z9 WHERE user_id=opener)<>25.75
+      OR (SELECT balance FROM public.dfc_diamond_wallet_z9 WHERE user_id=passer)<>18.25))
     OR (p.entry_fc=0 AND EXISTS(SELECT FROM public.rf_wallet_ledger WHERE user_id IN(u,v)))
     OR (SELECT balance FROM public.dfc_z15_admin_diamond_vault WHERE id=1)<>old_house
    THEN RAISE EXCEPTION 'cancel state, per-currency refund, fee or replay wrong: %',z; END IF;
