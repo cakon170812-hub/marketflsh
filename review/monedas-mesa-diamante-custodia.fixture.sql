@@ -29,7 +29,7 @@ begin
  select state into strict st from hand where id=p_hand for update;
  if p_terminal is not null then
    if st <> 'playing' and st <> p_terminal then raise exception 'TERMINAL_CONFLICT'; end if;
-   if p_terminal='cancelled' and exists(select 1 from hold where h=p_hand and balance<>frozen) then
+   if p_terminal='cancelled' and exists(select 1 from hold where h=p_hand and paid is null and balance<>frozen) then
       raise exception 'CANCEL_REQUIRES_REVERSAL';
    end if;
    update hand set state=p_terminal where id=p_hand;
@@ -92,6 +92,7 @@ do $$begin
     raise exception 'rollback escaped';
  end if;
  perform custody_fixture.exit_or_finish(3,3);
+ perform custody_fixture.exit_or_finish(3,null,'cancelled');
  perform custody_fixture.exit_or_finish(3,null,'cancelled');
  if (select balance from wallet where actor=3)<>10500 then raise exception 'retry after rollback'; end if;
  update seat set generation=3 where id=44;
