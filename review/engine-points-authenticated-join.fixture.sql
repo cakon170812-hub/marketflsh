@@ -17,7 +17,9 @@ CREATE TABLE public.dfc_z37_paid_entry_requests (
 ALTER TABLE public.dfc_z37_paid_entry_requests ADD CONSTRAINT "dfc_z37_paid_entry_requests_match_id_fkey" FOREIGN KEY (match_id) REFERENCES dfc_z37_points_matches(id);
 ALTER TABLE public.dfc_z37_paid_entry_requests ADD CONSTRAINT "dfc_z37_paid_entry_requests_pkey" PRIMARY KEY (user_id, request_id);
 CREATE TABLE dfc_private.fixture_join_context(tx bigint,actor uuid,match_id uuid,ticket uuid,amount numeric(18,3) not null,PRIMARY KEY(tx,actor));
-REVOKE ALL ON dfc_private.fixture_join_context,dfc_private.points_join_funds_context,public.dfc_z37_paid_entry_requests FROM PUBLIC;
+CREATE TABLE dfc_private.fixture_join_receipt(actor uuid,ticket uuid,match_id uuid NOT NULL,fc numeric(18,3) NOT NULL,dia numeric(18,3) NOT NULL,
+ quote jsonb NOT NULL,PRIMARY KEY(actor,ticket));
+REVOKE ALL ON dfc_private.fixture_join_receipt,dfc_private.fixture_join_context,dfc_private.points_join_funds_context,public.dfc_z37_paid_entry_requests FROM PUBLIC;
 -- Preserve exact deployed helpers; replace only out-of-scope production trial config literals.
 CREATE OR REPLACE FUNCTION public.dfc_z37_prepare_points_table_internal(p_match uuid)
  RETURNS bigint
@@ -435,7 +437,7 @@ END $function$
 ;
 CREATE FUNCTION public.fixture_points_join_both(p_config uuid,p_ticket uuid,p_table bigint,p_quote jsonb,p_fc_float numeric,p_diamond_float numeric)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $body$
-DECLARE v_actor uuid:=auth.uid(); m public.dfc_z37_points_matches; fee dfc_private.fixture_points_fee; result jsonb; legacy_quote jsonb; saved dfc_private.fixture_points_float;
+DECLARE v_actor uuid:=auth.uid(); m public.dfc_z37_points_matches; fee dfc_private.fixture_points_fee; result jsonb; legacy_quote jsonb; saved dfc_private.fixture_points_float; receipt dfc_private.fixture_join_receipt;
 BEGIN
  IF v_actor IS NULL OR p_ticket IS NULL OR p_table IS NULL THEN RAISE EXCEPTION 'FIXTURE_JOIN_AUTH';END IF;
  IF NOT(SELECT enabled FROM dfc_private.fixture_points_gate) THEN RAISE EXCEPTION 'FIXTURE_JOIN_DISABLED';END IF;
@@ -450,6 +452,14 @@ BEGIN
     p_diamond_float<fee.diamond_pass_fee OR p_fc_float<fee.fc_fee THEN RAISE EXCEPTION 'FIXTURE_JOIN_TERMS_CHANGED';END IF;
  SELECT * INTO saved FROM dfc_private.fixture_points_float WHERE match_id=m.id AND fixture_points_float.actor=v_actor AND ticket=p_ticket;
  IF FOUND AND saved.amount IS DISTINCT FROM p_diamond_float THEN RAISE EXCEPTION 'FIXTURE_JOIN_REFERENCE_CHANGED';END IF;
+ SELECT * INTO receipt FROM dfc_private.fixture_join_receipt AS r WHERE r.actor=v_actor AND r.ticket=p_ticket;
+ IF FOUND THEN
+  IF (receipt.match_id,receipt.fc,receipt.dia,receipt.quote) IS DISTINCT FROM (m.id,p_fc_float,p_diamond_float,p_quote) THEN
+   RAISE EXCEPTION 'FIXTURE_JOIN_REFERENCE_CHANGED';
+  END IF;
+ ELSE
+  INSERT INTO dfc_private.fixture_join_receipt VALUES(v_actor,p_ticket,m.id,p_fc_float,p_diamond_float,p_quote);
+ END IF;
  INSERT INTO dfc_private.fixture_join_context VALUES(pg_catalog.txid_current(),v_actor,m.id,p_ticket,p_diamond_float);
  result:=public.dfc_z37_points_join_with_balance(p_config,p_ticket,legacy_quote,p_table,p_fc_float);
  DELETE FROM dfc_private.fixture_join_context AS c WHERE c.tx=pg_catalog.txid_current() AND c.actor=v_actor;
@@ -487,6 +497,9 @@ BEGIN
  IF (r->>'table_id')::bigint IS DISTINCT FROM 41::bigint OR r->>'state'<>'waiting' THEN RAISE EXCEPTION 'wrong exact selected table: %',r;END IF;
  r:=public.fixture_points_join_both(c,t,41,q,1,4);
  IF (r->>'table_id')::bigint IS DISTINCT FROM 41::bigint THEN RAISE EXCEPTION 'first replay changed target: %',r;END IF;
+ BEGIN
+  PERFORM public.fixture_points_join_both(c,t,41,q,2,4);RAISE EXCEPTION 'expected changed FC float replay refusal';
+ EXCEPTION WHEN raise_exception THEN IF sqlerrm<>'FIXTURE_JOIN_REFERENCE_CHANGED' THEN RAISE;END IF;END;
 END $join$;
 SELECT set_config('fixture.synthetic_actor','50000000-0000-0000-0000-000000000002',true);
 DO $join$
