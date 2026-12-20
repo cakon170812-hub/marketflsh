@@ -34,10 +34,11 @@ async function exactFixture(path,body){
 }
 window.getExactTestReceipt=uuid=>exactFixture('receipt',{request:uuid});
 window.fixtureView=()=>exactFixture('view',{table:51});
+window.fixtureWrongTable=[];
 window.fixtureRuntimeRead=async(name,args={})=>{
  const data=data=>({data,error:null});
  if(['dfc_domino_styled_state','rf_domino_get_state_v160','rf_domino_012z8_spectate_state','dfc_points_scoreboard_victory','rf_domino_resume_v11'].includes(name)){
-  if(args.p_table_id!==51)return {data:null,error:{message:'Reject nonexact destination'}};
+  if(args.p_table_id!==51){window.fixtureWrongTable.push({name,table:args.p_table_id});return {data:null,error:{message:'Reject nonexact destination'}};}
   const v=await fixtureView();
   if(v.exact_table_id!==51||!v.snapshot)return {data:null,error:{message:'No exact source state'}};
   if(name==='dfc_points_scoreboard_victory')return data(v.scoreboard);
@@ -169,6 +170,8 @@ test('actual app Points spectator CTA → real disposable Postgres on localhost'
   await pot.locator('.dfc-pot-diamonds b[aria-label="Bote de diamantes 10"]').waitFor();
   assert.deepEqual(seen.filter(r=>!r.path.endsWith('/view')).map(r=>r.path),['/fixture/points/quote','/fixture/points/join','/fixture/points/receipt','/fixture/points/receipt','/fixture/points/quote','/fixture/points/join','/fixture/points/receipt','/fixture/points/receipt']);
   assert.ok(seen.filter(r=>r.path.endsWith('/join')).every(r=>r.args.fc==='1'&&r.args.diamonds==='4'));
+  assert.deepEqual(await a.p.evaluate(()=>fixtureWrongTable),[]);
+  assert.deepEqual(await b.p.evaluate(()=>fixtureWrongTable),[]);
   assert.deepEqual(unexpected,[]);
  }finally{await browser?.close();s.kill();}
 });
