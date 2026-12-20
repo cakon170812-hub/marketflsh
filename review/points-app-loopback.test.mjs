@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {resolve,extname,sep} from 'node:path';
 import {readFile,stat} from 'node:fs/promises';
-import {spawn} from 'node:child_process';
+import {spawn,execFileSync} from 'node:child_process';
 import {createInterface} from 'node:readline';
 import {once} from 'node:events';
 import {chromium} from 'playwright';
@@ -34,6 +34,34 @@ async function exactFixture(path,body){
 }
 window.getExactTestReceipt=uuid=>exactFixture('receipt',{request:uuid});
 window.fixtureView=()=>exactFixture('view',{table:51});
+function ownAction(action,hand=null,after=null){
+ const request=sessionStorage.getItem('review:exact-seat-request');
+ if(!request||dominoCurrentTableId!==51)throw Error('Acción sin asiento exacto');
+ return {request,action,action_request:crypto.randomUUID(),expected_hand_id:hand,expected_after_move_id:after};
+}
+window.installTestOnlyPass=async()=>{
+ const state=await fixtureView(), h=state.snapshot?.hand;
+ if(dominoCurrentTableId!==51||!state.owned_seat_id||h?.status!=='playing'||h.turn_user_id!==me.id)throw Error('No hay turno propio exacto');
+ const stage=document.getElementById('dominoStage');
+ const controls=document.createElement('div');controls.id='testOnlyPointsActions';
+ controls.style.cssText='position:absolute;z-index:100000;top:12px;left:12px;display:grid;background:#15243b;color:white;padding:8px';
+ const button=document.createElement('button');button.type='button';button.textContent='Pasar (solo prueba)';
+ const status=document.createElement('output');controls.append(button,status);stage.append(controls);
+ button.onclick=async()=>{
+  if(button.disabled)return;
+  button.disabled=true;
+  const payload=ownAction('pass',h.id,state.last_move_id);
+  window.lastExactActionPayload=payload;
+  try{
+   const result=await exactFixture('action',payload);
+   if(result.exact_table_id!==51||result.hand_id!==h.id||result.match_id!==state.match_id)throw Error('Cambio de mano');
+   window.lastExactActionResult=result;
+   status.textContent=result.state==='passed'?'Pase confirmado':result.reason;
+  }catch(error){status.textContent=error.message;}
+  finally{button.disabled=false;}
+ };
+};
+window.replayLastTestPass=()=>exactFixture('action',lastExactActionPayload);
 window.fixtureWrongTable=[];
 window.fixtureRuntimeRead=async(name,args={})=>{
  const data=data=>({data,error:null});
@@ -44,6 +72,17 @@ window.fixtureRuntimeRead=async(name,args={})=>{
   if(name==='dfc_points_scoreboard_victory')return data(v.scoreboard);
   if(name==='rf_domino_resume_v11')return v.owned_seat_id?data(true):{data:null,error:{message:'No exact owned seat'}};
   return data(v.snapshot);
+ }
+ if(name==='dfc_points_replay_choice_with_balance'&&args.p_choice==='exit'){
+  const current=await fixtureView();
+  if(args.p_match_id!==current.match_id||current.state!=='settled'||!current.owned_seat_id)return {data:null,error:{message:'No hay salida exacta'}};
+  const result=await exactFixture('action',ownAction('exit'));
+  window.lastExactExit=result;
+  return result.exact_table_id===51&&result.match_id===current.match_id?data(result):{data:null,error:{message:'Destino de salida inválido'}};
+ }
+ if(name==='rf_domino_012r_my_seat'){
+  const v=await fixtureView();
+  return v.owned_seat_id?data({ok:true,state:'active',table_id:51}):data({ok:true,state:'free',table_id:null,waiting_table_id:null});
  }
  if(name==='rf_domino_get_lobby_v11'){
   const v=await fixtureView();
@@ -108,7 +147,7 @@ test('actual app Points spectator CTA → real disposable Postgres on localhost'
     if(u.href==='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2')return r.fulfill({contentType:'application/javascript',body:tls});
     if(u.origin!==origin||!['GET','POST'].includes(method))return r.abort();
     if(method==='POST'){
-     if(!/^\/fixture\/points\/(quote|join|receipt|view)$/.test(u.pathname)){unexpected.push(u.pathname);return r.abort();}
+     if(!/^\/fixture\/points\/(quote|join|receipt|view|action)$/.test(u.pathname)){unexpected.push(u.pathname);return r.abort();}
      assert.equal(r.request().headers().authorization,'Bearer '+access.tokens[actor]);
      seen.push({actor,path:u.pathname,args:r.request().postDataJSON()});
      return r.continue();
@@ -204,6 +243,41 @@ test('actual app Points spectator CTA → real disposable Postgres on localhost'
   assert.equal(seen.filter(r=>r.path.endsWith('/receipt')).length,7);
   assert.deepEqual(await a.p.evaluate(()=>fixtureWrongTable),[]);
   assert.deepEqual(await b.p.evaluate(()=>fixtureWrongTable),[]);
+
+  const control=cmd=>execFileSync('python3',['review/points-app-actions-control.py',cmd],{stdio:'inherit'});
+  control('prepare');
+  control('low');
+  const pre=await b.p.evaluate(()=>fixtureView());
+  assert.equal(pre.owned_custody.fc,1);assert.equal(pre.owned_custody.diamonds,1.5);
+  assert.equal(pre.snapshot.hand.turn_user_id,pre.owned_by);
+  await b.p.evaluate(()=>installTestOnlyPass());
+  await b.p.getByRole('button',{name:'Pasar (solo prueba)'}).click();
+  await b.p.locator('#testOnlyPointsActions output').getByText('pass_funds_or_custody_unavailable',{exact:true}).waitFor();
+  const postFail=await b.p.evaluate(()=>fixtureView());
+  assert.deepEqual(postFail.owned_custody,pre.owned_custody);
+  assert.deepEqual(postFail.own_principal,pre.own_principal);
+  assert.equal(postFail.snapshot.hand.turn_user_id,pre.snapshot.hand.turn_user_id);
+  assert.equal(postFail.last_move_id,pre.last_move_id);
+  const unaffected=await a.p.evaluate(()=>fixtureView());
+  assert.deepEqual(unaffected.owned_custody,{fc:1,diamonds:4});
+  control('restore');
+  await b.p.getByRole('button',{name:'Pasar (solo prueba)'}).click();
+  await b.p.locator('#testOnlyPointsActions output').getByText('Pase confirmado',{exact:true}).waitFor();
+  const result=await b.p.evaluate(()=>lastExactActionResult);
+  assert.equal(result.state,'passed');assert.equal(result.hand_id,pre.snapshot.hand.id);assert.equal(result.exact_table_id,51);
+  assert.deepEqual(await b.p.evaluate(()=>replayLastTestPass()),result);
+  assert.deepEqual((await b.p.evaluate(()=>fixtureView())).owned_custody,{fc:.675,diamonds:1.5});
+  assert.deepEqual((await a.p.evaluate(()=>fixtureView())).owned_custody,{fc:1.325,diamonds:6.5});
+  control('settle');
+  // Settle uses the real final legal tile in the worker fixture; exit uses the existing app button.
+  await a.p.getByRole('button',{name:'Abandonar',exact:true}).click({timeout:14000});
+  await a.p.waitForFunction(()=>lastExactExit?.state==='left'&&dominoCurrentTableId===null,null,{timeout:12000});
+  const afterExit=await a.p.evaluate(()=>fixtureView());
+  assert.equal(afterExit.owned_seat_id,null);
+  assert.deepEqual(afterExit.own_principal,{fc:19.825,diamonds:22.52});
+  const operations=seen.filter(o=>o.path.endsWith('/action'));
+  assert.deepEqual(operations.map(o=>[o.actor,o.args.action]),[[1,'pass'],[1,'pass'],[1,'pass'],[0,'exit']]);
+  assert.deepEqual(operations[1].args,operations[2].args);
   assert.deepEqual(unexpected,[]);
  }finally{await browser?.close();s.kill();}
 });
