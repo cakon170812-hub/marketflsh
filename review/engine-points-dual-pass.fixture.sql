@@ -446,7 +446,7 @@ REVOKE EXECUTE ON FUNCTION public.rf_domino_pass_internal_v11(bigint,uuid,boolea
 
 DO $points_candidate$
 DECLARE cfg uuid; g uuid; v_h bigint; v_mode text; v_table integer:=30; i int; actor uuid; opener uuid; payer uuid; partner uuid;
- v_float_ticket uuid:='99999999-0000-0000-0000-000000000001'; v_topup_ticket uuid:='99999999-0000-0000-0000-000000000002';
+ v_float_ticket uuid:='99999999-0000-0000-0000-000000000001';
  fc numeric; old_vault numeric; expected_points int; seats_back record;
 BEGIN
  SELECT balance INTO STRICT old_vault FROM public.dfc_z15_admin_diamond_vault WHERE id=1;
@@ -472,8 +472,8 @@ BEGIN
       INSERT INTO public.rf_domino_seats(table_id,seat_no,user_id,table_balance) VALUES(v_table,i,actor,1);
       INSERT INTO public.dfc_z16_table_diamond_wallet(seat_id,table_id,user_id)
       SELECT id,table_id,user_id FROM public.rf_domino_seats WHERE table_id=v_table AND user_id=actor;
-      PERFORM dfc_private.fixture_points_fund_diamonds(g,actor,v_float_ticket,CASE WHEN i=2 THEN 1 ELSE 4 END);
-      PERFORM dfc_private.fixture_points_fund_diamonds(g,actor,v_float_ticket,CASE WHEN i=2 THEN 1 ELSE 4 END);
+      PERFORM dfc_private.fixture_points_fund_diamonds(g,actor,v_float_ticket,4);
+      PERFORM dfc_private.fixture_points_fund_diamonds(g,actor,v_float_ticket,4);
    END LOOP;
    IF (SELECT count(*) FROM dfc_private.fixture_points_float WHERE match_id=g)<>4 OR
       (SELECT sum(amount) FROM public.dfc_z37_points_diamond_reserves WHERE match_id=g)<>20
@@ -485,20 +485,21 @@ BEGIN
    SELECT v_h,user_id,seat_no,CASE seat_no WHEN 1 THEN '[[6,6],[5,6]]'::jsonb WHEN 2 THEN '[[4,5]]'::jsonb WHEN 3 THEN '[[2,3]]'::jsonb ELSE '[[1,2]]'::jsonb END
    FROM public.rf_domino_seats WHERE table_id=v_table;
    PERFORM public.rf_domino_play_internal_v11(v_h,opener,0,'right',false);
+   -- In a rollback-only fault branch force permitted float below pass fee.
+   -- Do not reopen a playing match or let the principal finance a failed pass.
    BEGIN
-      PERFORM public.rf_domino_pass_internal_v11(v_h,payer,false);
-      RAISE EXCEPTION 'expected pass float unavailable';
-   EXCEPTION WHEN raise_exception THEN IF sqlerrm<>'DUAL_DIAMONDS_UNAVAILABLE' THEN RAISE;END IF;END;
-   IF (SELECT table_balance FROM public.rf_domino_seats WHERE table_id=v_table AND user_id=payer)<>1
-      OR (SELECT balance FROM public.dfc_z16_table_diamond_wallet WHERE table_id=v_table AND user_id=payer)<>1
-      OR (SELECT turn_user_id FROM public.rf_domino_hands WHERE id=v_h) IS DISTINCT FROM payer
-      OR EXISTS(SELECT FROM public.rf_domino_moves WHERE hand_id=v_h AND action='PASS')
-   THEN RAISE EXCEPTION 'unaffordable Points pass mutated state';END IF;
-   -- Fixture top-up is before the match begins; never pretend the public
-   -- client can mutate this state. Tests simulate funding as initial float.
-   UPDATE public.dfc_z37_points_matches SET state='waiting' WHERE id=g;
-   PERFORM dfc_private.fixture_points_fund_diamonds(g,payer,v_topup_ticket,3);
-   UPDATE public.dfc_z37_points_matches SET state='playing' WHERE id=g;
+     UPDATE public.dfc_z16_table_diamond_wallet SET balance=1 WHERE table_id=v_table AND user_id=payer;
+     BEGIN
+       PERFORM public.rf_domino_pass_internal_v11(v_h,payer,false);
+       RAISE EXCEPTION 'expected pass float unavailable';
+     EXCEPTION WHEN raise_exception THEN IF sqlerrm<>'DUAL_DIAMONDS_UNAVAILABLE' THEN RAISE;END IF;END;
+     IF (SELECT table_balance FROM public.rf_domino_seats WHERE table_id=v_table AND user_id=payer)<>1
+       OR (SELECT balance FROM public.dfc_z16_table_diamond_wallet WHERE table_id=v_table AND user_id=payer)<>1
+       OR (SELECT turn_user_id FROM public.rf_domino_hands WHERE id=v_h) IS DISTINCT FROM payer
+       OR EXISTS(SELECT FROM public.rf_domino_moves WHERE hand_id=v_h AND action='PASS')
+     THEN RAISE EXCEPTION 'unaffordable Points pass mutated state';END IF;
+     RAISE SQLSTATE 'P3415';
+   EXCEPTION WHEN SQLSTATE 'P3415' THEN NULL;END;
    PERFORM public.rf_domino_pass_internal_v11(v_h,payer,false);
    PERFORM public.rf_domino_pass_internal_v11(v_h,payer,false);
    IF (SELECT count(*) FROM public.rf_domino_moves WHERE hand_id=v_h AND action='PASS' AND amount=fc)<>1
