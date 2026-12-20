@@ -1343,6 +1343,7 @@ DECLARE t dfc_private.fixture_exact_terms;
 BEGIN
  SELECT * INTO t FROM dfc_private.fixture_exact_terms WHERE table_id=p_table;
  IF NOT FOUND THEN RETURN; END IF;
+ IF t.mode='diamond' AND (t.pass_fc<>0 OR EXISTS(SELECT FROM public.rf_domino_hands WHERE id=p_h AND (pot<>0 OR commission<>0)) OR EXISTS(SELECT FROM public.rf_domino_seats WHERE table_id=p_table AND table_balance<>0)) THEN RAISE EXCEPTION 'DIAMOND_ONLY_FC_INVARIANT'; END IF;
  INSERT INTO dfc_private.fixture_dual_terms(h,table_id,fc,dia) VALUES(p_h,p_table,t.pass_fc,t.pass_dia);
  PERFORM dfc_private.fixture_dual_reserve(p_h,1,0.333);
 END $reserve$;
@@ -2054,7 +2055,7 @@ RETURNS bigint LANGUAGE plpgsql SECURITY DEFINER SET search_path='pg_catalog' AS
 BEGIN
  IF current_database()<>'engine_guard_fixture' THEN RAISE EXCEPTION 'Not a disposable engine fixture';END IF;
  INSERT INTO public.rf_domino_configs(id,name,mode,min_entry,min_continue_balance,hand_stake,pass_fee,commission_pct,active)
- VALUES (5,'Fixture diamonds only, hidden draft','normal',0.300,0,0,0,0,false);
+ VALUES (5,'Fixture diamonds only, hidden draft','normal',0.300,0,0,0.275,0,false);
  INSERT INTO public.rf_domino_tables(id,config_id,table_no) VALUES(7301,5,1),(7302,5,2);
  INSERT INTO public.rf_domino_012o_table_modes(table_id,is_visible) VALUES(7301,false),(7302,false);
  INSERT INTO dfc_private.fixture_exact_terms VALUES(7302,1,6.500,0,3.750,'diamond');
@@ -2197,7 +2198,7 @@ BEGIN
 END $legacy_guard$;
 
 DO $diamond_complete$
-DECLARE h1 bigint; w uuid;l uuid; old_house numeric; old_vip_pass bigint; before_move bigint; before_fc bigint;
+DECLARE h1 bigint; w uuid;l uuid; old_house numeric; old_vip_pass bigint; before_fc bigint;
 BEGIN
  SELECT id,turn_user_id INTO STRICT h1,w FROM public.rf_domino_hands WHERE table_id=7302 AND status='playing';
  SELECT user_id INTO STRICT l FROM public.rf_domino_hand_players WHERE hand_id=h1 AND user_id<>w;
