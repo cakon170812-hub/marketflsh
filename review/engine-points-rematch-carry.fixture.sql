@@ -82,3 +82,56 @@ BEGIN
 END $carry$;
 REVOKE ALL ON FUNCTION dfc_private.fixture_points_carry_confirmed_match(uuid,uuid) FROM PUBLIC;
 SELECT set_config('fixture.verify_rematch_carry','on',true);
+
+CREATE FUNCTION dfc_private.fixture_assert_replay_carry(p_old uuid,p_winner uuid,p_other uuid)
+RETURNS void LANGUAGE plpgsql SET search_path='' AS $test$
+DECLARE nxt uuid:='50000000-0000-0000-0000-000000000031'; old_row public.dfc_z37_points_matches; k uuid;
+BEGIN
+ SELECT * INTO STRICT old_row FROM public.dfc_z37_points_matches WHERE id=p_old;
+ BEGIN
+   INSERT INTO public.dfc_z37_points_matches(id,config_id,players,target_points,entry_fc,entry_diamonds,admin_pct,diamond_admin_pct,state,replay_from,pass_fee_fc,scoring_mode)
+   VALUES(nxt,old_row.config_id,old_row.players,old_row.target_points,old_row.entry_fc,old_row.entry_diamonds,old_row.admin_pct,old_row.diamond_admin_pct,'waiting',p_old,old_row.pass_fee_fc,old_row.scoring_mode);
+   INSERT INTO dfc_private.fixture_points_fee VALUES(nxt,0.325,2.500);
+   -- Explicit fixture approval of both players; no public transport invented.
+   UPDATE public.dfc_z37_points_participants SET replay_confirmed_at=pg_catalog.clock_timestamp() WHERE match_id=p_old;
+   INSERT INTO public.dfc_z37_points_participants(match_id,user_id,seat_number,team,charged)
+   SELECT nxt,user_id,seat_number,team,true FROM public.dfc_z37_points_participants WHERE match_id=p_old;
+   BEGIN
+     PERFORM dfc_private.fixture_points_carry_confirmed_match(p_old,nxt);
+     RAISE EXCEPTION 'expected second actor cannot continue with existing diamond float';
+   EXCEPTION WHEN raise_exception THEN IF sqlerrm<>'POINTS_REPLAY_FLOAT_INSUFFICIENT' THEN RAISE;END IF;END;
+   IF EXISTS(SELECT FROM dfc_private.fixture_replay_carry_event WHERE old_match=p_old) OR
+      EXISTS(SELECT FROM public.dfc_z37_points_payouts WHERE match_id=p_old AND paid_at IS NOT NULL)
+   THEN RAISE EXCEPTION 'refused carry caused old custody payout';END IF;
+   SELECT id INTO STRICT k FROM public.rf_domino_seats WHERE table_id=old_row.engine_table_id AND user_id=p_other;
+   -- Synthetic explicit top-up; proves the deficit is in float, not MATCH stakes.
+   IF NOT public.dfc_z9_diamond_transfer(p_other,NULL,1,'fixture-replay-topup','FIXTURE_POINTS_REPLAY_TOPUP',true,'{}')
+   OR NOT public.dfc_z16_table_delta(k,1,'fixture-replay-topup:seat','FIXTURE_POINTS_REPLAY_TOPUP')
+   THEN RAISE EXCEPTION 'test top-up failed';END IF;
+   IF NOT dfc_private.fixture_points_carry_confirmed_match(p_old,nxt)
+     OR dfc_private.fixture_points_carry_confirmed_match(p_old,nxt)
+   THEN RAISE EXCEPTION 'same replay reference must move exactly once';END IF;
+   IF EXISTS(SELECT FROM public.rf_domino_seats WHERE id=k) OR
+   (SELECT count(*) FROM dfc_private.fixture_replay_carry_event WHERE old_match=p_old AND new_match=nxt)<>2 OR
+   NOT EXISTS(SELECT FROM public.dfc_z37_points_payouts WHERE match_id=p_old AND user_id=p_winner AND paid_at IS NOT NULL AND fc_card_issued) OR
+   (SELECT balance FROM public.dfc_z16_table_diamond_wallet WHERE table_id=41 AND user_id=p_winner)<>6.520 OR
+   (SELECT balance FROM public.dfc_z16_table_diamond_wallet WHERE table_id=41 AND user_id=p_other)<>2.500 OR
+   (SELECT table_balance FROM public.rf_domino_seats WHERE table_id=41 AND user_id=p_winner)<>1.325 OR
+   (SELECT table_balance FROM public.rf_domino_seats WHERE table_id=41 AND user_id=p_other)<>0.675 OR
+   (SELECT balance FROM public.dfc_diamond_wallet_z9 WHERE user_id=p_winner)<>11 OR
+   (SELECT balance FROM public.dfc_diamond_wallet_z9 WHERE user_id=p_other)<>5 OR
+   (SELECT sum(amount) FROM public.dfc_z37_points_diamond_reserves WHERE match_id=nxt AND state='reserved')<>10
+   THEN RAISE EXCEPTION 'rematch carry leaked balance or award timing';END IF;
+   -- Existing result intermission genuinely gates the new hand. Advance only
+   -- the disposable clock value to avoid sleeping in the test.
+   UPDATE public.rf_domino_hands SET settled_at=pg_catalog.clock_timestamp()-interval '60 seconds' WHERE table_id=41 AND status='settled';
+   IF NOT dfc_private.start_waiting_points_match(old_row.config_id,41)
+    OR NOT EXISTS(SELECT FROM public.dfc_z37_points_matches WHERE id=nxt AND state='playing')
+    OR NOT EXISTS(SELECT FROM public.rf_domino_hands WHERE table_id=41 AND status='shuffling')
+   THEN RAISE EXCEPTION 'confirmed private continuation did not start successor';END IF;
+   -- Preserve the other test branch that rejects public rematch and claims
+   -- the old match's awards after a normal exit.
+   RAISE SQLSTATE 'P6601';
+ EXCEPTION WHEN SQLSTATE 'P6601' THEN NULL;END;
+END $test$;
+REVOKE ALL ON FUNCTION dfc_private.fixture_assert_replay_carry(uuid,uuid,uuid) FROM PUBLIC;
