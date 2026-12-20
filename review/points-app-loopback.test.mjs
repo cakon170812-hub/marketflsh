@@ -250,6 +250,7 @@ test('actual app Points spectator CTA → real disposable Postgres on localhost'
   control('prepare');
   control('low');
   const pre=await b.p.evaluate(()=>fixtureView());
+  assert.ok(pre.owned_custody,JSON.stringify(pre));
   assert.equal(pre.owned_custody.fc,1);assert.equal(pre.owned_custody.diamonds,1.5);
   assert.equal(pre.snapshot.hand.turn_user_id,pre.owned_by);
   await b.p.evaluate(()=>installTestOnlyPass());
