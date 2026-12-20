@@ -22,7 +22,7 @@ BEGIN
  SELECT * INTO p FROM dfc_private.fixture_api_policy WHERE table_id=p_table;
  IF NOT FOUND THEN RETURN jsonb_build_object('state','not_available');END IF;
  SELECT * INTO m FROM public.dfc_z37_points_matches WHERE id=p.match_id AND config_id=p.config_id AND engine_table_id=p_table;
- IF NOT FOUND OR m.state NOT IN ('waiting','playing') THEN
+ IF NOT FOUND OR m.state NOT IN ('waiting','playing','settled') THEN
   RETURN jsonb_build_object('state','not_available');
  END IF;
  SELECT * INTO q FROM public.dfc_z37_points_configs WHERE id=p.config_id;
@@ -39,11 +39,17 @@ BEGIN
                            'diamonds',coalesce((SELECT sum(amount) FROM public.dfc_z37_points_diamond_reserves WHERE match_id=m.id AND state='reserved'),0))
  INTO pots;
  RETURN jsonb_build_object('state',m.state,'exact_table_id',p_table,'match_id',m.id,'owned_seat_id',owned.id,'owned_by',owned.user_id,
+  'last_move_id',coalesce((SELECT max(id) FROM public.rf_domino_moves WHERE hand_id=h.id),0),
+  'own_custody',CASE WHEN owned.id IS NULL THEN NULL ELSE jsonb_build_object('fc',owned.table_balance,
+    'diamonds',(SELECT balance FROM public.dfc_z16_table_diamond_wallet WHERE seat_id=owned.id AND table_id=p_table AND user_id=a)) END,
   'own_principal',(SELECT jsonb_build_object('fc',prof.balance,'diamonds',wallet.balance) FROM public.rf_profiles prof JOIN public.dfc_diamond_wallet_z9 wallet ON wallet.user_id=prof.id WHERE prof.id=a),
   'snapshot',jsonb_build_object('me',a,'seats',seats,'config',jsonb_build_object('id',51,'name',q.name,'mode','normal'),
     'hand',CASE WHEN h.id IS NULL THEN NULL ELSE jsonb_build_object('id',h.id,'table_id',p_table,'status',h.status,'board',coalesce(h.board,'[]'),
-    'my_tiles','[]'::jsonb,'pot',pots->'fc','pot_diamonds',pots->'diamonds','turn_user_id',h.turn_user_id,'play_starts_at',h.play_starts_at) END),
+    'my_tiles',coalesce((SELECT tiles FROM public.rf_domino_hand_players WHERE hand_id=h.id AND user_id=a AND NOT left_table),'[]'::jsonb),'pot',pots->'fc','pot_diamonds',pots->'diamonds','turn_user_id',h.turn_user_id,'play_starts_at',h.play_starts_at) END),
   'scoreboard',jsonb_build_object('config_id',q.id,'table_name',q.name,'match_id',m.id,'state',m.state,'capacity',q.players,'target',m.target_points,
+    'victory_manual',true,'victory_auto',false,'server_time',clock_timestamp(),
+    'replay_deadline',CASE WHEN m.state='settled' THEN clock_timestamp()+interval '30 seconds' END,
+    'replay_opens',CASE WHEN m.state='settled' THEN clock_timestamp()-interval '1 second' END,
     'players',players,'can_join',m.state='waiting' AND owned.id IS NULL,'live_pot_fc',pots->'fc','live_pot_diamonds',pots->'diamonds',
     'entry_terms',jsonb_build_object('scoring_mode',m.scoring_mode,'players',q.players,'target_points',m.target_points,'entry_fc',m.entry_fc,'entry_diamonds',m.entry_diamonds)));
 END $f$;
