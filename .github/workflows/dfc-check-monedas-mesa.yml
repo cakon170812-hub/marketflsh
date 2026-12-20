@@ -1,0 +1,13 @@
+name: Probar prototipo local de moneda por mesa
+on:
+  push:
+    branches: ['review/dfc-monedas-mesa-ui-20261220']
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+    - run: npm install --no-save playwright && npx playwright install --with-deps chromium webkit
+    - run: node --test review/monedas-mesa-prototipo.test.mjs
