@@ -20,14 +20,14 @@ jobs:
         run: |
           node --check fondo-infinito.js
           node --check z39-visual.js
-          grep -Fq 'fondo-infinito.js?v=2' z39-visual.js
+          grep -Fq 'fondo-infinito.js?v=3' z39-visual.js
           python3 - <<'PY'
           from pathlib import Path
           p=Path('index.html')
           h=p.read_bytes()
-          old=b'./z39-visual.js?v=z43-mesas-inicio-fondo-infinito-1'
+          old=b'./z39-visual.js?v=z43-mesas-inicio-fondo-infinito-2'
           assert h.count(old)==2
-          p.write_bytes(h.replace(old,b'./z39-visual.js?v=z43-mesas-inicio-fondo-infinito-2'))
+          p.write_bytes(h.replace(old,b'./z39-visual.js?v=z43-mesas-inicio-fondo-infinito-3'))
           PY
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -45,9 +45,9 @@ jobs:
           for n in $(seq 1 24); do
             v="$GITHUB_RUN_ID-$n"
             if curl -fsS --max-time 10 "$site/?fondo_check=$v" -o /tmp/dfc-web.html &&
-               curl -fsS --max-time 10 "$site/z39-visual.js?v=z43-mesas-inicio-fondo-infinito-2&check=$v" -o /tmp/dfc-visual.js &&
-               curl -fsS --max-time 10 "$site/fondo-infinito.js?v=2&check=$v" -o /tmp/dfc-fondo.js &&
-               grep -Fq './z39-visual.js?v=z43-mesas-inicio-fondo-infinito-2' /tmp/dfc-web.html &&
+               curl -fsS --max-time 10 "$site/z39-visual.js?v=z43-mesas-inicio-fondo-infinito-3&check=$v" -o /tmp/dfc-visual.js &&
+               curl -fsS --max-time 10 "$site/fondo-infinito.js?v=3&check=$v" -o /tmp/dfc-fondo.js &&
+               grep -Fq './z39-visual.js?v=z43-mesas-inicio-fondo-infinito-3' /tmp/dfc-web.html &&
                cmp -s fondo-infinito.js /tmp/dfc-fondo.js && cmp -s z39-visual.js /tmp/dfc-visual.js; then exit 0; fi
             sleep 8
           done

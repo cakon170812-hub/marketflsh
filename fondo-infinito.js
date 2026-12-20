@@ -3,13 +3,13 @@
 const title='Enviar Flashcoin Fondo Infinito';
 const root=document.getElementById('leaderPanel')?.querySelector('.panel');
 if(!root||document.getElementById('dfcInfiniteFcOpen'))return;
-const btn=document.createElement('button');btn.id='dfcInfiniteFcOpen';btn.type='button';btn.className='action blue';btn.textContent=title;btn.setAttribute('aria-expanded','false');
+const btn=document.createElement('button');btn.id='dfcInfiniteFcOpen';btn.type='button';btn.className='action blue';btn.setAttribute('aria-label',title);btn.setAttribute('aria-controls','dfcInfiniteFcBox');btn.setAttribute('aria-expanded','false');
 const box=document.createElement('section');box.className='section';box.id='dfcInfiniteFcBox';box.hidden=true;
 
 const sheet=document.createElement('style');
 sheet.textContent=`
-#dfcInfiniteFcOpen{display:block;width:100%;margin:.55rem 0;padding:.75rem .9rem;border:1px solid #ffd36a;border-radius:14px;background:linear-gradient(130deg,#082a64 0%,#154caa 48%,#211846 100%);color:#fff4cb;font-weight:850;letter-spacing:.01em;box-shadow:inset 0 1px #ffffff35,0 4px 16px #060c23ab;text-shadow:0 1px 2px #071326}
-#dfcInfiniteFcOpen::before{content:'⚡';margin-inline-end:.45em;color:#ffdc72}
+#dfcInfiniteFcOpen{display:block;position:relative;isolation:isolate;width:clamp(86px,18vmin,124px);height:auto;aspect-ratio:1;margin:.55rem auto .25rem;padding:0;min-height:0;border-radius:50%;border:2px solid #fff3a3;background:radial-gradient(circle at 45% 35%,#2c3b75,#201438 55%,#061629 82%);box-shadow:0 0 16px #b675ff8c,inset 0 0 13px #af7be866}
+#dfcInfiniteFcLabel{margin:.25rem 0 .65rem;text-align:center;color:#ffe279;font-weight:850}
 #dfcInfiniteFcOpen:focus-visible,#dfcInfiniteFcBox :focus-visible{outline:3px solid #ffe496;outline-offset:2px}
 #dfcInfiniteFcBox[hidden],#dfcInfiniteFcBox [hidden]{display:none!important}
 #dfcInfiniteFcBox{display:grid;gap:.65rem;padding:.65rem;border:1px solid #456cb3;border-radius:14px;background:#08172c;color:#edf4ff}
@@ -25,6 +25,17 @@ sheet.textContent=`
 #dfcInfiniteFcBox ol{max-height:13rem;overflow:auto;overflow-wrap:anywhere;padding-inline-start:1.25rem}
 `;
 document.head.append(sheet);
+const sphereHost=document.createElement('span');sphereHost.setAttribute('aria-hidden','true');sphereHost.style.cssText='position:absolute;inset:0;pointer-events:none';btn.append(sphereHost);
+const sphere=sphereHost.attachShadow({mode:'open'});
+sphere.innerHTML=`<link rel="stylesheet" href="./orbita-art.css"><style>
+:host{--art:50%}
+.astro{position:absolute;inset:0;border-radius:50%;mix-blend-mode:screen;pointer-events:none}
+.ring{position:absolute;inset:3%;border-radius:50%;pointer-events:none;background:conic-gradient(#fff3a3,#ffda7d,#fff3a3);mask:radial-gradient(closest-side,transparent 94%,black 96%);-webkit-mask:radial-gradient(closest-side,transparent 94%,black 96%)}
+.core{position:absolute;inset:27%;border-radius:50%;pointer-events:none;background:radial-gradient(circle,#fff8c1 0%,#ffcf63 30%,#b66afe 58%,transparent 74%);animation:dfcFundPulse 2.8s ease-in-out infinite}
+@keyframes dfcFundPulse{0%,100%{opacity:.18;transform:scale(.87)}50%{opacity:1;transform:scale(1.12)}}
+@media(prefers-reduced-motion:reduce){.core{animation:none;opacity:.75}}
+</style><span class="astro" aria-hidden="true"></span><span class="ring" aria-hidden="true"></span><span class="core" aria-hidden="true"></span>`;
+const label=document.createElement('p');label.id='dfcInfiniteFcLabel';label.textContent=title;
 
 box.innerHTML=`<p role="status" aria-live="polite"></p>
 <div class="card"><h3>Límite de envíos</h3><label>Modo <select data-f="mode"><option value="paused">En pausa</option><option value="daily">Tope diario</option><option value="manual">Cupo manual</option></select></label>
@@ -38,7 +49,7 @@ box.innerHTML=`<p role="status" aria-live="polite"></p>
 <button type="button" class="action green" data-f="send">Confirmar envío</button></div>
 <div class="card"><h3>Historial del Fondo Infinito</h3><ol></ol><button type="button" class="action" data-f="more">Ver anteriores</button></div>
 <button type="button" class="action" data-f="retry" hidden>Comprobar o reintentar operación pendiente</button>`;
-root.querySelector('h2').after(btn,box);
+root.querySelector('h2').after(btn,label,box);
 const q=k=>box.querySelector('[data-f="'+k+'"]'), msg=t=>{box.querySelector('[role=status]').textContent=t};
 const entries=box.querySelector('ol');let ready=false,busy=false,state=null,cursor=null,pending=null,pendingKey=null;
 const modeText={paused:'En pausa',daily:'Tope diario',manual:'Cupo manual'};

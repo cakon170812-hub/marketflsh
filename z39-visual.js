@@ -1728,4 +1728,4 @@ html.dfc39-electric body .dfc39-notice-detail .dfc-reward-flash[data-dfc39-opene
 })();
 
 /* Fondo Infinito: módulo administrativo web. */
-(()=>{const s=document.createElement('script');s.src='./fondo-infinito.js?v=2';document.head.append(s);})();
+(()=>{const s=document.createElement('script');s.src='./fondo-infinito.js?v=3';document.head.append(s);})();
