@@ -1,0 +1,12 @@
+name: Probar puente Android de notificaciones
+on:
+  push:
+    branches: ['review/dfc-push-android-client-20261220']
+permissions:
+  contents: read
+jobs:
+  isolated:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: node --test review/android-push-client.test.mjs
