@@ -1,0 +1,35 @@
+name: Verificar totales administrativos con PostgreSQL aislado
+on:
+  push:
+    branches: ['review/dfc-totales-distribuidos-20261220']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:17-bookworm
+        env:
+          POSTGRES_PASSWORD: fixture_local_only
+          POSTGRES_DB: distributed_fixture
+        options: >-
+          --health-cmd "pg_isready -U postgres -d distributed_fixture"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Probar saldos, autorización y transiciones en base ficticia
+        shell: bash
+        run: |
+          python3 - <<'PY' | docker exec -i "${{ job.services.postgres.id }}" psql -U postgres -d distributed_fixture -v ON_ERROR_STOP=1
+          from pathlib import Path
+          migration = Path("database/dfc-totales-distribuidos.sql").read_text()
+          test = Path("database/dfc-totales-distribuidos-test.sql").read_text()
+          assert test.count(r"\ir dfc-totales-distribuidos.sql") == 1
+          print(test.replace(r"\ir dfc-totales-distribuidos.sql", migration))
+          PY
