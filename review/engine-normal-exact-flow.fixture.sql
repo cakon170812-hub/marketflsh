@@ -460,6 +460,8 @@ DECLARE v_h bigint; w uuid; l uuid;
 BEGIN
  SELECT id,turn_user_id INTO STRICT v_h,w FROM public.rf_domino_hands WHERE table_id=7002 AND status='playing';
  SELECT user_id INTO STRICT l FROM public.rf_domino_hand_players WHERE hand_id=v_h AND user_id<>w;
+ -- Same established high water as settlement fixture; new level progression is outside this custody scenario.
+ UPDATE public.dfc_diamond_wallet_z9 SET high_water=100 WHERE user_id IN(w,l);
  UPDATE dfc_private.fixture_dual_gate SET enabled=true;
  -- Current candidate's documented manual reserve hook; not yet called by production start.
  PERFORM dfc_private.fixture_dual_reserve(v_h,1,0.333);
