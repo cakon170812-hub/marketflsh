@@ -73,11 +73,11 @@ update gate set enabled=true;
 update money set dia=1999 where h=2 and actor=10;
 update money set state='released' where h=4 and actor=13;
 -- Fail the destination posting after the source account has been debited.
-create function pass_fixture.fixture_reject_destination() returns trigger language plpgsql as $
+create function pass_fixture.fixture_reject_destination() returns trigger language plpgsql as $fixture$
 begin
  if new.h=7 and new.actor=13 then raise sqlstate 'P4455'; end if;
  return new;
-end $;
+end $fixture$;
 create trigger fixture_fault before update on money for each row execute function pass_fixture.fixture_reject_destination();
 do $$
 declare j journal;
