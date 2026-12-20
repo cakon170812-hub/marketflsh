@@ -1,0 +1,37 @@
+# Cambio de moneda por mesa — revisión, no desplegar
+
+## Alcance acordado
+
+Por gane, Pintintín, Por puntos Individual y Unidos. Torneos sigue aparte. Gratis es distinto del selector Flash Coin / Diamantes / Ambas. Una confirmación en Ambas, dos montos no convertibles contabilizados por separado, y ambos deben tener saldo antes de descontar o sentar. Mostrar ambos importes del bote en el mismo recuadro. Reglas de cada modalidad, destinatario del pase, ganador, y liquidación muestran la misma semántica. Para mesas nunca migradas, **no inferir** moneda por columnas heredadas ni cambiar sus movimientos. Para una mesa cambiada expresamente, no cobrar el pase VIP fijo por encima del nuevo pase ni caer a la cartera de Inicio para el cobro de mesa.
+
+## Contrato propuesto (no hay todavía RPC operativa)
+
+- Clave: ID de mesa del motor; en Por puntos conservar también el ID de configuración y del encuentro. Antes de conectar el selector, resolver tablas de configuración que representan múltiples mesas y encuentros de revancha que todavía no tienen ID de mesa; la configuración de plantilla puede ser un valor que se copia al crear, no una sustitución retroactiva.
+- Cotización: tabla exacta, revisión opaca (cadena), modalidad de juego existente, modo efectivo `free | fc | diamond | both`, campos de ambas monedas: `min_carry`, `hand_stake`, `pass_fee`, `match_contribution`, `min_continue`. Importes decimales como texto. El aporte asegurado del encuentro no es idéntico al saldo que el jugador carga para usar durante el juego.
+- Confirmar: tabla exacta + revisión + UUID de solicitud + importes de traslado de las monedas requeridas. Si se guardó otra configuración desde que cargó la cotización, pedir nueva confirmación antes de descontar. En reintento, la misma solicitud debe devolver su resultado anterior; con contenido distinto se rechaza. El servidor no debe aceptar que el navegador cambie modo o importes obligatorios.
+- Guardar: líder autorizado; adquirir el candado compartido con todas las variantes que puedan sentar/cambiar asiento, crear mano/encuentro o reservar. Bajo el candado, rechazar con cualquier asiento, mano activa, encuentro activo, admisión pendiente, cartera por devolver, reserva o bote pendiente. Que un bote histórico conserve su importe después de liquidado **no** es deuda; la comprobación debe distinguir esos estados.
+- Estado de juego: devolver importes de saldo, pase, bote, premio y devoluciones por moneda. Ninguna operación externa de cobro; los dos asientos/transferencias deben compartir una sola transacción. Desde una actualización vieja, rutas genéricas que no entienden modo nuevo deben fallar cerrado para mesas explícitas en vez de confirmar una sola moneda.
+
+## Rutas verificadas en esquema actual
+
+- Normales: `rf_domino_join_v11` elige por configuración, no mesa exacta; `rf_domino_spectator_join_v110` y `rf_domino_012y_rejoin` son vías distintas. Normal, espectador y bots no comparten hoy un único candado; se localizaron 15 rutinas que insertan asientos, incluidas rutas de Torneos que no deben cambiar. La ruta por configuración usa advisory lock por configuración; espectador usa otro espacio y reingreso usa mesa. Un candado únicamente en el selector no protege el intervalo entre confirmar términos y debitar. Cualquier ruta de entrada que no pueda emitir y verificar el contrato nuevo debe dejar intactas las mesas heredadas y no admitir clientes/bots a una mesa con modo explícito hasta estar adaptada.
+- Saldo de mesa: `rf_domino_seats.table_balance` mantiene FC. `dfc_z16_table_diamond_wallet` es otra cartera por asiento; los auxiliares actuales de movimiento y cierre no sustituyen la reserva ni la liquidación en FC. Su disparador crea cartera al sentar y devuelve diamantes o transfiere cartera al mover/cerrar. Hay salidas que guardan importe FC en la mano hasta liquidarla; en diamantes hay que conservar la custodia equivalente antes de que el disparador libere el asiento.
+- Pase normal: `rf_domino_pass_internal_v11` calcula el importe FC y acredita al último que jugó, usando el asiento o saldo separado de la mano. El disparador independiente `rf_domino_012x_vip_moves` hoy ejecuta además el mecanismo fijo de diamantes en todas las mesas que no son de torneo: 0.990 al destinatario, 0.010 de comisión, y en ausencia de asiento puede mover desde Inicio. No cambiarlo globalmente; separar solo el tramo de pase para modos explícitos, sin cambiar la recompensa de última ficha u otros eventos ajenos. La liquidación de deudas FC tampoco debe reutilizarse para diamantes ni alternar entre monedas.
+- Por puntos: `dfc_z37_points_join_terms` valida una instantánea existente, y el servidor ya comprueba los dos aportes y reserva FC/diamantes con disparadores de participantes. Existe ruta particular de prueba/trial. La reserva se liquida al finalizar el encuentro, aparte del saldo para pases y la mano. No cobrar de nuevo el aporte al trasladar saldo. Las rutas `join_points_at_terms`, bots, activación de espectador, cancelación, revancha y pérdida/reconexión deben compartir la misma decisión monetaria; ambas ramas de puntos sí conservan sus reglas de ganador, empate, bonos y pareja.
+- Liquidación: `rf_domino_settle_v11` y el motor histórico `rf_domino_012n_settle_points` son caminos separados. En puntos actual también hay disparadores de fin de encuentro para reservas, premios y copas, y en torneo hay disparadores propios de pase y cuota. Añadir el bote de diamantes a la liquidación y el informe sin alterar el saldo FC, sin duplicar una reserva existente y con IDs de operación idempotentes separados por moneda. Conservar cada unidad mínima al repartir la pareja; asignar el residuo al ganador principal, no redondear ambas mitades al alza.
+
+## Modelo acotado verificado
+
+El módulo hermano es un modelo determinista de importes, cotización y reparto, **no código de producción ni migración**. Pruebas de importes inválidos, cambios de revisión, otro ID de mesa, fondos insuficientes en cualquiera de las dos monedas, actividad o pasivo pendiente y reparto exacto de una unidad mínima. Esto no prueba transacciones ni compatibilidad de una ruta de producción.
+
+## Puerta de publicación
+
+Con un clon sin datos reales, exigir en cada modalidad normal y modo:
+
+1. En paralelo con un cambio de modo: asiento previo bloquea el cambio; versión cambiada primero obliga a solicitar otra cotización. Repetir para la entrada normal, espectador, bot, reconexión y revancha.
+2. Probar falta de cada moneda por separado, retiro simultáneo, reintento idéntico, solicitud ya usada y error después del primer débito simulado; verificar cero descuentos parciales y ausencia de asiento fantasma.
+3. Forzar pase manual, automático, bot, ausencia de asiento y falta de fondos sin usar cartera de Inicio; comparar ganador del pase, comisión si corresponde y ausencia de segundos cargos VIP. No decidir deuda/negativo para diamantes sin validar la equivalencia acordada con el operador.
+4. Probar bote, cancelación de mesa y partida, tranque, ganador solos/pareja, empate, abandono a media mano, reconexión, cierre y devolución. Reconciliación por moneda separada, no por un total que sume FC con diamantes.
+5. Confirmar que Torneos y mesas heredadas no cambian; que ningún cliente viejo pueda sentarse bajo condiciones no confirmadas; probar la UI sin usar saldos de producción.
+
+**No disponemos todavía de implementación transaccional probada de todos esos caminos. No habilitar el selector en producción ni conectar llamadas de juego a este modelo.**
