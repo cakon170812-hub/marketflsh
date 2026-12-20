@@ -1,0 +1,33 @@
+name: Regular opt-in retained exit and terminal custody barrier (fixture only)
+on:
+  push:
+    branches: [review/dfc-mesa-salida-custodia-20261220]
+permissions:
+  contents: read
+jobs:
+  postgres:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    services:
+      pg:
+        image: postgres:17.5
+        env:
+          POSTGRES_DB: engine_guard_fixture
+          POSTGRES_PASSWORD: fixture_only
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 3s --health-retries 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Same legacy engine, exact table, two ready humans, rollback/retry
+        shell: bash
+        env:
+          PG_CONTAINER: ${{ job.services.pg.id }}
+        run: |
+          set -euo pipefail
+          {
+            sed '/^ROLLBACK;$/d' review/engine-normal-guard.fixture.sql
+            cat review/engine-normal-dual-pass.fixture.sql
+            cat review/engine-normal-exit-custody.fixture.sql
+            echo 'ROLLBACK;'
+          } | docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d engine_guard_fixture
