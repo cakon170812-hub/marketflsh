@@ -457,9 +457,9 @@ BEGIN
    INSERT INTO public.rf_domino_configs(id,name,mode,hand_stake,commission_pct) VALUES(v_table,'Candidate Points '||v_mode,'normal',0,0);
    INSERT INTO public.rf_domino_tables(id,config_id,table_no) VALUES(v_table,v_table,1);
    INSERT INTO public.dfc_z37_points_configs(name,players,target_points,entry_fc,entry_diamonds,admin_pct,diamond_admin_pct,pass_fee_fc,scoring_mode)
-   VALUES('Candidate '||v_mode,4,10,0.50,5,0,10,0.125,v_mode) RETURNING id INTO cfg;
+   VALUES('Candidate '||v_mode,4,10,CASE WHEN v_mode='individual' THEN 0.50 ELSE 0 END,5,0,10,0.125,v_mode) RETURNING id INTO cfg;
    INSERT INTO public.dfc_z37_points_matches(config_id,players,target_points,entry_fc,entry_diamonds,admin_pct,diamond_admin_pct,state,engine_table_id,pass_fee_fc,scoring_mode)
-   VALUES(cfg,4,10,0.50,5,0,10,'waiting',v_table,0.125,v_mode) RETURNING id INTO g;
+   VALUES(cfg,4,10,CASE WHEN v_mode='individual' THEN 0.50 ELSE 0 END,5,0,10,'waiting',v_table,0.125,v_mode) RETURNING id INTO g;
    INSERT INTO dfc_private.fixture_points_fee VALUES(g,fc,2.500);
    FOR i IN 1..4 LOOP
       actor:=('00000000-0000-0000-0000-'||lpad((v_table*10+i)::text,12,'0'))::uuid;
@@ -508,7 +508,7 @@ BEGIN
    OR (SELECT balance FROM public.dfc_z16_table_diamond_wallet WHERE table_id=v_table AND user_id=payer)<>1.5
    OR (SELECT balance FROM public.dfc_z16_table_diamond_wallet WHERE table_id=v_table AND user_id=opener)<>6.5
    OR (SELECT sum(amount) FROM public.dfc_z37_points_diamond_reserves WHERE match_id=g AND state='reserved')<>20
-   OR (SELECT sum(amount) FROM public.dfc_z37_points_fc_reserves WHERE match_id=g AND status='reserved')<>2.0
+   OR (SELECT coalesce(sum(amount),0) FROM public.dfc_z37_points_fc_reserves WHERE match_id=g AND status='reserved')<>CASE WHEN v_mode='individual' THEN 2.0 ELSE 0 END
    OR (SELECT balance FROM public.dfc_z15_admin_diamond_vault WHERE id=1)<>old_vault+CASE WHEN v_mode='individual' THEN 0 ELSE 2 END
    THEN RAISE EXCEPTION 'incorrect Points pass or legacy VIP fee for %',v_mode;END IF;
    PERFORM public.rf_domino_play_internal_v11(v_h,opener,0,'right',false);
@@ -516,6 +516,7 @@ BEGIN
    IF NOT EXISTS(SELECT FROM public.dfc_z37_points_matches WHERE id=g AND state='settled' AND team_a_points=expected_points)
    OR (SELECT count(*) FROM public.dfc_z37_points_payouts WHERE match_id=g)<>CASE WHEN v_mode='individual' THEN 1 ELSE 2 END
    OR (SELECT sum(diamond_principal+diamond_profit) FROM public.dfc_z37_points_payouts WHERE match_id=g)<>18
+   OR (SELECT sum(fc_principal+fc_profit) FROM public.dfc_z37_points_payouts WHERE match_id=g)<>CASE WHEN v_mode='individual' THEN 2.0 ELSE 0 END
    THEN RAISE EXCEPTION 'match payouts persisted incorrectly after candidate Points pass: %',v_mode;END IF;
    FOR seats_back IN SELECT id FROM public.rf_domino_seats WHERE table_id=v_table ORDER BY id LOOP
      PERFORM public.rf_domino_return_seat_v11(seats_back.id,'fixture Points pass float close');
