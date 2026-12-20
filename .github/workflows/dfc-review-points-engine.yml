@@ -160,7 +160,7 @@ jobs:
           UPDATE dfc_private.fixture_replay_offer_gate SET enabled=false;
           SQL
           wait "$pid"
-      - name: Abrir contrato Points en Chrome local con dos identidades sintéticas
+      - name: Abrir cotización, pase y salida Points en Chrome aislado
         shell: bash
         env:
           PG_CONTAINER: ${{ job.services.pg.id }}
