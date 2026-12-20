@@ -271,9 +271,19 @@ test('actual app Points spectator CTA → real disposable Postgres on localhost'
   assert.deepEqual(await b.p.evaluate(()=>replayLastTestPass()),result);
   assert.deepEqual((await b.p.evaluate(()=>fixtureView())).own_custody,{fc:.675,diamonds:1.5});
   assert.deepEqual((await a.p.evaluate(()=>fixtureView())).own_custody,{fc:1.325,diamonds:6.5});
+  await a.p.bringToFront();
+  await a.p.waitForFunction(()=>!document.hidden,null,{timeout:8000});
   control('settle');
   // Settle uses the real final legal tile in the worker fixture; exit uses the existing app button.
-  await a.p.getByRole('button',{name:'Abandonar',exact:true}).click({timeout:14000});
+  try{await a.p.getByRole('button',{name:'Abandonar',exact:true}).click({timeout:14000});}catch(error){
+   const ui=await a.p.evaluate(async()=>{
+    const v=await fixtureView();
+    const el=[...document.querySelectorAll('button')].find(x=>x.textContent==='Abandonar');
+    return {visibility:document.visibilityState,state:v.state,seat:v.owned_seat_id,active:document.getElementById('dominoTablePanel').className,
+     mode:document.getElementById('dominoTablePanel').getAttribute('data-dfc-points-replay'),button:el?{hidden:el.hidden,parentHidden:el.parentElement?.hidden,replayHidden:el.closest('[role=region]')?.hidden}:null,
+     spectator:window.dominoSpectatorMode,current:dominoCurrentTableId};
+   });throw Error(error.message+'; '+JSON.stringify(ui));
+  }
   await a.p.waitForFunction(()=>window.lastExactExit?.state==='left'&&dominoCurrentTableId===null,null,{timeout:12000});
   const afterExit=await a.p.evaluate(()=>fixtureView());
   assert.equal(afterExit.owned_seat_id,null);
