@@ -1,0 +1,23 @@
+# Future Android sender: staging checklist (no sends)
+
+## Compatibility finding
+
+The active Web Push function `dfc-notices-42` has an existing Web Push device registry and its own `dfc_push_batch42` / result functions. The batch ties target selection to Web Push devices and its active browser sessions. It is not a generic event bus: using its returned devices would miss Android-only opt-ins, mix transport credentials/permissions, and couple delivery retries. Keep that cron, nonce, ticket/results, tables, and web code untouched. Reuse only the canonical reward sources and identifiers as checked in project metadata and routine references:
+
+| Canonical key | Server-derived owner and pending rule |
+| --- | --- |
+| `flash:uuid` | `dfc_z31_gift_cards` recipient; not redeemed, refunded, acknowledged-expired, or past expiry. Tournament refunds remain Flash Coin cards if canonically pending. |
+| `prize:uuid` | `dfc_z37_points_diamond_cards` owner or `dfc_private.cup_exchanges` owner; not claimed. |
+| `daily:yyyy-mm-dd` | Eligible account’s newest day from `dfc_z9_card_window` + `z40_diamond_eligible`; no matching claim-day record. Do not create a grant. |
+| `transfer:decimal` | `rf_incoming_promoter_notifications` recipient; unread. No credit occurs in the notification path. |
+
+## Review gates in sequence (no send)
+
+1. **Event source:** build a separate native-only read-only scan over small, indexed lookback windows plus watermark. Run once in a throwaway DB against fixture records. Do not backfill old rewards by default; decide an enrollment freshness window explicitly. For daily, derive the day from the existing reward-time window, not from Android device time. If cardinality makes polling inefficient, move to a separate migration for a canonical event publisher, but do not alter reward settlement or the Web Push handler in this review.
+2. **Outbox:** in a native-private table reserve one row per `(owner,key,installation_id,binding_id)` enforced by a unique constraint; do not persist FCM tokens in it or accept untrusted caller-supplied owner IDs. Sender service alone gets lease/reservation capability. Use bounded batches with `FOR UPDATE SKIP LOCKED` and lease expiration, not a DB transaction spanning the outbound request. Maintain terminal discarded status for no-longer-pending and no-longer-bound devices.
+3. **Preflight:** just before claim of an attempt, revalidate authoritative pending reward, exact live binding, active session and opt-in freshness using the staged target function. If token rotates for same binding, use fresh target registration; if account/binding changed, skip the old outbox item. An outbound send cannot be atomically revoked after leave/rebind; use generic lockscreen text, short TTL, a deterministic notification tag, and hard owner/session verification when Android resolves the tap.
+4. **Mock transport:** implement a synthetic FCM adapter (host blocked or forced in-process) to prove timeout handling; 429/503 honor `Retry-After` and exponential backoff with jitter and age cap; expired/settled no retry; definitive FCM UNREGISTERED disables only the exact attempted token/binding after comparing the current row. Do not deactivate on generic 400/401/403; reject app/project mismatch and report only sanitized counters. Never print transport payload, targets, auth tokens, Firebase secret data, or bodies of FCM errors. Test two parallel workers, token rotation mid-flight, and a disconnect after provider acceptance (delivery is at-least-once; Android deterministic notification tag helps, not a credit guarantee).
+5. **Controlled readiness:** FCM project and matching Android applicationId; approved signed review APK; dedicated least-privilege server OAuth identity with short-lived credentials, feature gate default off, rate limits, secure logs and audit/metrics, denials on release branches, disconnect guard, retention job. Staging review owner must explicitly authorize any actual device push outside this review. A transport acceptance does not prove OS delivery; permission, Google Play services, device state and OEM controls matter. Android OTA alone cannot add the native receiver/plugin.
+6. **Settlement fence:** every tap re-fetches live same-owner canonical pending notice before opening detail. Already settled or wrong account ends with no operation. Never let transport acknowledgement call a wallet/diamond credit path. Use original server claim and its existing idempotency.
+
+No production data, tokens, keys or credentials were read while preparing this design. No cron, dispatcher, workflow deployment, Web Push change, migration or device sends were run.
