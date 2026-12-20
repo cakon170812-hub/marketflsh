@@ -5,6 +5,7 @@ on:
     paths:
       - review/monedas-mesa-control-plane.sql
       - review/monedas-mesa-control-plane.test.sql
+      - review/monedas-mesa-admision-guard.sql
       - review/monedas-mesa-admision-provisional.sql
       - review/monedas-mesa-admision-provisional.test.sql
       - .github/workflows/dfc-review-monedas-motor.yml
@@ -82,5 +83,6 @@ jobs:
             sed '/^\\ir monedas-mesa-control-plane.sql$/,$d' monedas-mesa-admision-provisional.test.sql
             cat monedas-mesa-control-plane.sql
             cat monedas-mesa-admision-provisional.sql
-            sed '1,/^\\ir monedas-mesa-admision-provisional.sql$/d' monedas-mesa-admision-provisional.test.sql
+            cat monedas-mesa-admision-guard.sql
+            sed '1,/^\\ir monedas-mesa-admision-guard.sql$/d' monedas-mesa-admision-provisional.test.sql
           } | docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d admission_fixture
