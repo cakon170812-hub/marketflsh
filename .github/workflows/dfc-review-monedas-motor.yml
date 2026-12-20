@@ -5,6 +5,8 @@ on:
     paths:
       - review/monedas-mesa-control-plane.sql
       - review/monedas-mesa-control-plane.test.sql
+      - review/monedas-mesa-admision-provisional.sql
+      - review/monedas-mesa-admision-provisional.test.sql
       - .github/workflows/dfc-review-monedas-motor.yml
 permissions:
   contents: read
@@ -67,3 +69,18 @@ jobs:
             raise exception 'Se modificó la configuración ocupada';end if;
           end$$;
           SQL
+
+      - name: Validar entrada atómica en mesa exacta y retorno sin partida
+        shell: bash
+        env:
+          PG_CONTAINER: ${{ job.services.pg.id }}
+        run: |
+          set -euo pipefail
+          docker exec "$PG_CONTAINER" createdb -U postgres admission_fixture
+          cd review
+          {
+            sed '/^\\ir monedas-mesa-control-plane.sql$/,$d' monedas-mesa-admision-provisional.test.sql
+            cat monedas-mesa-control-plane.sql
+            cat monedas-mesa-admision-provisional.sql
+            sed '1,/^\\ir monedas-mesa-admision-provisional.sql$/d' monedas-mesa-admision-provisional.test.sql
+          } | docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d admission_fixture
