@@ -1,0 +1,69 @@
+name: Revisar control de monedas de mesas (aislado)
+on:
+  push:
+    branches: [review/dfc-monedas-motor-20261220]
+    paths:
+      - review/monedas-mesa-control-plane.sql
+      - review/monedas-mesa-control-plane.test.sql
+      - .github/workflows/dfc-review-monedas-motor.yml
+permissions:
+  contents: read
+jobs:
+  postgres:
+    runs-on: ubuntu-latest
+    services:
+      pg:
+        image: postgres:17.5
+        env:
+          POSTGRES_DB: fixture
+          POSTGRES_PASSWORD: fixture_only
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 3s --health-retries 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Ejecutar pruebas sin cuenta ni saldo real
+        shell: bash
+        env:
+          PG_CONTAINER: ${{ job.services.pg.id }}
+        run: |
+          set -euo pipefail
+          cd review
+          {
+            sed '/^\\ir monedas-mesa-control-plane.sql$/,$d' monedas-mesa-control-plane.test.sql
+            cat monedas-mesa-control-plane.sql
+            sed '1,/^\\ir monedas-mesa-control-plane.sql$/d' monedas-mesa-control-plane.test.sql
+          } | docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d fixture
+      - name: Verificar candado en dos conexiones artificiales
+        shell: bash
+        env:
+          PG_CONTAINER: ${{ job.services.pg.id }}
+        run: |
+          set -euo pipefail
+          out=$(mktemp)
+          {
+            cat <<'SQL'
+          begin;
+          select dfc_private.table_currency_lock_v1(1);
+          insert into public.rf_domino_seats values (2,1);
+          \echo LOCK_ACQUIRED
+          select pg_sleep(6);
+          commit;
+          SQL
+          } | docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d fixture > "$out" &
+          pid=$!
+          for _ in {1..40}; do if grep -q LOCK_ACQUIRED "$out"; then break; fi; sleep .1; done
+          grep -q LOCK_ACQUIRED "$out"
+          if docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d fixture > "$out.admin" 2>&1 <<'SQL'
+          set test.uid='11111111-0000-0000-0000-000000000001';
+          set statement_timeout='10s';
+          select dfc_private.table_currency_write_v1(1,4,'free',test.terms('free'));
+          SQL
+          then echo "No debió habilitar el cambio"; exit 1; fi
+          wait "$pid"
+          cat "$out.admin"
+          grep -q occupied "$out.admin"
+          docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d fixture <<'SQL'
+          do $$begin
+          if (select revision from dfc_private.table_currency_terms_v1 where table_id=1)<>4 then
+            raise exception 'Se modificó la configuración ocupada';end if;
+          end$$;
+          SQL
