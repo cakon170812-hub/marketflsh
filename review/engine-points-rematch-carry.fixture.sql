@@ -108,9 +108,8 @@ BEGIN
    IF NOT public.dfc_z9_diamond_transfer(p_other,NULL,1,'fixture-replay-topup','FIXTURE_POINTS_REPLAY_TOPUP',true,'{}')
    OR NOT public.dfc_z16_table_delta(k,1,'fixture-replay-topup:seat','FIXTURE_POINTS_REPLAY_TOPUP')
    THEN RAISE EXCEPTION 'test top-up failed';END IF;
-   IF NOT dfc_private.fixture_points_carry_confirmed_match(p_old,nxt)
-     OR dfc_private.fixture_points_carry_confirmed_match(p_old,nxt)
-   THEN RAISE EXCEPTION 'same replay reference must move exactly once';END IF;
+   IF NOT dfc_private.fixture_points_carry_confirmed_match(p_old,nxt) THEN RAISE EXCEPTION 'first replay carry missing'; END IF;
+   IF dfc_private.fixture_points_carry_confirmed_match(p_old,nxt) THEN RAISE EXCEPTION 'same replay reference carried twice';END IF;
    IF EXISTS(SELECT FROM public.rf_domino_seats WHERE id=k) OR
    (SELECT count(*) FROM dfc_private.fixture_replay_carry_event WHERE old_match=p_old AND new_match=nxt)<>2 OR
    NOT EXISTS(SELECT FROM public.dfc_z37_points_payouts WHERE match_id=p_old AND user_id=p_winner AND paid_at IS NOT NULL AND fc_card_issued) OR
