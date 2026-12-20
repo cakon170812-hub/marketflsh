@@ -662,6 +662,108 @@
       if (request===coinNoticeRequest && coinNoticeDialog.open) { coinNoticeList.replaceChildren(); coinNoticeOwner=null; coinNoticeStatus.textContent=e.message || 'No se pudieron consultar los avisos.'; }
     }
   }
+
+  // Totales de cartera: lectura aislada para Administrador Líder.
+  // El backend vuelve a verificar el permiso; no hay cifras en el HTML público.
+  let coinAdminTotals=null, coinAdminTotalsEpoch=0;
+  const coinAdminAuthBound=new WeakSet();
+  function coinAdminOwner(){
+    try{return typeof me!=='undefined'&&me?.role==='leader'&&me.id?String(me.id):'';}
+    catch(_){return '';}
+  }
+  function clearCoinAdminTotals(){
+    ++coinAdminTotalsEpoch;
+    if(coinAdminTotals)coinAdminTotals.details.remove();
+    coinAdminTotals=null;
+  }
+  function mountCoinAdminTotals(dialog){
+    const owner=coinAdminOwner();
+    if(!owner){clearCoinAdminTotals();return;}
+    if(coinAdminTotals?.owner===owner&&coinAdminTotals.details.isConnected)return;
+    clearCoinAdminTotals();
+    const db=noticeDb();
+    if(!db)return;
+    const make=(tag,label)=>{const n=document.createElement(tag);if(label)n.textContent=label;return n};
+    const details=make('details');
+    details.className='dfc39-admin-coin-totals';
+    const title=make('summary','Totales de usuarios · solo Administración');
+    const content=make('div');
+    content.className='dfc39-admin-totals-content';
+    const status=make('p');
+    status.setAttribute('role','status');
+    const cards=make('div');
+    cards.className='dfc39-admin-totals-grid';
+    const unavailable=()=>{cards.replaceChildren();status.textContent='Totales no disponibles. Cierra y vuelve a abrir esta sección para reintentar.';};
+    content.append(status,cards);
+    details.append(title,content);
+    dialog.querySelector('.dfc39-notice-list').before(details);
+    coinAdminTotals={details,owner};
+    if(!coinAdminAuthBound.has(db)&&typeof db.auth?.onAuthStateChange==='function'){
+      coinAdminAuthBound.add(db);
+      db.auth.onAuthStateChange((event,session)=>{
+        if(coinAdminTotals&&(event==='SIGNED_OUT'||!session||String(session.user?.id)!==coinAdminTotals.owner))clearCoinAdminTotals();
+      });
+    }
+    const number=new Intl.NumberFormat('es-DO',{maximumFractionDigits:0});
+    const dec=new Intl.NumberFormat('es-DO').formatToParts(1.5).find(p=>p.type==='decimal')?.value||'.';
+    const fmt=(v,unit)=>{
+      if(typeof v!=='string'||! /^-?\d+(?:\.\d+)?$/.test(v))throw Error('Formato no disponible');
+      const [whole,tail]=v.replace(/^-/,'').split('.');
+      const fraction=(tail||'').replace(/0+$/,'');
+      return (v.startsWith('-')?'−':'')+number.format(BigInt(whole))+(fraction?dec+fraction:'')+' '+unit;
+    };
+    const card=(heading,unit,values)=>{
+      const el=make('article'), list=make('dl');
+      const items=[
+        ['En carteras',values.wallet],
+        ['En mesas normales',values.in_tables],
+        ['Cofres y premios pendientes',values.claimable],
+        ['Total de estas categorías',values.total_with_tables]
+      ];
+      for(const [label,value] of items){
+        const row=make('div');
+        row.append(make('dt',label),make('dd',fmt(value,unit)));
+        list.append(row);
+      }
+      el.append(make('h3',heading),list);
+      return el;
+    };
+    async function loadTotals(){
+      const epoch=++coinAdminTotalsEpoch;
+      const current=()=>epoch===coinAdminTotalsEpoch&&coinAdminTotals?.owner===owner&&details.isConnected&&details.open&&dialog.open&&coinAdminOwner()===owner;
+      cards.replaceChildren();
+      status.textContent='Consultando totales…';
+      try{
+        const before=await db.auth.getSession();
+        if(!current())return;
+        if(String(before?.data?.session?.user?.id)!==owner){clearCoinAdminTotals();return;}
+        const reply=await db.rpc('dfc_admin_distributed_totals');
+        if(!current())return;
+        if(reply.error){
+          if(reply.error.code==='42501'||reply.error.status===403){clearCoinAdminTotals();return;}
+          throw reply.error;
+        }
+        const after=await db.auth.getSession();
+        if(!current())return;
+        if(String(after?.data?.session?.user?.id)!==owner){clearCoinAdminTotals();return;}
+        const data=reply.data;
+        const time=new Date(data?.as_of);
+        if(typeof data?.as_of!=='string'||!Number.isFinite(time.getTime()))throw Error('Fecha no disponible');
+        const flash=card('Flashcoin','FC',data.flashcoin);
+        const gems=card('Diamantes','diamantes',data.diamonds);
+        cards.replaceChildren(flash,gems);
+        status.textContent='Consultado: '+time.toLocaleString('es-DO',{timeZone:'America/Santo_Domingo'})+
+          ' (hora RD). No incluye botes, reservas, saldos apartados durante una mano ni diamantes exclusivos de torneos.';
+      }catch(_){if(current())unavailable();}
+    }
+    details.addEventListener('toggle',()=>{
+      if(!details.open){++coinAdminTotalsEpoch;cards.replaceChildren();status.textContent='';return;}
+      if(coinAdminOwner()!==owner){clearCoinAdminTotals();return;}
+      void loadTotals();
+    });
+    content.addEventListener('touchmove',event=>event.stopPropagation(),{passive:true});
+  }
+
   function openCoinNotices(requestPermission=true) {
     if (!coinNoticeDialog) {
       const dialog=document.createElement('dialog');
@@ -748,6 +850,7 @@ html.dfc39-electric body #dfc39-coin-notices button[data-dfc39-personality="conf
  #dfc39-coin-notices .dfc39-notice-status{font-size:12px;padding:2px 6px}
 }
 `;
+      style.textContent+="\n#dfc39-coin-notices .dfc39-admin-coin-totals{flex:none;padding:4px 8px;border:1px solid #dec27075;border-radius:10px;background:#141b45;min-width:0;color:#fff0c0;}\n#dfc39-coin-notices .dfc39-admin-coin-totals summary{cursor:pointer;padding:4px;font-weight:800;font-size:.88rem;}\n#dfc39-coin-notices .dfc39-admin-coin-totals summary:focus-visible{outline:2px solid #ffe496;outline-offset:2px;}\n#dfc39-coin-notices .dfc39-admin-totals-content{max-height:min(33dvh,220px);overflow:auto;touch-action:pan-y;overscroll-behavior:contain;}\n#dfc39-coin-notices .dfc39-admin-totals-content p{font-size:.76rem;margin:2px 0 5px;line-height:1.3;}\n#dfc39-coin-notices .dfc39-admin-totals-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;min-width:0;}\n#dfc39-coin-notices .dfc39-admin-totals-grid article{min-width:0;padding:5px 7px;border-radius:8px;background:#21336a;color:#fff;}\n#dfc39-coin-notices .dfc39-admin-totals-grid article:last-child{background:#432c65;}\n#dfc39-coin-notices .dfc39-admin-totals-grid h3{margin:0 0 3px;font-size:.88rem;color:#ffe8a7;}\n#dfc39-coin-notices .dfc39-admin-totals-grid dl{margin:0;}\n#dfc39-coin-notices .dfc39-admin-totals-grid dl>div{display:flex;justify-content:space-between;gap:5px;padding:2px 0;font-size:.77rem;}\n#dfc39-coin-notices .dfc39-admin-totals-grid dl>div:last-child{font-weight:900;border-top:1px solid #ffffff33;}\n#dfc39-coin-notices .dfc39-admin-totals-grid dd{margin:0;text-align:right;overflow-wrap:anywhere;font-variant-numeric:tabular-nums;}\n@media(max-width:480px){#dfc39-coin-notices .dfc39-admin-totals-grid{grid-template-columns:1fr;}}\n";
       document.head.append(style);
       const title=document.createElement('h2');
       title.id='dfc39-coin-notices-title';title.textContent='Notificaciones';
@@ -770,10 +873,11 @@ html.dfc39-electric body #dfc39-coin-notices button[data-dfc39-personality="conf
       const permission=document.createElement('div');permission.className='dfc39-notice-permission';
       permission.append(coinPermissionStatus,coinPermissionButton);
       dialog.append(header,permission,coinNoticeStatus,coinNoticeList,actions);
-      dialog.addEventListener('close',()=>{++coinNoticeRequest;coinNoticeOwner=null;coinNoticeList.replaceChildren();coinNoticeStatus.textContent='';});
+      dialog.addEventListener('close',()=>{clearCoinAdminTotals();++coinNoticeRequest;coinNoticeOwner=null;coinNoticeList.replaceChildren();coinNoticeStatus.textContent='';});
       document.body.append(dialog);coinNoticeDialog=dialog;
     }
     if (!coinNoticeDialog.open) coinNoticeDialog.showModal();
+    mountCoinAdminTotals(coinNoticeDialog);
     syncCoinPermission();
     if(requestPermission)void requestCoinPermission();
     void prepareCoinPush();
