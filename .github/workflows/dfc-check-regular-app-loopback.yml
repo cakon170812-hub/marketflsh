@@ -1,0 +1,58 @@
+name: Web Pintintín con motor normal desechable
+on:
+  push:
+    branches: ['review/dfc-mesa-normal-app-loopback-20261220']
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    services:
+      pg:
+        image: postgres:17.5
+        env:
+          POSTGRES_DB: engine_guard_fixture
+          POSTGRES_PASSWORD: fixture_only
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 3s --health-retries 12
+    steps:
+    - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+    - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      with:
+        ref: d54eb767459e4e76a1ca4caf7be7015182fd5d4f
+        path: fixture-engine
+        persist-credentials: false
+    - name: Preparar identificador del contenedor temporal
+      env:
+        PGTMP: ${{ job.services.pg.id }}
+      run: echo "PG_CONTAINER=$PGTMP" >> "$GITHUB_ENV"
+    - run: npm install --no-save playwright && npx playwright install --with-deps chromium
+    - name: Cargar motor normal pinneado en PostgreSQL temporal
+      shell: bash
+      run: |
+        set -euo pipefail
+        cd fixture-engine
+        {
+          sed '/^ROLLBACK;$/d' review/engine-normal-guard.fixture.sql
+          cat review/engine-normal-dual-pass.fixture.sql
+          cat review/engine-normal-canonical-cancel.fixture.sql
+          cat review/regular-currency-inert.sql
+          cat review/engine-normal-loopback-api.fixture.sql
+          echo 'COMMIT;'
+        } | docker exec -i "$PG_CONTAINER" psql -Xq -v ON_ERROR_STOP=1 -U postgres -d engine_guard_fixture
+    - run: node --test review/regular-app-loopback.test.mjs
+    - name: Afirmar asiento exacto, saldos e interruptor público apagado
+      shell: bash
+      run: |
+        docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d engine_guard_fixture <<'SQL'
+        DO $post$ BEGIN
+          IF EXISTS(SELECT FROM public.rf_domino_seats WHERE table_id IN(7601,7701,7702))
+             OR (SELECT count(*) FROM public.rf_domino_seats WHERE table_id=7602 AND table_balance=2.96)<>2
+             OR (SELECT count(*) FROM public.dfc_z16_table_diamond_wallet WHERE table_id=7602 AND balance=7.6)<>2
+             OR NOT EXISTS(SELECT FROM dfc_regular_money_v1.rollout WHERE singleton AND NOT enabled)
+          THEN RAISE EXCEPTION 'exact seat, ledger or inert public gate invariant failed'; END IF;
+        END $post$;
+        SQL
+    - name: Apagar puerta temporal
+      if: always()
+      run: docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d engine_guard_fixture -c "DO \$down\$ BEGIN IF to_regclass('dfc_private.fixture_normal_api_gate') IS NOT NULL THEN UPDATE dfc_private.fixture_normal_api_gate SET enabled=false; END IF; END \$down\$"
