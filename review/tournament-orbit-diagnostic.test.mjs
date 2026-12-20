@@ -26,6 +26,7 @@ let t, options={};
 const accountId=()=>owner,active=()=>t,tone=()=>{},tableOpen=()=>options.alreadyAtTable===true,seconds=()=>options.remaining||0;
 const updateTournamentEntry=()=>{},render=()=>{cta.disabled=false;},sync=async()=>{},refresh=async()=>{},drawSlide=()=>{},rememberTournamentEntry=()=>{};
 const dominoResetTableEffects=()=>{},hide=()=>{},show=()=>{},cleanup=()=>{},notes=[];
+window.confirm=()=>options.acceptQueue!==false;
 const dominoAcquireWakeLock=async()=>{},dominoForceLandscape=async()=>{},dominoStartPolling=()=>{},dominoHeartbeat=async()=>{},dominoStartRealtime=async()=>{},loadDominoState=async()=>{};
 async function open(){state.items=options.fresh||[];}
 async function rpc(name,args){
@@ -34,8 +35,9 @@ async function rpc(name,args){
    if(options.serverClosed)return {error:{message:'La inscripción está cerrada'}};
    return {data:{status:'registered',currency:args.p_currency,amount:0}};
  }
- if(name==='rf_domino_resume_v11')return {data:true};
- if(name==='dfc_z39_confirm_tournament_entry')return {data:{status:'confirmed',confirmed_at:'test'}};
+ if(name==='dfc_z39_tournament_entry_catalog')return options.catalogError?{error:{message:'sin conexión'}}:{data:options.fresh||[{...t}]};
+ if(name==='rf_domino_resume_v11')return {data:options.resume!==false};
+ if(name==='dfc_z39_confirm_tournament_entry')return options.entryClosed?{error:{message:'Se agotó el tiempo para entrar'}}:{data:{status:'confirmed',confirmed_at:'test'}};
  throw Error('Unexpected RPC: '+name);
 }
 window.setup=(given,opts={})=>{t=given;options=opts;notes.length=0;state.items=[];mini.clear();msg.textContent='';render();};
@@ -70,17 +72,30 @@ for(const engine of [chromium,webkit])test(engine.name()+' exact public CTA and 
   assert.deepEqual((await p.evaluate(()=>snapshot())).notes,[]);
   await p.evaluate(r=>setup(r,{fresh:[{id:'event-other',entry_engine_table_id:900},{...r,entry_engine_table_id:819}]}),row({entry_engine_table_id:717}));
   await cta.click();await p.waitForFunction(()=>snapshot().current===819);
-  assert.deepEqual((await p.evaluate(()=>snapshot())).notes,[{name:'rf_domino_resume_v11',args:{p_table_id:819}}]);
-  // Reproduce: refreshed catalog lacks the requested tournament. Orb minimizes without feedback.
+  assert.deepEqual((await p.evaluate(()=>snapshot())).notes,[{name:'dfc_z39_tournament_entry_catalog',args:undefined},{name:'rf_domino_resume_v11',args:{p_table_id:819}}]);
+  // No matching event: no other assigned ID, no silent collapse; retry remains visible.
   await p.evaluate(r=>setup(r,{fresh:[{id:'event-other',entry_engine_table_id:900}]}),row({entry_engine_table_id:717}));
-  await cta.click();await p.waitForFunction(()=>snapshot().mini.includes('event-one'));
-  let out=await p.evaluate(()=>snapshot());assert.deepEqual(out.notes,[]);assert.equal(out.status,'');
-  // Reproduce: with no assignment, the orb disables its own button, causing confirm helper to return.
-  await p.evaluate(r=>setup(r),row({entry_engine_table_id:null}));await cta.click();
-  out=await p.evaluate(()=>snapshot());assert.deepEqual(out.notes,[]);assert.equal(out.confirmed,null);
-  // Same gate with an assignment when the player is still on another table.
-  await p.evaluate(r=>setup(r,{alreadyAtTable:true}),row({entry_engine_table_id:717,entry_other_table:true}));
-  await cta.click();out=await p.evaluate(()=>snapshot());assert.deepEqual(out.notes,[]);assert.equal(out.confirmed,null);
+  await cta.click();await p.waitForFunction(()=>t.message.includes('Vuelve a intentarlo'));
+  let out=await p.evaluate(()=>snapshot());assert.equal(out.notes.length,1);assert.deepEqual(out.mini,[]);
+  // No assignment yet: confirm own registration once and wait, never attempt resume.
+  await p.evaluate(r=>setup(r),row({entry_engine_table_id:null}));
+  await p.evaluate(()=>{const a=cta.onclick();const b=cta.onclick();return Promise.all([a,b]);});
+  out=await p.evaluate(()=>snapshot());assert.deepEqual(out.notes.map(r=>r.name),['dfc_z39_tournament_entry_catalog','dfc_z39_confirm_tournament_entry']);assert.equal(out.confirmed,'test');
+  // Closed entry rejects without fake seating or a success message.
+  await p.evaluate(r=>setup(r,{entryClosed:true}),row({entry_engine_table_id:null}));
+  await cta.click();await p.waitForFunction(()=>t.message==='Se agotó el tiempo para entrar');
+  out=await p.evaluate(()=>snapshot());assert.equal(out.confirmed,null);assert.deepEqual(out.mini,[]);
+  // While on another table, consent is required; accepted queue confirms, never resumes now.
+  await p.evaluate(r=>setup(r,{alreadyAtTable:true,acceptQueue:false}),row({entry_engine_table_id:null,entry_other_table:true}));
+  await cta.click();await p.waitForFunction(()=>!busy);
+  out=await p.evaluate(()=>snapshot());assert.equal(out.notes.length,1);assert.equal(out.confirmed,null);
+  await p.evaluate(r=>setup(r,{alreadyAtTable:true,acceptQueue:true}),row({entry_engine_table_id:null,entry_other_table:true}));
+  await cta.click();await p.waitForFunction(()=>snapshot().confirmed==='test');
+  out=await p.evaluate(()=>snapshot());assert.deepEqual(out.notes.map(r=>r.name),['dfc_z39_tournament_entry_catalog','dfc_z39_confirm_tournament_entry']);
+  // A ready seat which cannot be resumed leaves the CTA available for retry, never jumps elsewhere.
+  await p.evaluate(r=>setup(r,{resume:false}),row({entry_engine_table_id:818}));
+  await cta.click();await p.waitForFunction(()=>t.message?.includes('Tu mesa está asignada'));
+  out=await p.evaluate(()=>snapshot());assert.deepEqual(out.mini,[]);assert.ok(!await cta.isDisabled());
   assert.deepEqual(requests,[]);
  }finally{await b.close();}
 });
