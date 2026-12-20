@@ -1,0 +1,13 @@
+name: Probar contrato físico Puntos con red simulada
+on:
+  push:
+    branches: ['review/dfc-monedas-wire-20261220']
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+    - run: npm install --no-save playwright && npx playwright install --with-deps chromium webkit
+    - run: node --test review/points-currency-wire.test.mjs
