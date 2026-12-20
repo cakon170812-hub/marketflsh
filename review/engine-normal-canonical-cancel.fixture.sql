@@ -686,19 +686,21 @@ CREATE TABLE dfc_private.fixture_dual_pots(
  gross numeric(18,3) not null check(gross>0), fee numeric(18,3) not null check(fee>=0 and fee<=gross),
  paid_winner uuid, paid_partner uuid);
 REVOKE ALL ON dfc_private.fixture_dual_stakes,dfc_private.fixture_dual_pots FROM PUBLIC;
+CREATE TRIGGER fixture_dual_stakes_frozen BEFORE UPDATE OR DELETE ON dfc_private.fixture_dual_stakes
+FOR EACH ROW EXECUTE FUNCTION dfc_private.fixture_dual_terms_frozen();
 
-CREATE FUNCTION dfc_private.fixture_dual_reserve(p_h bigint,p_stake numeric,p_fee numeric)
+CREATE FUNCTION dfc_private.fixture_dual_reserve(p_h bigint,p_stake numeric,p_fee numeric,p_fc numeric)
  RETURNS void LANGUAGE plpgsql SET search_path=pg_catalog AS $body$
 DECLARE hd public.rf_domino_hands; x record; cnt integer; saved dfc_private.fixture_dual_pots;
 BEGIN
  IF NOT (SELECT enabled FROM dfc_private.fixture_dual_gate) THEN RAISE EXCEPTION 'DUAL_RESERVE_DISABLED'; END IF;
  SELECT * INTO STRICT hd FROM public.rf_domino_hands WHERE id=p_h AND status='shuffling' FOR UPDATE;
  IF NOT EXISTS(SELECT FROM dfc_private.fixture_dual_terms WHERE h=p_h AND table_id=hd.table_id) THEN RAISE EXCEPTION 'NOT_DUAL_HAND'; END IF;
- IF p_stake IS NULL OR p_stake<=0 OR round(p_stake,3)<>p_stake
+ IF p_fc IS NULL OR p_fc<0 OR p_fc<>round(p_fc,3) OR p_stake IS NULL OR p_stake<=0 OR round(p_stake,3)<>p_stake
  OR p_fee IS NULL OR p_fee<0 OR round(p_fee,3)<>p_fee THEN RAISE EXCEPTION 'INVALID_DUAL_RESERVE';END IF;
  SELECT * INTO saved FROM dfc_private.fixture_dual_pots WHERE h=p_h;
  IF FOUND THEN
-   IF saved.fee IS DISTINCT FROM p_fee OR EXISTS(SELECT FROM dfc_private.fixture_dual_stakes WHERE h=p_h AND amount<>p_stake) THEN
+   IF saved.fee IS DISTINCT FROM p_fee OR EXISTS(SELECT FROM dfc_private.fixture_dual_stakes WHERE h=p_h AND (amount<>p_stake OR original_fc<>p_fc)) THEN
      RAISE EXCEPTION 'DUAL_RESERVE_CONFLICT';
    END IF;
    RETURN;
@@ -715,7 +717,7 @@ BEGIN
   IF x.balance<p_stake OR NOT public.dfc_z16_table_delta(x.id,-p_stake,'fixture-pot:'||p_h||':reserve:'||x.id,'FIXTURE_POT_RESERVE') THEN
     RAISE EXCEPTION 'DUAL_RESERVE_INSUFFICIENT';
   END IF;
-  INSERT INTO dfc_private.fixture_dual_stakes(h,actor,seat,amount) VALUES(p_h,x.user_id,x.id,p_stake);
+  INSERT INTO dfc_private.fixture_dual_stakes(h,actor,seat,amount,original_fc) VALUES(p_h,x.user_id,x.id,p_stake,p_fc);
  END LOOP;
  IF (SELECT count(*) FROM dfc_private.fixture_dual_stakes WHERE h=p_h)<>cnt THEN RAISE EXCEPTION 'DUAL_RESERVE_CUSTODY_MISSING';END IF;
 END
@@ -774,7 +776,7 @@ BEGIN
  UPDATE dfc_private.fixture_dual_pots SET paid_winner=p_winner,paid_partner=partner WHERE h=p_h;
 END
 $body$;
-REVOKE EXECUTE ON FUNCTION dfc_private.fixture_dual_reserve(bigint,numeric,numeric),dfc_private.fixture_dual_settle_reserve(bigint,uuid) FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION dfc_private.fixture_dual_reserve(bigint,numeric,numeric,numeric),dfc_private.fixture_dual_settle_reserve(bigint,uuid) FROM PUBLIC;
 CREATE OR REPLACE FUNCTION public.rf_domino_settle_v11(p_hand_id bigint, p_winner uuid, p_reason text)
  RETURNS void
  LANGUAGE plpgsql
@@ -1435,11 +1437,10 @@ BEGIN
  v_fee:=round(t.stake_diamond*n*t.commission_diamond_pct/100,3);
  INSERT INTO dfc_private.fixture_dual_terms(h,table_id,fc,dia,stake_diamond,commission_diamond_pct)
  VALUES(p_h,p_table,t.pass_fc,t.pass_dia,t.stake_diamond,t.commission_diamond_pct);
- PERFORM dfc_private.fixture_dual_reserve(p_h,t.stake_diamond,v_fee);
  SELECT c.hand_stake INTO STRICT v_stake_fc FROM public.rf_domino_tables dt JOIN public.rf_domino_configs c ON c.id=dt.config_id WHERE dt.id=p_table;
  SELECT pot INTO STRICT v_pot_fc FROM public.rf_domino_hands WHERE id=p_h;
  IF v_pot_fc IS DISTINCT FROM v_stake_fc*n THEN RAISE EXCEPTION 'EXACT_FC_RESERVE_NOT_PROVEN'; END IF;
- UPDATE dfc_private.fixture_dual_stakes SET original_fc=v_stake_fc WHERE h=p_h;
+ PERFORM dfc_private.fixture_dual_reserve(p_h,t.stake_diamond,v_fee,v_stake_fc);
 END $reserve$;
 REVOKE ALL ON FUNCTION dfc_private.fixture_adopt_exact_hand(bigint,bigint) FROM PUBLIC;
 CREATE OR REPLACE FUNCTION public.rf_domino_try_start_v189(p_table_id bigint)
