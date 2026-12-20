@@ -447,13 +447,14 @@ REVOKE EXECUTE ON FUNCTION public.rf_domino_pass_internal_v11(bigint,uuid,boolea
 DO $points_candidate$
 DECLARE cfg uuid; g uuid; v_h bigint; v_mode text; v_table integer:=30; i int; actor uuid; opener uuid; payer uuid; partner uuid;
  v_float_ticket uuid:='99999999-0000-0000-0000-000000000001';
- fc numeric; old_vault numeric; expected_points int; seats_back record;
+ fc numeric; fc_float numeric; old_vault numeric; expected_points int; seats_back record;
 BEGIN
  SELECT balance INTO STRICT old_vault FROM public.dfc_z15_admin_diamond_vault WHERE id=1;
  UPDATE dfc_private.fixture_points_gate SET enabled=true;
  FOREACH v_mode IN ARRAY ARRAY['individual','unido'] LOOP
    v_table:=v_table+1;
    fc:=CASE WHEN v_mode='individual' THEN 0.325 ELSE 0 END;
+   fc_float:=CASE WHEN v_mode='individual' THEN 1 ELSE 0 END;
    INSERT INTO public.rf_domino_configs(id,name,mode,hand_stake,commission_pct) VALUES(v_table,'Candidate Points '||v_mode,'normal',0,0);
    INSERT INTO public.rf_domino_tables(id,config_id,table_no) VALUES(v_table,v_table,1);
    INSERT INTO public.dfc_z37_points_configs(name,players,target_points,entry_fc,entry_diamonds,admin_pct,diamond_admin_pct,pass_fee_fc,scoring_mode)
@@ -469,7 +470,7 @@ BEGIN
       INSERT INTO public.dfc_diamond_wallet_z9(user_id,balance,high_water) VALUES(actor,20,100);
       INSERT INTO public.dfc_z37_points_participants(match_id,user_id,seat_number,team,charged)
       VALUES(g,actor,i,CASE WHEN v_mode='individual' THEN i ELSE 1+((i-1)%2) END,true);
-      INSERT INTO public.rf_domino_seats(table_id,seat_no,user_id,table_balance) VALUES(v_table,i,actor,1);
+      INSERT INTO public.rf_domino_seats(table_id,seat_no,user_id,table_balance) VALUES(v_table,i,actor,fc_float);
       INSERT INTO public.dfc_z16_table_diamond_wallet(seat_id,table_id,user_id)
       SELECT id,table_id,user_id FROM public.rf_domino_seats WHERE table_id=v_table AND user_id=actor;
       PERFORM dfc_private.fixture_points_fund_diamonds(g,actor,v_float_ticket,4);
@@ -493,7 +494,7 @@ BEGIN
        PERFORM public.rf_domino_pass_internal_v11(v_h,payer,false);
        RAISE EXCEPTION 'expected pass float unavailable';
      EXCEPTION WHEN raise_exception THEN IF sqlerrm<>'DUAL_DIAMONDS_UNAVAILABLE' THEN RAISE;END IF;END;
-     IF (SELECT table_balance FROM public.rf_domino_seats WHERE table_id=v_table AND user_id=payer)<>1
+     IF (SELECT table_balance FROM public.rf_domino_seats WHERE table_id=v_table AND user_id=payer)<>fc_float
        OR (SELECT balance FROM public.dfc_z16_table_diamond_wallet WHERE table_id=v_table AND user_id=payer)<>1
        OR (SELECT turn_user_id FROM public.rf_domino_hands WHERE id=v_h) IS DISTINCT FROM payer
        OR EXISTS(SELECT FROM public.rf_domino_moves WHERE hand_id=v_h AND action='PASS')
@@ -503,8 +504,8 @@ BEGIN
    PERFORM public.rf_domino_pass_internal_v11(v_h,payer,false);
    PERFORM public.rf_domino_pass_internal_v11(v_h,payer,false);
    IF (SELECT count(*) FROM public.rf_domino_moves WHERE hand_id=v_h AND action='PASS' AND amount=fc)<>1
-   OR (SELECT table_balance FROM public.rf_domino_seats WHERE table_id=v_table AND user_id=payer)<>1-fc
-   OR (SELECT table_balance FROM public.rf_domino_seats WHERE table_id=v_table AND user_id=opener)<>1+fc
+   OR (SELECT table_balance FROM public.rf_domino_seats WHERE table_id=v_table AND user_id=payer)<>fc_float-fc
+   OR (SELECT table_balance FROM public.rf_domino_seats WHERE table_id=v_table AND user_id=opener)<>fc_float+fc
    OR (SELECT balance FROM public.dfc_z16_table_diamond_wallet WHERE table_id=v_table AND user_id=payer)<>1.5
    OR (SELECT balance FROM public.dfc_z16_table_diamond_wallet WHERE table_id=v_table AND user_id=opener)<>6.5
    OR (SELECT sum(amount) FROM public.dfc_z37_points_diamond_reserves WHERE match_id=g AND state='reserved')<>20
