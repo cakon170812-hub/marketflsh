@@ -39,6 +39,7 @@ BEGIN
                            'diamonds',coalesce((SELECT sum(amount) FROM public.dfc_z37_points_diamond_reserves WHERE match_id=m.id AND state='reserved'),0))
  INTO pots;
  RETURN jsonb_build_object('state',m.state,'exact_table_id',p_table,'match_id',m.id,'owned_seat_id',owned.id,'owned_by',owned.user_id,
+  'own_principal',(SELECT jsonb_build_object('fc',prof.balance,'diamonds',wallet.balance) FROM public.rf_profiles prof JOIN public.dfc_diamond_wallet_z9 wallet ON wallet.user_id=prof.id WHERE prof.id=a),
   'snapshot',jsonb_build_object('me',a,'seats',seats,'config',jsonb_build_object('id',51,'name',q.name,'mode','normal'),
     'hand',CASE WHEN h.id IS NULL THEN NULL ELSE jsonb_build_object('id',h.id,'table_id',p_table,'status',h.status,'board',coalesce(h.board,'[]'),
     'my_tiles','[]'::jsonb,'pot',pots->'fc','pot_diamonds',pots->'diamonds','turn_user_id',h.turn_user_id,'play_starts_at',h.play_starts_at) END),
