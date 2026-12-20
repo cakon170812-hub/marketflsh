@@ -42,3 +42,73 @@ jobs:
             cat review/engine-points-prize-claim.fixture.sql
             echo 'ROLLBACK;'
           } | docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d engine_guard_fixture
+      - name: Competir confirmación con salida usando dos conexiones aisladas
+        shell: bash
+        env:
+          PG_CONTAINER: ${{ job.services.pg.id }}
+        run: |
+          set -euo pipefail
+          psql_fixture() { docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d engine_guard_fixture "$@"; }
+          {
+            sed '/^ROLLBACK;$/d' review/engine-normal-guard.fixture.sql
+            cat review/engine-normal-dual-pass.fixture.sql review/engine-normal-dual-settlement.fixture.sql
+            cat review/engine-points-entry-close.fixture.sql review/engine-points-dual-pass.fixture.sql
+            awk '/^DO [$]game[$]$/{exit} {print}' review/engine-points-authenticated-join.fixture.sql
+            cat review/engine-points-prize-setup.fixture.sql review/engine-points-rematch-guard.fixture.sql review/engine-points-rematch-carry.fixture.sql review/engine-points-rematch-confirm.fixture.sql
+            echo "SELECT set_config('fixture.keep_replay_for_concurrency','on',true);"
+            awk '/^DO [$]game[$]$/{keep=1} keep{print}' review/engine-points-authenticated-join.fixture.sql
+            echo 'UPDATE dfc_private.fixture_replay_offer_gate SET enabled=true;'
+            echo 'COMMIT;'
+          } | psql_fixture
+          psql_fixture <<'SQL'
+          SET ROLE dfc_fixture_points_client;
+          SELECT set_config('fixture.synthetic_actor','50000000-0000-0000-0000-000000000001',false);
+          DO $test$
+          DECLARE m uuid:='50000000-0000-0000-0000-000000000011'; q jsonb; r jsonb;
+          BEGIN
+            q:=public.fixture_points_replay_choice(m,'quote')->'terms';
+            r:=public.fixture_points_replay_choice(m,'confirm','50000000-0000-0000-0000-000000000041',q,0,0);
+            IF r->>'state'<>'pending' THEN RAISE EXCEPTION 'expected pending before competing exit';END IF;
+          END $test$;
+          SQL
+          race_log=$(mktemp)
+          psql_fixture > "$race_log" 2>&1 <<'SQL' &
+          BEGIN;
+          SET LOCAL ROLE dfc_fixture_points_client;
+          SELECT set_config('fixture.synthetic_actor','50000000-0000-0000-0000-000000000002',true);
+          SELECT set_config('fixture.verify_rematch_confirm','on',true);
+          DO $test$
+          DECLARE r jsonb;
+          BEGIN
+            r:=public.dfc_points_replay_choice_with_balance('50000000-0000-0000-0000-000000000011','exit','{}',0);
+            IF r->>'state'<>'left' THEN RAISE EXCEPTION 'expected original exit';END IF;
+          END $test$;
+          \echo EXIT_LOCKED
+          SELECT pg_sleep(4);
+          COMMIT;
+          SQL
+          pid=$!
+          for _ in {1..60}; do grep -q EXIT_LOCKED "$race_log" && break; sleep 0.1; done
+          grep -q EXIT_LOCKED "$race_log"
+          psql_fixture <<'SQL'
+          SET statement_timeout='9s';
+          SET ROLE dfc_fixture_points_client;
+          SELECT set_config('fixture.synthetic_actor','50000000-0000-0000-0000-000000000002',false);
+          DO $test$
+          DECLARE r jsonb;
+          BEGIN
+           r:=public.fixture_points_replay_choice('50000000-0000-0000-0000-000000000011','confirm','50000000-0000-0000-0000-000000000042','{}',0,1);
+           IF r->>'state'<>'closed' THEN RAISE EXCEPTION 'late candidate confirm revived closed offer: %',r;END IF;
+          END $test$;
+          RESET ROLE;
+          DO $test$
+          BEGIN
+           IF EXISTS(SELECT FROM public.dfc_z37_points_matches WHERE replay_from='50000000-0000-0000-0000-000000000011') OR
+              (SELECT count(*) FROM public.rf_domino_seats WHERE table_id=41)<>1 OR
+              (SELECT balance FROM public.rf_profiles WHERE public_id='000501')<>18.5 OR
+              (SELECT balance FROM public.dfc_diamond_wallet_z9 WHERE user_id='50000000-0000-0000-0000-000000000001')<>11
+           THEN RAISE EXCEPTION 'losing confirmer/exit moved other principal or created a successor';END IF;
+          END $test$;
+          UPDATE dfc_private.fixture_replay_offer_gate SET enabled=false;
+          SQL
+          wait "$pid"
