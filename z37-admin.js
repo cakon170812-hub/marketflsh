@@ -196,6 +196,7 @@
      pot_mode.addEventListener('change',syncPot);
      syncPot();
      formHost.replaceChildren(form);
+     if(table&&['individual','unido'].includes(table.scoring_mode))window.dfcReviewTableCurrency?.attachAdmin(form,{config:table.id,rules:table.scoring_mode==='individual'?'individual':'unidos'});
      saveHandler(form,'dfc_z37_admin_save_points',x=>({...x,scoring_mode:x.scoring_unido==='1'?'unido':'individual',pass_fee_fc:x.pass_mode==='paid'?Number(x.pass_fee_fc):0,enabled:false,allow_short_start:x.allow_short_start==='1',bots_allowed:x.bots_allowed==='1',...(table?{id:table.id}:{}),players:Number(x.players),
        target_points:Number(x.target_points),entry_fc:Number(x.entry_fc||0),entry_diamonds:Number(x.entry_diamonds||0),
        diamond_admin_pct:Number(x.diamond_admin_pct),admin_pct:Number(x.admin_pct),
