@@ -1807,12 +1807,14 @@ function applyReminder(t){
      else t.message='Tu mesa está asignada. Toca Entrar al torneo para reintentar.';
      return;
     }
+    if(tableOpen()&&Number(dominoCurrentTableId)===Number(fresh.entry_engine_table_id)){mini.add(t.id);t.message='';return;}
     if(fresh.entry_confirmed_at){
-     if(tableOpen()&&Number(dominoCurrentTableId)===Number(fresh.entry_engine_table_id)){mini.add(t.id);t.message='';return;}
      rememberTournamentEntry(clickAccount,true);
      t.message=fresh.entry_other_table||tableOpen()?'Entrada confirmada. Termina tu partida actual; tu plaza está reservada.':'Entrada confirmada. Tu plaza está reservada; espera tu mesa.';
      return;
     }
+    // A local table may have opened since the catalog snapshot; require consent before queueing it.
+    t.entry_other_table=Boolean(fresh.entry_other_table||tableOpen());
     await confirmTournamentEntry(t,cta,msg);
     if(clickAccount!==accountId())return;
     if(t.entry_confirmed_at&&!msg.textContent)msg.textContent='Entrada confirmada. Tu plaza está reservada; espera tu mesa.';
