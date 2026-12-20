@@ -1,0 +1,8 @@
+# Pintintín Ambas: prueba aislada del catálogo y buy-in reales
+
+La rama compila el proveedor solo en memoria en la prueba; la app sigue inerte (REVIEW_BUILD=false). Chromium abre el HTML real; después de preparar la pantalla y datos de catálogo sintéticos, toca Mesas → Pintintín → tarjeta física 7602 → Entrar, y usa la cotización real del motor de pruebas. El proveedor HTTPS de producción nunca se usa. El shim de localhost está pinneado a d54eb767459e4e76a1ca4caf7be7015182fd5d4f y su PostgreSQL y credenciales sintéticas son descartables.
+
+- Se distinguen las aportaciones por mano (.24 FC y 1.5 diamantes) de la elección inicial (3.2 FC y 9.1 diamantes). No se añaden dos veces.
+- Dos actores con recibo propio entran en mesa 7602, nunca en el hermano oculto 7601 ni en las mesas 7701/7702. Se compara el asiento obtenido con el tablero autorizado y se usa el manejador real de reanudación de la app. Compara ambas manos y solo muestra las siete fichas propias; las dos juntas tienen catorce fichas distintas. Los importes mostrados del bote son 0.48 FC y 3 diamantes. Recargar vuelve al mismo tablero/asiento sin otro cobro.
+- Solo circulan /q, /join, /board hacia la fixture. El resto del navegador no puede salir a Internet. Los métodos legacy de presentación son un adaptador dentro del test; la prueba rechaza cualquier intento de usar la red legacy para reservar o cambiar de mesa.
+- Quedan fuera: Por gane diamantes únicamente en UI real, gate público/productivo, catálogo que indique Ambas antes del detalle actual, auth/roles de producción y presencia/reconexión WebSocket, confirmar/congelar administración, salida/pase/revancha desde UI física, matriz restante, validación APK y migración conjunta. No se modifican saldos, partidas o publicación reales.
