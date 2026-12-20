@@ -85,6 +85,26 @@ try{
  await wallet.locator('#adminWalletRequestBtn').waitFor();
  assert.equal(await wallet.locator('#adminWalletSendBtn').isVisible(),false);
  await closeWallet();
+ for(const [label,visible,hidden] of [['Envío desde mi saldo','#leaderSendFcBtn','#leaderRequestFcBtn'],['Solicitar desde mi cuenta','#leaderRequestFcBtn','#leaderSendFcBtn']]){
+  await shell.getByRole('button',{name:label}).click();
+  const personal=p.locator('#mfAdmin16_personal');
+  await personal.waitFor();
+  await personal.locator(visible).waitFor();
+  assert.equal(await personal.locator(hidden).isVisible(),false);
+  await personal.locator('.mf-admin-return').click();
+  await p.locator('#leaderPanel.active').waitFor();
+ }
+ await shell.getByRole('button',{name:'Envío por cartera (ID)'}).click();
+ await wallet.waitFor();
+ await wallet.locator('#adminWalletSendBtn').waitFor();
+ assert.equal(await wallet.locator('#adminWalletRequestBtn').isVisible(),false);
+ await closeWallet();
+ await p.evaluate(()=>document.getElementById('adminWalletBtn').click());
+ await wallet.waitFor();
+ assert.equal(await wallet.getAttribute('data-dfc-remit'),null);
+ assert.equal(await wallet.locator('#adminWalletSendBtn').isVisible(),false);
+ assert.equal(await wallet.locator('#dfcZ40Manual').isVisible(),false);
+ await closeWallet();
  await shell.locator('#dfcInfiniteFcOpen').click();
  await shell.locator('#dfcInfiniteFcBox').waitFor();
  assert.equal((await p.evaluate(()=>window.testRpc.filter(x=>/(?:_send|_action|_request_fc|_reserve)/.test(x.name)))).length,0);
