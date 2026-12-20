@@ -23,7 +23,7 @@ style.textContent='.dfc-currency-review{max-width:min(35rem,90vw);max-height:80v
 let dialog=null;
 function modal(title){
  dialog?.remove();
- const node=make('dialog','',document.body);dialog=node;node.className='dfc-currency-review';
+ const node=make('dialog','',document.body);dialog=node;node.className='dfc-currency-review';node.setAttribute('data-dfc-currency-exact','');
  make('h2',title,node);make('p','Entorno de revisión: no se moverán saldos.',node);
  node.addEventListener('close',()=>{node.remove();if(dialog===node)dialog=null;});
  return node;
