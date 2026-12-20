@@ -1,0 +1,13 @@
+name: Probar esferas privadas de Administración
+on:
+  push:
+    branches: ['review/dfc-totals-administracion-20261220']
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+    - run: npm install --no-save playwright && npx playwright install --with-deps chromium webkit
+    - run: node --check fondo-infinito.js && node --test review/totales-administracion.test.mjs
