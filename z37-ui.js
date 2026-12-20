@@ -1777,10 +1777,17 @@ function applyReminder(t){
   const dx=e.clientX-d.x,dy=e.clientY-d.y;
   if(!compact&&Math.abs(dx)>20&&Math.abs(dx)>Math.abs(dy))return slide(dx<0?1:-1);
   if(Math.hypot(dx,dy)>=8)return;
-  tone(440,880);
-  if(compact){mini.delete(current);render();card.scrollTop=0}else cta.click()
+  activateOrb();
  };
- orb.onkeydown=e=>{if(e.key==='Enter'){mini.delete(current);render()}else if(e.key==='ArrowRight')slide(1);else if(e.key==='ArrowLeft')slide(-1)};
+ function activateOrb(){
+  if(busy)return;
+  tone(440,880);
+  if(compact){mini.delete(current);render();card.scrollTop=0}else cta.click();
+ }
+ orb.onkeydown=e=>{
+  if(['Enter',' ','Spacebar'].includes(e.key)){e.preventDefault();if(!e.repeat)activateOrb();}
+  else if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();slide(e.key==='ArrowRight'?1:-1);}
+ };
  cta.onclick=async()=>{
   const t=active();if(!t||busy||owner!==accountId())return;
   tone(420,880);busy=true;cta.disabled=true;msg.textContent='';
