@@ -95,6 +95,13 @@ jobs:
             mkdir -p android/app/src/androidTest/java/com/dominoflashcoin/app
             cp "$GITHUB_WORKSPACE/review/android-r8/R8NativeSmokeTest.java" android/app/src/androidTest/java/com/dominoflashcoin/app/
             if [[ "$variant" == push49 ]]; then
+              curl -fsS --max-time 35 --retry 3 \
+                https://raw.githubusercontent.com/cakon170812-hub/marketflsh/760a267698c2d2ebdfc03cd9c71eaa1c8846c956/review/android-push-client.mjs \
+                -o www/reviewed-android-push-client.js
+              test "$(git hash-object www/reviewed-android-push-client.js)" = 3bce146562263c7a156bc871c94227aa7b140c4e
+              cp "$GITHUB_WORKSPACE/review/android-r8/offline-permission-smoke.js" www/offline-permission-smoke.js
+              printf '<script type="module" src="./offline-permission-smoke.js"></script>\n' >> www/index.html
+              cp "$GITHUB_WORKSPACE/review/android-r8/R8WebViewPermissionSmokeTest.java" android/app/src/androidTest/java/com/dominoflashcoin/app/
               python3 "$GITHUB_WORKSPACE/review/android-r8/apply-review-overlay.py" --apply-project "$dir"
               npm ci --no-audit --no-fund
             fi
@@ -149,4 +156,14 @@ jobs:
             cat "$RUNNER_TEMP/$variant-test.log"
             grep -F 'OK (1 test)' "$RUNNER_TEMP/$variant-test.log"
           done
-          echo 'Synthetic baseline to R8 in-place upgrade passed; no artifact exported.'
+          for choice in deny allow; do
+            adb -s "$serial" shell am force-stop "$PKG"
+            adb -s "$serial" shell pm revoke "$PKG" android.permission.POST_NOTIFICATIONS
+            adb -s "$serial" shell pm clear-permission-flags "$PKG" android.permission.POST_NOTIFICATIONS user-set user-fixed
+            adb -s "$serial" shell am instrument -w -r \
+              -e class "$PKG.R8WebViewPermissionSmokeTest" -e dfcPermissionDecision "$choice" \
+              "$PKG.test/androidx.test.runner.AndroidJUnitRunner" > "$RUNNER_TEMP/$choice-permission.log"
+            cat "$RUNNER_TEMP/$choice-permission.log"
+            grep -F 'OK (1 test)' "$RUNNER_TEMP/$choice-permission.log"
+          done
+          echo 'Synthetic 48→49 upgrade plus real OS deny/allow through exact bridge passed; FCM/Edge deliberately uncalled; no APK exported.'
