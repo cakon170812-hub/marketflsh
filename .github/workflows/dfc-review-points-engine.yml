@@ -4,6 +4,7 @@ on:
     branches: [review/dfc-monedas-motor-20261220]
     paths:
       - review/engine-points-entry-close.fixture.sql
+      - review/points-currency-v1-control-plane.candidate.sql
       - review/engine-points-dual-pass.fixture.sql
       - review/engine-points-authenticated-join.fixture.sql
       - review/engine-points-prize-setup.fixture.sql
@@ -40,6 +41,29 @@ jobs:
             cat review/engine-points-prize-setup.fixture.sql review/engine-points-rematch-guard.fixture.sql review/engine-points-rematch-carry.fixture.sql review/engine-points-rematch-confirm.fixture.sql
             awk '/^DO [$]game[$]$/{keep=1} keep{print}' review/engine-points-authenticated-join.fixture.sql
             cat review/engine-points-prize-claim.fixture.sql
+            echo "SELECT set_config('fixture.review_control_plane','on',true);"
+            sed '/^BEGIN;$/d; /^COMMIT;$/d' review/points-currency-v1-control-plane.candidate.sql
+            cat <<'SQL'
+          DO $candidate$
+          DECLARE r jsonb;
+          BEGIN
+            r:=public.dfc_points_currency_quote_v1('50000000-0000-0000-0000-000000000010',41,NULL);
+            IF r->>'state'<>'not_available' THEN RAISE EXCEPTION 'incomplete release visible'; END IF;
+            BEGIN
+              UPDATE dfc_private.points_currency_release_v1 SET enabled=true;
+              RAISE EXCEPTION 'candidate deployment gate should refuse enabled';
+            EXCEPTION WHEN check_violation THEN NULL;END;
+          END $candidate$;
+          SET LOCAL ROLE dfc_fixture_points_client;
+          DO $candidate$
+          BEGIN
+            BEGIN
+              PERFORM public.dfc_points_currency_quote_v1('50000000-0000-0000-0000-000000000010',41,NULL);
+              RAISE EXCEPTION 'incomplete quote unexpectedly granted';
+            EXCEPTION WHEN insufficient_privilege THEN NULL;END;
+          END $candidate$;
+          RESET ROLE;
+          SQL
             echo 'ROLLBACK;'
           } | docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d engine_guard_fixture
       - name: Competir confirmación con salida usando dos conexiones aisladas
