@@ -59,6 +59,7 @@ BEGIN
  IF NOT FOUND THEN RAISE EXCEPTION 'REGULAR_API_QUOTE_NOT_OWNED'; END IF;
  IF q.request IS NOT NULL AND q.request IS DISTINCT FROM p_request THEN RAISE EXCEPTION 'REGULAR_API_QUOTE_USED'; END IF;
  IF q.request IS NULL AND q.expires<=clock_timestamp() THEN RAISE EXCEPTION 'REGULAR_API_QUOTE_EXPIRED'; END IF;
+ PERFORM pg_advisory_xact_lock(hashtextextended('fixture-exact-admission:'||p_request::text,0));
  PERFORM pg_advisory_xact_lock(1242000000::bigint+q.config_id);
  PERFORM pg_advisory_xact_lock(1242990000::bigint+q.config_id);
  PERFORM pg_advisory_xact_lock(1242900000::bigint+q.table_id);
@@ -107,12 +108,14 @@ GRANT EXECUTE ON FUNCTION public.fixture_normal_quote(bigint,smallint),public.fi
 -- Only the fixture owner can simulate timer expiry. Real deal & state transition run unchanged.
 CREATE FUNCTION dfc_private.fixture_normal_api_unlock_clock(p_table bigint) RETURNS void
 LANGUAGE plpgsql SET search_path=pg_catalog AS $clock$
-DECLARE id_ bigint; res jsonb;
+DECLARE id_ bigint; res jsonb; act uuid;
 BEGIN
  IF current_database()<>'engine_guard_fixture' OR p_table NOT IN(7602,7702)
  OR NOT EXISTS(SELECT FROM dfc_private.fixture_normal_api_gate WHERE enabled)
  THEN RAISE EXCEPTION 'REGULAR_API_DISABLED'; END IF;
  SELECT id INTO STRICT id_ FROM public.rf_domino_hands WHERE table_id=p_table AND status='shuffling';
+ SELECT user_id INTO act FROM public.rf_domino_hand_players WHERE hand_id=id_ ORDER BY seat_no LIMIT 1;
+ PERFORM set_config('fixture.synthetic_actor',act::text,true);
  UPDATE public.rf_domino_hands SET play_starts_at=clock_timestamp()-interval '1s' WHERE id=id_;
  res:=public.rf_domino_finish_shuffle_v012h(id_);
  IF res->>'status'<>'assigned' THEN RAISE EXCEPTION 'REGULAR_API_REAL_DEAL_FAILED'; END IF;
@@ -135,6 +138,8 @@ BEGIN
  INSERT INTO public.rf_domino_012o_table_modes(table_id,is_visible) VALUES(7601,false),(7602,true),(7701,false),(7702,true);
  INSERT INTO dfc_private.fixture_exact_terms VALUES
   (7602,1,6.500,.800,4.250,'both',1.500,12.500),(7702,1,6.500,0,3.750,'diamond',1,16.650);
+ INSERT INTO dfc_private.fixture_normal_api_quotes(token,actor,table_id,config_id,revision,mode)
+ VALUES('00000000-0333-0000-0000-000000000099',dfc_private.fixture_join_uuid(35),7602,9,99,'both');
  UPDATE dfc_private.fixture_exact_gate SET enabled=true;
  UPDATE dfc_private.fixture_dual_gate SET enabled=true;
  UPDATE dfc_private.fixture_normal_api_gate SET enabled=true;
