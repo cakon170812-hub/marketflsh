@@ -193,7 +193,7 @@ jobs:
             cat review/engine-points-leave-race.fixture.sql
             echo 'COMMIT;'
           } | psql_fixture
-          hand=$(psql_fixture -c "select id from public.rf_domino_hands where table_id=61 and status='playing'")
+          hand=$(psql_fixture -Atq -c "select id from public.rf_domino_hands where table_id=61 and status='playing'")
           [[ "$hand" =~ ^[0-9]+$ ]]
           race_log=$(mktemp)
           psql_fixture -v hand="$hand" > "$race_log" 2>&1 <<'SQL' &
@@ -213,7 +213,7 @@ jobs:
           SQL
           pid=$!
           for _ in {1..60}; do grep -q LEAVE_SEAT_LOCKED "$race_log" && break; sleep 0.1; done
-          grep -q LEAVE_SEAT_LOCKED "$race_log"
+          grep -q LEAVE_SEAT_LOCKED "$race_log" || { cat "$race_log"; exit 1; }
           psql_fixture <<'SQL'
           SET statement_timeout='9s';
           DO $t$
