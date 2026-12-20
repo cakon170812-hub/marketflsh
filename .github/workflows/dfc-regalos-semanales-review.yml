@@ -1,0 +1,40 @@
+name: Verificar regalos semanales en PostgreSQL aislado
+on:
+  push:
+    branches: ['review/dfc-regalos-semanales-20261220']
+    paths:
+      - 'database/dfc-regalos-semanales*.sql'
+      - '.github/workflows/dfc-regalos-semanales-review.yml'
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:17-bookworm
+        env:
+          POSTGRES_PASSWORD: fixture_local_only
+          POSTGRES_DB: weekly_fixture
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U postgres -d weekly_fixture"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test de migración y saldo en base ficticia
+        shell: bash
+        run: |
+          python3 - <<'PY' | docker exec -i "${{ job.services.postgres.id }}" psql -U postgres -d weekly_fixture -v ON_ERROR_STOP=1
+          from pathlib import Path
+          migration = Path("database/dfc-regalos-semanales.sql").read_text()
+          test = Path("database/dfc-regalos-semanales-test.sql").read_text()
+          assert test.count(r"\ir dfc-regalos-semanales.sql") == 1
+          print(test.replace(r"\ir dfc-regalos-semanales.sql", migration))
+          PY
