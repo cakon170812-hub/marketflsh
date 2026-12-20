@@ -29,5 +29,53 @@ jobs:
             sed '/^ROLLBACK;$/d' review/engine-normal-guard.fixture.sql
             cat review/engine-normal-dual-pass.fixture.sql
             cat review/engine-normal-persisted-admin-terms.fixture.sql
-            echo 'ROLLBACK;'
+            echo 'COMMIT;' # disposable service only: persist synthetic fixture for two-session test
           } | docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d engine_guard_fixture
+      - name: Prove administrator waits for concurrent admission then rechecks occupancy
+        shell: bash
+        env:
+          PG_CONTAINER: ${{ job.services.pg.id }}
+        run: |
+          set -euo pipefail
+          pg() { docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d engine_guard_fixture "$@"; }
+          pg <<'SQL' > /tmp/fixture-admission-sql.log 2>&1 &
+          SET application_name='fixture-admission-holder';
+          BEGIN;
+          INSERT INTO auth.users VALUES(dfc_private.fixture_join_uuid(21));
+          INSERT INTO public.rf_profiles(id,public_id,balance) VALUES(dfc_private.fixture_join_uuid(21),'009021',15);
+          INSERT INTO public.dfc_diamond_wallet_z9(user_id,balance,high_water) VALUES(dfc_private.fixture_join_uuid(21),22,22);
+          SELECT set_config('fixture.synthetic_actor',dfc_private.fixture_join_uuid(21)::text,true);
+          SELECT dfc_private.fixture_exact_dual_join(7002,3.2,9.1,dfc_private.fixture_join_uuid(121),1);
+          SELECT pg_sleep(8);
+          COMMIT;
+          SQL
+          holder=$!
+          for _ in $(seq 1 32); do
+            active=$(pg -Atc "SELECT count(*) FROM pg_stat_activity WHERE application_name='fixture-admission-holder' AND wait_event='PgSleep'")
+            [[ "$active" != 1 ]] || break
+            sleep .20
+          done
+          test "$active" = 1
+          pg <<'SQL' > /tmp/fixture-admin-sql.log 2>&1 &
+          SET application_name='fixture-concurrent-admin';
+          BEGIN;
+          SELECT set_config('fixture.synthetic_actor','00000000-0100-0000-0000-000000000001',true);
+          DO $check$ BEGIN
+            PERFORM public.fixture_admin_regular_diamond_terms(7002,1,6.5,.45,2.5,2,12.5);
+            RAISE EXCEPTION 'Concurrent change altered the admitted terms';
+          EXCEPTION WHEN raise_exception THEN
+            IF SQLERRM<>'EXACT_ADMIN_TABLE_OCCUPIED' THEN RAISE;END IF;
+          END $check$;
+          COMMIT;
+          SQL
+          editor=$!
+          for _ in $(seq 1 32); do
+            blocked=$(pg -Atc "SELECT count(*) FROM pg_stat_activity WHERE application_name='fixture-concurrent-admin' AND wait_event_type='Lock' AND wait_event='advisory'")
+            [[ "$blocked" != 1 ]] || break
+            sleep .20
+          done
+          test "$blocked" = 1
+          wait "$holder" || { cat /tmp/fixture-admission-sql.log; exit 1; }
+          wait "$editor" || { cat /tmp/fixture-admin-sql.log; exit 1; }
+          test "$(pg -Atc "SELECT revision||':'||stake_diamond FROM dfc_private.fixture_exact_terms WHERE table_id=7002")" = '1:1.000'
+          echo 'Concurrent admission committed; blocked editor rechecked occupancy and preserved revision/stake.'
