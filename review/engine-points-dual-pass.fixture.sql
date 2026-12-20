@@ -482,7 +482,7 @@ BEGIN
    INSERT INTO public.rf_domino_hands(table_id,status,turn_user_id)
    VALUES(v_table,'playing',opener) RETURNING id INTO v_h;
    INSERT INTO public.rf_domino_hand_players(hand_id,user_id,seat_no,tiles)
-   SELECT v_h,user_id,seat_no,CASE seat_no WHEN 1 THEN '[[6,6],[5,6]]'::jsonb WHEN 2 THEN '[[4,5]]'::jsonb WHEN 3 THEN '[[2,3]]'::jsonb ELSE '[[1,2]]'::jsonb END
+   SELECT v_h,user_id,seat_no,CASE seat_no WHEN 1 THEN '[[5,6],[1,6]]'::jsonb WHEN 2 THEN '[[3,4]]'::jsonb WHEN 3 THEN '[[2,3]]'::jsonb ELSE '[[1,2]]'::jsonb END
    FROM public.rf_domino_seats WHERE table_id=v_table;
    PERFORM public.rf_domino_play_internal_v11(v_h,opener,0,'right',false);
    -- In a rollback-only fault branch force permitted float below pass fee.
@@ -512,7 +512,7 @@ BEGIN
    OR (SELECT balance FROM public.dfc_z15_admin_diamond_vault WHERE id=1)<>old_vault+CASE WHEN v_mode='individual' THEN 0 ELSE 2 END
    THEN RAISE EXCEPTION 'incorrect Points pass or legacy VIP fee for %',v_mode;END IF;
    PERFORM public.rf_domino_play_internal_v11(v_h,opener,0,'right',false);
-   expected_points:=CASE WHEN v_mode='individual' THEN 17 ELSE 12 END;
+   expected_points:=CASE WHEN v_mode='individual' THEN 15 ELSE 10 END;
    IF NOT EXISTS(SELECT FROM public.dfc_z37_points_matches WHERE id=g AND state='settled' AND team_a_points=expected_points)
    OR (SELECT count(*) FROM public.dfc_z37_points_payouts WHERE match_id=g)<>CASE WHEN v_mode='individual' THEN 1 ELSE 2 END
    OR (SELECT sum(diamond_principal+diamond_profit) FROM public.dfc_z37_points_payouts WHERE match_id=g)<>18
