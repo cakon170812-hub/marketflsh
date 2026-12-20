@@ -5,7 +5,7 @@ export function createAndroidNotices(deps) {
   const push=cap?.Plugins?.PushNotifications;
   const native=cap?.isNativePlatform?.()===true && cap.getPlatform?.()==='android' && !!push;
   const subs=[], seen=new Set();
-  let epoch=0, activeRequest=null, tapBusy=false, pending=null, binding=null, pendingBinding=null, enabled=false, released=false, mounted=false;
+  let epoch=0, activeRequest=null, tapBusy=false, pending=null, binding=null, pendingBinding=null, enabled=false, released=false, mounted=false, signingOut=false, departingOwner='', signOutTask=null;
   const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
   const noticeKey=(x)=>typeof x==='string'&&(x.length<=65)&&(/^(flash|prize):/.test(x)?uuid.test(x.split(':')[1]||'')&&!x.split(':')[2]:/^(daily:[0-9]{4}-[0-9]{2}-[0-9]{2}|transfer:[1-9][0-9]{0,18})$/.test(x));
   const keyOf=(s)=>s?.user?.id ? String(s.user.id)+':'+String(s.sessionId||''):'';
@@ -16,10 +16,10 @@ export function createAndroidNotices(deps) {
     subs.push(h);
   }
   async function drain() {
-    if(!native||released||tapBusy||!pending)return;
+    if(!native||released||signingOut||tapBusy||!pending)return;
     const item=pending, curEpoch=epoch, s=await getSession();
     const owner=keyOf(s);
-    if(!owner||!s.access_token||curEpoch!==epoch||released||pending!==item||tapBusy)return;
+    if(!owner||!s.access_token||curEpoch!==epoch||released||signingOut||pending!==item||tapBusy)return;
     tapBusy=true;
     try {
       if(item.owner!==s.user.id){pending=null;return signal('notice-unavailable');}
@@ -41,6 +41,7 @@ export function createAndroidNotices(deps) {
     if(mounted)return true;
     mounted=true;
     await listen('pushNotificationActionPerformed',action=>{
+      if(signingOut||released)return;
       const data=action?.notification?.data;
       if(data?.v!=='1'||data.kind!=='reward'||!noticeKey(data.key)||!uuid.test(data.owner||''))return;
       pending={key:data.key,owner:data.owner};void drain();
@@ -49,11 +50,12 @@ export function createAndroidNotices(deps) {
   }
   async function enable() {
     if(!native||released)return 'unavailable';
+    if(signingOut)return 'session-changing';
     if(activeRequest)return activeRequest;
     const run=async()=>{
       const s=await getSession(), owner=keyOf(s), curEpoch=epoch;
       if(!owner||!s.access_token)return signal('sign-in');
-      const still=async()=>!released&&epoch===curEpoch&&owner===keyOf(await getSession());
+      const still=async()=>!released&&!signingOut&&epoch===curEpoch&&owner===keyOf(await getSession());
       try {
         let perm=await push.checkPermissions();
         if(perm.receive==='prompt'||perm.receive==='prompt-with-rationale')perm=await push.requestPermissions();
@@ -85,18 +87,29 @@ export function createAndroidNotices(deps) {
     activeRequest=run().finally(()=>{activeRequest=null;});
     return activeRequest;
   }
-  async function beforeSignOut() {
+  function beforeSignOut() {
+    if(signOutTask)return signOutTask;
+    signingOut=true;
     ++epoch;enabled=false;pending=null;seen.clear();
     const previous=binding||pendingBinding;binding=null;pendingBinding=null;
-    if(!previous)return;
-    try {
-      const s=await getSession();
-      if(!s?.access_token||keyOf(s)!==previous.owner)return;
-      const r=await request({action:'unregister',installation_id:device.id,installation_secret:device.secret,binding_id:previous.binding_id,generation:previous.generation},{accessToken:s.access_token});
-      if(r?.ok!==true)signal('unregister-retry');
-    } catch {signal('unregister-retry');}
+    departingOwner=previous?.owner||'';
+    signOutTask=(async()=>{
+      try {
+        const s=await getSession();
+        if(signingOut&&!departingOwner)departingOwner=keyOf(s);
+        if(!previous||!s?.access_token||keyOf(s)!==previous.owner)return;
+        const r=await request({action:'unregister',installation_id:device.id,installation_secret:device.secret,binding_id:previous.binding_id,generation:previous.generation},{accessToken:s.access_token});
+        if(r?.ok!==true)signal('unregister-retry');
+      } catch {signal('unregister-retry');}
+    })();
+    return signOutTask;
   }
   async function sessionChanged({signedOut=false}={}) {
+    if(signingOut&&!signedOut){
+      const s=await getSession();
+      if(!departingOwner||keyOf(s)===departingOwner)return;
+    }
+    signingOut=false;departingOwner='';signOutTask=null;
     ++epoch;enabled=false;seen.clear();binding=null;pendingBinding=null;
     if(signedOut)pending=null;
     else await drain();
