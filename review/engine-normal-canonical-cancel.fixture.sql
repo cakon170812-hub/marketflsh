@@ -3328,7 +3328,7 @@ BEGIN
     OR EXISTS(SELECT FROM public.rf_domino_moves WHERE hand_id=v_hand AND action='WIN')
     OR NOT EXISTS(SELECT FROM public.rf_domino_hands WHERE id=v_hand AND status='settled' AND winner_user_id IS NULL AND winner_reason='ALL_EXPLICITLY_LEFT')
     OR (SELECT sum(balance) FROM public.dfc_diamond_wallet_z9 WHERE user_id IN(u,v))<>44
-    OR (SELECT sum(balance) FROM public.rf_profiles WHERE id IN(u,v))<>CASE WHEN p.entry_fc=0 THEN 0 ELSE 30 END
+    OR (SELECT sum(balance) FROM public.rf_profiles WHERE id IN(u,v))<>(CASE WHEN p.entry_fc=0 THEN 0 ELSE 30 END)
     OR (p.entry_fc=0 AND EXISTS(SELECT FROM public.rf_wallet_ledger WHERE user_id IN(u,v)))
     OR (SELECT balance FROM public.dfc_z15_admin_diamond_vault WHERE id=1)<>old_house
    THEN RAISE EXCEPTION 'cancel state, per-currency refund, fee or replay wrong: %',z; END IF;
