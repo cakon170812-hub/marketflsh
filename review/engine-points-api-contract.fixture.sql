@@ -71,6 +71,8 @@ BEGIN
  IF NOT FOUND THEN RAISE EXCEPTION 'API_QUOTE_BOARD_CHANGED';END IF;
  SELECT * INTO STRICT pol FROM dfc_private.fixture_api_policy WHERE config_id=q.config_id AND table_id=q.table_id FOR UPDATE;
  SELECT * INTO STRICT fee FROM dfc_private.fixture_points_fee WHERE match_id=g.id;
+ IF q.expires_at<=pg_catalog.clock_timestamp() THEN RAISE EXCEPTION 'API_QUOTE_EXPIRED';END IF;
+ IF NOT EXISTS(SELECT FROM dfc_private.fixture_api_gate WHERE enabled) THEN RAISE EXCEPTION 'API_GATE_DISABLED';END IF;
  IF (pol.revision,pol.match_id) IS DISTINCT FROM (q.revision,q.match_id) OR q.terms IS DISTINCT FROM dfc_private.fixture_api_terms(g,fee)
  THEN RAISE EXCEPTION 'API_QUOTE_REVISION_CHANGED';END IF;
  r:=public.fixture_points_join_both(q.config_id,p_request,q.table_id,q.terms,p_fc_float,p_dia_float)
