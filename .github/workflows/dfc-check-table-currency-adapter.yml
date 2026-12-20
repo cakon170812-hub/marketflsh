@@ -10,4 +10,4 @@ jobs:
     steps:
     - uses: actions/checkout@v4
     - run: npm install --no-save playwright && npx playwright install --with-deps chromium webkit
-    - run: node --check table-currency-review.js && node --check z37-ui.js && node --check z37-admin.js && node --test review/table-currency-adapter.test.mjs
+    - run: node --check table-currency-review.js && node --check z37-ui.js && node --check z37-admin.js && node --test review/table-currency-adapter.test.mjs review/table-currency-full-boot.test.mjs
