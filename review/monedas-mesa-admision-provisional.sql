@@ -58,7 +58,9 @@ begin
       or v_prior.fc<>p_fc or v_prior.diamond<>p_diamond then
       raise exception 'Referencia ya usada';
     end if;
-    return v_prior.receipt||jsonb_build_object('replayed',true);
+    return v_prior.receipt||jsonb_build_object('replayed',true,'seat_current',exists(
+      select 1 from public.rf_domino_seats s where s.id=v_prior.seat_id and s.table_id=p_table and s.user_id=v_actor
+    ));
   end if;
   perform dfc_private.table_currency_lock_v1(p_table);
   perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('dfc:currency-admit-user:'||v_actor::text,0));
@@ -108,9 +110,14 @@ begin
     perform public.rf_add_ledger(v_actor,-p_fc,'DOMINO_ENTRADA_MESA',
       'Entrada provisional · Fondo de mesa · '||p_request::text,v_actor);
   end if;
-  insert into public.rf_domino_seats(table_id,user_id,seat_no,table_balance,state,is_ready,joined_at,last_seen_at)
-  values(p_table,v_actor,v_slot,p_fc,'active',false,clock_timestamp(),clock_timestamp())
-  returning id into v_seat;
+  v_seat:=gen_random_uuid();
+  -- Guard applies only to this exact seat created in this transaction. It is
+  -- not a client-settable GUC, and never disables the wallet seat triggers.
+  insert into dfc_private.table_currency_provisional_context_v1(seat_id,engine_table_id,actor,transaction_id)
+  values(v_seat,p_table,v_actor,pg_catalog.txid_current());
+  insert into public.rf_domino_seats(id,table_id,user_id,seat_no,table_balance,state,is_ready,joined_at,last_seen_at)
+  values(v_seat,p_table,v_actor,v_slot,p_fc,'active',false,clock_timestamp(),clock_timestamp());
+  delete from dfc_private.table_currency_provisional_context_v1 where seat_id=v_seat;
   if p_diamond>0 then
     -- The API request reference is not reused in the manually callable z16
     -- deposit namespace; do not accept a previously applied deposit as funding.
@@ -124,7 +131,7 @@ begin
     then raise exception 'No se confirmó el traslado de diamantes al asiento'; end if;
   end if;
   v_result:=jsonb_build_object('table_id',p_table,'seat_id',v_seat,'revision',p_revision,
-   'fc',p_fc,'diamond',p_diamond,'state','provisional','replayed',false);
+   'fc',p_fc,'diamond',p_diamond,'state','provisional','replayed',false,'seat_current',true);
   insert into dfc_private.table_currency_admission_v1(request_id,actor,table_id,revision,fc,diamond,seat_id,receipt)
   values(p_request,v_actor,p_table,p_revision,p_fc,p_diamond,v_seat,v_result);
   return v_result;
