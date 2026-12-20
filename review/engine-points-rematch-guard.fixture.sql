@@ -221,6 +221,9 @@ BEGIN
  END IF;
  IF p_choice='exit' OR (p_choice='timeout' AND NOT funding_required
       AND clock_timestamp()>=(dfc_private.points_replay_opens_for(game,uid)+interval '10 seconds')) THEN
+   IF current_setting('fixture.verify_rematch_confirm',true)='on' THEN
+    PERFORM dfc_private.fixture_replay_abort_on_exit(game.id,uid);
+   END IF;
    PERFORM public.rf_domino_return_seat_v11(seat.id,'Salida de la revancha Por puntos');
    IF EXISTS (SELECT 1 FROM public.rf_domino_seats WHERE id=seat.id) THEN
      RETURN jsonb_build_object('state','pending');
