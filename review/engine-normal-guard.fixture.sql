@@ -1683,6 +1683,8 @@ REVOKE EXECUTE ON FUNCTION public.rf_domino_try_start_v189(bigint),public.rf_dom
 
 -- New physical table and two manually seeded ready seats. No join RPC,
 -- commission wallet, seat triggers, browser, timer sleep, or live services.
+-- Remove manual Stage A rows; this is not a test of the live exit RPC.
+DELETE FROM public.rf_domino_seats WHERE table_id=1;
 UPDATE public.rf_domino_configs SET commission_pct=0 WHERE id=1;
 INSERT INTO public.rf_domino_tables(id,config_id,table_no) VALUES(2,1,2);
 SELECT setval(pg_get_serial_sequence('public.rf_domino_hands','id'),1,true);
