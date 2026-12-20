@@ -445,7 +445,7 @@ $function$
 REVOKE EXECUTE ON FUNCTION public.rf_domino_pass_internal_v11(bigint,uuid,boolean) FROM PUBLIC;
 
 DO $points_candidate$
-DECLARE cfg uuid; g uuid; v_h bigint; v_mode text; v_table integer:=30; i int; actor uuid; opener uuid; payer uuid; partner uuid;
+DECLARE cfg uuid; g uuid; v_h bigint; v_mode text; v_table integer:=30; i int; actor uuid; opener uuid; payer uuid; partner uuid; last_actor uuid;
  v_float_ticket uuid:='99999999-0000-0000-0000-000000000001';
  fc numeric; fc_float numeric; old_vault numeric; expected_points int; seats_back record;
 BEGIN
@@ -464,7 +464,7 @@ BEGIN
    INSERT INTO dfc_private.fixture_points_fee VALUES(g,fc,2.500);
    FOR i IN 1..4 LOOP
       actor:=('00000000-0000-0000-0000-'||lpad((v_table*10+i)::text,12,'0'))::uuid;
-      IF i=1 THEN opener:=actor; ELSIF i=2 THEN payer:=actor; ELSIF i=3 THEN partner:=actor;END IF;
+      IF i=1 THEN opener:=actor; ELSIF i=2 THEN payer:=actor; ELSIF i=3 THEN partner:=actor; ELSIF i=4 THEN last_actor:=actor;END IF;
       INSERT INTO auth.users VALUES(actor);
       INSERT INTO public.rf_profiles(id,public_id,balance) VALUES(actor,lpad((v_table*10+i)::text,6,'0'),20);
       INSERT INTO public.dfc_diamond_wallet_z9(user_id,balance,high_water) VALUES(actor,20,100);
@@ -512,6 +512,15 @@ BEGIN
    OR (SELECT coalesce(sum(amount),0) FROM public.dfc_z37_points_fc_reserves WHERE match_id=g AND status='reserved')<>(CASE WHEN v_mode='individual' THEN 2.0 ELSE 0 END)
    OR (SELECT balance FROM public.dfc_z15_admin_diamond_vault WHERE id=1)<>old_vault+(CASE WHEN v_mode='individual' THEN 0 ELSE 2 END)
    THEN RAISE EXCEPTION 'incorrect Points pass or legacy VIP fee for %',v_mode;END IF;
+   -- In a four-seat hand the two other turns must resolve before the
+   -- opener gets another legal turn; don't advance the turn by fixture SQL.
+   PERFORM public.rf_domino_pass_internal_v11(v_h,partner,false);
+   PERFORM public.rf_domino_pass_internal_v11(v_h,last_actor,false);
+   IF (SELECT turn_user_id FROM public.rf_domino_hands WHERE id=v_h) IS DISTINCT FROM opener OR
+      (SELECT count(*) FROM public.rf_domino_moves WHERE hand_id=v_h AND action='PASS' AND amount=fc)<>3 OR
+      (SELECT balance FROM public.dfc_z16_table_diamond_wallet WHERE table_id=v_table AND user_id=opener)<>11.500 OR
+      (SELECT table_balance FROM public.rf_domino_seats WHERE table_id=v_table AND user_id=opener)<>fc_float+3*fc
+   THEN RAISE EXCEPTION 'round of pass transfers did not return the true legal turn';END IF;
    PERFORM public.rf_domino_play_internal_v11(v_h,opener,0,'right',false);
    expected_points:=CASE WHEN v_mode='individual' THEN 15 ELSE 10 END;
    IF NOT EXISTS(SELECT FROM public.dfc_z37_points_matches WHERE id=g AND state='settled' AND team_a_points=expected_points)
@@ -526,7 +535,7 @@ BEGIN
      PERFORM public.rf_domino_return_seat_v11(seats_back.id,'fixture Points pass float close');
      PERFORM public.rf_domino_return_seat_v11(seats_back.id,'fixture Points pass float replay');
    END LOOP;
-   IF (SELECT balance FROM public.dfc_diamond_wallet_z9 WHERE user_id=opener)<>17.520
+   IF (SELECT balance FROM public.dfc_diamond_wallet_z9 WHERE user_id=opener)<>22.520
    OR (SELECT balance FROM public.dfc_diamond_wallet_z9 WHERE user_id=payer)<>12.500
    OR EXISTS(SELECT FROM public.dfc_z16_table_diamond_wallet WHERE table_id=v_table)
    OR EXISTS(SELECT FROM public.dfc_z37_points_payouts WHERE match_id=g AND paid_at IS NOT NULL)
