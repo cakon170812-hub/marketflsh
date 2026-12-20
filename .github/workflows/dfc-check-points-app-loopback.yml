@@ -1,7 +1,7 @@
 name: Web Puntos con motor Postgres desechable
 on:
   push:
-    branches: ['review/dfc-monedas-app-loopback-20261220']
+    branches: ['review/dfc-puntos-app-acciones-20261220']
 permissions:
   contents: read
 jobs:
@@ -18,7 +18,7 @@ jobs:
     - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
     - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       with:
-        ref: a0153b5b9aaa177d7d3e4150501823e9e6d39b3b
+        ref: 4070f4955b7e2d4e8e5a0154af6da9c409b91aa6
         path: fixture-engine
         persist-credentials: false
     - name: Seleccionar contenedor temporal
@@ -38,25 +38,26 @@ jobs:
           awk '/^DO [$]game[$]$/{exit} {print}' review/engine-points-authenticated-join.fixture.sql
           cat review/engine-points-prize-setup.fixture.sql review/engine-points-rematch-guard.fixture.sql review/engine-points-rematch-carry.fixture.sql review/engine-points-rematch-confirm.fixture.sql
           awk '/^DO [$]game[$]$/{keep=1} keep{print}' review/engine-points-authenticated-join.fixture.sql
-          cat review/engine-points-api-contract.fixture.sql ../review/points-app-loopback-view.fixture.sql
-          echo 'UPDATE dfc_private.fixture_api_gate SET enabled=true;'
+          cat review/engine-points-api-contract.fixture.sql review/engine-points-api-actions.fixture.sql ../review/points-app-loopback-view.fixture.sql
+          echo 'UPDATE dfc_private.fixture_api_gate SET enabled=true; UPDATE dfc_private.fixture_api_action_gate SET enabled=true;'
           echo 'COMMIT;'
         } | docker exec -i "$PG_CONTAINER" psql -Xq -v ON_ERROR_STOP=1 -U postgres -d engine_guard_fixture
     - run: node --test review/points-app-loopback.test.mjs
+    - run: python3 review/points-app-actions-control.py verify-exit
     - name: Verificar efectos exactos solo en Postgres desechable
       shell: bash
       run: |
         docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d engine_guard_fixture <<'SQL'
         DO $check$ BEGIN
           IF (SELECT count(*) FROM dfc_private.fixture_api_receipt WHERE result->>'exact_table_id'='51')<>2
-            OR (SELECT count(*) FROM public.rf_domino_seats WHERE table_id=51 AND is_ready AND table_balance=1)<>2
-            OR (SELECT count(*) FROM public.dfc_z16_table_diamond_wallet WHERE table_id=51 AND balance=4)<>2
-            OR (SELECT count(*) FROM public.rf_profiles WHERE public_id IN('000511','000512') AND balance=18.5)<>2
-            OR (SELECT count(*) FROM public.dfc_diamond_wallet_z9 w JOIN public.rf_profiles p ON p.id=w.user_id WHERE p.public_id IN('000511','000512') AND w.balance=11)<>2
+            OR (SELECT count(*) FROM public.rf_domino_seats WHERE table_id=51 AND is_ready)<>1
+            OR (SELECT count(*) FROM dfc_private.fixture_api_action_receipt WHERE result->>'state'='passed')<>1
+            OR (SELECT count(*) FROM public.rf_profiles WHERE public_id='000512' AND balance=18.5)<>1
+            OR (SELECT count(*) FROM public.dfc_diamond_wallet_z9 w JOIN public.rf_profiles p ON p.id=w.user_id WHERE p.public_id='000512' AND w.balance=11)<>1
             OR EXISTS(SELECT 1 FROM public.rf_domino_seats WHERE table_id=52)
           THEN RAISE EXCEPTION 'Unexpected effects for exact fixture checkout'; END IF;
         END $check$;
         SQL
     - name: Apagar puerta de la fixture
       if: always()
-      run: docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d engine_guard_fixture -c "DO \$down\$ BEGIN IF to_regclass('dfc_private.fixture_api_gate') IS NOT NULL THEN UPDATE dfc_private.fixture_api_gate SET enabled=false; END IF; END \$down\$"
+      run: docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d engine_guard_fixture -c "DO \$down\$ BEGIN IF to_regclass('dfc_private.fixture_api_gate') IS NOT NULL THEN UPDATE dfc_private.fixture_api_gate SET enabled=false; UPDATE dfc_private.fixture_api_action_gate SET enabled=false; END IF; END \$down\$"
