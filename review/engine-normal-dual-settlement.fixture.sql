@@ -3,6 +3,7 @@
 DO $guard$ BEGIN
  IF current_database() <> 'engine_guard_fixture' THEN RAISE EXCEPTION 'Not disposable engine fixture';END IF;
 END $guard$;
+ALTER TABLE public.dfc_z37_points_matches ADD CONSTRAINT dfc_z37_points_matches_pkey PRIMARY KEY (id);
 CREATE TABLE public.dfc_z37_points_participants (
   "match_id" uuid NOT NULL,
   "user_id" uuid NOT NULL,
