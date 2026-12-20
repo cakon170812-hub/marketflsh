@@ -57,8 +57,8 @@ try{
  await p.locator('#dfcZ31GiftsModal').waitFor({state:'hidden'});
  const wallet=p.locator('#adminWalletPanel');
  const closeWallet=async()=>{await wallet.locator('[data-close="adminWalletPanel"]').first().click();await p.locator('#leaderPanel.active').waitFor();};
- for(const [label,value] of [['Enviar Flashcoin','fc'],['Enviar diamantes','diamond'],['Enviar cofre Flashcoin','chest']]){
-  await shell.getByRole('button',{name:label}).click();
+ for(const [label,value] of [['⚡ Enviar Flashcoin','fc'],['💎 Enviar diamantes','diamond'],['🎁 Enviar cofre Flashcoin','chest']]){
+  await shell.getByRole('button',{name:label,exact:true}).click();
   await wallet.waitFor();
   assert.equal(await wallet.locator('#z40SendKind').inputValue(),value);
   assert.equal(await wallet.locator('#dfcZ40Manual').isVisible(),true);
