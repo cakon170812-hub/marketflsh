@@ -1123,6 +1123,8 @@ function refreshClock(t,host){
  }
  async function joinPoints(button,config,viewedTable,{fromCatalog=false}={}){
    if(joiningTrial)return;
+   const review=window.dfcReviewTableCurrency;
+   if(review&&viewedTable&&['individual','unido'].includes(config?.terms?.scoring_mode)&&await review.beginJoin({config:config.id,table:viewedTable,rules:config.terms.scoring_mode==='individual'?'individual':'unidos'}))return;
    const screen=state.screen;
    const status=button.nextElementSibling;
    joiningTrial=true;
