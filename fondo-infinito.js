@@ -241,8 +241,8 @@ document.head.append(css);
 (()=>{
 'use strict';
 const admin=document.getElementById('leaderPanel');
-const launcher=document.getElementById('dfcSendModulesOpen');
-if(!admin||!launcher||document.getElementById('dfcAdminTotalsStyle'))return;
+const launcher=document.getElementById('dfcSendModulesOpen'), shell=document.getElementById('dfcSendModules');
+if(!admin||!launcher||!shell||document.getElementById('dfcAdminTotalsStyle'))return;
 const make=(tag,label)=>{const n=document.createElement(tag);if(label)n.textContent=label;return n};
 const style=make('style');style.id='dfcAdminTotalsStyle';
 style.textContent=[
@@ -264,7 +264,7 @@ document.head.append(style);
 let view=null,epoch=0;
 const db=()=>typeof sb!=='undefined'&&sb?.auth?sb:null;
 const owner=()=>typeof me!=='undefined'&&me?.role==='leader'&&me.id?String(me.id):'';
-const isOpen=()=>admin.isConnected&&admin.classList.contains('active')&&!admin.hidden&&launcher.isConnected;
+const isOpen=()=>admin.isConnected&&admin.classList.contains('active')&&!admin.hidden&&shell.isConnected&&!shell.hidden;
 const clear=()=>{epoch++;view?.node.remove();view=null;};
 const authBound=new WeakSet();
 const number=new Intl.NumberFormat('es-DO',{maximumFractionDigits:0});
@@ -310,7 +310,7 @@ async function refresh(){
  node.id='dfcAdminTotals';grid.className='dfc-admin-totals-grid';status.setAttribute('role','status');
  const flash=badge('Flashcoin','fc'),gems=badge('Diamantes','diamonds');
  grid.append(flash.item,gems.item);node.append(h,grid,status,make('p','No incluye botes, reservas, saldos apartados durante una mano ni diamantes exclusivos de torneos.'));
- view={id,node};launcher.before(node);
+ view={id,node};shell.querySelector('h4')?.before(node);
  try {
   const before=await client.auth.getSession();
   if(!current())return;
@@ -327,6 +327,10 @@ async function refresh(){
   const data=dataReply.data,timestamp=new Date(data?.as_of);
   if(typeof data?.as_of!=='string'||!Number.isFinite(timestamp.getTime()))throw Error('Fecha no disponible');
   fill(flash,data.flashcoin,'FC');fill(gems,data.diamonds,'diamantes');
+  const profiles=data.profile_count;
+  if(!/^\d+$/.test(String(profiles)))throw Error('Cantidad de perfiles no disponible');
+  const people=make('p','Usuarios registrados (incluye promotores): '+number.format(BigInt(profiles)));
+  h.after(people);
   status.textContent='Consultado: '+timestamp.toLocaleString('es-DO',{timeZone:'America/Santo_Domingo'})+' (hora RD). Toca una esfera para ver el detalle.';
  }catch(_){
   if(!current())return;
@@ -335,5 +339,6 @@ async function refresh(){
  }
 }
 new MutationObserver(()=>void refresh()).observe(admin,{attributes:true,attributeFilter:['class','hidden']});
+new MutationObserver(()=>void refresh()).observe(shell,{attributes:true,attributeFilter:['hidden']});
 void refresh();
 })();
