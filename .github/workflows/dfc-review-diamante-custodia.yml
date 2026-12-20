@@ -123,8 +123,9 @@ jobs:
             if not exists(select from pass_fixture.journal where h=91 and move=901 and actor=102 and recipient=101 and fc=2 and dia=4)
             or not exists(select from pot_fixture.event where h=91 and actor=101 and fc=5 and dia=8)
             or not exists(select from pot_fixture.event where h=91 and actor=0 and fc=1 and dia=2)
-            or not exists(select from pair_fixture.main where actor=101 and fc=299 and dia=499)
+            or not exists(select from pair_fixture.main where actor=101 and fc=304 and dia=507)
             or not exists(select from pair_fixture.main where actor=102 and fc=295 and dia=491)
+            or not exists(select from pot_fixture.balance where actor=101 and fc=0 and dia=0)
             or (select count(*) from pair_fixture.refund where h=91)<>2
             or (select fc+dia from pass_fixture.pot where h=91)<>0
             or (select status from pair_fixture.exact_table where table_id=9201)<>'waiting'
