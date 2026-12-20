@@ -9,6 +9,7 @@ on:
       - review/engine-points-api-contract.test.sql
       - review/engine-points-api-actions.fixture.sql
       - review/engine-points-leave-presence.fixture.sql
+      - review/engine-points-leave-race.fixture.sql
       - review/points-local-http-browser.fixture.py
       - review/engine-points-dual-pass.fixture.sql
       - review/engine-points-authenticated-join.fixture.sql
@@ -176,3 +177,71 @@ jobs:
           } | docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d engine_guard_fixture
           python3 review/points-local-http-browser.fixture.py
           docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d engine_guard_fixture -c 'UPDATE dfc_private.fixture_api_gate SET enabled=false; UPDATE dfc_private.fixture_api_action_gate SET enabled=false'
+      - name: Competir la salida original con liquidación real de Puntos
+        shell: bash
+        env:
+          PG_CONTAINER: ${{ job.services.pg.id }}
+        run: |
+          set -euo pipefail
+          psql_fixture() { docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d engine_guard_fixture "$@"; }
+          {
+            echo 'BEGIN;'
+            cat review/engine-points-leave-presence.fixture.sql review/engine-points-leave-race.fixture.sql
+            echo 'COMMIT;'
+          } | psql_fixture
+          race_log=$(mktemp)
+          psql_fixture > "$race_log" 2>&1 <<'SQL' &
+          BEGIN;
+          SET LOCAL ROLE dfc_fixture_points_client;
+          SELECT set_config('fixture.synthetic_actor','61000000-0000-0000-0000-000000000002',true);
+          DO $t$
+          DECLARE r jsonb;
+          BEGIN
+            r:=public.dfc_z29_request_leave(61);
+            IF r->>'status'<>'automatic_until_hand_ends' THEN RAISE EXCEPTION 'expected automatic presence';END IF;
+          END $t$;
+          \echo LEAVE_SEAT_LOCKED
+          SELECT pg_sleep(4);
+          COMMIT;
+          SQL
+          pid=$!
+          for _ in {1..60}; do grep -q LEAVE_SEAT_LOCKED "$race_log" && break; sleep 0.1; done
+          grep -q LEAVE_SEAT_LOCKED "$race_log"
+          psql_fixture <<'SQL'
+          SET statement_timeout='9s';
+          DO $t$
+          DECLARE h bigint; a uuid:='61000000-0000-0000-0000-000000000001';
+          BEGIN
+            PERFORM set_config('fixture.synthetic_actor',a::text,true);
+            SELECT id INTO STRICT h FROM public.rf_domino_hands WHERE table_id=61 AND status='playing';
+            PERFORM public.rf_domino_play_internal_v11(h,a,0,'right',false);
+            IF (SELECT status FROM public.rf_domino_hands WHERE id=h)<>'settled' THEN RAISE EXCEPTION 'real competing hand did not settle';END IF;
+          END $t$;
+          SQL
+          wait "$pid"
+          psql_fixture <<'SQL'
+          SELECT case when exists(select from public.rf_domino_seats where table_id=61 and user_id='61000000-0000-0000-0000-000000000002')
+           then 'deferred original seat still held before safe retry'
+           else 'original seat closed in terminal settlement' end as observed_race;
+          SET ROLE dfc_fixture_points_client;
+          SELECT set_config('fixture.synthetic_actor','61000000-0000-0000-0000-000000000002',false);
+          DO $t$
+          DECLARE r jsonb;
+          BEGIN
+            r:=public.dfc_z29_request_leave(61);
+            IF r->>'status' NOT IN('exited','already_out') THEN RAISE EXCEPTION 'post-race safe exit failed: %',r;END IF;
+            r:=public.dfc_z29_request_leave(61);
+            IF r->>'status'<>'already_out' THEN RAISE EXCEPTION 'post-race retry should be already out';END IF;
+          END $t$;
+          RESET ROLE;
+          DO $t$
+          DECLARE b uuid:='61000000-0000-0000-0000-000000000002';
+          BEGIN
+            IF EXISTS(SELECT FROM public.rf_domino_seats WHERE table_id=61 AND user_id=b) OR
+               EXISTS(SELECT FROM public.dfc_z16_table_diamond_wallet WHERE table_id=61 AND user_id=b) OR
+               (SELECT balance FROM public.rf_profiles WHERE id=b)<>19.175 OR
+               (SELECT balance FROM public.dfc_diamond_wallet_z9 WHERE user_id=b)<>12.5 OR
+               (SELECT count(*) FROM public.dfc_z16_table_diamond_ledger WHERE table_id=61 AND user_id=b AND category='LIQUIDACION_AL_SALIR')<>1
+            THEN RAISE EXCEPTION 'competing settlement and leave repeated financial effect';END IF;
+          END $t$;
+          SQL
