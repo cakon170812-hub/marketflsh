@@ -1,0 +1,12 @@
+name: Probar totales privados de la campana
+on:
+  push:
+    branches: ['review/dfc-totales-campana-20261220']
+permissions:
+  contents: read
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+    - run: node --check z39-visual.js && node --test review/totales-campana.test.mjs
