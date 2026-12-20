@@ -97,6 +97,12 @@ BEGIN
      THEN RAISE EXCEPTION 'failed pass changed first currency, move, or turn';END IF;
      RAISE SQLSTATE 'P3170';
    EXCEPTION WHEN SQLSTATE 'P3170' THEN NULL; END;
+   UPDATE dfc_private.fixture_points_gate SET enabled=false;
+   BEGIN
+     PERFORM public.fixture_api_points_action('51000000-0000-0000-0000-000000000022','pass','51000000-0000-0000-0000-000000000049',hand_key,boundary);
+     RAISE EXCEPTION 'disabled candidate fell through to legacy';
+   EXCEPTION WHEN raise_exception THEN IF sqlerrm<>'API_ACTION_GATE_DISABLED' THEN RAISE;END IF;END;
+   UPDATE dfc_private.fixture_points_gate SET enabled=true;
    pass_reply:=public.fixture_api_points_action('51000000-0000-0000-0000-000000000022','pass','51000000-0000-0000-0000-000000000047',hand_key,boundary);
    IF pass_reply->>'state'<>'passed' OR 
       public.fixture_api_points_action('51000000-0000-0000-0000-000000000022','pass','51000000-0000-0000-0000-000000000047',hand_key,boundary) IS DISTINCT FROM pass_reply OR
