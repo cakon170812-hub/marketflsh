@@ -1726,3 +1726,6 @@ html.dfc39-electric body .dfc39-notice-detail .dfc-reward-flash[data-dfc39-opene
  }
  if(!prepare()){const observer=new MutationObserver(()=>{if(prepare())observer.disconnect()});observer.observe(document.body,{childList:true,subtree:true})}
 })();
+
+/* Fondo Infinito: módulo administrativo web. */
+(()=>{const s=document.createElement('script');s.src='./fondo-infinito.js?v=1';document.head.append(s);})();
