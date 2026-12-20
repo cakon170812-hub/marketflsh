@@ -103,6 +103,7 @@ ALTER TABLE public.dfc_z31_gift_campaigns ADD CONSTRAINT "dfc_z31_gift_campaigns
 ALTER TABLE public.dfc_z31_gift_cards ADD CONSTRAINT "dfc_z31_gift_cards_campaign_id_fkey" FOREIGN KEY (campaign_id) REFERENCES dfc_z31_gift_campaigns(id);
 ALTER TABLE public.dfc_z31_gift_cards ADD CONSTRAINT "dfc_z31_gift_cards_points_match_id_fkey" FOREIGN KEY (points_match_id) REFERENCES dfc_z37_points_matches(id);
 ALTER TABLE public.dfc_z31_gift_cards ADD CONSTRAINT "dfc_z31_gift_cards_recipient_id_fkey" FOREIGN KEY (recipient_id) REFERENCES rf_profiles(id);
+ALTER TABLE public.dfc_z37_tournaments ADD CONSTRAINT dfc_z37_tournaments_pkey PRIMARY KEY (id);
 ALTER TABLE public.dfc_z31_gift_cards ADD CONSTRAINT "dfc_z31_gift_cards_tournament_id_fkey" FOREIGN KEY (tournament_id) REFERENCES dfc_z37_tournaments(id);
 ALTER TABLE public.dfc_z37_points_diamond_cards ADD CONSTRAINT "dfc_z37_points_diamond_cards_match_id_fkey" FOREIGN KEY (match_id) REFERENCES dfc_z37_points_matches(id);
 ALTER TABLE public.dfc_z37_points_diamond_cards ADD CONSTRAINT "dfc_z37_points_diamond_cards_user_id_fkey" FOREIGN KEY (user_id) REFERENCES rf_profiles(id);
