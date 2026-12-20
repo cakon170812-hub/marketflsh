@@ -649,4 +649,1071 @@ BEGIN
  END IF;
 END
 $test$;
+
+-- Stage B: exact classifier column shapes, empty in this normal fixture;
+-- no tested enforcement of Points/tournament policies or writes. Test-only
+-- sentinel rejects any attempt to invoke reorganization. The one hardcoded
+-- Points configuration identifier in the start definition was replaced
+-- with a synthetic ID (no classifier rows, so the normal path is identical).
+CREATE TABLE dfc_private.bot_solo_optin (
+  "table_id" bigint NOT NULL
+);
+CREATE TABLE dfc_private.points_panel_closures (
+  "match_id" uuid NOT NULL,
+  "hand_id" bigint NOT NULL,
+  "phase" text NOT NULL,
+  "closed_by" uuid[] DEFAULT '{}'::uuid[] NOT NULL,
+  "completed_at" timestamp with time zone,
+  "is_final" boolean NOT NULL
+);
+CREATE TABLE dfc_private.points_spectator_seats (
+  "user_id" uuid NOT NULL,
+  "request_id" uuid NOT NULL,
+  "match_id" uuid NOT NULL,
+  "table_id" bigint NOT NULL,
+  "seat_no" smallint NOT NULL,
+  "timing" text NOT NULL,
+  "terms" jsonb NOT NULL,
+  "pass_balance" numeric NOT NULL,
+  "status" text DEFAULT 'pending'::text NOT NULL,
+  "created_at" timestamp with time zone DEFAULT clock_timestamp() NOT NULL
+);
+CREATE TABLE public.dfc_z37_points_events (
+  "id" uuid DEFAULT gen_random_uuid() NOT NULL,
+  "match_id" uuid NOT NULL,
+  "external_request_id" uuid NOT NULL,
+  "user_id" uuid NOT NULL,
+  "team" smallint NOT NULL,
+  "event_type" text NOT NULL,
+  "points" integer NOT NULL,
+  "created_at" timestamp with time zone DEFAULT now() NOT NULL,
+  "engine_hand_id" bigint,
+  "bonus_points" integer,
+  "bonus_reason" text
+);
+CREATE TABLE public.dfc_z37_points_matches (
+  "id" uuid DEFAULT gen_random_uuid() NOT NULL,
+  "config_id" uuid NOT NULL,
+  "players" smallint NOT NULL,
+  "target_points" integer NOT NULL,
+  "entry_fc" numeric(20,2) NOT NULL,
+  "entry_diamonds" bigint NOT NULL,
+  "admin_pct" numeric(5,2) NOT NULL,
+  "state" text DEFAULT 'waiting'::text NOT NULL,
+  "team_a_points" integer DEFAULT 0 NOT NULL,
+  "team_b_points" integer DEFAULT 0 NOT NULL,
+  "winner_team" smallint,
+  "created_at" timestamp with time zone DEFAULT now() NOT NULL,
+  "settled_at" timestamp with time zone,
+  "engine_table_id" bigint,
+  "diamond_admin_pct" numeric DEFAULT 10 NOT NULL,
+  "starts_at" timestamp with time zone,
+  "replay_from" uuid,
+  "replay_v2" boolean DEFAULT false NOT NULL,
+  "pass_fee_fc" numeric(18,3),
+  "flexible_capacity" smallint,
+  "scoring_mode" text DEFAULT 'unido'::text NOT NULL
+);
+CREATE TABLE public.dfc_z37_tournament_players (
+  "tournament_id" uuid NOT NULL,
+  "user_id" uuid NOT NULL,
+  "registered_at" timestamp with time zone DEFAULT now() NOT NULL,
+  "status" text DEFAULT 'registered'::text NOT NULL,
+  "seat_table_id" uuid,
+  "diamonds_remaining" bigint DEFAULT 0 NOT NULL,
+  "rebuys_used" smallint DEFAULT 0 NOT NULL,
+  "rebuy_deadline" timestamp with time zone,
+  "eliminated_at" timestamp with time zone,
+  "elimination_order" bigint,
+  "final_position" integer,
+  "signup_currency" text,
+  "signup_amount" numeric(18,3),
+  "signup_cancelled_at" timestamp with time zone,
+  "entry_confirmed_at" timestamp with time zone,
+  "signup_both_diamonds" numeric(18,3) DEFAULT 0 NOT NULL
+);
+CREATE TABLE public.dfc_z37_tournaments (
+  "id" uuid DEFAULT gen_random_uuid() NOT NULL,
+  "name" text NOT NULL,
+  "description" text DEFAULT ''::text NOT NULL,
+  "artwork_key" text NOT NULL,
+  "starts_at" timestamp with time zone NOT NULL,
+  "registration_closes_at" timestamp with time zone NOT NULL,
+  "min_players" integer DEFAULT 2 NOT NULL,
+  "entry_fc" numeric(20,2) DEFAULT 0 NOT NULL,
+  "guaranteed_fc" numeric(20,2) DEFAULT 0 NOT NULL,
+  "funded_fc" numeric(20,2) DEFAULT 0 NOT NULL,
+  "diamond_initial" bigint NOT NULL,
+  "diamond_pass_cost" bigint NOT NULL,
+  "diamond_minimum" bigint NOT NULL,
+  "rebuy_fc" numeric(20,2) DEFAULT 0 NOT NULL,
+  "rebuy_diamonds" bigint DEFAULT 0 NOT NULL,
+  "rebuy_max" smallint DEFAULT 2 NOT NULL,
+  "paid_places" smallint NOT NULL,
+  "signup_admin_pct" numeric(5,2) DEFAULT 0 NOT NULL,
+  "prize_pct" jsonb DEFAULT '[]'::jsonb NOT NULL,
+  "card_expiry_days" integer DEFAULT 30 NOT NULL,
+  "state" text DEFAULT 'draft'::text NOT NULL,
+  "frozen_at" timestamp with time zone,
+  "created_at" timestamp with time zone DEFAULT now() NOT NULL,
+  "updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+  "visible" boolean DEFAULT false NOT NULL,
+  "entry_diamonds" numeric(18,3) DEFAULT 0 NOT NULL,
+  "prize_sponsor_id" uuid,
+  "entry_minutes" integer DEFAULT 3 NOT NULL,
+  "entry_closed_at" timestamp with time zone,
+  "max_negative_diamonds" bigint DEFAULT 0 NOT NULL,
+  "rebuy_prize_pct" numeric(5,2) DEFAULT 50 NOT NULL,
+  "hand_fee_start" bigint DEFAULT 0 NOT NULL,
+  "hand_fee_cap" bigint DEFAULT 0 NOT NULL,
+  "hand_fee_step" bigint DEFAULT 1 NOT NULL,
+  "hand_fee_every" integer DEFAULT 5 NOT NULL,
+  "archived_at" timestamp with time zone,
+  "signup_mode" text DEFAULT 'free'::text NOT NULL
+);
+CREATE TABLE public.dfc_z39_tournament_tables (
+  "id" uuid DEFAULT gen_random_uuid() NOT NULL,
+  "tournament_id" uuid NOT NULL,
+  "table_no" integer NOT NULL,
+  "engine_table_id" bigint,
+  "last_balance_hand_id" bigint
+);
+CREATE TABLE public.rf_domino_012n_matches (
+  "id" bigint GENERATED ALWAYS AS IDENTITY NOT NULL,
+  "table_id" bigint NOT NULL,
+  "config_id" smallint NOT NULL,
+  "roster" jsonb NOT NULL,
+  "target" integer NOT NULL,
+  "capicua_bonus" integer NOT NULL,
+  "pass_round_bonus" integer NOT NULL,
+  "score_a" integer DEFAULT 0 NOT NULL,
+  "score_b" integer DEFAULT 0 NOT NULL,
+  "stake_pot" numeric(18,3) NOT NULL,
+  "commission" numeric(18,3) NOT NULL,
+  "winner_side" smallint,
+  "status" text DEFAULT 'active'::text NOT NULL,
+  "started_at" timestamp with time zone DEFAULT now() NOT NULL,
+  "finished_at" timestamp with time zone,
+  "winner_user_id" uuid
+);
+CREATE TABLE public.rf_domino_012o_table_modes (
+  "table_id" bigint NOT NULL,
+  "game_mode" text DEFAULT 'normal'::text NOT NULL,
+  "points_target" integer DEFAULT 100 NOT NULL,
+  "capicua_bonus" integer DEFAULT 30 NOT NULL,
+  "pass_round_bonus" integer DEFAULT 20 NOT NULL,
+  "theme" text DEFAULT 'classic'::text NOT NULL,
+  "updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+  "is_visible" boolean DEFAULT true NOT NULL,
+  "entry_stake" numeric(18,3),
+  "commission_pct" numeric(7,3),
+  "points_seats_target" integer DEFAULT 4 NOT NULL
+);
+CREATE TABLE public.rf_domino_bot_instances_v18 (
+  "table_id" bigint NOT NULL,
+  "slot" smallint NOT NULL,
+  "user_id" uuid
+);
+CREATE TABLE public.rf_domino_bot_tables_v18 (
+  "table_id" bigint NOT NULL,
+  "enabled" boolean DEFAULT false NOT NULL,
+  "last_tick_at" timestamp with time zone DEFAULT '-infinity'::timestamp with time zone NOT NULL,
+  "updated_at" timestamp with time zone DEFAULT clock_timestamp() NOT NULL
+);
+CREATE TABLE public.rf_domino_bot_targets_v19 (
+  "table_id" bigint NOT NULL,
+  "target_count" smallint DEFAULT 0 NOT NULL,
+  "updated_at" timestamp with time zone DEFAULT clock_timestamp() NOT NULL
+);
+CREATE TABLE public.rf_domino_012r_escrow (
+  "table_id" bigint NOT NULL,
+  "user_id" uuid NOT NULL,
+  "amount" numeric(18,3) NOT NULL,
+  "status" text NOT NULL,
+  "match_id" bigint,
+  "created_at" timestamp with time zone DEFAULT now() NOT NULL,
+  "updated_at" timestamp with time zone DEFAULT now() NOT NULL
+);
+CREATE FUNCTION dfc_private.plan_tournament_seat_moves(p uuid)
+RETURNS TABLE(seat_id uuid, player_id uuid, from_engine bigint, to_engine bigint, to_table uuid, to_seat integer)
+LANGUAGE plpgsql STABLE SET search_path=pg_catalog AS $sentinel$
+BEGIN RAISE EXCEPTION 'Fixture forbidden path: tournament seat plan'; END
+$sentinel$;
+CREATE OR REPLACE FUNCTION dfc_private.points_activate_spectator_seats(p_table bigint, p_previous uuid DEFAULT NULL::uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SET search_path TO ''
+AS $function$
+declare
+  g public.dfc_z37_points_matches%rowtype;
+  r dfc_private.points_spectator_seats%rowtype;
+  current_terms jsonb;
+  pos smallint;
+  selected_team smallint;
+  minimum numeric;
+  seated integer;
+begin
+  -- All new admissions wait until a complete match ends.
+  IF p_previous IS NULL THEN RETURN; END IF;
+  select * into g from public.dfc_z37_points_matches where engine_table_id=p_table;
+  if not found or (p_previous is null and g.state<>'playing') or
+    (p_previous is not null and g.state<>'waiting') or not exists(
+      select 1 from dfc_private.points_spectator_seats pending
+      where pending.match_id=coalesce(p_previous,g.id) and pending.status='pending'
+        and (p_previous is not null or pending.timing='next_hand')
+    ) then return; end if;
+  -- The dealer already holds its engine lock. Do not wait for a points
+  -- transaction that might be holding the configuration lock while it deals.
+  if not pg_try_advisory_xact_lock(hashtextextended(g.config_id::text,37)) then
+    raise sqlstate 'DF006' using message='Admisión de asiento pendiente';
+  end if;
+  select * into g from public.dfc_z37_points_matches where id=g.id and engine_table_id=p_table for update;
+  if not found or (p_previous is null and g.state<>'playing') or
+     (p_previous is not null and g.state<>'waiting') then return; end if;
+  if exists(select 1 from public.rf_domino_hands where table_id=p_table and status in ('playing','shuffling'))
+  then return; end if;
+  if g.state='playing' and g.players<>(
+    select count(*) from public.dfc_z37_points_participants p
+    join public.rf_domino_seats s on s.user_id=p.user_id and s.table_id=p_table and s.state='active'
+    where p.match_id=g.id and p.charged
+  ) then return; end if;
+  current_terms:=dfc_private.points_spectator_terms(g);
+  select c.min_pass_balance_fc into strict minimum from public.dfc_z37_points_configs c where c.id=g.config_id;
+
+  for r in select * from dfc_private.points_spectator_seats
+    where match_id=coalesce(p_previous,g.id) and status='pending'
+      and (p_previous is not null or timing='next_hand')
+    order by created_at,seat_no for update
+  loop
+    -- Each admission is atomic on its own. Losing funds or taking another
+    -- table while waiting must not stop the remaining players from dealing.
+    begin
+      if r.terms is distinct from current_terms or r.pass_balance<minimum or
+         exists(select 1 from public.rf_domino_seats s where s.user_id=r.user_id) then
+        raise sqlstate 'DF004';
+      end if;
+      select n::smallint into pos from generate_series(1,coalesce(g.flexible_capacity,g.players)) n
+      where not exists(select 1 from public.rf_domino_seats s where s.table_id=p_table and s.seat_no=n)
+        and not exists(select 1 from public.dfc_z37_points_participants p where p.match_id=g.id and p.seat_number=n)
+      order by (n<>r.seat_no),n limit 1;
+      if pos is null then raise sqlstate 'DF004'; end if;
+      if g.state='playing' then
+        select n::smallint into selected_team from generate_series(1,3) n
+          where not exists(select 1 from public.dfc_z37_points_participants p where p.match_id=g.id and p.team=n)
+          limit 1;
+        if selected_team is null or g.players>=3 then raise sqlstate 'DF004'; end if;
+      else
+        selected_team:=1;
+      end if;
+      perform dfc_private.points_require_entry_funds(r.user_id,g.entry_fc+r.pass_balance,g.entry_diamonds);
+      insert into public.rf_domino_seats(table_id,user_id,seat_no,table_balance,state,is_ready,last_seen_at)
+        values(p_table,r.user_id,pos,r.pass_balance,'active',true,clock_timestamp());
+      if r.pass_balance>0 then
+        update public.rf_profiles set balance=balance-r.pass_balance,updated_at=now()
+          where id=r.user_id and balance>=r.pass_balance;
+        if not found then raise sqlstate 'DF004'; end if;
+        perform public.rf_add_ledger(r.user_id,-r.pass_balance,'DOMINO_PUNTOS_SALDO_PASES','Mesa por puntos '||p_table,r.user_id);
+      end if;
+      insert into public.dfc_z37_points_participants(match_id,user_id,seat_number,team,charged)
+        values(g.id,r.user_id,pos,selected_team,true);
+      if g.state='playing' then
+        update public.dfc_z37_points_matches set players=3 where id=g.id;
+        g.players:=3;
+      end if;
+      update dfc_private.points_spectator_seats set status='seated',seat_no=pos,match_id=g.id
+        where user_id=r.user_id and request_id=r.request_id;
+    exception when sqlstate 'DF004' or unique_violation then
+      update dfc_private.points_spectator_seats set status='failed',match_id=g.id
+        where user_id=r.user_id and request_id=r.request_id;
+    end;
+  end loop;
+
+  if g.state='waiting' then
+    select count(*) into seated from public.dfc_z37_points_participants where match_id=g.id and charged;
+    if seated>=2 then
+      update public.dfc_z37_points_matches
+      set starts_at=dfc_private.points_start_time(p_table,g.players,seated,starts_at) where id=g.id;
+    end if;
+  end if;
+end
+$function$
+;
+CREATE OR REPLACE FUNCTION dfc_private.solo_allowed(t bigint)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+ select exists(select 1 from dfc_private.bot_solo_optin where table_id=t) or exists(select 1 from public.dfc_z39_tournament_tables where engine_table_id=t)
+$function$
+;
+CREATE OR REPLACE FUNCTION dfc_private.tournament_merge_pending(p_engine_table bigint)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE
+ SET search_path TO ''
+AS $function$
+  select exists (
+    select 1 from public.dfc_z39_tournament_tables t
+    cross join lateral dfc_private.plan_tournament_seat_moves(t.tournament_id) plan
+    where t.engine_table_id=p_engine_table and p_engine_table in (plan.from_engine,plan.to_engine)
+  )
+$function$
+;
+CREATE OR REPLACE FUNCTION public.rf_domino_bot_reconcile_idle_v199(p_table_id bigint)
+ RETURNS integer
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+DECLARE
+  v_config smallint;
+  v_capacity integer;
+  v_enabled boolean := false;
+  v_target integer := 0;
+  v_humans integer := 0;
+  v_bots integer := 0;
+  v_desired integer := 0;
+  v_removed integer := 0;
+  r record;
+BEGIN
+  IF p_table_id IS NULL THEN RETURN 0; END IF;
+  SELECT config_id INTO v_config FROM public.rf_domino_tables WHERE id=p_table_id;
+  IF v_config IS NULL THEN RETURN 0; END IF;
+  -- Seguir el mismo orden de bloqueos que el motor de reparto.
+  PERFORM pg_advisory_xact_lock(1242990000::bigint + v_config::bigint);
+  PERFORM pg_advisory_xact_lock(1242900000::bigint + p_table_id);
+  IF EXISTS (
+     SELECT 1 FROM public.rf_domino_hands
+     WHERE table_id=p_table_id AND status IN ('playing','shuffling')
+  ) THEN RETURN 0; END IF;
+
+  SELECT COALESCE(bt.enabled,false),
+         COALESCE(tg.target_count,CASE WHEN COALESCE(bt.enabled,false) THEN 3 ELSE 0 END)
+    INTO v_enabled,v_target
+  FROM public.rf_domino_tables t
+  LEFT JOIN public.rf_domino_bot_tables_v18 bt ON bt.table_id=t.id
+  LEFT JOIN public.rf_domino_bot_targets_v19 tg ON tg.table_id=t.id
+  WHERE t.id=p_table_id;
+
+  SELECT count(*)::integer INTO v_humans
+  FROM public.rf_domino_seats s
+  WHERE s.table_id=p_table_id
+    AND NOT EXISTS (
+      SELECT 1 FROM public.rf_domino_bot_instances_v18 bi
+      WHERE bi.user_id=s.user_id AND bi.table_id=s.table_id
+    );
+  SELECT CASE WHEN mode='paid_pass' OR v_target=4 THEN 4 ELSE 3 END INTO v_capacity
+  FROM public.rf_domino_configs WHERE id=v_config;
+  v_desired:=CASE WHEN v_enabled
+      THEN LEAST(GREATEST(v_target,0),GREATEST(v_capacity-v_humans,0))
+      ELSE 0 END;
+  SELECT count(*)::integer INTO v_bots
+  FROM public.rf_domino_seats s
+  JOIN public.rf_domino_bot_instances_v18 bi
+    ON bi.user_id=s.user_id AND bi.table_id=s.table_id
+  WHERE s.table_id=p_table_id;
+
+  FOR r IN
+    SELECT s.id,bi.slot FROM public.rf_domino_seats s
+    JOIN public.rf_domino_bot_instances_v18 bi
+      ON bi.user_id=s.user_id AND bi.table_id=s.table_id
+    WHERE s.table_id=p_table_id
+    ORDER BY bi.slot DESC FOR UPDATE OF s
+  LOOP
+    EXIT WHEN v_bots<=v_desired;
+    -- La funcion contable original devuelve el saldo de mesa del bot.
+    PERFORM public.rf_domino_return_seat_v11(r.id,
+      'Bot libera asiento entre manos para jugador real');
+    v_bots:=v_bots-1;
+    v_removed:=v_removed+1;
+  END LOOP;
+
+  -- Si la salida dejo saldo en cartera dedicada, reintegrarlo al fondo comun.
+  -- Esta funcion es idempotente; NO duplica los movimientos ya barridos.
+  IF v_removed>0 THEN PERFORM public.rf_domino_bot_sweep_v18(); END IF;
+
+  -- Recuperar solo los asientos restantes que eran bots activos y estaban
+  -- erroneamente marcados para salir. Nunca se revive una cuenta humana.
+  IF v_enabled THEN
+    UPDATE public.rf_domino_seats s
+    SET state='active',is_ready=true,last_seen_at=clock_timestamp()
+    FROM public.rf_domino_bot_instances_v18 bi
+    WHERE bi.user_id=s.user_id AND bi.table_id=p_table_id
+      AND s.table_id=p_table_id AND s.state='leave_after_hand';
+  END IF;
+  RETURN v_removed;
+END $function$
+;
+CREATE OR REPLACE FUNCTION public.rf_domino_try_start_v189(p_table_id bigint)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_cfg public.rf_domino_configs;
+  v_config_id smallint;
+  v_rec record;
+  v_count integer:=0;
+  v_hand_id bigint;
+  v_existing_hand bigint;
+  v_deck jsonb;
+  v_player_count integer:=0;
+  v_offset integer:=0;
+  v_j integer;
+  v_hand_tiles jsonb;
+  v_stake numeric(18,3):=0;
+  v_commission numeric(18,3):=0;
+  v_start_user uuid;
+  v_best_double integer:=-1;
+  v_best_sum integer:=-1;
+  v_tile jsonb;
+  v_a integer;
+  v_b integer;
+  v_debited integer:=0;
+  v_players_dealt integer:=0;
+  v_tiles_dealt integer:=0;
+  v_unique_tiles integer:=0;
+  v_points_mode boolean:=false;
+  v_existing_match public.rf_domino_012n_matches%rowtype;
+  v_roster jsonb;
+  v_match_target integer;
+  v_match_capicua integer;
+  v_match_round integer;
+  v_entry_stake numeric(18,3);
+  v_is_visible boolean;
+  v_table_commission_pct numeric(7,3);
+  v_points_seats_target integer:=4;
+  v_new_match_id bigint;
+  v_escrow_count integer:=0;
+  v_new_roster jsonb:='[]'::jsonb;
+  v_new_count integer:=0;
+  v_old_count integer:=0;
+  v_auto_row record;
+  v_z37_match_id uuid;
+  v_z37_players integer;
+begin
+  IF auth.uid() IS NULL AND session_user <> 'postgres' THEN RAISE EXCEPTION 'Debes iniciar sesión'; END IF;
+  if p_table_id is null then
+    return jsonb_build_object(
+      'ok',false,'started',false,'status','invalid_table','error','Mesa inválida'
+    );
+  end if;
+
+  select dt.config_id
+  into v_config_id
+  from public.rf_domino_tables dt
+  where dt.id=p_table_id;
+
+  if v_config_id is null then
+    return jsonb_build_object(
+      'ok',false,'started',false,'status','table_not_found','error','La mesa no existe'
+    );
+  end if;
+
+  perform pg_advisory_xact_lock(1242990000::bigint+v_config_id::bigint);
+  perform pg_advisory_xact_lock(1242900000::bigint+p_table_id);
+
+  if exists (select 1 from public.dfc_z37_points_matches m where m.engine_table_id=p_table_id and m.state in ('settled','cancelled')) then
+    return jsonb_build_object('ok',true,'started',false,'status','points_target_reached');
+  end if;
+
+  select h.id
+  into v_existing_hand
+  from public.rf_domino_hands h
+  where h.table_id=p_table_id
+    and h.status in ('shuffling','playing')
+  order by h.id desc
+  limit 1;
+
+  if v_existing_hand is not null then
+    return jsonb_build_object(
+      'ok',true,'started',false,'status','already_live','hand_id',v_existing_hand
+    );
+  end if;
+
+  if not dfc_private.solo_allowed(p_table_id)
+  and not exists(select 1 from public.dfc_z37_points_matches where engine_table_id=p_table_id and state='playing')
+  and not exists(select 1 from public.rf_domino_012n_matches where table_id=p_table_id and finished_at is null)
+  and exists(select 1 from public.rf_domino_seats s join public.rf_domino_bot_instances_v18 b on b.user_id=s.user_id where s.table_id=p_table_id)
+  and not exists(select 1 from public.rf_domino_seats s where s.table_id=p_table_id and s.state='active' and not exists(select 1 from public.rf_domino_bot_instances_v18 b where b.user_id=s.user_id))
+  then return jsonb_build_object('ok',true,'started',false,'status','waiting_for_human'); end if;
+  if dfc_private.tournament_merge_pending(p_table_id) then
+    return jsonb_build_object('ok',true,'started',false,'status','tournament_reorganizing');
+  end if;
+
+  -- 0.12F: dar a todos los teléfonos tiempo de ver la última ficha,
+  -- la celebración y la llegada visual de monedas al saldo.
+  if exists (
+    select 1 from public.rf_domino_hands last_hand
+    where last_hand.table_id=p_table_id and last_hand.status='settled'
+      and not exists (select 1 from public.dfc_z37_points_matches m where m.engine_table_id=p_table_id
+        and m.config_id='00000000-0000-0000-0000-000000000099' and m.state='playing' and last_hand.settled_at<m.created_at)
+      and (
+        (not exists(select 1 from public.dfc_z37_points_matches m where m.engine_table_id=p_table_id and m.state='playing')
+         and last_hand.settled_at > clock_timestamp() - (CASE WHEN coalesce(last_hand.winner_reason,'') ILIKE '%TRANQUE%' THEN interval '30 seconds' ELSE interval '25 seconds' END))
+        or (last_hand.settled_at > clock_timestamp()-interval '25 seconds' and exists(
+          select 1 from public.dfc_z37_points_matches m
+          join public.dfc_z37_points_events e on e.match_id=m.id and e.engine_hand_id=last_hand.id
+          where m.engine_table_id=p_table_id and m.state='playing' and not exists(
+            select 1 from dfc_private.points_panel_closures c where c.match_id=m.id
+              and c.hand_id=last_hand.id and c.phase='hand' and c.completed_at is not null)))
+      )
+  ) then
+    return jsonb_build_object('ok',true,'started',false,'status','celebration_pending');
+  end if;
+
+  if exists (select 1 from public.dfc_z39_tournament_tables where engine_table_id = p_table_id) then
+    return dfc_private.start_tournament_hand(p_table_id);
+  end if;
+
+  -- Do not start another normal hand for a player with a confirmed tournament entry.
+  IF NOT EXISTS(SELECT 1 FROM public.dfc_z37_points_matches WHERE engine_table_id=p_table_id AND state='playing')
+    AND NOT EXISTS(SELECT 1 FROM public.rf_domino_012n_matches WHERE table_id=p_table_id AND status='active') THEN
+    FOR v_rec IN SELECT ds.user_id FROM public.rf_domino_seats ds WHERE ds.table_id=p_table_id AND EXISTS (SELECT 1 FROM public.dfc_z37_tournament_players tp JOIN public.dfc_z37_tournaments te ON te.id=tp.tournament_id WHERE tp.user_id=ds.user_id AND tp.status='registered' AND tp.entry_confirmed_at IS NOT NULL AND tp.signup_cancelled_at IS NULL AND te.state IN ('open','locked','running')) LOOP
+      IF NOT dfc_private.release_tournament_previous_seat(v_rec.user_id) THEN
+        RETURN jsonb_build_object('ok',true,'started',false,'status','tournament_transfer_pending');
+      END IF;
+    END LOOP;
+  END IF;
+  begin
+    select dc.*
+    into v_cfg
+    from public.rf_domino_tables dt
+    join public.rf_domino_configs dc on dc.id=dt.config_id
+    where dt.id=p_table_id;
+
+    if not found or (not v_cfg.active and not exists (select 1 from public.dfc_z37_points_matches m where m.engine_table_id=p_table_id and m.state='playing')) then
+      return jsonb_build_object(
+        'ok',false,'started',false,'status','config_unavailable',
+        'error','Configuración de Dominó no disponible'
+      );
+    end if;
+
+    BEGIN
+      PERFORM dfc_private.points_activate_spectator_seats(p_table_id);
+    EXCEPTION WHEN SQLSTATE 'DF006' THEN
+      RETURN jsonb_build_object('ok',true,'started',false,'status','celebration_pending');
+    END;
+    SELECT m.id,m.players INTO v_z37_match_id,v_z37_players
+    FROM public.dfc_z37_points_matches m
+    WHERE m.engine_table_id=p_table_id AND m.state='playing'
+    ORDER BY m.created_at DESC LIMIT 1;
+
+    -- 0.12O: la modalidad pertenece al ID físico de mesa, nunca a toda la categoría.
+    SELECT (coalesce(m.game_mode,'normal')='points'),
+      coalesce(m.points_target,100),coalesce(m.capicua_bonus,30),
+      coalesce(m.pass_round_bonus,20)
+      INTO v_points_mode,v_match_target,v_match_capicua,v_match_round
+    FROM public.rf_domino_tables t
+      LEFT JOIN public.rf_domino_012o_table_modes m ON m.table_id=t.id
+    WHERE t.id=p_table_id;
+    IF v_points_mode THEN
+      SELECT coalesce(points_seats_target,4) INTO v_points_seats_target
+      FROM public.rf_domino_012o_table_modes WHERE table_id=p_table_id;
+      SELECT * INTO v_existing_match FROM public.rf_domino_012n_matches
+      WHERE table_id=p_table_id AND status='active' FOR UPDATE;
+    END IF;
+    -- 0.12P: un aporte fijo POR PARTIDA de puntos, no por mano.
+    SELECT coalesce(m.is_visible,true),greatest(v_cfg.min_entry,coalesce(m.entry_stake,v_cfg.hand_stake)),m.commission_pct
+      INTO v_is_visible,v_entry_stake,v_table_commission_pct
+    FROM public.rf_domino_012o_table_modes m WHERE m.table_id=p_table_id;
+    IF coalesce(v_is_visible,true)=false AND (NOT v_points_mode OR v_existing_match.id IS NULL) THEN
+      RETURN jsonb_build_object('ok',true,'started',false,'status','table_hidden');
+    END IF;
+    IF v_points_mode THEN
+      v_cfg.hand_stake:=coalesce(v_entry_stake,greatest(v_cfg.min_entry,v_cfg.hand_stake));
+      v_cfg.min_continue_balance:=v_cfg.hand_stake;
+    END IF;
+
+    IF v_z37_match_id IS NOT NULL THEN
+      UPDATE public.rf_domino_seats ds
+      SET is_ready=(ds.state='active' AND EXISTS (
+        SELECT 1 FROM public.dfc_z37_points_participants p
+        WHERE p.match_id=v_z37_match_id AND p.user_id=ds.user_id AND p.charged))
+      WHERE ds.table_id=p_table_id;
+      SELECT count(*) INTO v_count FROM public.rf_domino_seats ds
+      WHERE ds.table_id=p_table_id AND ds.state='active' AND ds.is_ready;
+      IF v_count<>v_z37_players THEN
+        RETURN jsonb_build_object('ok',true,'started',false,'status','waiting_ready','ready_players',v_count);
+      END IF;
+    ELSE
+    -- 1.9.9: antes de cobrar/repartir, conservar un asiento libre para la próxima persona.
+    -- Si una mano está en curso el reconciliador NO mueve ningún asiento.
+    IF NOT v_points_mode THEN
+      perform public.rf_domino_bot_reconcile_idle_v199(p_table_id);
+    END IF;
+
+    -- 0.12Z: rearmar el aporte de una NUEVA partida por puntos de modo
+    -- ATÓMICO y solo desde saldo ya transferido a la mesa, nunca del principal.
+    -- El clic original «Sentarme» consiente esta continuidad; no repetir comisión.
+    IF v_points_mode AND v_existing_match.id IS NULL THEN
+      FOR v_auto_row IN
+       SELECT ds.id AS seat_id,ds.user_id,e.amount
+       FROM public.rf_domino_seats ds
+       JOIN public.rf_domino_012r_escrow e ON e.table_id=ds.table_id AND e.user_id=ds.user_id
+       JOIN public.rf_domino_012z_auto_consent a ON a.table_id=ds.table_id AND a.user_id=ds.user_id
+       WHERE ds.table_id=p_table_id AND ds.state='active' AND e.status IN('paid','refunded')
+         AND ds.table_balance>=e.amount AND e.amount>0
+       ORDER BY ds.seat_no FOR UPDATE OF ds,e
+      LOOP
+       UPDATE public.rf_domino_seats ds
+         SET table_balance=table_balance-v_auto_row.amount,is_ready=true
+         WHERE ds.id=v_auto_row.seat_id AND ds.table_balance>=v_auto_row.amount;
+       IF NOT FOUND THEN RAISE EXCEPTION 'Reserva automática concurrente: reintentar'; END IF;
+       UPDATE public.rf_domino_012r_escrow e SET status='reserved',match_id=NULL,updated_at=now()
+        WHERE e.table_id=p_table_id AND e.user_id=v_auto_row.user_id AND e.status IN('paid','refunded');
+       IF NOT FOUND THEN RAISE EXCEPTION 'El aporte ya fue reservado en otra operación';END IF;
+      END LOOP;
+    END IF;
+    -- 0.12Z: la segunda confirmación fue eliminada; preparar asientos aptos.
+    IF v_points_mode THEN
+      UPDATE public.rf_domino_seats ds SET is_ready=true
+      WHERE ds.table_id=p_table_id AND ds.state='active' AND ds.is_ready=false
+       AND EXISTS(SELECT 1 FROM public.rf_domino_012r_escrow e
+        WHERE e.table_id=p_table_id AND e.user_id=ds.user_id AND
+         ((v_existing_match.id IS NULL AND e.status='reserved') OR
+          (v_existing_match.id IS NOT NULL AND
+           ((e.status='committed' AND e.match_id=v_existing_match.id) OR e.status='reserved'))));
+    ELSE
+      UPDATE public.rf_domino_seats ds SET is_ready=true
+       WHERE ds.table_id=p_table_id AND ds.state='active' AND ds.is_ready=false
+        AND ds.table_balance>=greatest(v_cfg.min_continue_balance,v_cfg.hand_stake);
+    END IF;
+
+    -- 0.12J: No expulsar al jugador con saldo bajo. Mantener su asiento,
+    -- pausar su confirmación y ofrecer la transferencia personal→mesa.
+    -- Los jugadores con saldo suficiente sí pueden iniciar la siguiente mano.
+    IF NOT v_points_mode THEN
+    update public.rf_domino_seats ds set is_ready=false
+      where ds.table_id=p_table_id and ds.state='active'
+        and ds.table_balance<greatest(v_cfg.min_continue_balance,v_cfg.hand_stake)
+        and ds.is_ready is distinct from false;
+    END IF;
+    -- Los asientos ya abandonados siguen las reglas originales de salida.
+    for v_rec in
+      select ds.id from public.rf_domino_seats ds
+      where ds.table_id=p_table_id and ds.state<>'active' for update
+    loop
+      perform public.rf_domino_return_seat_v11(v_rec.id,'Salida antes de nueva mano');
+    end loop;
+
+    select count(*)
+    into v_count
+    from public.rf_domino_seats ds
+    where ds.table_id=p_table_id
+      and ds.state='active'
+      and ds.is_ready=true
+      and ((v_points_mode AND EXISTS(
+          SELECT 1 FROM public.rf_domino_012r_escrow e
+          WHERE e.table_id=ds.table_id AND e.user_id=ds.user_id
+          AND ((v_existing_match.id IS NULL AND e.status='reserved') OR
+               (v_existing_match.id IS NOT NULL AND ((e.status='committed' AND e.match_id=v_existing_match.id) OR e.status='reserved')))
+       )) OR
+           (NOT v_points_mode AND ds.table_balance>=greatest(v_cfg.min_continue_balance,v_cfg.hand_stake)));
+
+    if v_count<2 then
+      return jsonb_build_object(
+        'ok',true,'started',false,'status','waiting_ready','ready_players',v_count
+      );
+    end if;
+
+    if v_count>4 then
+      raise exception 'Cantidad inválida de jugadores confirmados: %',v_count;
+    end if;
+
+    -- Se permiten 2,3 o 4 jugadores según el cupo máximo de la mesa.
+    IF v_points_mode AND v_count>v_points_seats_target THEN
+      RAISE EXCEPTION 'Superado cupo de mesa por puntos';END IF;
+    IF v_points_mode AND v_existing_match.id IS NOT NULL THEN
+      -- Los participantes originales mantienen sus puntos y participaciones;
+      -- los nuevos aparecen SOLO desde este siguiente reparto.
+      SELECT coalesce(jsonb_agg(jsonb_build_object('user_id',ds.user_id,'seat_no',ds.seat_no)
+        ORDER BY ds.seat_no),'[]'::jsonb),count(*)
+        INTO v_new_roster,v_new_count
+      FROM public.rf_domino_seats ds
+      JOIN public.rf_domino_012r_escrow e ON e.table_id=ds.table_id AND e.user_id=ds.user_id
+      WHERE ds.table_id=p_table_id AND ds.state='active' AND ds.is_ready=true
+        AND e.status='reserved';
+      v_old_count:=jsonb_array_length(v_existing_match.roster);
+      IF v_old_count+v_new_count>v_points_seats_target THEN
+        RETURN jsonb_build_object('ok',true,'started',false,'status','points_capacity_reached');END IF;
+      -- Deben mantenerse en la mesa 2 participantes aptos como mínimo.
+    END IF;
+    v_player_count:=v_count;
+    v_stake:=CASE WHEN v_points_mode AND v_existing_match.id IS NOT NULL
+       THEN coalesce((SELECT sum(e.amount) FROM public.rf_domino_012r_escrow e
+           WHERE e.table_id=p_table_id AND e.status='reserved'
+             AND EXISTS(SELECT 1 FROM public.rf_domino_seats ds WHERE ds.table_id=e.table_id
+               AND ds.user_id=e.user_id AND ds.state='active' AND ds.is_ready=true)),0)
+       ELSE round(v_cfg.hand_stake*v_count,3) END;
+    IF v_points_mode AND v_existing_match.id IS NULL THEN
+      SELECT count(*),coalesce(sum(e.amount),0) INTO v_escrow_count,v_stake
+      FROM public.rf_domino_012r_escrow e
+      JOIN public.rf_domino_seats ds ON ds.table_id=e.table_id AND ds.user_id=e.user_id
+      WHERE e.table_id=p_table_id AND e.status='reserved'
+       AND ds.state='active' AND ds.is_ready=true;
+      IF v_escrow_count<>v_count THEN RAISE EXCEPTION 'Faltan aportes reservados'; END IF;
+    END IF;
+    v_commission:=round(v_stake*coalesce(v_table_commission_pct,v_cfg.commission_pct)/100,3);
+
+    IF NOT v_points_mode THEN
+    update public.rf_domino_seats ds
+    set table_balance=ds.table_balance-v_cfg.hand_stake
+    where ds.table_id=p_table_id
+      and ds.state='active'
+      and ds.is_ready=true
+      and ds.table_balance>=greatest(v_cfg.min_continue_balance,v_cfg.hand_stake);
+
+    get diagnostics v_debited = row_count;
+
+    if v_debited<>v_count then
+      raise exception 'No se pudo reservar la apuesta de todos los jugadores (%/%).',
+        v_debited,v_count;
+    end if;
+
+    END IF;
+
+    END IF;
+
+    insert into public.rf_domino_hands(
+      table_id,status,pot,commission,play_starts_at
+    )
+    values(
+      p_table_id,'shuffling',v_stake,v_commission,
+      now()+interval '14 seconds'
+    )
+    returning id into v_hand_id;
+
+    -- Stage 1: persist the roster but NOT any actual tile. No user owns a tile during shuffle.
+    insert into public.rf_domino_hand_players(hand_id,user_id,seat_no,tiles)
+    select v_hand_id,ds.user_id,ds.seat_no,'[]'::jsonb
+    from public.rf_domino_seats ds
+    where ds.table_id=p_table_id and ds.state='active' and ds.is_ready=true
+    order by ds.seat_no;
+    IF v_z37_match_id IS NULL AND v_points_mode AND v_existing_match.id IS NULL THEN
+      SELECT coalesce(jsonb_agg(jsonb_build_object('user_id',hp.user_id,'seat_no',hp.seat_no)
+        ORDER BY hp.seat_no),'[]'::jsonb) INTO v_roster
+      FROM public.rf_domino_hand_players hp WHERE hp.hand_id=v_hand_id;
+      INSERT INTO public.rf_domino_012n_matches(table_id,config_id,roster,target,
+        capicua_bonus,pass_round_bonus,stake_pot,commission)
+      VALUES(p_table_id,v_config_id,v_roster,v_match_target,
+        v_match_capicua,v_match_round,v_stake,v_commission) RETURNING id INTO v_new_match_id;
+      UPDATE public.rf_domino_012r_escrow e SET status='committed',match_id=v_new_match_id,updated_at=now()
+      FROM public.rf_domino_hand_players hp
+      WHERE hp.hand_id=v_hand_id AND e.table_id=p_table_id AND e.user_id=hp.user_id AND e.status='reserved';
+      GET DIAGNOSTICS v_debited=ROW_COUNT;
+      IF v_debited<>v_count THEN RAISE EXCEPTION 'No se confirmó el bote completo'; END IF;
+    END IF;
+    IF v_points_mode AND v_existing_match.id IS NOT NULL AND v_new_count>0 THEN
+       IF EXISTS(SELECT 1 FROM jsonb_array_elements(v_new_roster) j
+         WHERE EXISTS(SELECT 1 FROM jsonb_array_elements(v_existing_match.roster) prior
+         WHERE (j->>'user_id')=prior->>'user_id' OR (j->>'seat_no')=prior->>'seat_no'))
+       THEN RAISE EXCEPTION 'Jugador o asiento duplicado en la partida por puntos';END IF;
+       UPDATE public.rf_domino_012n_matches m
+        SET roster=m.roster||v_new_roster,stake_pot=m.stake_pot+v_stake,
+            commission=m.commission+v_commission
+        WHERE m.id=v_existing_match.id AND m.status='active';
+       UPDATE public.rf_domino_012r_escrow e SET status='committed',
+         match_id=v_existing_match.id,updated_at=now()
+       FROM public.rf_domino_hand_players hp WHERE hp.hand_id=v_hand_id
+         AND e.table_id=p_table_id AND e.user_id=hp.user_id AND e.status='reserved';
+       GET DIAGNOSTICS v_debited=ROW_COUNT;
+       IF v_debited<>v_new_count THEN RAISE EXCEPTION 'Aporte nuevo no comprometido';END IF;
+    END IF;
+    v_players_dealt:=0;v_tiles_dealt:=0;v_unique_tiles:=0;
+    -- Stage 2 is triggered by rf_domino_finish_shuffle_v012d, only after 7 real seconds.
+    if v_commission>0 then
+      perform public.rf_domino_credit_admin_v11(
+        v_commission,
+        'DOMINO_COMISION',
+        'Comisión de mano · Mesa '||p_table_id||' · Mano '||v_hand_id,
+        null
+      );
+    end if;
+
+    return jsonb_build_object(
+      'ok',true,
+      'started',true,
+      'status','started',
+      'hand_id',v_hand_id,
+      'ready_players',v_count,
+      'players_dealt',v_players_dealt,
+      'tiles_dealt',v_tiles_dealt,
+      'unique_tiles',v_unique_tiles
+    );
+
+  exception when others then
+    return jsonb_build_object(
+      'ok',false,
+      'started',false,
+      'status','start_error',
+      'error',sqlerrm,
+      'sqlstate',sqlstate,
+      'table_id',p_table_id
+    );
+  end;
+end
+$function$
+;
+CREATE OR REPLACE FUNCTION public.rf_domino_finish_shuffle_v012h(p_hand_id bigint)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+ v_hand public.rf_domino_hands;
+ v_rec record;
+ v_hand_id bigint:=p_hand_id;
+ p_table_id bigint;
+ v_deck jsonb;
+ v_player_count integer;
+ v_count integer;
+ v_offset integer:=0;
+ v_j integer;
+ v_hand_tiles jsonb;
+ v_tile jsonb;
+ v_a integer;
+ v_b integer;
+ v_start_user uuid;
+ v_best_double integer:=-1;
+ v_best_sum integer:=-1;
+ v_players_dealt integer:=0;
+ v_tiles_dealt integer:=0;
+ v_unique_tiles integer:=0;
+begin
+ if auth.uid() is null then raise exception 'Debes iniciar sesión';end if;
+ select * into v_hand from public.rf_domino_hands h where h.id=p_hand_id for update;
+ if not found then return jsonb_build_object('ok',false,'error','Mano no encontrada');end if;
+ p_table_id:=v_hand.table_id;
+ -- Un usuario sentado puede reconciliar el reparto aunque se haya unido después.
+ if not exists(select 1 from public.rf_domino_seats s
+               where s.table_id=p_table_id and s.user_id=auth.uid() and s.state='active')
+    and not exists(select 1 from public.rf_domino_hand_players hp
+                   where hp.hand_id=p_hand_id and hp.user_id=auth.uid())
+ then raise exception 'No tienes acceso a este reparto';end if;
+ if v_hand.status not in ('shuffling','playing') then
+    return jsonb_build_object('ok',false,'status',v_hand.status);
+ end if;
+ -- 0.12I: nunca repartir de nuevo si una mano jugando ya tiene movimientos.
+ if v_hand.status='playing' and (
+    coalesce(jsonb_array_length(v_hand.board),0)>0
+    or exists(select 1 from public.rf_domino_moves m where m.hand_id=v_hand_id)
+ ) then
+    return jsonb_build_object('ok',true,'status','in_progress','hand_id',v_hand_id);
+ end if;
+ if clock_timestamp() < v_hand.play_starts_at - interval '7 seconds' then
+    return jsonb_build_object('ok',false,'status','shuffling','error','Barajamiento en curso');
+ end if;
+ select count(*) into v_player_count from public.rf_domino_hand_players hp where hp.hand_id=v_hand_id;
+ v_count:=v_player_count;
+ if v_player_count not between 2 and 4 then raise exception 'Jugadores incorrectos';end if;
+ -- Nunca repetir el reparto si ya existe: una mano parcial requiere revisión.
+ if exists(select 1 from public.rf_domino_hand_players hp
+           where hp.hand_id=v_hand_id and coalesce(jsonb_array_length(hp.tiles),0)>0) then
+   if (select count(*) from public.rf_domino_hand_players hp
+       where hp.hand_id=v_hand_id and jsonb_array_length(hp.tiles)=7)=v_player_count then
+      return jsonb_build_object('ok',true,'status','already_dealt','hand_id',v_hand_id);
+   end if;
+   return jsonb_build_object('ok',false,'status','partial_deal',
+          'error','Mano parcialmente repartida: revisión necesaria antes de continuar');
+ end if;
+ -- Reparar una mano que el tick viejo pasó a jugando sin haber dado ninguna ficha.
+ -- NO crear otra mano ni volver a cobrar apuestas o comisiones.
+ if v_hand.status='playing' then
+   if coalesce(jsonb_array_length(v_hand.board),0)>0 or exists(
+       select 1 from public.rf_domino_moves mv where mv.hand_id=v_hand_id
+   ) then
+     return jsonb_build_object('ok',false,'status','unsafe_playing',
+              'error','La mano tiene movimientos: no es seguro rebarajar automáticamente');
+   end if;
+   update public.rf_domino_hands
+   set status='shuffling',turn_deadline=null
+   where id=v_hand_id;
+ end if;
+    select jsonb_agg(
+             jsonb_build_array(gs_left.v_left,gs_right.v_right)
+             order by random()
+           )
+    into v_deck
+    from generate_series(0,6) as gs_left(v_left)
+    cross join lateral generate_series(gs_left.v_left,6) as gs_right(v_right);
+
+    if coalesce(jsonb_array_length(v_deck),0)<>28 then
+      raise exception 'Mazo inválido: se esperaban 28 fichas.';
+    end if;
+
+    for v_rec in
+      select hp.user_id,hp.seat_no
+      from public.rf_domino_hand_players hp
+      where hp.hand_id=v_hand_id
+      order by hp.seat_no
+    loop
+      v_hand_tiles:='[]'::jsonb;
+
+      for v_j in 0..6 loop
+        v_tile:=v_deck->(v_offset+v_j*v_player_count);
+
+        if v_tile is null or jsonb_typeof(v_tile)<>'array' then
+          raise exception 'Fallo interno al repartir la ficha % al asiento %.',
+            v_j+1,v_rec.seat_no;
+        end if;
+
+        v_hand_tiles:=v_hand_tiles||jsonb_build_array(v_tile);
+      end loop;
+
+      if jsonb_array_length(v_hand_tiles)<>7 then
+        raise exception 'El jugador del asiento % no recibió 7 fichas.',
+          v_rec.seat_no;
+      end if;
+
+      update public.rf_domino_hand_players hp set tiles=v_hand_tiles
+      where hp.hand_id=v_hand_id and hp.user_id=v_rec.user_id;
+
+      v_players_dealt:=v_players_dealt+1;
+
+      for v_j in 0..6 loop
+        v_tile:=v_hand_tiles->v_j;
+        v_a:=(v_tile->>0)::integer;
+        v_b:=(v_tile->>1)::integer;
+
+        if v_a=v_b and v_a>v_best_double then
+          v_best_double:=v_a;
+          v_start_user:=v_rec.user_id;
+        elsif v_best_double<0 and v_a+v_b>v_best_sum then
+          v_best_sum:=v_a+v_b;
+          v_start_user:=v_rec.user_id;
+        end if;
+      end loop;
+
+      v_offset:=v_offset+1;
+    end loop;
+
+    if v_players_dealt<>v_count then
+      raise exception 'Reparto incompleto: % de % jugadores.',v_players_dealt,v_count;
+    end if;
+
+    select
+      count(*)::integer,
+      count(distinct e.tile::text)::integer
+    into v_tiles_dealt,v_unique_tiles
+    from public.rf_domino_hand_players hp
+    cross join lateral jsonb_array_elements(hp.tiles) as e(tile)
+    where hp.hand_id=v_hand_id;
+
+    if v_tiles_dealt<>(v_count*7) then
+      raise exception 'Reparto inválido: % fichas para % jugadores.',
+        v_tiles_dealt,v_count;
+    end if;
+
+    if v_unique_tiles<>v_tiles_dealt then
+      raise exception 'Se detectaron fichas duplicadas en el reparto.';
+    end if;
+
+    -- Regla 0.12A: sólo la primera mano del ciclo usa el doble mayor.
+    -- Para manos sucesivas, el ganador anterior conserva la salida si sigue sentado.
+    -- En empate por tranque: se toma al ganador empatado más próximo
+    -- en el orden circular de asientos después del primer jugador anterior.
+    declare
+      v_previous record;
+      v_previous_open_seat integer;
+      v_first_turn uuid;
+      v_tie_user uuid;
+      v_min_points integer;
+    begin
+      select h.id,h.winner_user_id,h.winner_reason into v_previous
+      from public.rf_domino_hands h
+      where h.table_id=p_table_id and h.id<v_hand_id and h.status='settled'
+      order by h.id desc limit 1;
+      if v_previous.id is not null then
+        select m.user_id into v_first_turn
+        from public.rf_domino_moves m
+        where m.hand_id=v_previous.id
+          and m.action in ('PLAY','AUTO_PLAY')
+        order by m.id asc limit 1;
+        select hp.seat_no into v_previous_open_seat
+        from public.rf_domino_hand_players hp
+        where hp.hand_id=v_previous.id and hp.user_id=v_first_turn;
+        if v_previous.winner_reason='TRANQUE_MENOS_PUNTOS' then
+          select min(public.rf_domino_tiles_pips_v11(hp.tiles))
+            into v_min_points
+          from public.rf_domino_hand_players hp
+          where hp.hand_id=v_previous.id and not hp.exit_forfeit_prize;
+          select ds.user_id into v_tie_user
+          from public.rf_domino_hand_players hp
+          join public.rf_domino_seats ds
+            on ds.table_id=p_table_id and ds.user_id=hp.user_id
+          where hp.hand_id=v_previous.id
+            and not hp.exit_forfeit_prize
+            and public.rf_domino_tiles_pips_v11(hp.tiles)=v_min_points
+            and ds.state='active' and ds.is_ready=true
+            and exists(select 1 from public.rf_domino_hand_players nx
+                       where nx.hand_id=v_hand_id and nx.user_id=ds.user_id)
+          order by mod(ds.seat_no - coalesce(v_previous_open_seat,0) + 3,4),ds.seat_no
+          limit 1;
+          if v_tie_user is not null then v_start_user:=v_tie_user; end if;
+        elsif v_previous.winner_user_id is not null and exists(
+          select 1 from public.rf_domino_hand_players hp
+          where hp.hand_id=v_hand_id and hp.user_id=v_previous.winner_user_id
+        ) then
+          v_start_user:=v_previous.winner_user_id;
+        end if;
+      end if;
+    end;
+
+    if v_start_user is null then
+      raise exception 'No se pudo determinar el primer turno.';
+    end if;
+
+    -- Si se completó el reparto tarde, respetar siete segundos visibles desde ahora.
+    -- El tick original sigue siendo quien habilita el turno al finalizar la espera.
+    update public.rf_domino_hands h
+    set turn_user_id=v_start_user,
+        play_starts_at=clock_timestamp()+interval '3.25 seconds'
+    where h.id=v_hand_id;
+
+
+ return jsonb_build_object('ok',true,'status','assigned','hand_id',v_hand_id,'players_dealt',v_players_dealt,'tiles_dealt',v_tiles_dealt);
+end
+$function$
+;
+REVOKE EXECUTE ON FUNCTION public.rf_domino_try_start_v189(bigint),public.rf_domino_finish_shuffle_v012h(bigint) FROM PUBLIC;
+
+-- New physical table and two manually seeded ready seats. No join RPC,
+-- commission wallet, seat triggers, browser, timer sleep, or live services.
+UPDATE public.rf_domino_configs SET commission_pct=0 WHERE id=1;
+INSERT INTO public.rf_domino_tables(id,config_id,table_no) VALUES(2,1,2);
+SELECT setval(pg_get_serial_sequence('public.rf_domino_hands','id'),1,true);
+INSERT INTO public.rf_domino_seats(table_id,user_id,seat_no,table_balance)
+VALUES(2,'00000000-0100-0000-0000-000000000001',1,3),(2,'00000000-0100-0000-0000-000000000002',2,3);
+DO $start_test$
+DECLARE result jsonb; hand_no bigint;
+BEGIN
+  result:=public.rf_domino_try_start_v189(2);
+  IF result->>'status' <> 'started' OR (result->>'ready_players')::int<>2 THEN
+    RAISE EXCEPTION 'isolated normal start rejected: %',result;
+  END IF;
+  hand_no:=(result->>'hand_id')::bigint;
+  IF NOT EXISTS(SELECT FROM public.rf_domino_hands WHERE id=hand_no AND table_id=2 AND status='shuffling' AND pot=0.060) OR
+    (SELECT count(*) FROM public.rf_domino_hand_players WHERE hand_id=hand_no AND jsonb_array_length(tiles)=0)<>2 OR
+    (SELECT sum(table_balance) FROM public.rf_domino_seats WHERE table_id=2)<>5.940 THEN
+    RAISE EXCEPTION 'wrong ready roster, hand or reserved stake';
+  END IF;
+  result:=public.rf_domino_try_start_v189(2);
+  IF result->>'status' <> 'already_live' OR (SELECT sum(table_balance) FROM public.rf_domino_seats WHERE table_id=2)<>5.940 THEN
+    RAISE EXCEPTION 'replayed start is not safe: %',result;
+  END IF;
+  result:=public.rf_domino_finish_shuffle_v012h(hand_no);
+  IF result->>'status' <> 'shuffling' THEN RAISE EXCEPTION 'early shuffle was not rejected: %',result; END IF;
+  UPDATE public.rf_domino_hands SET play_starts_at=clock_timestamp()-interval '1 second' WHERE id=hand_no;
+  result:=public.rf_domino_finish_shuffle_v012h(hand_no);
+  IF NOT EXISTS(SELECT FROM public.rf_domino_hands WHERE id=hand_no AND status='playing' AND turn_user_id IS NOT NULL) OR
+    (SELECT count(*) FROM public.rf_domino_hand_players WHERE hand_id=hand_no AND jsonb_array_length(tiles)=7)<>2 OR
+    (SELECT count(distinct tile) FROM public.rf_domino_hand_players CROSS JOIN LATERAL jsonb_array_elements(tiles) tile WHERE hand_id=hand_no)<>14
+  THEN RAISE EXCEPTION 'normal shuffle did not deal correctly: %',result; END IF;
+END
+$start_test$;
+
 ROLLBACK;
