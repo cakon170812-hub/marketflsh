@@ -1,0 +1,136 @@
+
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {resolve,extname,sep} from 'node:path';
+import {readFile,stat} from 'node:fs/promises';
+import {spawn} from 'node:child_process';
+import {createInterface} from 'node:readline';
+import {once} from 'node:events';
+import {chromium} from 'playwright';
+const root=resolve('.');
+const mime={'.html':'text/html','.js':'application/javascript','.css':'text/css','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.webp':'image/webp','.svg':'image/svg+xml'};
+const tls=String.raw`
+window.__appMockRPC=[];
+{
+const data = value=>({data:value,error:null});
+const query = ()=>new Proxy({}, {get(_,name){if(name==='then')return resolve=>Promise.resolve(data([])).then(resolve);return ()=>query();}});
+const channel=()=>new Proxy({}, {get(_,name){if(name==='then')return undefined;return ()=>channel();}});
+window.supabase={createClient(){
+ return {
+  from:()=>query(),channel,removeChannel:async()=>null,
+  rpc:async name=>{window.__appMockRPC.push(name);return data(null);},
+  auth:{getSession:async()=>data({session:null}),getUser:async()=>data({user:null}),onAuthStateChange:()=>data({subscription:{unsubscribe(){}}})},
+  storage:{from:()=>({getPublicUrl:()=>data({publicUrl:null})})}
+ };
+}};
+}
+`;
+const csp="default-src 'self' data: blob:; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'self'; worker-src 'none'";
+const install=String.raw`
+const cache=new Map(), access=window.__exactTestAccess;
+async function exactFixture(path,body){
+ const res=await fetch('/fixture/points/'+path,{method:'POST',headers:{Authorization:'Bearer '+access.token,'Content-Type':'application/json'},body:JSON.stringify(body)});
+ const data=await res.json();if(!res.ok)throw Error(data.error||'requiere revisión');return data;
+}
+window.getExactTestReceipt=uuid=>exactFixture('receipt',{request:uuid});
+window.__DFC_REVIEW_CURRENCY_PROVIDER__={
+ protocol:'dfc-regular-currency/v1',isolated:true,
+ lookup:(c,act)=>act==='join'&&c.table===51&&c.config===access.config&&c.rules==='individual',
+ async quote(c){
+  const r=await exactFixture('quote',{config:c.config,table:c.table});
+  if(r.state!=='quote'||r.exact_table_id!==c.table||typeof r.quote_token!=='string'||r.quote?.mode!=='both'||r.quote.scoring_mode!=='individual')throw Error('cotización exacta no encontrada');
+  cache.set(c.table,r);
+  const amount=(k,min)=>({entry:String(r.quote[k]),min_balance:String(r.quote[min]),wallet:'20'});
+  return {protocol:'dfc-regular-currency/v1',...c,joinable:true,mode:r.quote.mode,revision:String(r.revision),
+   amounts:{fc:amount('entry_fc','min_pass_fc'),diamonds:amount('entry_diamonds','min_pass_diamonds')},
+   pot:{fc:String(r.confirmed_pots.fc),diamonds:String(r.confirmed_pots.diamonds)}};
+ },
+ async confirm(a){
+  const r=cache.get(a.context.table);
+  if(!r||String(r.revision)!==a.revision)throw Error('cotización no encontrada');
+  const result=await exactFixture('join',{token:r.quote_token,request:a.request,fc:a.funds.fc,diamonds:a.funds.diamonds});
+  window.lastExactTestResult=result;window.lastExactTestRequest=a.request;
+  return {simulated:true,accepted:result.exact_table_id===51&&result.match_id===r.match_id&&['waiting','playing'].includes(result.state)};
+ }
+};
+`;
+
+test('actual app Points spectator CTA → real disposable Postgres on localhost',async()=>{
+ const s=spawn('python3',['review/points-app-loopback-server.py'],{stdio:['ignore','pipe','inherit']});
+ let browser;
+ try{
+  const line=await Promise.race([once(createInterface({input:s.stdout}),'line'),once(s,'exit').then(v=>{throw Error('Fixture server exited '+v)})]);
+  const access=JSON.parse(line[0]);const origin='http://127.0.0.1:'+access.port;
+  browser=await chromium.launch();
+  const seen=[], unexpected=[];
+  async function app(actor){
+   const ctx=await browser.newContext({viewport:{width:880,height:530},serviceWorkers:'block',reducedMotion:'reduce'});
+   await ctx.routeWebSocket('**/*',ws=>ws.close({code:1008,reason:'isolated fixture'}));
+   await ctx.route('**/*',async r=>{
+    const u=new URL(r.request().url()), method=r.request().method();
+    if(u.href==='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2')return r.fulfill({contentType:'application/javascript',body:tls});
+    if(u.origin!==origin||!['GET','POST'].includes(method))return r.abort();
+    if(method==='POST'){
+     if(!/^\/fixture\/points\/(quote|join|receipt)$/.test(u.pathname)){unexpected.push(u.pathname);return r.abort();}
+     assert.equal(r.request().headers().authorization,'Bearer '+access.tokens[actor]);
+     seen.push({actor,path:u.pathname,args:r.request().postDataJSON()});
+     return r.continue();
+    }
+    const path=resolve(root,'.'+decodeURIComponent(u.pathname==='/'?'/index.html':u.pathname));
+    if(!path.startsWith(root+sep)||path.includes(sep+'fixture-engine'+sep))return r.abort();
+    try{
+     if(!(await stat(path)).isFile())return r.abort();
+     return r.fulfill({status:200,contentType:mime[extname(path)]||'application/octet-stream',body:await readFile(path),headers:extname(path)==='.html'?{'content-security-policy':csp}:{}});
+    }catch{return r.abort();}
+   });
+   const p=await ctx.newPage();
+   await p.goto(origin+'/',{waitUntil:'load'});
+   await p.waitForFunction(()=>Boolean(window.dfcZ37UI?.syncSpectator));
+   assert.equal(await p.evaluate(()=>window.dfcReviewTableCurrency),undefined);
+   await p.evaluate(a=>window.__exactTestAccess=a,{config:access.config,token:access.tokens[actor]});
+   await p.addScriptTag({content:install});
+   const source=await readFile('table-currency-review.js','utf8');
+   assert.match(source,/const REVIEW_BUILD=false;/);
+   await p.addScriptTag({content:source.replace('const REVIEW_BUILD=false;','const REVIEW_BUILD=true;')});
+   // Hydrate spectator state as the app's scoreboard callback normally would. Legacy live Supabase is deliberately absent.
+   await p.evaluate(cfg=>{
+    window.dominoSpectatorMode=true;
+    dominoCurrentTableId=51;
+    document.getElementById('dominoTablePanel').classList.add('active');
+    window.dfcZ37UI.syncSpectator({config_id:cfg,table_name:'Fixture Individual Ambos',state:'waiting',capacity:2,players:[],can_join:true,
+      entry_terms:{scoring_mode:'individual',players:2,target_points:10,entry_fc:.5,entry_diamonds:5}},51);
+   },access.config);
+   const cta=p.locator('#dfcPointsSpectatorJoin button[data-action=join]');
+   await cta.click();
+   const modal=p.getByRole('dialog',{name:'Confirmar y sentarme'});
+   await modal.getByText('Aporte al bote: 0.5 FC',{exact:true}).waitFor();
+   assert.equal(await modal.getByText('Aporte al bote: 5 diamantes',{exact:true}).isVisible(),true);
+   return {p,modal};
+  }
+  const a=await app(0);
+  assert.ok(await a.modal.getByText('Bote de la partida: 0 FC',{exact:true}).isVisible());
+  assert.ok(await a.modal.getByText('Bote de la partida: 0 diamantes',{exact:true}).isVisible());
+  const join=async (x)=>{
+   await x.modal.getByLabel('Saldo que quieres llevar a la mesa (FC)',{exact:true}).fill('1');
+   await x.modal.getByLabel('Saldo que quieres llevar a la mesa (diamantes)',{exact:true}).fill('4');
+   assert.equal(await x.modal.getByText('Total: 1.5 FC',{exact:true}).isVisible(),true);
+   assert.equal(await x.modal.getByText('Total: 9 diamantes',{exact:true}).isVisible(),true);
+   await x.modal.getByRole('button',{name:'Confirmar entrada simulada'}).click();
+   await x.modal.getByText('Confirmación simulada. No hay cobro ni asiento real.').waitFor();
+   const result=await x.p.evaluate(()=>window.lastExactTestResult);
+   assert.equal(result.exact_table_id,51);
+   assert.equal(result.match_id,'51000000-0000-0000-0000-000000000011');
+   const receipt=await x.p.evaluate(()=>getExactTestReceipt(window.lastExactTestRequest));
+   assert.deepEqual(receipt,result);
+   return result;
+  };
+  const pa=await join(a);assert.equal(pa.state,'waiting');
+  const b=await app(1);
+  assert.ok(await b.modal.getByText('Bote de la partida: 0.5 FC',{exact:true}).isVisible());
+  assert.ok(await b.modal.getByText('Bote de la partida: 5 diamantes',{exact:true}).isVisible());
+  const pb=await join(b);assert.equal(pb.state,'playing');
+  assert.deepEqual(seen.map(r=>r.path),['/fixture/points/quote','/fixture/points/join','/fixture/points/receipt','/fixture/points/quote','/fixture/points/join','/fixture/points/receipt']);
+  assert.ok(seen.filter(r=>r.path.endsWith('/join')).every(r=>r.args.fc==='1'&&r.args.diamonds==='4'));
+  assert.deepEqual(unexpected,[]);
+ }finally{await browser?.close();s.kill();}
+});
