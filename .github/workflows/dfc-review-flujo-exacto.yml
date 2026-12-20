@@ -1,4 +1,4 @@
-name: Normal exact table and two currencies (fixture only)
+name: Normal exact join-pass-settle flow (fixture only)
 on:
   push:
     branches: [review/dfc-moneda-flujo-exacto-20261220]
