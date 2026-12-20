@@ -58,9 +58,10 @@ for(const engine of [chromium,webkit]) test(engine.name()+' full local page rend
      hand:{id:901,table_id:901,status:'playing',pot:7.25,pot_diamonds:43,board:[],my_tiles:[],turn_user_id:'other'},
     });
    });
-   await pot.locator('.dfc-pot-fc').getByText('7.25 FC').waitFor({timeout:7000});
+   await pot.locator('.dfc-pot-fc').getByText(/^(?:\$7\.25|7\.25 FC)$/).waitFor({timeout:7000});
    await pot.locator('.dfc-pot-diamonds').getByText('43 diamantes').waitFor({timeout:7000});
    assert.equal(await pot.locator('.dfc-pot-fc').isVisible(),true);
+   assert.equal(await pot.locator('.dfc-pot-fc b').getAttribute('aria-label'),'Bote Flash Coin 7.25');
    assert.equal(await pot.locator('.dfc-pot-diamonds').isVisible(),true);
    await p.evaluate(()=>{
     const s={...dominoState,config:{id:100,name:'Puntos local',mode:'normal'},hand:{...dominoState.hand,pot:9}};
@@ -69,10 +70,10 @@ for(const engine of [chromium,webkit]) test(engine.name()+' full local page rend
     renderDominoState(s);
     window.dfcTablePots.syncPoints({match_id:3,state:'playing',live_pot_fc:'3.125',live_pot_diamonds:'19'},902,'');
    });
-   await pot.locator('.dfc-pot-fc').getByText('3.125 FC').waitFor({timeout:7000});
+   await pot.locator('.dfc-pot-fc').getByText(/^(?:\$3\.125|3\.125 FC)$/).waitFor({timeout:7000});
    await pot.locator('.dfc-pot-diamonds').getByText('19 diamantes').waitFor({timeout:7000});
    await p.evaluate(()=>window.dfcTablePots.syncPoints({match_id:3,state:'settled',pot_fc:'8'},902,''));
-   await pot.locator('.dfc-pot-fc').getByText('8.00 FC').waitFor({timeout:7000});
+   await pot.locator('.dfc-pot-fc').getByText(/^(?:\$8\.00|8\.00 FC)$/).waitFor({timeout:7000});
    await pot.locator('.dfc-pot-diamonds').getByText('— diamantes').waitFor({timeout:7000});
    await p.evaluate(()=>document.getElementById('dominoTablePanel').classList.remove('active'));
    await pot.locator('.dfc-pot-fc').getByText('— FC').waitFor({state:'attached',timeout:7000});
