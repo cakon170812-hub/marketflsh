@@ -1,0 +1,152 @@
+name: Android native review emulator (synthetic only)
+on:
+  push:
+    branches: [review/dfc-android-r8-push-native-20261220]
+    paths: ['.github/workflows/dfc-review-native-r8-smoke.yml']
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 24
+    env:
+      PKG: com.dominoflashcoin.app
+      SERIAL: emulator-5554
+      PUBLIC_R7_CERT: 9a10a8e7625b7240f5578dd1d45f8c9d71a38004f4ceaffc18a15d2c796b62e4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Prepare disposable SDK, emulated API 34 and distinct test Android home
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -c /dev/kvm
+          sudo chmod a+rw /dev/kvm
+          sdk="$ANDROID_SDK_ROOT"
+          export PATH="$sdk/cmdline-tools/latest/bin:$sdk/emulator:$sdk/platform-tools:$sdk/build-tools/35.0.1:$PATH"
+          export ANDROID_USER_HOME="$RUNNER_TEMP/r8-review-android-home"
+          export ANDROID_EMULATOR_HOME="$ANDROID_USER_HOME"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          printf 'ANDROID_USER_HOME=%s\nANDROID_EMULATOR_HOME=%s\nANDROID_AVD_HOME=%s\n' "$ANDROID_USER_HOME" "$ANDROID_EMULATOR_HOME" "$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
+          printf '%s\n' "$sdk/cmdline-tools/latest/bin" "$sdk/emulator" "$sdk/platform-tools" "$sdk/build-tools/35.0.1" >> "$GITHUB_PATH"
+          image='system-images;android-34;google_apis;x86_64'
+          sdkmanager 'platform-tools' 'emulator' 'platforms;android-35' 'build-tools;35.0.1' "$image" >/dev/null
+          echo no | avdmanager create avd --force --name r8_synthetic --path "$ANDROID_AVD_HOME/r8_synthetic.avd" --package "$image"
+          if [[ ! -f "$ANDROID_AVD_HOME/r8_synthetic.ini" ]]; then
+            test -f "$ANDROID_AVD_HOME/r8_synthetic.avd/config.ini"
+            printf 'avd.ini.encoding=UTF-8\npath=%s/r8_synthetic.avd\n' "$ANDROID_AVD_HOME" > "$ANDROID_AVD_HOME/r8_synthetic.ini"
+          fi
+          emulator -list-avds | grep -Fx r8_synthetic
+      - name: Build two native debug APKs from public Capacitor template and pinned installer
+        shell: bash
+        run: |
+          set -euo pipefail
+          export CI=true GRADLE_USER_HOME="$RUNNER_TEMP/r8-review-gradle"
+          mkdir -p "$RUNNER_TEMP/r8-source"
+          curl -fsS --max-time 30 --retry 3 \
+            https://raw.githubusercontent.com/cakon170812-hub/marketflsh/bd5ff399d299faf5d3698531b32e4becc930bdfb/installer41/MainActivity.java \
+            -o "$RUNNER_TEMP/r8-source/MainActivity.java"
+          test "$(git hash-object "$RUNNER_TEMP/r8-source/MainActivity.java")" = efca2c69ee1289a2ae61ead39c3c659ea2b281f6
+          for variant in base48 push49; do
+            dir="$RUNNER_TEMP/$variant"
+            mkdir -p "$dir/www"
+            cd "$dir"
+            cat > package.json <<'PKG'
+          {"name":"dfc-native-review","version":"0.0.0","private":true,"dependencies":{"@capacitor/android":"7.6.10","@capacitor/app":"7.1.2","@capacitor/core":"7.6.10","@capacitor/screen-orientation":"7.0.4","@capacitor/status-bar":"7.0.6","@capgo/capacitor-updater":"7.53.0"},"devDependencies":{"@capacitor/cli":"7.6.10"}}
+          PKG
+            cat > capacitor.config.json <<'CONFIG'
+          {"appId":"com.dominoflashcoin.app","appName":"Dominó Flash Coin","webDir":"www","android":{"allowMixedContent":false},"plugins":{"CapacitorUpdater":{"autoUpdate":false,"resetWhenUpdate":true}}}
+          CONFIG
+            cat > www/index.html <<'PAGE'
+          <!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'none'; img-src 'none'; form-action 'none'"><h1 id="dfc-smoke">Disposable Android smoke only</h1>
+          PAGE
+            npm install --package-lock-only --no-audit --no-fund
+            npm ci --no-audit --no-fund
+            npx cap add android
+            python3 - <<'PY'
+          from pathlib import Path
+          m = Path('android/app/src/main/AndroidManifest.xml')
+          g = Path('android/app/build.gradle')
+          x=m.read_text()
+          assert 'android:allowBackup="true"' in x
+          x=x.replace('android:allowBackup="true"','android:allowBackup="false"')
+          x=x.replace('android:name=".MainActivity"', 'android:name=".MainActivity"\n            android:screenOrientation="sensorLandscape"')
+          x=x.replace('<uses-permission android:name="android.permission.INTERNET" />',
+              '<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />')
+          assert 'sensorLandscape' in x and 'REQUEST_INSTALL_PACKAGES' in x
+          m.write_text(x)
+          x=g.read_text()
+          assert 'versionCode 1' in x and 'versionName "1.0"' in x
+          x=x.replace('versionCode 1','versionCode 48').replace('versionName "1.0"','versionName "0.12Z.41"')
+          x=x.replace("apply plugin: 'com.android.application'",
+               "apply plugin: 'com.android.application'\nandroidComponents { beforeVariants(selector().withBuildType('release')) { variant -> variant.enable = false } }",1)
+          g.write_text(x)
+          PY
+            cp "$RUNNER_TEMP/r8-source/MainActivity.java" android/app/src/main/java/com/dominoflashcoin/app/MainActivity.java
+            mkdir -p android/app/src/androidTest/java/com/dominoflashcoin/app
+            cp "$GITHUB_WORKSPACE/review/android-r8/R8NativeSmokeTest.java" android/app/src/androidTest/java/com/dominoflashcoin/app/
+            if [[ "$variant" == push49 ]]; then
+              python3 "$GITHUB_WORKSPACE/review/android-r8/apply-review-overlay.py" --apply-project "$dir"
+              npm ci --no-audit --no-fund
+            fi
+            npx cap sync android
+            test ! -e android/app/google-services.json
+            (
+              cd android
+              ./gradlew --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest
+            )
+            apk="$dir/android/app/build/outputs/apk/debug/app-debug.apk"
+            test -s "$apk"
+            apksigner verify --print-certs "$apk" > "$dir/cert.txt"
+            cert="$(awk '/Signer #1 certificate SHA-256 digest:/{print $NF;exit}' "$dir/cert.txt")"
+            [[ "$cert" =~ ^[a-f0-9]{64}$ && "$cert" != "$PUBLIC_R7_CERT" ]]
+            printf '%s\n' "$cert" > "$dir/review-cert-sha"
+            expected="$([[ "$variant" == base48 ]] && echo 48 || echo 49)"
+            aapt2 dump badging "$apk" | grep -F "package: name='$PKG' versionCode='$expected'"
+            if [[ "$variant" == push49 ]]; then
+              aapt2 dump permissions "$apk" | grep -F 'android.permission.POST_NOTIFICATIONS'
+            fi
+          done
+          cmp "$RUNNER_TEMP/base48/review-cert-sha" "$RUNNER_TEMP/push49/review-cert-sha"
+      - name: Boot offline synthetic emulator, run baseline then in-place upgrade
+        shell: bash
+        run: |
+          set -euo pipefail
+          emulator -avd r8_synthetic -no-window -noaudio -no-snapshot -no-boot-anim -no-metrics \
+            -gpu swiftshader -camera-back none -camera-front none -port 5554 \
+            > "$RUNNER_TEMP/r8-emulator.log" 2>&1 &
+          pid=$!
+          cleanup() { rc=$?; if [[ "$rc" != 0 ]]; then tail -80 "$RUNNER_TEMP/r8-emulator.log" || :; fi; kill "$pid" 2>/dev/null || :; }
+          trap cleanup EXIT
+          serial="$SERIAL"
+          for i in {1..105}; do
+            kill -0 "$pid"
+            if [[ "$(adb -s "$serial" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || :)" == 1 ]]; then break; fi
+            sleep 2
+          done
+          [[ "$(adb -s "$serial" shell getprop sys.boot_completed | tr -d '\r')" == 1 ]]
+          [[ "$(adb -s "$serial" shell getprop ro.kernel.qemu | tr -d '\r')" == 1 ]]
+          adb -s "$serial" shell input keyevent 82
+          adb -s "$serial" shell cmd connectivity airplane-mode enable
+          adb -s "$serial" shell svc wifi disable
+          adb -s "$serial" shell svc data disable
+          [[ "$(adb -s "$serial" shell settings get global airplane_mode_on | tr -d '\r')" == 1 ]]
+          [[ "$(adb -s "$serial" shell settings get global wifi_on | tr -d '\r')" == 0 ]]
+          for variant in base48 push49; do
+            dir="$RUNNER_TEMP/$variant/android/app/build/outputs/apk"
+            adb -s "$serial" install -r "$dir/debug/app-debug.apk"
+            adb -s "$serial" install -t -r "$dir/androidTest/debug/app-debug-androidTest.apk"
+            adb -s "$serial" shell am instrument -w -r "$PKG.test/androidx.test.runner.AndroidJUnitRunner" > "$RUNNER_TEMP/$variant-test.log"
+            cat "$RUNNER_TEMP/$variant-test.log"
+            grep -F 'OK (1 test)' "$RUNNER_TEMP/$variant-test.log"
+          done
+          echo 'Synthetic baseline to R8 in-place upgrade passed; no artifact exported.'
