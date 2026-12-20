@@ -1,5 +1,9 @@
 -- Run only in same guarded transaction after engine-normal-guard fixture.
 -- No global configuration or non-normal money paths. Fixture schema only.
+\set ON_ERROR_STOP on
+DO $guard$ BEGIN
+ IF current_database()<>'engine_guard_fixture' THEN RAISE EXCEPTION 'Not a disposable engine fixture';END IF;
+END $guard$;
 CREATE TABLE public.dfc_diamond_moves_z9 (
   "id" bigint GENERATED ALWAYS AS IDENTITY NOT NULL,
   "event_key" text NOT NULL,
@@ -52,6 +56,12 @@ ALTER TABLE public.dfc_z16_table_diamond_ledger ADD CONSTRAINT "dfc_z16_table_di
 CREATE TABLE dfc_private.fixture_dual_gate(enabled bool not null);
 INSERT INTO dfc_private.fixture_dual_gate VALUES(false);
 CREATE TABLE dfc_private.fixture_dual_terms(h bigint PRIMARY KEY REFERENCES public.rf_domino_hands,table_id bigint NOT NULL,fc numeric(18,3) NOT NULL CHECK (fc>0),dia numeric(18,3) NOT NULL CHECK (dia>0));
+CREATE FUNCTION dfc_private.fixture_dual_terms_frozen() RETURNS trigger LANGUAGE plpgsql AS $frozen$
+BEGIN RAISE EXCEPTION 'DUAL_TERMS_FROZEN';END
+$frozen$;
+CREATE TRIGGER fixture_dual_terms_frozen BEFORE UPDATE OR DELETE ON dfc_private.fixture_dual_terms
+FOR EACH ROW EXECUTE FUNCTION dfc_private.fixture_dual_terms_frozen();
+REVOKE EXECUTE ON FUNCTION dfc_private.fixture_dual_terms_frozen() FROM PUBLIC;
 CREATE TABLE dfc_private.fixture_dual_context(tx bigint,h bigint,actor uuid, PRIMARY KEY(tx,h,actor));
 REVOKE ALL ON dfc_private.fixture_dual_terms,dfc_private.fixture_dual_gate,dfc_private.fixture_dual_context FROM PUBLIC;
 CREATE OR REPLACE FUNCTION public.dfc_z16_table_delta(p_seat_id uuid, p_amount numeric, p_event text, p_category text)
@@ -738,6 +748,10 @@ BEGIN
   THEN '[[6,6],[0,1],[0,2],[0,3],[0,4],[0,5],[1,1]]'::jsonb
   ELSE '[[1,2],[1,3],[1,4],[1,5],[2,2],[2,3],[2,4]]'::jsonb END WHERE hand_id=h;
  INSERT INTO dfc_private.fixture_dual_terms VALUES(h,2,0.450,2.500);
+ BEGIN
+   UPDATE dfc_private.fixture_dual_terms SET dia=3;
+   RAISE EXCEPTION 'expected frozen terms';
+ EXCEPTION WHEN raise_exception THEN IF sqlerrm<>'DUAL_TERMS_FROZEN' THEN RAISE; END IF; END;
  -- Empty-board PASS is illegal and must leave turns and money unchanged.
  PERFORM public.rf_domino_pass_internal_v11(h,opener,false);
  IF EXISTS(SELECT FROM public.rf_domino_moves WHERE hand_id=h) THEN RAISE EXCEPTION 'pass on empty board charged';END IF;
