@@ -4850,13 +4850,16 @@ document.addEventListener('dfc:giftRedeemed', event => {
       <div style="flex:1;min-width:125px"><small>⚡ Saldo Flash Coin</small><h3 id="z40FcBalance">—</h3></div>
       <div style="flex:1;min-width:125px"><small>💎 Saldo diamantes</small><h3 id="z40DiamondBalance">—</h3></div>
     </div>
-    <h4>Recompensas diarias</h4>
-    <label style="display:block;margin:12px 0"><input id="z40DailyFc" type="checkbox"> 🎁 Cofre Flash Coin diario</label>
+    <div id="dfcZ40Scheduled"><h4>Regalos programados</h4>
+    <label for="z40FcSchedule">🎁 Cofre Flash Coin</label>
+    <select class="field" id="z40FcSchedule"><option value="off">Desactivado</option><option value="daily">Diario</option><option value="weekly" disabled>Semanal (lunes, hora RD)</option></select>
+    <p class="tiny" id="z40ScheduleNote"></p>
     <label for="z40DailyAmount">Importe por usuario (FC)</label>
     <input class="field" id="z40DailyAmount" inputmode="decimal" type="number" min="0.001" step="0.001">
     <label style="display:block;margin:12px 0"><input id="z40DailyDiamond" type="checkbox"> 💎 Diamantes diarios (10 por usuario)</label>
-    <button class="action blue" id="z40SaveWallet" type="button">Guardar recompensas diarias</button>
-    <h4>Enviar desde la cartera</h4>
+    <button class="action blue" id="z40SaveWallet" type="button">Guardar programación</button>
+    <p class="tiny" id="z40DailyCost"></p></div>
+    <div id="dfcZ40Manual"><h4 id="dfcZ40ManualTitle">Enviar desde la cartera</h4>
     <label for="z40SendKind">Tipo de envío</label>
     <select class="field" id="z40SendKind"><option value="fc">⚡ Flash Coin directo</option><option value="diamond">💎 Diamantes directos</option><option value="chest">🎁 Cofre Flash Coin</option></select>
     <label for="z40Ids">ID público (uno o varios, separados por coma)</label>
@@ -4865,8 +4868,7 @@ document.addEventListener('dfc:giftRedeemed', event => {
     <label for="z40SendAmount">Importe por destinatario</label>
     <input class="field" id="z40SendAmount" type="number" inputmode="decimal" min="0.001" step="0.001">
     <button class="action green" id="z40SendWallet" type="button">Confirmar envío</button>
-    <p class="tiny" id="z40DailyCost"></p>
-    <p class="tiny">Cada operación descuenta la cartera correspondiente. Los cofres vencidos que fueron financiados regresan a la cartera automáticamente.</p>
+    <p class="tiny">Cada operación descuenta la cartera correspondiente. Los cofres vencidos que fueron financiados regresan a la cartera automáticamente.</p></div>
     <p id="z40WalletStatus" role="status" aria-live="polite"></p>
     <h4>Historial permanente</h4>
     <select class="field" id="z40HistoryKind"><option value="fc">Movimientos Flash Coin</option><option value="diamond">Movimientos diamantes</option></select>
@@ -4887,8 +4889,8 @@ document.addEventListener('dfc:giftRedeemed', event => {
   };
   const valid = value => /^\d+(\.\d{1,3})?$/.test(value) && Number(value)>0 && Number.isFinite(Number(value));
   const fmt = v => Number(v).toLocaleString('es-DO',{minimumFractionDigits:3,maximumFractionDigits:3});
-  const controls=['z40SaveWallet','z40SendWallet','z40DailyFc','z40DailyDiamond','z40DailyAmount','z40SendKind','z40Ids','z40AllUsers','z40SendAmount','z40HistoryMore'];
-  let busy=false, ready=false, cursor=null, historyEpoch=0;
+  const controls=['z40SaveWallet','z40SendWallet','z40FcSchedule','z40DailyDiamond','z40DailyAmount','z40SendKind','z40Ids','z40AllUsers','z40SendAmount','z40HistoryMore'];
+  let busy=false, ready=false, cursor=null, historyEpoch=0, scheduleReady=false;
   function enable(on) {controls.forEach(id=>$(id).disabled=!on);$('z40Ids').disabled=!on||$('z40AllUsers').checked;}
   async function history(reset=true) {
     const epoch=++historyEpoch;
@@ -4915,12 +4917,15 @@ document.addEventListener('dfc:giftRedeemed', event => {
     const result=await rpc('dfc_z40_wallet_status');
     $('z40FcBalance').textContent=fmt(result.fc)+' FC';
     $('z40DiamondBalance').textContent=fmt(result.diamonds)+' 💎';
-    $('z40DailyFc').checked=result.fc_daily===true;
+    scheduleReady=['off','daily','weekly'].includes(result.fc_schedule);
+    $('z40FcSchedule').querySelector('option[value="weekly"]').disabled=!scheduleReady;
+    $('z40FcSchedule').value=scheduleReady?result.fc_schedule:(result.fc_daily===true?'daily':'off');
+    $('z40ScheduleNote').textContent=scheduleReady?'Semanal: lunes, hora de República Dominicana.':'La opción semanal aún no está habilitada en el servidor.';
     $('z40DailyDiamond').checked=result.diamond_daily===true;
     $('z40DailyAmount').value=String(result.fc_amount);
     const count=Number(result.real_users||0);
     const fcCost=count*Number(result.fc_amount),diamondCost=count*10;
-    $('z40DailyCost').textContent='Usuarios reales: '+count+' · Costo diario: '+fmt(fcCost)+' FC y '+fmt(diamondCost)+' 💎.'+(Number(result.fc)<fcCost||Number(result.diamonds)<diamondCost?' Saldo insuficiente para una o ambas distribuciones completas. No se envía parcialmente.':'');
+    $('z40DailyCost').textContent='Usuarios reales: '+count+' · Por reparto: '+fmt(fcCost)+' FC o '+fmt(diamondCost)+' 💎 según lo activado.';
     ready=true;enable(!busy);await history();
   }
   async function load(){
@@ -4934,7 +4939,13 @@ document.addEventListener('dfc:giftRedeemed', event => {
     const amount=$('z40DailyAmount').value.trim();
     if(!valid(amount)){status('Introduce un importe válido de hasta tres decimales.');return;}
     busy=true;enable(false);
-    try{await rpc('dfc_z40_wallet_config',{p_fc:$('z40DailyFc').checked,p_diamond:$('z40DailyDiamond').checked,p_amount:amount});await refresh();status('Configuración guardada.');}
+    try{
+      const mode=$('z40FcSchedule').value;
+      if(!['off','daily','weekly'].includes(mode)||(!scheduleReady&&mode==='weekly'))throw Error('La opción semanal aún no está habilitada en el servidor.');
+      const p={p_diamond:$('z40DailyDiamond').checked,p_amount:amount};
+      await (scheduleReady?rpc('dfc_z40_wallet_schedule_config',{...p,p_fc_schedule:mode}):rpc('dfc_z40_wallet_config',{...p,p_fc:mode==='daily'}));
+      await refresh();status('Configuración guardada.');
+    }
     catch(e){status('No se guardó: '+e.message);}
     finally{busy=false;enable(ready);}
   }
@@ -4958,7 +4969,8 @@ document.addEventListener('dfc:giftRedeemed', event => {
     const currency=$('z40SendKind').value;
     if(!valid(amount)||(!all&&(!ids.length||ids.some(id=>!/^\d{6}$/.test(id))))){status('Verifica los ID y el importe (hasta tres decimales).');return;}
     const payload={p_currency:currency,p_ids:ids,p_all:all,p_amount:amount};
-    if(!confirm('¿Confirmar '+amount+' por destinatario a '+(all?'TODOS los usuarios reales':ids.length+' usuario(s)')+'?'))return;
+    const unit={fc:'FC',diamond:'diamantes',chest:'FC en cofre'}[currency];
+    if(!unit||!confirm('¿Confirmar '+amount+' '+unit+' por destinatario a '+(all?'TODOS los usuarios reales':ids.length+' usuario(s)')+'?'))return;
     busy=true;enable(false);
     try{
       const request=getPending(payload);
@@ -4981,7 +4993,7 @@ document.addEventListener('dfc:giftRedeemed', event => {
   $('z40HistoryKind').onchange=()=>history().catch(e=>status(e.message));
   $('z40HistoryMore').onclick=()=>history(false).catch(e=>status(e.message));
   enable(false);
-  new MutationObserver(()=>{if(root.classList.contains('active'))void load();else{ready=false;enable(false);}}).observe(root,{attributes:true,attributeFilter:['class']});
+  new MutationObserver(()=>{if(root.classList.contains('active'))void load();else{delete root.dataset.dfcRemit;ready=false;enable(false);}}).observe(root,{attributes:true,attributeFilter:['class']});
   if(root.classList.contains('active'))void load();
 })();
 

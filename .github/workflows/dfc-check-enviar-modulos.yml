@@ -1,0 +1,19 @@
+name: Probar navegación de Enviar módulos
+on:
+  push:
+    branches: ['review/dfc-enviar-modulos-20261220']
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+    - uses: actions/checkout@v4
+    - name: Validate browser navigation with isolated mock backend
+      run: |
+        node --check fondo-infinito.js
+        node --check script.js
+        npm install --prefix "$RUNNER_TEMP/dfc-envios" playwright
+        "$RUNNER_TEMP/dfc-envios/node_modules/.bin/playwright" install chromium --with-deps
+        DFC_PLAYWRIGHT_MODULE="$RUNNER_TEMP/dfc-envios/node_modules/playwright/index.mjs" node review/enviar-modulos-test.mjs
