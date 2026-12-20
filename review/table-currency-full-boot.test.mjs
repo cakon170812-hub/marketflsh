@@ -79,6 +79,20 @@ for(const engine of [chromium,webkit]) test(engine.name()+' full local page rend
    await pot.locator('.dfc-pot-diamonds').getByText('— diamantes').waitFor({timeout:7000});
    await p.evaluate(()=>document.getElementById('dominoTablePanel').classList.remove('active'));
    await pot.locator('.dfc-pot-fc').getByText('— FC').waitFor({state:'attached',timeout:7000});
+   await p.evaluate(()=>{
+    window.__DFC_REVIEW_CURRENCY_PROVIDER__={protocol:'dfc-regular-currency/v1',isolated:true,lookup:(ctx,act)=>ctx.table===903&&act==='join',
+      quote:async ctx=>({protocol:'dfc-regular-currency/v1',...ctx,revision:'test.001',mode:'both',joinable:true,pot:{fc:'3.125',diamonds:'19.125'},
+        amounts:{fc:{entry:'0.125',min_balance:'1.125',wallet:'11.125'},diamonds:{entry:'2.125',min_balance:'1.125',wallet:'21.125'}}})};
+   });
+   const isolatedSource=(await readFile('table-currency-review.js','utf8')).replace('const REVIEW_BUILD=false;','const REVIEW_BUILD=true;');
+   await p.addScriptTag({content:isolatedSource});
+   await p.evaluate(()=>window.dfcReviewTableCurrency.beginJoin({config:10,table:903,rules:'gane'}));
+   await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+   const quote=p.locator('dialog[data-dfc-currency-exact]');
+   assert.equal(await quote.getByText('Bote de la partida: 3.125 FC',{exact:true}).isVisible(),true);
+   assert.equal(await quote.getByText('Total: 1.25 FC',{exact:true}).isVisible(),true);
+   assert.equal(await quote.getByText('Bote de la partida: 19.125 diamantes',{exact:true}).isVisible(),true);
+   await quote.getByRole('button',{name:'Salir'}).click();
    const rpcs=await p.evaluate(()=>window.__appMockRPC);
    assert.ok(rpcs.every(x=>!/(currency|confirm|buyin|join|pay)/i.test(x)),rpcs.join(','));
   } catch(e){
