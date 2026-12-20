@@ -38,6 +38,7 @@ jobs:
         run: |
           set -euo pipefail
           pg() { docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d engine_guard_fixture "$@"; }
+          pg -c 'UPDATE dfc_private.fixture_exact_gate SET enabled=true;'
           pg <<'SQL' > /tmp/fixture-admission-sql.log 2>&1 &
           SET application_name='fixture-admission-holder';
           BEGIN;
@@ -55,7 +56,7 @@ jobs:
             [[ "$active" != 1 ]] || break
             sleep .20
           done
-          test "$active" = 1
+          test "$active" = 1 || { cat /tmp/fixture-admission-sql.log; exit 1; }
           pg <<'SQL' > /tmp/fixture-admin-sql.log 2>&1 &
           SET application_name='fixture-concurrent-admin';
           BEGIN;
@@ -74,7 +75,7 @@ jobs:
             [[ "$blocked" != 1 ]] || break
             sleep .20
           done
-          test "$blocked" = 1
+          test "$blocked" = 1 || { cat /tmp/fixture-admin-sql.log; exit 1; }
           wait "$holder" || { cat /tmp/fixture-admission-sql.log; exit 1; }
           wait "$editor" || { cat /tmp/fixture-admin-sql.log; exit 1; }
           test "$(pg -Atc "SELECT revision||':'||stake_diamond FROM dfc_private.fixture_exact_terms WHERE table_id=7002")" = '1:1.000'
