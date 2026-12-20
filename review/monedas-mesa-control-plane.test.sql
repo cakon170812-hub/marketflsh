@@ -97,10 +97,13 @@ begin
    $q$select dfc_private.table_currency_validate_terms_v1('both',jsonb_set(test.terms('both'),'{diamond,pass_fee}','"0.0001"'))$q$,
    'Importe inválido');
  if dfc_private.table_currency_write_v1(1,0,'free',test.terms('free')) <> 1
- or dfc_private.table_currency_write_v1(1,1,'fc',test.terms('fc')) <> 2
- or dfc_private.table_currency_write_v1(1,2,'diamond',test.terms('diamond')) <> 3
- or dfc_private.table_currency_write_v1(1,3,'both',test.terms('both')) <> 4
- then raise exception 'Secuencia de revisión incorrecta'; end if;
+ then raise exception 'Revisión Gratis incorrecta'; end if;
+ if dfc_private.table_currency_write_v1(1,1,'fc',test.terms('fc')) <> 2
+ then raise exception 'Revisión FC incorrecta'; end if;
+ if dfc_private.table_currency_write_v1(1,2,'diamond',test.terms('diamond')) <> 3
+ then raise exception 'Revisión Diamantes incorrecta'; end if;
+ if dfc_private.table_currency_write_v1(1,3,'both',test.terms('both')) <> 4
+ then raise exception 'Revisión Ambas incorrecta'; end if;
  perform test.must_fail(
    $q$select dfc_private.table_currency_write_v1(1,3,'free',test.terms('free'))$q$,
    'Cambiaron las condiciones');
@@ -113,3 +116,10 @@ begin
 end;
 $$;
 select 'PASS: gates, roles, legacy records, modes, decimal validation, liabilities, stale revision';
+
+begin isolation level repeatable read;
+set local test.uid='11111111-0000-0000-0000-000000000001';
+select test.must_fail(
+ $q$select dfc_private.table_currency_write_v1(1,4,'free',test.terms('free'))$q$,
+ 'requiere una transacción READ COMMITTED');
+rollback;
