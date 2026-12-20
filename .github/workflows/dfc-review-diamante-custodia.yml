@@ -5,6 +5,7 @@ on:
     paths:
       - review/monedas-mesa-diamante-custodia.fixture.sql
       - review/monedas-mesa-pase.fixture.sql
+      - review/monedas-mesa-bote.fixture.sql
       - .github/workflows/dfc-review-diamante-custodia.yml
 permissions:
   contents: read
@@ -82,3 +83,8 @@ jobs:
           SQL
           wait "$pid"
           psql_fixture -c 'update pass_fixture.gate set enabled=false'
+      - name: Probar liquidación del bote y residuo por moneda
+        shell: bash
+        env:
+          PG_CONTAINER: ${{ job.services.pg.id }}
+        run: docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d fixture < review/monedas-mesa-bote.fixture.sql
