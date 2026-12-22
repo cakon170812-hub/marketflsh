@@ -236,3 +236,229 @@ css.textContent=`
 `;
 document.head.append(css);
 })();
+
+/* Private read-only totals, shown only in Administración. */
+(()=>{
+'use strict';
+const admin=document.getElementById('leaderPanel');
+const launcher=document.getElementById('dfcSendModulesOpen'), shell=document.getElementById('dfcSendModules');
+if(!admin||!launcher||!shell||document.getElementById('dfcAdminTotalsStyle'))return;
+const make=(tag,label)=>{const n=document.createElement(tag);if(label)n.textContent=label;return n};
+const style=make('style');style.id='dfcAdminTotalsStyle';
+style.textContent=[
+'#dfcAdminTotals{color:#f6f5ff;max-width:650px;margin:.5rem auto 1rem;text-shadow:0 1px 3px #080b23}',
+'#dfcAdminTotals h3{text-align:center;color:#ffe29e;margin:.25rem 0;font-size:1.05rem}',
+'#dfcAdminTotals p{margin:.35rem .3rem;text-align:center;font-size:.76rem;line-height:1.4}',
+'#dfcAdminTotals .dfc-admin-totals-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem}',
+'#dfcAdminTotals article{min-width:0;display:flex;align-items:center;flex-direction:column}',
+'#dfcAdminTotals .dfc-admin-total-orb{display:grid;place-content:center;gap:.15rem;aspect-ratio:1;width:min(100%,128px);padding:.45rem;border:2px solid #ffdf83;border-radius:50%;background:radial-gradient(circle at 40% 24%,#376db7,#44311e 70%,#101725);color:#fff3c7;box-shadow:0 0 12px #ffcc5770,inset 0 0 12px #e8ba6080;text-align:center;min-height:44px;white-space:normal;margin:.25rem 0;font:800 .9rem system-ui}',
+'#dfcAdminTotals article+article .dfc-admin-total-orb{border-color:#b7eaff;background:radial-gradient(circle at 40% 24%,#167289,#473779 70%,#15152b);color:#e2f8ff;box-shadow:0 0 12px #85d6ff75,inset 0 0 12px #b08efc80}',
+'#dfcAdminTotals .dfc-admin-total-orb:focus-visible{outline:3px solid white;outline-offset:2px}',
+'#dfcAdminTotals .dfc-admin-total-orb span{font-size:.79rem;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}',
+'#dfcAdminTotals dl{box-sizing:border-box;margin:.3rem 0 0;padding:.45rem;width:100%;border:1px solid #9caae177;border-radius:10px;background:#101b3ded}',
+'#dfcAdminTotals dl[hidden]{display:none!important}',
+'#dfcAdminTotals dl div{padding:.15rem 0;font-size:.75rem;overflow-wrap:anywhere}',
+'#dfcAdminTotals dd{margin:0;font-weight:800}'
+].join('\n');
+document.head.append(style);
+let view=null,epoch=0;
+const db=()=>typeof sb!=='undefined'&&sb?.auth?sb:null;
+const owner=()=>typeof me!=='undefined'&&me?.role==='leader'&&me.id?String(me.id):'';
+const isOpen=()=>admin.isConnected&&admin.classList.contains('active')&&!admin.hidden&&shell.isConnected&&!shell.hidden;
+const clear=()=>{epoch++;view?.node.remove();view=null;};
+const authBound=new WeakSet();
+const number=new Intl.NumberFormat('es-DO',{maximumFractionDigits:0});
+const separator=new Intl.NumberFormat('es-DO').formatToParts(1.5).find(p=>p.type==='decimal')?.value||'.';
+function fmt(value,unit){
+ if(typeof value!=='string'||! /^-?\d+(?:\.\d+)?$/.test(value))throw Error('Formato no disponible');
+ const [whole,tail]=value.replace(/^-/,'').split('.');
+ const fraction=(tail||'').replace(/0+$/,'');
+ return (value.startsWith('-')?'−':'')+number.format(BigInt(whole))+(fraction?separator+fraction:'')+' '+unit;
+}
+function badge(label,key){
+ const item=make('article'),orb=make('button'),sum=make('span','—'),list=make('dl');
+ orb.type='button';orb.className='dfc-admin-total-orb';list.id='dfcAdminTotals-'+key;list.hidden=true;orb.disabled=true;
+ orb.setAttribute('aria-expanded','false');orb.setAttribute('aria-controls',list.id);
+ orb.append(make('strong',label),sum);item.append(orb,list);
+ orb.addEventListener('click',()=>{
+  if(!isOpen()||owner()!==view?.id){clear();return;}
+  list.hidden=!list.hidden;orb.setAttribute('aria-expanded',String(!list.hidden));
+ });
+ return {item,orb,sum,list};
+}
+function fill(target,values,unit){
+ target.sum.textContent=fmt(values.total_with_tables,unit);
+ for(const [label,key] of [['En carteras','wallet'],['En mesas normales','in_tables'],['Cofres y premios pendientes','claimable']]){
+  const row=make('div');row.append(make('dt',label),make('dd',fmt(values[key],unit)));target.list.append(row);
+ }
+ target.orb.disabled=false;
+}
+async function refresh(){
+ const id=owner();
+ if(!isOpen()||!id){if(view)clear();return;}
+ if(view?.id===id)return;
+ clear();
+ const client=db();if(!client)return;
+ const count=epoch, current=()=>count===epoch&&isOpen()&&owner()===id;
+ if(!authBound.has(client)&&typeof client.auth.onAuthStateChange==='function'){
+  authBound.add(client);
+  client.auth.onAuthStateChange((event,session)=>{
+   if(view&&(event==='SIGNED_OUT'||String(session?.user?.id||'')!==view.id))clear();
+  });
+ }
+ const node=make('section'),h=make('h3','Totales de estas categorías'),grid=make('div'),status=make('p','Consultando totales…');
+ node.id='dfcAdminTotals';grid.className='dfc-admin-totals-grid';status.setAttribute('role','status');
+ const flash=badge('Flashcoin','fc'),gems=badge('Diamantes','diamonds');
+ grid.append(flash.item,gems.item);node.append(h,grid,status,make('p','No incluye botes, reservas, saldos apartados durante una mano ni diamantes exclusivos de torneos.'));
+ view={id,node};shell.querySelector('h4')?.before(node);
+ try {
+  const before=await client.auth.getSession();
+  if(!current())return;
+  if(String(before?.data?.session?.user?.id||'')!==id){clear();return;}
+  const dataReply=await client.rpc('dfc_admin_distributed_totals');
+  if(!current())return;
+  if(dataReply.error){
+   if(dataReply.error.code==='42501'||dataReply.error.status===403){clear();return;}
+   throw dataReply.error;
+  }
+  const after=await client.auth.getSession();
+  if(!current())return;
+  if(String(after?.data?.session?.user?.id||'')!==id){clear();return;}
+  const data=dataReply.data,timestamp=new Date(data?.as_of);
+  if(typeof data?.as_of!=='string'||!Number.isFinite(timestamp.getTime()))throw Error('Fecha no disponible');
+  fill(flash,data.flashcoin,'FC');fill(gems,data.diamonds,'diamantes');
+  const profiles=data.profile_count;
+  if(!/^\d+$/.test(String(profiles)))throw Error('Cantidad de perfiles no disponible');
+  const people=make('p','Usuarios registrados (incluye promotores): '+number.format(BigInt(profiles)));
+  h.after(people);
+  status.textContent='Consultado: '+timestamp.toLocaleString('es-DO',{timeZone:'America/Santo_Domingo'})+' (hora RD). Toca una esfera para ver el detalle.';
+ }catch(_){
+  if(!current())return;
+  for(const target of [flash,gems]){target.sum.textContent='—';target.list.replaceChildren();target.orb.disabled=true;}
+  status.textContent='Totales no disponibles. Cierra y vuelve a abrir Administración para reintentar.';
+ }
+}
+new MutationObserver(records=>{
+ if(records.some(r=>r.attributeName==='class'&&!String(r.oldValue||'').split(/\s+/).includes('active'))&&view)clear();
+ void refresh();
+}).observe(admin,{attributes:true,attributeOldValue:true,attributeFilter:['class','hidden']});
+new MutationObserver(records=>{
+ if(records.some(r=>r.oldValue!==null)&&view)clear();
+ void refresh();
+}).observe(shell,{attributes:true,attributeOldValue:true,attributeFilter:['hidden']});
+void refresh();
+})();
+
+/* DFC web review: tournament diamond fund */
+(()=>{
+/* Candidate only. Adapter must enforce admin role and tournament rules on the server. */
+function mountDiamondFundReview(box, adapter) {
+  if (!box || !adapter || document.getElementById('dfcInfiniteDiamondOpen')) return;
+  const original=document.getElementById('dfcInfiniteFcOpen'), originalLabel=document.getElementById('dfcInfiniteFcLabel');
+  if(!original||!originalLabel)return;
+  const make = (tag, text) => Object.assign(document.createElement(tag), text ? {textContent:text} : {});
+  const title='Fondo Infinito de diamantes';
+  const diamonds=original.cloneNode(true), label=originalLabel.cloneNode(false), panel=make('section');
+  const originalArt=original.firstElementChild?.shadowRoot, art=diamonds.firstElementChild;
+  if(!originalArt||!art)return;
+  if(!art.shadowRoot)art.attachShadow({mode:'open'}).replaceChildren(...Array.from(originalArt.childNodes,n=>n.cloneNode(true)));
+  diamonds.id='dfcInfiniteDiamondOpen';diamonds.setAttribute('aria-label',title);
+  diamonds.setAttribute('aria-controls','dfcInfiniteDiamondBox');diamonds.setAttribute('aria-expanded','false');
+  label.id='dfcInfiniteDiamondLabel';label.textContent=title;
+  panel.id='dfcInfiniteDiamondBox';panel.className=box.className;panel.hidden=true;
+  const rules=[...document.querySelectorAll('style')].map(n=>n.textContent.split('\n').filter(l=>l.startsWith('#dfcInfiniteFc')).join('\n')).filter(Boolean);
+  const style=make('style');style.textContent=rules.join('\n').replaceAll('dfcInfiniteFc','dfcInfiniteDiamond');
+  document.head.append(style);
+  panel.innerHTML='<h3>Diamantes · Premios extra de torneos</h3><label>Torneo <select data-role="tournament" required></select></label><form><label>Importe fijo <input name="fixed" type="number" min="0" step="0.001" required disabled></label><label>Tope por torneo <input name="cap" type="number" min="0" step="0.001" required disabled></label><button class="action" type="submit" disabled>Guardar</button></form><p role="status" aria-live="polite"></p><h4>Historial</h4><ol></ol>';
+  const tour=panel.querySelector('select'), form=panel.querySelector('form'), msg=panel.querySelector('[role=status]'), history=panel.querySelector('ol');
+  const fixed=form.elements.namedItem('fixed'), cap=form.elements.namedItem('cap'), save=form.querySelector('button');
+  box.after(diamonds,label,panel);
+  if(adapter.status&&adapter.grant&&adapter.owner){
+    const budget=make('p'), grantForm=make('form');
+    budget.setAttribute('role','status');
+    grantForm.innerHTML='<label>Cupo adicional de diamantes <input name="grant" type="number" min="0.001" max="1000000" step="0.001" required></label><button class="action" type="submit">Habilitar cupo</button>';
+    panel.prepend(budget,grantForm);
+    const input=grantForm.elements.namedItem('grant'), submit=grantForm.querySelector('button');
+    let pending=null, sending=false;
+    const key=()=>{const owner=adapter.owner();return owner?'dfc-tournament-diamond-grant:'+owner:null};
+    const showBudget=async()=>{try{const s=await adapter.status();budget.textContent='Disponible para premios: '+new Intl.NumberFormat('es-DO').format(s.available)+' diamantes';}catch{budget.textContent='Cupo no confirmado.'}};
+    diamonds.addEventListener('click',()=>queueMicrotask(()=>{
+      if(panel.hidden)return;
+      void showBudget();
+      try{const k=key();const stored=k?JSON.parse(localStorage.getItem(k)||'null'):null;if(stored){pending=stored;input.value=String(stored.amount);input.readOnly=true;submit.textContent='Confirmar cupo pendiente';}}catch{}
+    }));
+    grantForm.onsubmit=async e=>{
+      e.preventDefault();
+      const owner=adapter.owner(), k=key();
+      if(!k||sending||!grantForm.reportValidity())return;
+      if(pending&&pending.owner!==owner){pending=null;input.readOnly=false;return;}
+      if(!pending){
+        if(!confirm('¿Habilitar '+input.value+' diamantes solo para premios extra de torneos?'))return;
+        pending={owner,amount:input.valueAsNumber,request:crypto.randomUUID()};
+        try{localStorage.setItem(k,JSON.stringify(pending));}catch{pending=null;budget.textContent='No se pudo conservar la referencia del cupo.';return;}
+      }
+      sending=true;input.readOnly=true;submit.disabled=true;
+      try{
+        const result=await adapter.grant(pending.amount,pending.request);
+        if(result?.ok!==true||adapter.owner()!==owner)throw Error();
+        localStorage.removeItem(k);pending=null;input.value='';submit.textContent='Habilitar cupo';await showBudget();
+      }catch{budget.textContent='Cupo sin confirmar. Usa el mismo botón para comprobarlo sin duplicar.';submit.textContent='Confirmar cupo pendiente';}
+      finally{sending=false;submit.disabled=false;input.readOnly=!!pending;}
+    };
+  }
+
+  let seq=0, ready=false, busy=false;
+  const controls=()=>{fixed.disabled=cap.disabled=save.disabled=!ready||busy;tour.disabled=busy};
+  async function openSelection(){
+    const token=++seq,id=tour.value;ready=false;controls();history.replaceChildren();fixed.value=cap.value='';
+    if(!id){msg.textContent='Selecciona un torneo.';return;}
+    msg.textContent='Cargando configuración…';
+    try {
+      const record=await adapter.read(id);
+      if(token!==seq||id!==tour.value)return;
+      fixed.value=String(record.fixed);cap.value=String(record.cap);
+      for(const line of record.history??[])history.append(make('li',String(line)));
+      ready=record.editable===true;
+      msg.textContent=ready?'Configuración del premio extra.':'El torneo ya no admite cambios.';
+    } catch {if(token===seq)msg.textContent='No se pudo cargar la configuración.'}
+    finally{if(token===seq)controls()}
+  }
+  diamonds.onclick=async()=>{
+    panel.hidden=!panel.hidden;
+    diamonds.setAttribute('aria-expanded',String(!panel.hidden));
+    if(panel.hidden||busy)return;
+    ready=false;controls();msg.textContent='Buscando torneos…';
+    try{
+      const tournaments=await adapter.list();
+      tour.replaceChildren(new Option('Selecciona un torneo',''),...tournaments.map(t=>new Option(String(t.title),String(t.id))));
+      await openSelection();
+    }catch{msg.textContent='No se pudieron cargar los torneos.'}
+  };
+  tour.onchange=openSelection;
+  form.onsubmit=async ev=>{
+    ev.preventDefault();
+    if(!ready||busy||!form.reportValidity())return;
+    const id=tour.value;
+    busy=true;controls();
+    try{
+      const result=await adapter.save(id,{fixed:fixed.valueAsNumber,cap:cap.valueAsNumber});
+      if(result?.ok!==true)throw Error();
+      await openSelection();
+      msg.textContent=ready?'Cambios guardados.':msg.textContent;
+    }catch{msg.textContent='No se pudo confirmar el guardado. Revisa el torneo antes de reintentar.'}
+    finally{busy=false;controls();}
+  };
+  controls();
+}
+
+const box=document.getElementById('dfcInfiniteFcBox');
+if(!box)return;
+async function call(action,id,values){
+ if(typeof me==='undefined'||me?.role!=='leader'||typeof sb==='undefined'||!sb)throw Error('Solo Administración');
+ const {data,error}=await sb.rpc('dfc_web_diamond_fund_admin_review',{
+   p_action:action,p_tournament:id??null,p_fixed:values?.fixed??null,p_cap:values?.cap??null,p_request:values?.request??null
+ });
+ if(error)throw error;return data;
+}
+mountDiamondFundReview(box,{list:()=>call('list'),read:id=>call('read',id),save:(id,values)=>call('save',id,values),status:()=>call('status'),grant:(fixed,request)=>call('grant',null,{fixed,request}),owner:()=>typeof me!=='undefined'&&me?.role==='leader'?String(me.id||''):null});
+})();

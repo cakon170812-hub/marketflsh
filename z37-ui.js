@@ -399,6 +399,52 @@
  const entryRequests = new Set();
  let openingTournamentTable=false;
  let attemptedTournamentTable=null;
+ async function openTiebreakWaitReview(t,screen){
+   const account=accountId();if(!account)return;
+   const view=document.createElement('dialog');
+   view.setAttribute('aria-label','Desempate del torneo');
+   view.className='dfc-z37-ranking';
+   view.innerHTML='<h2>Desempate · mano gratis</h2><p aria-live="polite"></p><div data-watch-tables></div><p data-board aria-label="Fichas jugadas"></p><button type="button" data-my-tie-table>Entrar a mi mesa</button><button type="button" data-close-watch>Salir</button>';
+   const status=view.querySelector('[aria-live]'),boards=view.querySelector('[data-board]'),list=view.querySelector('[data-watch-tables]'),enter=view.querySelector('[data-my-tie-table]');
+   let watch=null,timer,request=0;
+   enter.hidden=true;
+   view.querySelector('[data-close-watch]').onclick=()=>view.close();
+   view.addEventListener('close',()=>{clearTimeout(timer);++request;view.remove();},{once:true});
+   document.body.append(view);view.showModal();
+   async function refresh(){
+     clearTimeout(timer);const seq=++request;
+     if(!view.open)return;
+     if(account!==accountId()){view.close();return;}
+     const {data,error}=await rpc('dfc_tournament_tiebreak_view_review',{p_tournament:t.id,p_watch:watch});
+     if(!view.open||seq!==request||account!==accountId())return;
+     if(error){status.textContent='No se pudo cargar el desempate. Reintentando…';enter.hidden=true;timer=setTimeout(refresh,4000);return;}
+     if(!data){status.textContent='No tienes una mano de desempate pendiente.';enter.hidden=true;list.replaceChildren();boards.textContent='';return;}
+     status.textContent=data.assigned_table?'Tu mesa de desempate está lista.':(data.tables.length?'Esperando el resultado de la otra mesa. Puedes ver sus jugadas.':'Preparando la próxima mano.');
+     enter.hidden=!data.assigned_table;
+     enter.onclick=async()=>{
+       const {data:latest}=await rpc('dfc_tournament_tiebreak_view_review',{p_tournament:t.id,p_watch:null});
+       if(!view.open||account!==accountId())return;
+       if(!latest?.assigned_table){void refresh();return;}
+       view.close();
+       await openAssignedTournamentTable({...t,entry_engine_table_id:latest.assigned_table,playing_auto:false},screen,true,account);
+     };
+     list.replaceChildren();
+     for(const [n,table] of data.tables.entries()){
+       const option=document.createElement('button');option.type='button';
+       option.textContent='Ver mesa '+(n+1);option.setAttribute('aria-pressed',String(watch===table.table_id));
+       option.onclick=()=>{watch=table.table_id;void refresh();};list.append(option);
+     }
+     boards.textContent=data.board.map(tile=>tile.a+' | '+tile.b).join('   •   ');
+     timer=setTimeout(refresh,2500);
+   }
+   void refresh();
+ }
+ function tournamentOrbitButtonReview(t,secondsLeft){
+   if(!t.my_registered)return t.can_register?'Inscribirme':'Inscripciones cerradas';
+   if(secondsLeft>0)return 'Inscrito';
+   if(Number(t.entry_engine_table_id)>0)return 'Sentarse en mesa';
+   return t.entry_confirmed_at?'Esperando asignación':'Confirmar entrada';
+ }
  function assignedTableKey(t){
    return window.dfcTournamentIdentity?.assignedKey(accountId(),t.id,t.entry_engine_table_id)||accountId()+':'+t.id+':'+t.entry_engine_table_id;
  }
@@ -589,9 +635,38 @@ function refreshClock(t,host){
    show.textContent='Jugadores inscritos · '+(t.registered_count||0);
    (host.querySelector('.dfc-z37-tournament-body')||host).append(show);
    show.onclick=async()=>{
-    const d=document.createElement('dialog');d.className='dfc41-panel';
-    d.innerHTML='<button class="exit41">× Salir</button><h2>Jugadores inscritos</h2><strong></strong><p role="status">Consultando…</p><ol></ol>';
-    d.querySelector('strong').textContent=t.name;document.body.append(d);d.showModal();d.querySelector('button').onclick=()=>d.close();
+    const d=document.createElement('dialog');d.className='dfc41-panel dfc-roster-styled';
+    if(!document.getElementById('dfcStyledRosterTheme')){
+     const style=document.createElement('style');style.id='dfcStyledRosterTheme';
+     style.textContent=`
+.dfc41-panel.dfc-roster-styled{width:min(92vw,28rem);max-height:87dvh;box-sizing:border-box;overflow:auto;overscroll-behavior:contain;padding:1rem;border:1px solid #7861a2;border-radius:1.2rem;background:linear-gradient(145deg,#231b38,#12192c);color:#f8f0ff}
+.dfc-roster-styled .exit41{background:#ac2843;color:white;border:1px solid #ff9eaf;min-height:44px;padding:.4rem .85rem;border-radius:.7rem;font-weight:750}
+.dfc-roster-styled h2{margin:.6rem 0 .2rem;font-size:1.25rem;color:#ffe4a2}
+.dfc-roster-styled .dfc-roster-summary:not([hidden]){display:flex;align-items:center;gap:.65rem;margin:.65rem 0}
+.dfc-roster-styled [data-roster-total]{flex:none;width:3.8rem;aspect-ratio:1;display:grid;place-content:center;text-align:center;border-radius:50%;background:radial-gradient(ellipse at 27% 23%,#6a57ad,#29204e 68%,#15132d);border:1px solid #bc9cff;box-shadow:inset 0 0 .65rem #b098ed45;color:#fff}
+.dfc-roster-styled [data-roster-total] span:first-child{line-height:1.05;font-size:1.25rem;font-weight:800}
+.dfc-roster-styled [data-roster-total] span+span{font-size:.6rem}
+.dfc-roster-styled .dfc-roster-counts{flex:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.27rem}
+.dfc-roster-styled .dfc-roster-counts div{display:flex;flex-direction:column;gap:.15rem;text-align:center;border:1px solid #77cbb0;border-radius:.65rem;padding:.3rem .15rem;background:#263c41;color:#c7f7e8;font-size:.68rem;min-width:0;overflow-wrap:anywhere}
+.dfc-roster-styled .dfc-roster-counts div:nth-child(2){border-color:#f2cd84;color:#ffe6a7;background:#423326}
+.dfc-roster-styled .dfc-roster-counts div:nth-child(3){border-color:#ed92a8;color:#ffd8e1;background:#492a3a}
+.dfc-roster-styled .dfc-roster-counts strong{font-size:1rem;font-variant-numeric:tabular-nums}
+.dfc-roster-styled ol{list-style:none;margin:.25rem 0 0;padding:0 .2rem 0 0;max-height:min(45dvh,19rem);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.dfc-roster-styled ol li{display:flex;align-items:center;gap:.55rem;padding:.5rem .55rem;margin:.33rem 0;border:1px solid #665781;border-radius:.75rem;background:linear-gradient(135deg,#382953,#272139);min-height:2.5rem}
+.dfc-roster-styled ol li img{width:1.9rem;height:1.9rem;object-fit:cover;border-radius:50%}
+.dfc-roster-styled .dfc-roster-name{font-weight:750;overflow-wrap:anywhere;flex:1}
+.dfc-roster-styled .dfc-roster-phase{background:#21172e;color:#eadbff;border-radius:999px;padding:.13rem .36rem;font-size:.66rem;text-align:center}
+@media(max-width:360px){.dfc-roster-styled [data-roster-total]{width:3.15rem}.dfc-roster-styled .dfc-roster-summary{gap:.38rem}}
+`;
+     document.head.append(style);
+    }
+    d.setAttribute('aria-label','Jugadores inscritos');
+    d.innerHTML='<button type="button" class="exit41">× Salir</button><h2>Jugadores inscritos</h2><strong data-event-name></strong>'+
+     '<div class="dfc-roster-summary" hidden><div data-roster-total><span data-count="all">0</span><span>Inscritos</span></div>'+
+     '<div class="dfc-roster-counts"><div><strong data-count="play">0</strong><span>En juego</span></div>'+
+     '<div><strong data-count="auto">0</strong><span>En automático</span></div><div><strong data-count="out">0</strong><span>Eliminados</span></div></div></div>'+
+     '<p role="status">Consultando…</p><ol aria-label="Lista de jugadores inscritos"></ol>';
+    d.querySelector('[data-event-name]').textContent=t.name;document.body.append(d);d.showModal();d.querySelector('button').onclick=()=>d.close();
     const user=accountId(),status=d.querySelector('p');let busy=false;
     async function refreshPlayers(){
      if(accountId()!==user){d.close();return}
@@ -600,12 +675,18 @@ function refreshClock(t,host){
       const {data,error}=await rpc('dfc_roster_041',{p_event:t.id});if(error||!Array.isArray(data))throw Error();
       if(!d.open||user!==accountId())return;
       const count=(...names)=>data.filter(x=>names.includes(x.phase)).length;
-      status.textContent=data.length+' inscritos · '+count('Jugando','Automático','Recompra')+' en juego · '+count('Automático')+' en automático · '+count('Eliminado')+' eliminados';
+      const counts={all:data.length,play:count('Jugando','Automático','Recompra'),auto:count('Automático'),out:count('Eliminado')};
+      for(const [key,value] of Object.entries(counts))d.querySelector('[data-count="'+key+'"]').textContent=String(value);
+      d.querySelector('.dfc-roster-summary').hidden=false;
+      status.textContent=data.length?'':'Aún no hay jugadores inscritos.';
       const list=d.querySelector('ol');list.replaceChildren();
       for(const p of data){
        const li=document.createElement('li');
        if(/^https:\/\//i.test(p.avatar||'')){const img=document.createElement('img');img.src=p.avatar;img.alt='';img.loading='lazy';img.referrerPolicy='no-referrer';img.onerror=()=>img.remove();li.append(img)}
-       li.append((p.place?p.place+'.º · ':'')+p.player_name+' · '+p.phase);list.append(li)
+       const name=document.createElement('span');name.className='dfc-roster-name';
+       name.textContent=(p.place?p.place+'.º · ':'')+p.player_name;
+       const phase=document.createElement('span');phase.className='dfc-roster-phase';phase.textContent=p.phase;
+       li.append(name,phase);list.append(li);
       }
      }catch{status.textContent='No se pudo consultar la lista. Vuelve a abrirla.'}finally{busy=false}
     }
@@ -656,10 +737,68 @@ function refreshClock(t,host){
  function info(t){
   if(state.infoOpen)return;
   state.lastInteraction=Date.now();
-  state.infoOpen=true;const screen=state.screen;const v=document.createElement('dialog');v.className='dfc-z37-summary dfc-z37-tournament-info';v.setAttribute('aria-label','Información del torneo');
+  state.infoOpen=true;const screen=state.screen;const v=document.createElement('dialog');v.className='dfc-z37-summary dfc-z37-tournament-info dfc-rules-art';v.setAttribute('aria-label','Información del torneo');
   const floor=t.max_negative_diamonds>0?'-'+t.max_negative_diamonds:'0';
-  v.innerHTML='<h3>'+esc(t.name)+'</h3><p>'+esc(t.description)+'</p>'+(t.state==='cancelled'?'<p>'+esc(signupStateNote(t))+'</p>':t.preview?'<p>La fecha, el aporte y los premios aparecerán cuando se publique un torneo.</p>':'<p>Inicio: '+esc(t.starts_at)+'</p><p>Inscripción: '+esc(signupTerms(t).label)+' · Diamantes iniciales: '+esc(t.diamond_initial)+'</p><p>Por pase: '+esc(t.diamond_pass_cost)+' diamantes de torneo · Límite de saldo: '+esc(floor)+'</p><p>Mínimo de diamantes: '+esc(t.diamond_minimum)+'</p><p>Paquete de '+esc(t.rebuy_diamonds)+' diamantes por '+esc(t.rebuy_fc)+' FC · Máximo '+esc(t.rebuy_max??2)+' por jugador</p><p>Puestos premiados: '+esc(t.paid_places)+'</p>')+'<button class="dfc-z37-btn">Cerrar información</button>';
-  const close=v.querySelector('button');
+  if(!document.getElementById('dfcRulesArtStyle')){
+    const style=document.createElement('style');style.id='dfcRulesArtStyle';
+    style.textContent=`
+.dfc-z37-tournament-info.dfc-rules-art{box-sizing:border-box;width:min(94vw,34rem);max-height:88dvh;overflow:auto;overscroll-behavior:contain;padding:clamp(.75rem,3vw,1.25rem);border-radius:1.55rem;border:1px solid #a382d9;background:radial-gradient(ellipse at 40% 0,#43316e,#231c3c 62%,#14192d);color:#fbf3ff;text-align:left;scrollbar-width:thin}
+.dfc-rules-art .dfc-rules-hero{display:flex;align-items:center;gap:.7rem;margin:0 0 .65rem}
+.dfc-rules-art .dfc-rules-hero img{width:clamp(48px,15vw,72px);aspect-ratio:1;object-fit:contain;flex:none}
+.dfc-rules-art .dfc-rules-hero h3{margin:0;color:#ffe6a2;font-size:clamp(1.15rem,4vw,1.65rem);overflow-wrap:anywhere}
+.dfc-rules-art .dfc-rules-hero small{font-weight:750;letter-spacing:.09em;color:#d8c6f4}
+.dfc-rules-art .dfc-rules-topics{display:grid;gap:.45rem;grid-template-columns:repeat(2,minmax(0,1fr));margin:.6rem 0}
+.dfc-rules-art .dfc-rules-topic{display:grid;align-content:start;grid-template-columns:1.65rem minmax(0,1fr);gap:.42rem;padding:.56rem;border:1px solid var(--tone,#a992d8);border-radius:.82rem;background:#242036;background:linear-gradient(145deg,color-mix(in srgb,var(--tone,#a992d8) 23%,#211b32),#211b32 74%);box-shadow:inset 0 1px #ffffff20,0 2px 0 #0d0d20}
+.dfc-rules-art .dfc-rules-topic b{color:var(--tone,#eedfff);display:block;line-height:1.16}
+.dfc-rules-art .dfc-rules-topic p{margin:.24em 0 0;line-height:1.32;font-size:.83rem;overflow-wrap:anywhere}
+.dfc-rules-art .dfc-rules-topic span[aria-hidden]{display:grid;place-content:center;width:1.65rem;height:1.65rem;border-radius:45%;border:1px solid var(--tone,#a992d8);background:#382c54;background:color-mix(in srgb,var(--tone,#a992d8) 24%,#20183a)}
+.dfc-rules-art .dfc-z39-prize-pool{border-color:#efcd79;background:#342742;border-radius:.9rem}
+
+.dfc-rules-art .dfc-rules-topic{width:100%;cursor:pointer;text-align:left;color:#171225;background:linear-gradient(140deg,#ffffff44,transparent 61%),var(--tone);box-shadow:inset 0 1px #ffffff7a,0 3px 0 #08081b;min-height:44px;border-color:#f7ecff65}
+.dfc-rules-art .dfc-rules-topic b{color:#1e1032;font-size:.87rem}
+.dfc-rules-art .dfc-rules-topic small{display:block;line-height:1.3;margin-top:.15rem;overflow-wrap:anywhere;color:#281c36}
+.dfc-rules-art .dfc-rules-topic span[aria-hidden]{border:0;background:#ffffff45}
+.dfc-rules-art :is(button,summary):focus-visible{outline:2px solid white;outline-offset:2px}
+.dfc-rules-art details[data-prize-disclosure]>summary{padding:.6rem .8rem;margin:.45rem 0;cursor:pointer;color:#221533;background:linear-gradient(130deg,#fff4bb,#e9bd67);border-radius:.62rem;font-weight:800}
+.dfc-rules-art .dfc-z39-prize-pool [data-prize-position]{background:#503c65;color:#fff0cd;border:1px solid #cfa971;border-radius:.5rem;padding:.22rem .5rem;min-height:34px;text-align:left}
+dialog.dfc-rule-amount[open]{position:fixed;inset:0;margin:auto;width:min(94vw,45rem);height:92dvh;max-width:none;max-height:none;box-sizing:border-box;border:0;background:transparent;padding:.3rem;overflow:visible;color:#fff;box-shadow:none}
+.dfc-rule-amount::backdrop{background:#030818a8}
+.dfc-rules-art .dfc-z37-btn[data-info-close]{background:#a5324c;color:white;border-color:#f596ad;min-height:44px;margin:.55rem 0 .1rem}
+@media(max-width:400px){.dfc-rules-art .dfc-rules-topics{grid-template-columns:minmax(0,1fr)}}
+@media (orientation:landscape) and (min-width:620px){
+ .dfc-z37-tournament-info.dfc-rules-art[open]{width:min(94vw,52rem);display:grid;grid-template-columns:minmax(8rem,27%) minmax(0,1fr);gap:.85rem;overflow:hidden;padding:.8rem;align-items:stretch}
+ .dfc-rules-art .dfc-rules-hero{align-self:center;flex-direction:column;text-align:center;margin:0;gap:.35rem}
+ .dfc-rules-art .dfc-rules-hero img{width:clamp(92px,24dvh,155px);max-width:100%;height:auto}
+ .dfc-rules-art .dfc-rules-body{min-width:0;max-height:calc(88dvh - 2rem);overflow-y:auto;overscroll-behavior:contain;padding-right:.3rem}
+ .dfc-rules-art .dfc-rules-topics{margin-top:.2rem}
+}
+
+`;
+    document.head.append(style);
+  }
+  const topic=(icon,label,value,tone)=>'<button type="button" class="dfc-rules-topic" style="--tone:'+tone+'"><span aria-hidden="true">'+icon+'</span><span><b>'+label+'</b><small>'+esc(value)+'</small></span></button>';
+  const localTime=value=>{
+    if(!value)return '';
+    if(!/^\d{4}-\d{2}-\d{2}T/.test(String(value)))return String(value);
+    const date=new Date(value);
+    return Number.isFinite(date.getTime())?new Intl.DateTimeFormat('es-DO',{dateStyle:'medium',timeStyle:'short',timeZone:'America/Santo_Domingo'}).format(date):'';
+  };
+  const starts=localTime(t.starts_at), registrationClose=localTime(t.registration_closes_at), entryClose=localTime(t.entry_deadline);
+  let topics='';
+  if(t.state==='cancelled')topics=topic('⛔','Torneo cancelado',signupStateNote(t),'#ffadb3');
+  else if(t.preview)topics=topic('🕓','Próximamente','La fecha, el aporte y los premios aparecerán cuando se publique un torneo.','#bce4ff');
+  else topics=[
+    topic('🕓','Inicio',[starts?'Inicio: '+starts:'Inicio por confirmar',registrationClose?'Cierre de inscripción: '+registrationClose:'',entryClose?'Cierre de entrada: '+entryClose:''].filter(Boolean).join(' · '),'#c3d9ff'),
+    topic('🎟️','Inscripción',signupTerms(t).label+' · Diamantes iniciales: '+t.diamond_initial,'#9ce8d0'),
+    topic('💎','Pases y saldo',t.diamond_pass_cost+' diamantes de torneo por pase · Límite: '+floor+' · Mínimo: '+t.diamond_minimum,'#a9e5ff'),
+    topic('🔄','Recompra',t.rebuy_diamonds+' diamantes por '+t.rebuy_fc+' FC · Máximo '+(t.rebuy_max??2)+' por jugador','#ffc998'),
+    topic('🏆','Puestos premiados',t.paid_places,'#ffe4a3')
+  ].join('');
+  v.innerHTML='<header class="dfc-rules-hero"><img alt="" width="72" height="72"><div><small>REGLAS Y PREMIOS</small><h3>'+esc(t.name)+'</h3></div></header>'+
+    '<div class="dfc-rules-body">'+(t.description?'<p>'+esc(t.description)+'</p>':'')+'<div class="dfc-rules-topics">'+topics+'</div>'+
+    '<button type="button" class="dfc-z37-btn" data-info-close>Cerrar información</button></div>';
+  const hero=v.querySelector('.dfc-rules-hero img');hero.addEventListener('error',()=>hero.remove());hero.src=tournamentCover;
+  const close=v.querySelector('[data-info-close]');
   if(t.final_position){
     const result=document.createElement('p');
     result.textContent='Tu puesto final: '+signupFormat.format(t.final_position)+'.º'+
@@ -669,9 +808,13 @@ function refreshClock(t,host){
   if(!t.preview&&t.state!=='cancelled'){
     const summary=document.createElement('section');
     summary.className='dfc-z39-prize-pool';
-    summary.dataset.tournamentPrize=t.id;
-    renderPrizePool(summary,t.prize_pool);
-    close.before(summary);
+    summary.dataset.tournamentPrize=t.id;summary.dataset.styledPrizePool='';
+    summary.hidden=true;renderPrizePool(summary,t.prize_pool);
+    const entry=document.createElement('button');entry.type='button';entry.className='dfc-rules-topic dfc-prize-orb-button';
+    entry.style.setProperty('--tone','#f5d488');
+    entry.innerHTML='<span aria-hidden="true">🏆</span><span><b>Bote de premios</b><small>Ver el total y el importe por puesto</small></span>';
+    entry.onclick=()=>showAmount('Bote de premios',summary.querySelector('[data-prize-total]')?.textContent||'Importe pendiente de confirmar.','#ffe4a3','🏆',entry,summary);
+    close.before(entry,summary);
   }
   if(t.entry_confirmed_at&&!t.entry_missed&&['running','settlement_pending','settled'].includes(t.state)){
     const ranking=document.createElement('button');
@@ -680,8 +823,61 @@ function refreshClock(t,host){
     ranking.onclick=()=>{v.close();openTournamentRanking(t.id);};
     close.before(ranking);
   }
+  if(t.state==='settlement_pending'){
+    const button=document.createElement('button');
+    button.type='button';button.className='dfc-z37-btn';button.textContent='Ver desempate';
+    button.onclick=()=>{v.close();void openTiebreakWaitReview(t,screen);};
+    close.before(button);
+  }
   screen.append(v);
   close.onclick=()=>v.close();
+  const showAmount=(label,value,tone,symbol,focus,content=null)=>{
+    if(!v.open||(!value&&!content))return;
+    const orb=document.createElement('dialog');orb.className='dfc-rule-amount';
+    orb.setAttribute('aria-label',label);orb.style.setProperty('--tone',tone);
+    const surface=document.createElement('div');surface.className='dfc-native-surface';surface.style.height='100%';orb.append(surface);
+    const root=surface.attachShadow({mode:'open'});
+    const source=document.querySelector('[data-dfc-tournament-orbit="'+CSS.escape(String(t.id||''))+'"]')?.shadowRoot?.querySelector('section[data-tournament-entry]');
+    const currentArt=source?.style.getPropertyValue('--art')||'50%';
+    root.innerHTML='<link rel="stylesheet"><style></style><div class="dfc-native-frame">'+
+      '<button class="dfc-native-exit" type="button">× Salir</button>'+
+      '<div class="dfc-native-orb"><div class="astro" aria-hidden="true"></div>'+
+      '<div class="dfc-native-content"><h2></h2><p></p></div></div></div>';
+    root.querySelector('link').href=new URL('./orbita-art.css',scriptUrl).href;
+    const style=root.querySelector('style');
+    style.textContent=`
+.dfc-native-frame{position:relative;height:100%;display:grid;grid-template-rows:46px minmax(0,1fr);justify-items:center;align-items:center}
+.dfc-native-exit{justify-self:end;align-self:start;min-height:44px;padding:.36rem .9rem;border:1px solid #ffbbc6;border-radius:100px;background:#a5324c;color:white;font:800 .94rem system-ui}
+.dfc-native-orb{position:relative;isolation:isolate;width:min(80vw,calc(87dvh - 46px),26rem);aspect-ratio:1;display:grid;place-items:center;--arc:360deg}
+.dfc-native-orb::after{content:"";position:absolute;inset:1%;pointer-events:none;border-radius:50%;background:conic-gradient(#fff3a3 var(--arc,360deg),#ffffff15 0);mask:radial-gradient(closest-side,transparent 95%,black 96%);-webkit-mask:radial-gradient(closest-side,transparent 95%,black 96%);filter:drop-shadow(0 0 4px gold)}
+.astro{position:absolute;inset:0;mix-blend-mode:screen;z-index:0;border-radius:50%;animation:spin 60s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.astro{animation:none}}
+.dfc-native-content{position:absolute;inset:21% 15%;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;text-align:center;color:white;text-shadow:0 2px 6px black;display:block}
+.dfc-native-content h2{font:750 clamp(13px,2.6dvh,22px) system-ui;margin:.18rem 0;color:#ffe279;overflow-wrap:anywhere}
+.dfc-native-content p{font:900 clamp(14px,4.2dvh,29px) system-ui;margin:.3rem 0;overflow-wrap:anywhere}
+.dfc-native-content .dfc-z39-prize-pool{text-align:left;font:650 .8rem system-ui}
+.dfc-native-content .dfc-z39-prize-pool button{background:#081329;color:white;border:2px solid #ffd775;border-radius:.5rem;padding:.25rem .5rem;min-height:36px}
+`;
+    root.querySelector('.dfc-native-orb').style.setProperty('--art',currentArt);
+    root.querySelector('h2').textContent=label;root.querySelector('p').textContent=value;
+    const back=root.querySelector('button');
+    back.onclick=()=>orb.close();
+    if(content){
+      const table=content.cloneNode(true);table.hidden=false;table.removeAttribute('data-tournament-prize');
+      root.querySelector('.dfc-native-content').append(table);
+      table.addEventListener('click',e=>{
+        const b=e.target.closest('[data-prize-position]');
+        if(!b||!table.contains(b))return;
+        const label='Premio · '+b.dataset.prizePosition+'.º puesto',value=b.textContent;
+        orb.close();showAmount(label,value,'#ffe4a3','🏆',focus);
+      });
+    }
+    orb.addEventListener('close',()=>{orb.remove();if(v.open&&focus?.isConnected)focus.focus()},{once:true});
+    screen.append(orb);orb.showModal();
+  };
+  v.querySelectorAll('.dfc-rules-topic:not(.dfc-prize-orb-button)').forEach(item=>{
+    item.onclick=()=>showAmount(item.querySelector('b').textContent,item.querySelector('small').textContent,item.style.getPropertyValue('--tone'),item.querySelector('[aria-hidden]').textContent,item);
+  });
   v.addEventListener('close',()=>{
     v.remove();if(state.screen!==screen)return;
     state.infoOpen=false;state.lastInteraction=Date.now();
@@ -719,7 +915,10 @@ function refreshClock(t,host){
    if(Number(pool.sponsor_fc)>0)breakdown.push(['Premio de Administración',fc(pool.sponsor_fc)]);
    breakdown.push(['Recompras al bote · '+signupFormat.format(pool.rebuy_pct)+' %',fc(pool.rebuy_bonus_fc)]);
    const parts=breakdown.map(([name,value])=>'<div><dt>'+name+'</dt><dd>'+value+'</dd></div>').join('');
-   const prizes=pool.positions.map(prize=>'<li value="'+Number(prize.position)+'">'+fc(prize.amount_fc)+(Number(prize.amount_diamonds)>0?' + '+diamonds(prize.amount_diamonds):'')+'</li>').join('');
+   const prizes=pool.positions.map(prize=>{ const pos=Number(prize.position),styled=Object.hasOwn(summary.dataset,'styledPrizePool'),hasDiamonds=Number(prize.amount_diamonds)>0;
+     const value=(styled&&hasDiamonds&&Number(prize.amount_fc)===0)?diamonds(prize.amount_diamonds):fc(prize.amount_fc)+(hasDiamonds?' + '+diamonds(prize.amount_diamonds):'');
+     return '<li value="'+pos+'">'+(styled?'<button type="button" data-prize-position="'+pos+'">'+value+'</button>':value)+'</li>';
+   }).join('');
    const detail=$('dl',summary),positions=$('ol',summary);
    if(detail.innerHTML!==parts)detail.innerHTML=parts;
    if(positions.innerHTML!==prizes)positions.innerHTML=prizes;
@@ -787,8 +986,84 @@ function refreshClock(t,host){
    button.disabled=!tournament.can_rebuy||left<1||seconds===0;
    button.onclick=()=>openTournamentRebuy(tournament,user,button);
  }
- function showTournamentElimination(onClose){
-   showTournamentEnd(onClose,'Has perdido','Ya no participas en este torneo. Puedes abandonar y volver a Inicio.');
+ function tournamentEliminationView(detail){
+   const dictionary=new Map([
+     ['rebuy_expired','Venció el plazo de recompra.'],
+     ['rebuy_unavailable','Ya no tienes recompras disponibles.'],
+     ['rebuy_declined','Decidiste no seguir en el torneo.'],
+     ['seat_released','Tu asiento fue liberado.'],
+     ['insufficient_diamonds','No alcanzaron los diamantes para seguir.'],
+     ['insufficient_points','No alcanzaron los puntos para seguir.']
+   ]);
+   const reason=typeof detail?.reason==='string'?dictionary.get(detail.reason):null;
+   const finite=value=>typeof value==='number'&&Number.isFinite(value)&&value>=0;
+   const unit=detail?.reason==='insufficient_points'?'puntos':'diamantes';
+   const threshold=unit==='puntos'?detail?.required_points:detail?.required_diamonds;
+   const fee=unit==='diamantes'?detail?.next_hand_fee:undefined;
+   const balance=detail?.balance;
+   const metrics=[];
+   if(reason&&finite(balance))metrics.push(['Saldo al salir',balance,unit,'balance']);
+   if(reason&&detail.reason!=='seat_released'&&detail.reason!=='rebuy_declined'){
+     if(finite(fee))metrics.push(['Cuota',fee,unit,'requirement']);
+     if(finite(threshold)&&(!finite(fee)||threshold!==fee))metrics.push(['Mínimo requerido',threshold,unit,'requirement']);
+     const requirement=finite(threshold)?threshold:fee;
+     if(finite(balance)&&finite(requirement)&&requirement>balance)
+       metrics.push(['Te faltaban',requirement-balance,unit,'shortage']);
+   }
+   return {message:reason??'No tenemos un motivo confirmado para esta eliminación.',metrics};
+ }
+ function showTournamentElimination(onClose,detail){
+   const view=tournamentEliminationView(detail);
+   showTournamentEnd(onClose,'Eliminado del torneo',view.message,view.metrics);
+ }
+ function renderTournamentEndDetails(dialog,metrics) {
+   const root=$('[data-elimination-details]',dialog);
+   const isElimination=$('h2',dialog).textContent==='Eliminado del torneo';
+   dialog.classList.toggle('dfc-elimination-styled',isElimination);
+   let artwork=$('[data-elimination-art]',dialog);
+   if(isElimination&&!artwork){
+     artwork=document.createElement('img');
+     artwork.dataset.eliminationArt='';
+     artwork.src=tournamentCover;
+     artwork.alt='';
+     artwork.width=62; artwork.height=62;
+     artwork.addEventListener('load',()=>delete artwork.dataset.failed);
+     artwork.addEventListener('error',()=>artwork.dataset.failed='1');
+     dialog.prepend(artwork);
+   }
+   if(artwork)artwork.hidden=!isElimination;
+   if(isElimination&&!document.getElementById('dfc-elimination-theme')){
+     const theme=document.createElement('style');
+     theme.id='dfc-elimination-theme';
+     theme.textContent=`
+#dfcTournamentEliminated.dfc-elimination-styled{box-sizing:border-box;width:min(92vw,28rem);max-height:86vh;overflow:auto;padding:clamp(.9rem,4vw,1.5rem);border:1px solid #9579cd;border-radius:1.35rem;background:radial-gradient(ellipse at top,#382b61,#201a35 72%);color:#f7f1ff;text-align:left}
+.dfc-elimination-styled [data-elimination-art]:not([hidden]){display:block;margin:0 auto .35rem;width:62px;height:62px;object-fit:contain}
+.dfc-elimination-styled [data-elimination-art][data-failed]{display:none}
+.dfc-elimination-styled h2{font-size:clamp(1.2rem,5vw,1.75rem);line-height:1.12;margin:.15em 0 .55em;letter-spacing:.015em}
+.dfc-elimination-styled h2+p{line-height:1.4;color:#eadcff;margin:0 0 .75rem}
+.dfc-elimination-styled [data-elimination-details]:not([hidden]){display:grid;gap:.35rem;padding:0;margin:.6rem 0 1rem;list-style:none}
+.dfc-elimination-styled [data-elimination-details] li{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.2rem .5rem;padding:.28rem .5rem;border-radius:.45rem;background:#362a52;font-size:.91rem}
+.dfc-elimination-styled [data-elimination-details] strong{font-variant-numeric:tabular-nums}
+.dfc-elimination-styled button[data-confirm]{width:100%;min-height:44px;border-radius:.65rem;font-weight:700}
+`;
+     document.head.append(theme);
+   }
+   root.replaceChildren();
+   root.hidden=!metrics.length;
+   for(const [label,value,unit,kind] of metrics){
+     const row=document.createElement('li');
+     const name=document.createElement('span');
+     name.textContent=label+': ';
+     const amount=document.createElement('strong');
+     amount.textContent=signupFormat.format(value)+' '+unit;
+     const color={balance:'#9ee8ff',requirement:'#ffe3a1',shortage:'#ffadad'}[kind];
+     amount.style.cssText='display:inline-block;color:'+color+';background:#211a33;padding:.12em .4em;border-radius:.35em';
+     row.append(name,amount);
+     root.append(row);
+   }
+   const confirm=$('[data-confirm]',dialog),back=$('[data-close]',dialog);
+   if(confirm)confirm.textContent=isElimination?'Finalizar':'Confirmar';
+   if(back)back.hidden=isElimination;
  }
  function showTournamentResult(onClose,result){
    const pending=result.state==='settlement_pending';
@@ -797,11 +1072,12 @@ function refreshClock(t,host){
    const message=place+(Number(result.amount_fc)>0?' · Cofre Flash Coin de '+signupFormat.format(result.amount_fc)+' FC disponible.':'')+(Number(result.amount_diamonds)>0?' · '+signupFormat.format(result.amount_diamonds)+' diamantes acreditados.':'');
    showTournamentEnd(onClose,title,message);
  }
- function showTournamentEnd(onClose,title,message){
+ function showTournamentEnd(onClose,title,message,metrics=[]){
    const current=$('#dfcTournamentEliminated');
    if(current){
      $('h2',current).textContent=title;
      $('p',current).textContent=message;
+     renderTournamentEndDetails(current,metrics);
      current.dfcConfirmExit=onClose;
      return;
    }
@@ -811,11 +1087,12 @@ function refreshClock(t,host){
    const dialog=document.createElement('dialog');
    dialog.id='dfcTournamentEliminated';
    dialog.setAttribute('aria-labelledby','dfcTournamentEliminatedTitle');
-   dialog.innerHTML='<h2 id="dfcTournamentEliminatedTitle"></h2><p></p>'+
+   dialog.innerHTML='<h2 id="dfcTournamentEliminatedTitle"></h2><p></p><ul data-elimination-details hidden></ul>'+
      '<p role="status" data-exit-status></p><button type="button" data-confirm>Confirmar</button><button type="button" data-close>Abandonar</button>';
    dialog.dfcConfirmExit=onClose;
    $('h2',dialog).textContent=title;
    $('p',dialog).textContent=message;
+   renderTournamentEndDetails(dialog,metrics);
    let exiting=false;
    const exit=async()=>{
      if(exiting)return;
@@ -1596,6 +1873,92 @@ function reminderEditor(anchor){
  panel.lastChild.onclick=()=>{add('');list.lastChild.firstChild.focus();emit()};
  return {load(values){list.replaceChildren();(values||[]).forEach(add)},read(main){return [...new Set(Array.from(list.querySelectorAll('input'),n=>Number(n.value)))].filter(n=>n!==Number(main)).sort((a,b)=>b-a)}};
 }
+function canCancelOrbitEntry(t, serverNow) {
+ const end=Date.parse(t?.cancel_deadline??'');
+ return t?.my_registered===true&&t.state==='open'&&Number.isFinite(serverNow)&&Number.isFinite(end)&&serverNow<end;
+}
+function installOrbitEntryInfo(d){
+ const dialog=document.createElement('dialog');dialog.className='dfc-orbit-info';
+ dialog.setAttribute('aria-labelledby','dfc-orbit-info-title');
+ const theme=document.createElement('style');
+ theme.textContent=`
+  dialog.dfc-orbit-info[open]{--diameter:min(92vw,88vh,31rem);--diameter:min(92vw,88dvh,31rem);
+   position:fixed;inset:0;margin:auto;width:var(--diameter);height:var(--diameter);
+   max-width:none;max-height:none;box-sizing:border-box;border:0;padding:0;border-radius:50%;
+   background:transparent;box-shadow:none;overflow:hidden;color:#f7f0ff;text-align:center}
+  dialog.dfc-orbit-info::backdrop{background:transparent}
+  .dfc-orbit-info-art{position:absolute;inset:0;border-radius:50%;pointer-events:none;
+   background:radial-gradient(ellipse at 35% 20%,#4d4787,#251f49 52%,#090d24 88%);
+   border:2px solid #a884dc;box-shadow:inset 0 0 23px #9463ce70,inset 0 0 60px #100c2b;overflow:hidden}
+  .dfc-orbit-info-art .astro{position:absolute;inset:0;opacity:.24}
+  .dfc-orbit-info-content{position:absolute;inset:12% 15%;overflow:auto;overscroll-behavior:contain;
+   display:block;padding:.35rem .2rem;scrollbar-width:thin;font:650 clamp(.8rem,2.7vmin,1rem)/1.35 system-ui}
+  .dfc-orbit-info-content h2{font-size:clamp(1.1rem,4.2vmin,1.7rem);margin:.25rem 0;color:#ffe5a0;overflow-wrap:anywhere}
+  .dfc-orbit-info-content p{margin:.4rem 0}
+  .dfc-orbit-info-content [data-rules]{white-space:pre-line}
+  .dfc-orbit-info-actions{display:flex;flex-wrap:wrap;gap:.4rem;justify-content:center;margin:.6rem 0}
+  .dfc-orbit-info-actions button{min-height:44px;max-width:100%;white-space:normal;border-radius:999px}
+  .dfc-orbit-info-actions [data-cancel-registration],.dfc-orbit-info-actions [data-confirm-cancellation]{color:#ffe4e9;border-color:#cc8498}
+ `;
+ d.root.append(theme);
+ dialog.innerHTML='<div class="dfc-orbit-info-art" aria-hidden="true"><div class="astro"></div></div>'+
+ '<div class="dfc-orbit-info-content"><h2 id="dfc-orbit-info-title"></h2>'+
+ '<p data-summary></p><p data-rules></p><p role="status" data-info-status></p><div class="dfc-orbit-info-actions">'+
+ '<button type="button" data-ranking>Ver clasificación</button><button type="button" data-cancel-registration>Cancelar inscripción</button>'+
+ '<button type="button" data-confirm-cancellation hidden>Sí, cancelar inscripción</button><button type="button" data-back>Volver</button></div></div>';
+ const $=q=>dialog.querySelector(q),cancel=$('[data-cancel-registration]'),confirm=$('[data-confirm-cancellation]'),
+ back=$('[data-back]'),rank=$('[data-ranking]'),status=$('[data-info-status]');
+ let selected,actor,windowStatus,working=false;
+ const close=()=>{selected=undefined;actor=undefined;windowStatus=undefined;if(dialog.open)dialog.close()};
+ const same=(item,owner)=>selected===item&&actor===owner&&d.account()===owner;
+ const setEligibility=()=>{const eligible=canCancelOrbitEntry(windowStatus,d.now());cancel.hidden=!eligible;confirm.hidden=confirm.hidden||!eligible};
+ const open=t=>{
+   actor=d.account();if(!actor||!t||working)return;selected=t;d.art(dialog,t.config?.design);
+   $('h2').textContent=t.name||'Información del torneo';
+   $('[data-summary]').textContent=d.summary(t);
+   $('[data-rules]').textContent=d.rules(t);
+   windowStatus=undefined;
+   status.textContent=t.my_registered?'Comprobando el plazo para cancelar…':'';
+   confirm.hidden=true;setEligibility();
+   if(!dialog.open)dialog.showModal();
+   const a=actor;
+   if(t.my_registered)void d.getFresh(t.id).then(fresh=>{
+     if(!same(t,a)||working)return;
+     windowStatus=fresh;setEligibility();
+     status.textContent=fresh?'':'Solo puedes cancelar mientras estén abiertas las inscripciones.';
+   }).catch(()=>{if(same(t,a)&&!working)status.textContent='No pude comprobar el plazo de cancelación.';});
+ };
+ dialog.addEventListener('cancel',e=>{e.preventDefault();if(!working)close()});
+ back.onclick=()=>{if(!working)close()};
+ rank.onclick=()=>{if(!selected||working||actor!==d.account())return;const id=selected.id;close();d.rank(id)};
+ cancel.onclick=()=>{if(working||!canCancelOrbitEntry(windowStatus,d.now())||actor!==d.account())return;
+   confirm.hidden=false;status.textContent='Si confirmas, pierdes tu plaza y no podrás volver a inscribirte en este torneo. Se devuelve lo pagado en la moneda original.';};
+ confirm.onclick=async()=>{
+   const t=selected,a=actor;if(!t||!same(t,a)||working||confirm.hidden||!canCancelOrbitEntry(windowStatus,d.now()))return;
+   working=true;[cancel,confirm,back,rank].forEach(b=>b.disabled=true);
+   status.textContent='Confirmando la cancelación…';
+   try{
+     const fresh=await d.getFresh(t.id);
+     if(!same(t,a))return;
+     const serverTime=Date.parse(fresh?.server_now??'');
+     if(!fresh||!canCancelOrbitEntry(fresh,serverTime)){
+       cancel.hidden=confirm.hidden=true;status.textContent='Las inscripciones cerraron o tu inscripción ya no está activa.';return;
+     }
+     const result=await d.cancel(t.id);
+     if(!same(t,a))return;
+     if(result?.error||result?.data?.status!=='cancelled')throw Error('not_confirmed');
+     t.my_registered=false;t.entry_declined=true;
+     $('[data-summary]').textContent='Inscripción cancelada';
+     cancel.hidden=confirm.hidden=true;
+     status.textContent='Inscripción cancelada. Si pagaste, revisa la devolución en tus avisos.';
+     d.changed();
+   }catch(_){if(same(t,a))status.textContent='No se pudo confirmar la cancelación. Revisa el estado y vuelve a intentarlo.';}
+   finally{working=false;[cancel,confirm,back,rank].forEach(b=>b.disabled=false);}
+ };
+ d.root.append(dialog);
+ return {open,close,tick:()=>{if(!selected||actor!==d.account())close();else if(!working)setEligibility()}};
+}
+
 function startOrbit(){
  const themes=['Nebulosa','Órbita','Eclipse'];
  const host=document.createElement('div'), root=host.attachShadow({mode:'open'});
@@ -1712,7 +2075,7 @@ function startOrbit(){
   const list=compact?rows:full;
   const t=list.find(x=>x.id===current)||list[0];current=t.id;
   card.classList.toggle('mini',compact);card.style.left=card.style.top='';if(compact)position();
-  art(card,t.config.design);get('#name').textContent=t.name;orb.ariaLabel=t.name;
+  host.dataset.dfcTournamentOrbit=t.id;art(card,t.config.design);get('#name').textContent=t.name;orb.ariaLabel=t.name;
   const f=money(t.entry_fc),d='💎 '+t.entry_diamonds;
   const amount=({both:f+' + '+d,either:f+' o '+d,fc:f,diamonds:d})[t.signup_mode];
   get('#cost').textContent=t.my_registered?'✓ Inscripción confirmada':amount?'Suscríbete con '+amount:'Suscríbete gratis';
@@ -1723,7 +2086,6 @@ function startOrbit(){
   }
   get('#rules').textContent=[...parts,t.config.note].filter(Boolean).join('\n');
   for(const k of ['prev','next','all'])get('#'+k).hidden=list.length<2;
-  cta.textContent=t.my_registered?(seconds(t)>0?'Inscrito':'Entrar al torneo'):t.can_register?'Inscribirme':'Inscripciones cerradas';
   cta.disabled=busy||(!t.my_registered&&!t.can_register);
   msg.textContent=t.message||'';
   if(t.recharge){cta.disabled=false;cta.textContent='Recargar con un promotor'}
@@ -1741,7 +2103,7 @@ function applyReminder(t){
  function updateTime(t){
   const s=seconds(t);get('time').textContent=String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
   orb.style.setProperty('--arc',Math.min(360,6*s/(Number(t.activeMinutes||t.config.minutes)||30))+'deg');
-  if(!s&&t.my_registered&&!t.recharge)cta.textContent='Entrar al torneo';
+  cta.textContent=t.recharge?'Recargar con un promotor':tournamentOrbitButtonReview(t,s);
   orb.classList.toggle('urgent',s<=5&&s>0);
   if(s>0&&s<=5&&previous!==t.id+s){tone(850,500,.09);previous=t.id+s}
  }
@@ -1782,7 +2144,7 @@ function applyReminder(t){
  function activateOrb(){
   if(busy)return;
   tone(440,880);
-  if(compact){mini.delete(current);render();card.scrollTop=0}else cta.click();
+  if(compact){mini.delete(current);render();card.scrollTop=0}entryInfo.open(active());
  }
  orb.onkeydown=e=>{
   if(['Enter',' ','Spacebar'].includes(e.key)){e.preventDefault();if(!e.repeat)activateOrb();}
@@ -1840,7 +2202,7 @@ function applyReminder(t){
    const old=rows;rows=[];
    for(const c of a.data){
     const t=b.data.find(x=>x.id===c.tournament_id);
-    if(!t||t.entry_missed||t.entry_eliminated_at||t.state==='cancelled'||(!t.my_registered&&!t.can_register))continue;
+    if(!t||t.entry_missed||t.entry_declined||t.entry_eliminated_at||t.state==='cancelled'||(!t.my_registered&&!t.can_register))continue;
     clock=Date.parse(t.server_now||c.server_now)-Date.now();
     const prev=old.find(x=>x.id===t.id);
     const next={...t,config:c,noticeKey:prev?.noticeKey,activeMinutes:prev?.activeMinutes,clockOffset:clock,recharge:prev?.recharge&&!t.my_registered,message:prev?.message};
@@ -1850,7 +2212,16 @@ function applyReminder(t){
   }catch(e){if(active()&&seconds(active())===0)card.hidden=true}finally{polling=false}
  }
  orbitHandles=id=>rows.some(t=>t.id===id);
+ const entryInfo=installOrbitEntryInfo({
+  root,art,account:accountId,now,rank:openTournamentRanking,
+  summary:t=>[get('#cost').textContent,t.starts_at?new Date(t.starts_at).toLocaleString('es-DO'):''].filter(Boolean).join(' · '),
+  rules:()=>get('#rules').textContent,
+  getFresh:async id=>{const r=await rpc('dfc_web_tournament_signup_cancel_status_v1',{p_tournament:id});if(r.error)throw Error('catalog');return r.data;},
+  cancel:id=>rpc('dfc_web_cancel_tournament_signup_v1',{p_tournament:id}),
+  changed:()=>{rows=rows.filter(t=>!t.entry_declined);render();void sync()}
+ });
  function tick(){
+  entryInfo.tick();
   if(owner!==accountId()){owner=accountId();rows=[];dlg.close?.();event.replaceChildren?.();settings=[];mini.clear();zero.clear();render();void sync()}
   if(document.hidden||busy)return;
   let changed=false;for(const t of rows)if(applyReminder(t))changed=true;

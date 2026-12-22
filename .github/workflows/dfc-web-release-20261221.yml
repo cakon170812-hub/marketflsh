@@ -1,0 +1,52 @@
+name: Publicar y verificar actualización web DFC
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/dfc-web-release-20261221.yml']
+permissions:
+  contents: read
+  pages: write
+concurrency:
+  group: dfc-web-release-20261221
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verificar paquete web
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/dfc-web.sha256" <<'HASHES'
+          31389df0689ca93036c818802473d8f7e7f17d02cfee4814ad336576df5b9a65  index.html
+          97f9dfea040e5ebbf114f6cdd7527b1b1413fef3b86896566bbc2c162c942f09  script.js
+          64b74549e7338bfa092c6c98fb069a23b2d613245c1b0bf5039bc3a19e4f1f55  z37-ui.js
+          7483dfa1899933554a232339793f1451c9f2ef80c640b8a076636c399091e732  z39-visual.js
+          9ace9bf385ac1aee3ec0011cbb1606eaf5d24e1f33eb84250b20bf58107333b8  fondo-infinito.js
+          f200e630d134098f72f3e77525881d8616f5295cf4f19fab58850f1925540e30  z37-admin.js
+          HASHES
+          sha256sum --check "$RUNNER_TEMP/dfc-web.sha256"
+          for f in script.js z37-ui.js z37-admin.js z39-visual.js fondo-infinito.js; do node --check "$f"; done
+      - name: Solicitar publicación en Pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds"
+      - name: Confirmar los seis archivos publicados
+        run: |
+          set -euo pipefail
+          url='https://cakon170812-hub.github.io/marketflsh'
+          out="$(mktemp -d)"
+          for n in $(seq 1 28); do
+            good=1
+            for f in index.html script.js z37-ui.js z37-admin.js z39-visual.js fondo-infinito.js; do
+              rel="$f"
+              if [ "$f" = index.html ]; then rel=''; fi
+              if ! curl -fsSL --max-time 10 "$url/$rel?release_check=$GITHUB_RUN_ID-$n" -o "$out/$f" || ! cmp -s "$f" "$out/$f"; then
+                good=0
+                break
+              fi
+            done
+            if [ "$good" = 1 ]; then exit 0; fi
+            sleep 8
+          done
+          exit 1

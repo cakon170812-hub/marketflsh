@@ -354,6 +354,8 @@
     detail.setAttribute('aria-label','Detalle de la notificación');
     const title=document.createElement('h2');
     title.textContent=card.is_refund?'Devolución de torneo':card.kind==='flash'?'Cofre Flash Coin':card.kind==='diamond'?(card.prize_id?(card.origin==='Tienda de la copa'?card.origin:'Premio de diamantes'):'Cofre de diamantes'):'Flash Coin recibido';
+    const tournamentChest=card.kind==='diamond'&&card.prize_id!=null&&/^Premio (?:extra )?de torneo\s*·/i.test(String(card.origin||''));
+    if(tournamentChest)title.textContent='Cofre de diamantes del torneo';
     const amount=new Intl.NumberFormat('es-DO',{minimumFractionDigits:2,maximumFractionDigits:3}).format(Number(card.amount));
     const dates=['Recibido: '+coinNoticeDate(card.created_at)];
     if(card.kind!=='transfer')dates.push(card.expires_at===null?'Sin vencimiento':'Caducidad: '+coinNoticeDate(card.expires_at));
@@ -379,7 +381,7 @@
       const daily=/recompensa diaria/i.test(origin);
       const helper=typeof dfcRewardPackage!=='undefined'?dfcRewardPackage:null;
       if(kind==='flash'&&helper?.flash)helper.flash(receipt,card,formatted,dates);
-      else if(helper?.receipt)helper.receipt(receipt,kind,formatted,room||(daily?'Dominó Flash Coin':origin||'Sin registrar'),daily?'Recompensa diaria':card.prize_id?'Premio de partida':'Sin registrar',dates);
+      else if(helper?.receipt)helper.receipt(receipt,kind,formatted,room||(daily?'Dominó Flash Coin':origin||'Sin registrar'),daily?'Recompensa diaria':tournamentChest?'Premio de torneo':card.prize_id?'Premio de partida':'Sin registrar',dates);
       else{
         receipt.className='dfc-reward-package dfc-reward-'+kind;
         const label=document.createElement('span');label.className='dfc-reward-label';
@@ -391,7 +393,7 @@
     const expired=card.kind!=='transfer'&&Number.isFinite(Date.parse(card.expires_at))&&Date.parse(card.expires_at)<=Date.now();
     const actions=document.createElement('div');actions.className='dfc39-open-actions';
     const close=button('× Salir',()=>{if(!busy)detail.close();});
-    const open=button(card.kind==='transfer'?'Marcar como leída':card.is_refund?'Reclamar':'Abrir cofre',()=>void redeem(),'dfc39-primary');
+    const open=button(card.kind==='transfer'?'Marcar como leída':(card.is_refund||tournamentChest)?'Reclamar':'Abrir cofre',()=>void redeem(),'dfc39-primary');
     let busy=false,finished=false;
     if(card.kind!=='transfer'){receipt.classList.add('dfc-reward-package','dfc-reward-'+(card.kind==='flash'?'flash':'diamonds'));receipt.dataset.reward41=card.kind;}
     async function burst(){
@@ -1728,4 +1730,4 @@ html.dfc39-electric body .dfc39-notice-detail .dfc-reward-flash[data-dfc39-opene
 })();
 
 /* Fondo Infinito y escena de Administración. */
-(()=>{const s=document.createElement('script');s.src='./fondo-infinito.js?v=6';document.head.append(s);})();
+(()=>{const s=document.createElement('script');s.src='./fondo-infinito.js?v=dfc-web-release-20261221-r1';document.head.append(s);})();

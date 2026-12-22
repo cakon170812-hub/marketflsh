@@ -1,3 +1,164 @@
+/* DFC web review: confirmed tournament hand pot */
+(()=>{
+// Review-only presentation; values come from a confirmed hand charge, never from visible seats.
+const F=new Intl.NumberFormat('es-DO');
+const id=x=>typeof x==='string'&&x.length>0&&x.length<=128;
+const integer=x=>Number.isSafeInteger(x)&&x>=0;
+function handPot({tournamentId,tableId,handId,confirmed,amount,chargedCount}={}) {
+  if(!id(tournamentId)||!id(tableId)||!id(handId)||confirmed!==true||!integer(amount)||
+     !Number.isInteger(chargedCount)||chargedCount<2||chargedCount>4||!integer(amount*chargedCount)) return null;
+  return {text:'Bote de esta mano: '+F.format(amount*chargedCount)+' diamantes',total:amount*chargedCount};
+}
+function riseNotice(s) {
+  const pot=handPot(s);
+  if(!pot||s.tiebreak||!id(s.accountId)||s.isChargedPlayer!==true||s.activeTableId!==s.tableId||
+     !integer(s.previousAmount)||s.amount<=s.previousAmount||!integer(s.handsPerLevel)||s.handsPerLevel<1||
+     !integer(s.settledHandsBefore)||s.settledHandsBefore<1||s.settledHandsBefore%s.handsPerLevel!==0) return null;
+  return {key:'dfc-rise-v1:'+JSON.stringify([s.accountId,s.tournamentId,s.tableId,s.handId]),
+    title:'Subió la cuota',
+    reason:'Esta mesa completó '+F.format(s.settledHandsBefore)+' manos. Según las reglas del torneo, la cuota cambia cada '+F.format(s.handsPerLevel)+'.',
+    fee:F.format(s.previousAmount)+' → '+F.format(s.amount)+' diamantes por jugador',
+    pot:pot.text};
+}
+function createHandPotNotice({host,storage,sound,visible=()=>!document.hidden,dismissAfter=6500}) {
+  const doc=host.ownerDocument;
+  const badge=doc.createElement('output');badge.className='dfc-hand-pot';badge.hidden=true;
+  const sphere=doc.createElement('aside');sphere.className='dfc-hand-rise';sphere.hidden=true;
+  sphere.innerHTML='<div role="status" aria-live="polite"><strong></strong><p data-reason></p><p data-fee></p><b></b></div><button type="button">Entendido</button>';
+  host.append(badge,sphere);
+  const memory=new Set();let current=null,timer;
+  const close=()=>{clearTimeout(timer);sphere.hidden=true;};
+  sphere.querySelector('button').onclick=()=>{sound?.('button');close();};
+  function update(s) {
+    const pot=handPot(s??{});
+    badge.hidden=!pot;if(pot)badge.textContent=pot.text;
+    const n=riseNotice(s??{});
+    if(n?.key!==current){close();current=n?.key??null;}
+    if(!n||!visible()||memory.has(n.key))return;
+    try{if(storage?.getItem(n.key))return;}catch{}
+    sphere.querySelector('strong').textContent=n.title;sphere.querySelector('[data-reason]').textContent=n.reason;
+    sphere.querySelector('[data-fee]').textContent=n.fee;sphere.querySelector('b').textContent=n.pot;
+    sphere.hidden=false;memory.add(n.key);try{storage?.setItem(n.key,'1');}catch{}
+    sound?.('appearance');
+    timer=setTimeout(()=>{if(!sphere.contains(doc.activeElement))close();},dismissAfter);
+  }
+  return {update,dispose(){clearTimeout(timer);sphere.remove();badge.remove();}};
+}
+
+const safeId=x=>x===null||x===undefined||x===''?'':String(x);
+const n=x=>typeof x==='number'||typeof x==='string'&&/^\d+$/.test(x)?Number(x):NaN;
+function handPotClientState(state,activeTableId,accountId,confirmedSeat) {
+ const event=state?.tournament, hand=state?.hand, p=event?.confirmed_hand_pot;
+ const handId=safeId(hand?.id);
+ const tableId=safeId(hand?.table_id);
+ if(!event||!p||!handId||!tableId||tableId!==safeId(activeTableId)||handId!==safeId(p.hand_id)||
+    !['shuffling','playing'].includes(hand.status)||event.is_tiebreak===true)return null;
+ const amount=n(p.fee), chargedCount=n(p.charged_count);
+ if(!Number.isSafeInteger(amount)||amount<1||!Number.isInteger(chargedCount)||chargedCount<2||chargedCount>4||n(p.amount)!==amount*chargedCount)return null;
+ return {tournamentId:safeId(event.id),tableId,handId,accountId:safeId(accountId),activeTableId:safeId(activeTableId),confirmed:true,
+  amount,chargedCount,previousAmount:n(event.previous_hand_fee),handsPerLevel:n(p.hands_per_level),settledHandsBefore:n(p.settled_hands_before),
+  isChargedPlayer:confirmedSeat===true&&p.viewer_charged===true,tiebreak:false};
+}
+function mountTournamentHandPot(host, options={}) {
+ const surface=createHandPotNotice({host,...options});
+ return {sync(state,activeTableId,accountId,confirmedSeat){surface.update(handPotClientState(state,activeTableId,accountId,confirmedSeat));},dispose:surface.dispose};
+}
+
+let potView=null, potHost=null;
+function clearPot(){potView?.dispose();potView=null;potHost=null;}
+function sync(state,id,stage){
+ const active=document.getElementById('dominoTablePanel')?.classList.contains('active');
+ const target=stage?.querySelector('.domino-live-top-controls');
+ if(!active||!target||!id||!state?.tournament?.confirmed_hand_pot){clearPot();return;}
+ if(!potView||potHost!==target){
+   clearPot();potHost=target;
+   if(!document.getElementById('dfcConfirmedHandPotStyle')){
+    const style=document.createElement('style');style.id='dfcConfirmedHandPotStyle';
+    style.textContent=".dfc-hand-pot:not([hidden]){display:inline-block;position:relative;border:1px solid #d7ba72;border-radius:12px;padding:.35rem .6rem;color:#fff0c8;background:#241538;z-index:2}\n.dfc-hand-rise[hidden],.dfc-hand-pot[hidden]{display:none!important}\n.dfc-hand-rise:not([hidden]){position:fixed;inset:50% auto auto 50%;transform:translate(-50%,-50%);z-index:9000;box-sizing:border-box;display:grid;place-content:center;text-align:center;gap:.5rem;width:min(85vw,67vh,24rem);min-height:min(75vw,63vh,22rem);max-height:94vh;overflow:auto;padding:clamp(1rem,4vw,2.1rem);border-radius:50%;border:2px solid #f9dd8d;color:#fff3ce;background:radial-gradient(circle at 50% 30%,#7d499d,#2a1643 60%,#170b28);box-shadow:0 0 28px #b76aff87;font:500 clamp(13px,3vw,16px) system-ui;pointer-events:none}\n.dfc-hand-rise p{margin:.35rem 0}.dfc-hand-rise strong{font-size:1.2em;color:#ffdf83}.dfc-hand-rise button{pointer-events:auto;min-height:44px;justify-self:center;border:1px solid #ffdf83;border-radius:20px;background:#f5d474;color:#201332;padding:.4rem 1rem;font:700 1em system-ui}\n";document.head.append(style);
+   }
+   let storage;try{storage=sessionStorage;}catch{}
+   potView=mountTournamentHandPot(target,{storage});
+ }
+ const uid=state.me, seated=!!uid&&state.seats?.some(x=>String(x.user_id)===String(uid));
+ potView.sync(state,id,uid,seated);
+}
+window.dfcConfirmedHandPot=Object.freeze({sync,clear:clearPot});
+})();
+
+/* Candidato local: se activa solo si el estado del servidor anuncia el contrato. */
+(()=>{
+/**
+ * Draft client contract. Request receipt is keyed to user + table + current hand.
+ * The server, not this adapter, determines eligibility, winner, amounts or release.
+ */
+function makeAbandonUi({request,legacy,refresh,uuid,storage}) {
+ const pending=new Map(), active=new Map();
+ const keyFor=key=>'dfc-points-exit-v1:'+key;
+ function find(key){try{return pending.get(key)||storage?.getItem(keyFor(key));}catch{return pending.get(key);}}
+ function keep(key,value){pending.set(key,value);try{storage?.setItem(keyFor(key),value);}catch{}}
+ function forget(key){pending.delete(key);try{storage?.removeItem(keyFor(key));}catch{}}
+
+ async function go(s) {
+  if(!s||typeof s.user!=='string'||!s.user||!Number.isSafeInteger(s.table)||s.table<=0)
+   return {state:'unavailable'};
+  // Spectator and temporary-close actions never enter the confirmed abandonment path.
+  if(s.spectator||s.intent!=='explicit-abandon')return {state:'unavailable'};
+  const hand=Number.isSafeInteger(s.hand)&&s.hand>0?s.hand:null;
+  const key=JSON.stringify([s.user,s.table,hand]);
+  if(active.has(key))return active.get(key);
+  const run=async()=>{
+   let id=find(key);if(!id){id=uuid();keep(key,id);}
+   // No retry by legacy on arbitrary errors or transport loss. It might have committed.
+   let answer;
+   try {answer=await request({p_table:s.table,p_hand:hand,p_request:id});}
+   catch (_) {return {state:'retry',message:'No pudimos confirmar la salida. Puedes reintentar sin repetir el cobro.'};}
+   // Only the authenticated server may choose the unchanged legacy method.
+   if(answer?.state==='not_applicable'&&answer.allow_legacy===true){
+    forget(key);await legacy(s.table);return {state:'legacy'};
+   }
+   if(answer?.state==='waiting_for_hand'){
+    if(answer.request!==id||answer.table!==s.table||answer.hand!==hand)
+     return {state:'retry',message:'La mesa cambió. Revisa tu asiento antes de volver a salir.'};
+    forget(key);
+    return {state:'waiting_for_hand',receipt:id,message:'La salida quedó anotada. Se completará al terminar esta mano.'};
+   }
+   if(answer?.state==='released'){
+    if(answer.request!==id||answer.table!==s.table)return {state:'retry'};
+    forget(key);
+    return {state:'released',receipt:id,message:'Tu asiento ya está libre.'};
+   }
+   if(answer?.state==='stale_hand'){
+    forget(key);await refresh();return {state:'stale_hand',message:'Ya cambió la mano. Revisa la mesa y confirma de nuevo.'};
+   }
+   return {state:'retry',message:'Tu salida todavía no está confirmada.'};
+  };
+  const work=run().finally(()=>active.delete(key));active.set(key,work);return work;
+ }
+ return {go};
+}
+
+let handler=null;
+window.dfcExplicitPointsAbandon=async (state,table)=>{
+ if(state?.points_exit_v1!==true)return {state:'legacy-unavailable'};
+ const client=window.sb||window.dfcSupabase;
+ if(!client?.rpc)return {state:'retry',message:'La salida todavía no está confirmada.'};
+ const owner=String(state?.me??'');
+ if(!owner||typeof me==='undefined'||String(me?.id??'')!==owner)return {state:'retry',message:'Tu cuenta cambió. Vuelve a abrir la mesa.'};
+ let storage;try{storage=sessionStorage;}catch{}
+ if(!handler)handler=makeAbandonUi({
+  storage,
+  request:async params=>{const {data,error}=await client.rpc('dfc_domino_points_abandon_v1',params);if(error)throw error;return data;},
+  // The actual legacy request stays by the existing button path after explicit server permission.
+  legacy:async()=>{},
+  refresh:async()=>{if(typeof loadDominoState==='function')await loadDominoState(true);},
+  uuid:()=>crypto.randomUUID()
+ });
+ const result=await handler.go({user:owner,table:Number(table),hand:Number(state?.hand?.id)||null,spectator:!state?.seats?.some(s=>String(s.user_id)===owner),intent:'explicit-abandon'});
+ if(typeof me==='undefined'||String(me?.id??'')!==owner||typeof dominoCurrentTableId==='undefined'||Number(dominoCurrentTableId)!==Number(table))return {state:'stale_hand',message:'La mesa cambió; verifica tu asiento.'};
+ return result;
+};
+})();
+
 /* DFC web Z40.42 — cierre de manos y resultados sincronizados. */
 window.dfcLeaveConfirmedTable=async function(expectedTable){
    const client=window.sb||window.dfcSupabase;
@@ -30,7 +191,7 @@ window.dfcLeaveConfirmedTable=async function(expectedTable){
   const base = document.currentScript?.src || location.href;
   const visual = document.createElement('script');
   visual.id='dfc-z40-visual-script';
-  visual.src = new URL('./z39-visual.js?v=z40.36-points-mode', base).href;
+  visual.src = new URL('./z39-visual.js?v=dfc-web-release-20261221-r1', base).href;
   document.head.append(visual);
 })();
 
@@ -668,6 +829,7 @@ window.dfcLeaveConfirmedTable=async function(expectedTable){
   }
   function reset(){
     if(trackedTable===table())return;
+    window.dfcConfirmedHandPot?.clear();
     clear();clearBurst();frame=null;closedHand='';pendingClosure=null;trackedTable=table();
     stage.removeAttribute('data-dfc-result-managed');
   }
@@ -910,7 +1072,7 @@ window.dfcLeaveConfirmedTable=async function(expectedTable){
         if(state.tournament_result?.state==='settlement_pending')
           throw Error('Los premios se están liquidando. Espera un momento antes de abandonar.');
         await window.dfcLeaveConfirmedTable(expectedTable);
-      },state.tournament_result);
+      },state.tournament_result??state.tournament_elimination_detail);
       return;
     }
     const hand=state?.hand, closure=state?.last_result;
@@ -941,6 +1103,7 @@ window.dfcLeaveConfirmedTable=async function(expectedTable){
     window.dfcZ37UI?.syncTournamentRebuy?.(tournament,state?.me,stage);
     window.dfcZ37UI?.syncTournamentRanking?.(tournament,stage);
     window.dfcZ37UI?.syncTournamentHandFee?.(tournament,stage);
+    window.dfcConfirmedHandPot?.sync(state,table(),stage);
     if(tournament){
       stage.setAttribute('data-tournament','');
       const title=document.getElementById('dominoTableTitle');
@@ -2021,7 +2184,7 @@ const dfcRewardPackage=(()=>{
  function boot(){
    if(document.querySelector('script[data-dfc-z37-ui]'))return;
    const s=document.createElement('script');
-   s.src='./z37-ui.js?v=41-orbita-entrada-1';s.defer=true;s.dataset.dfcZ37Ui='true';
+   s.src='./z37-ui.js?v=dfc-web-release-20261221-r1';s.defer=true;s.dataset.dfcZ37Ui='true';
    s.onerror=()=>console.warn('[DFC Z37] modulo visual no disponible');
    document.head.append(s);
    if(!document.querySelector('script[data-dfc-z37-admin]')){
@@ -2034,7 +2197,7 @@ const dfcRewardPackage=(()=>{
        if(previous?.open)previous.close();
        void window.dfcZ37Admin.open('tournaments');
      },true);
-     admin.src='./z37-admin.js?v=40.47';admin.onload=()=>window.dfcZ36UnifiedEditor?.refresh();admin.defer=true;admin.dataset.dfcZ37Admin='true';document.head.append(admin);
+     admin.src='./z37-admin.js?v=dfc-web-release-20261221-r1';admin.onload=()=>window.dfcZ36UnifiedEditor?.refresh();admin.defer=true;admin.dataset.dfcZ37Admin='true';document.head.append(admin);
    }
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot,{once:true});else boot();
@@ -2762,7 +2925,7 @@ const dfcRewardPackage=(()=>{
     const daily=/recompensa diaria/i.test(source);
     dfcRewardPackage.receipt(element,'diamonds',format.format(card.amount)+' diamantes',
       room||(daily?'Dominó Flash Coin':source||'Sin registrar'),
-      daily?'Recompensa diaria':card.prize_id?(card.origin==='Tienda de la copa'?'Canje de puntos':'Premio de partida'):'Sin registrar',
+      daily?'Recompensa diaria':card.prize_id?(card.origin==='Tienda de la copa'?'Canje de puntos':/^Premio (?:extra )?de torneo\s*·/i.test(source)?'Premio de torneo':'Premio de partida'):'Sin registrar',
       [card.created_on&&Number.isFinite(Date.parse(card.created_on))?'Recibido: '+dates.format(new Date(card.created_on)):'Emisión: no informada',
        card.expires_at===null?'Sin vencimiento':card.expires_at&&Number.isFinite(Date.parse(card.expires_at))?'Caducidad: '+dates.format(new Date(card.expires_at)):'Caducidad: no informada']);
     element.onclick=()=>action(element,card);

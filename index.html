@@ -33,7 +33,7 @@
 <script src="./tournament-identity.js?v=40.34"></script>
 <!-- Z40.3: solicitar la visual definitiva en paralelo. -->
 <link id="dfc-z40-visual-style" rel="stylesheet" href="./z39-visual.css?v=z43-mesas-inicio">
-<link rel="preload" as="script" href="./z39-visual.js?v=z43-mesas-inicio-fondo-infinito-6">
+<link rel="preload" as="script" href="./z39-visual.js?v=dfc-web-release-20261221-r1">
 <link rel="preload" as="image" href="./images2/z39/visual-electrica.jpeg">
 <style id="dfc-z40-visual-gate-style">
 html.dfc-z40-visual-pending,html.dfc-z40-visual-pending body{background:#080e22!important;background-image:none!important}
@@ -7365,8 +7365,15 @@ async function dominoAbandonTable(){
   const buttons=[$('dominoBackBtn'),$('dominoExitBtn'),$('dominoSurrenderBtn'),$('dominoExitTemporaryBtn'),$('dominoExitAbandonBtn')].filter(Boolean);
   buttons.forEach(b=>b.disabled=true);
   try{
-    const {error}=await sb.rpc('rf_domino_exit_now_v11',{p_table_id:tid});
-    if(error)throw error;
+    const result=await window.dfcExplicitPointsAbandon?.(dominoState,tid);
+    if(!result||result.state==='legacy'||result.state==='legacy-unavailable'){
+      const {error}=await sb.rpc('rf_domino_exit_now_v11',{p_table_id:tid});
+      if(error)throw error;
+    }else if(result.state==='waiting_for_hand'){
+      if(typeof dominoShowToast==='function')dominoShowToast(result.message);
+    }else if(result.state!=='released'){
+      throw Error(result.message||'La salida todavía no está confirmada. Reintenta desde la misma mesa.');
+    }
     hide('dominoMenuPanel');hide('dominoExitConfirmPanel');hide('dominoTablePanel');
     dominoStopPolling();await dominoStopRealtime();await dominoReleaseWakeLock();
     window.DFC_Z15?.onExit();
@@ -11401,11 +11408,10 @@ button:active,button.mf195-touched,.num:active,.domino-piece.hand-piece:active,[
 #dfcGiftPanel004 #dfcGiftStatus004{min-height:18px;margin:7px 0;color:#f8d48e;font-size:12px}
 </style>
 <!-- Envíos para TODOS los usuarios (saldo personal, no cartera administrativa) -->
-<div aria-label="Enviar Flash Coin" class="overlay" id="dfcGiftPanel004">
+<div aria-label="Transferencia de Flashcoin" class="overlay" id="dfcGiftPanel004">
 <div class="panel">
 <button aria-label="Cerrar" class="close" id="dfcGiftClose004" type="button">✕</button>
-<h2>⚡ Enviar Flash Coin</h2>
-<p class="tiny">Transferencia entre cuentas de juego. Solo monedas virtuales; no equivalen a dinero real.</p>
+<h2>Transferencia de Flashcoin</h2>
 <label for="dfcGiftId004">ID del destinatario (6 dígitos)</label>
 <div class="row"><input autocomplete="off" class="field" id="dfcGiftId004" inputmode="numeric" maxlength="6" placeholder="Ej. 123456"/><button class="action blue" id="dfcGiftFind004" type="button">🔎 Buscar</button></div>
 <div class="tiny" hidden="" id="dfcGiftTarget004"></div>
@@ -17145,8 +17151,8 @@ body.domino-spectating #dominoTablePanel #dominoSpectatorNext{display:flex!impor
 <script id="dfc-z27-html-ready-signal">document.dispatchEvent(new Event("dfc-z27-html-ready"));</script>
 <link rel="stylesheet" href="./style.css?v=0.12Z.31">
 <script src="./table-pots.js?v=41r3" defer></script>
-<script src="./script.js?v=0.12Z.41-envios-6-orbita-1" defer></script>
-<script id="dfc-z40-visual-script" src="./z39-visual.js?v=z43-mesas-inicio-fondo-infinito-6" defer></script>
+<script src="./script.js?v=dfc-web-release-20261221-r1" defer></script>
+<script id="dfc-z40-visual-script" src="./z39-visual.js?v=dfc-web-release-20261221-r1" defer></script>
 <script src="./native-bridge.js?v=0.12Z.41-pantalla" type="module"></script>
 <style id="dfc-z27-shared-home-lobby-wallpaper">
 #appView.bg.dfc09-view,

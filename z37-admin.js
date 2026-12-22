@@ -108,7 +108,7 @@
       const id=await rpc(rpcName,{p_input:payload});
       if(!id)throw Error('El servidor no confirmó el cambio');
       confirmed=true;
-      actionFeedback('saved',rpcName==='dfc_z37_admin_save_tournament'?'Torneo guardado.':'Mesa guardada.');
+      actionFeedback('saved',rpcName==='dfc_web_admin_save_tournament_copa'?'Torneo guardado.':'Mesa guardada.');
       if(onSaved)await onSaved(id,status,payload);else status.textContent='Borrador guardado correctamente.';
     }catch(err){
       status.textContent=(confirmed?'Guardado. No se pudo actualizar el listado: ':'No se guardó: ')+err.message;
@@ -430,6 +430,10 @@ function show(table,template=null){
     field('signup_admin_pct','Administración inscripción %','number','10','min="0" max="100" step=".01" required')+
     field('diamond_initial','Diamantes iniciales','number','100','min="1" required')+
     field('diamond_pass_cost','Costo por pase','number','1','min="1" required')+
+    '<p style="width:100%">Clasificación del 2.º al 10.º: 60% Copa y 40% diamantes. Las metas no recortan puntos.</p>'+
+    field('copa_points_per_pass','Puntos de Copa por pase','number','','min="1" max="999999999" step="1" required')+
+    field('copa_goal_points','Meta de referencia de la Copa','number','','min="1" max="999999999" step="1" required')+
+    field('copa_goal_diamonds','Meta de referencia de diamantes','number','','min="1" max="999999999" step="1" required')+
     field('hand_fee_start','Cuota inicial por mano (diamantes)','number','0','min="0" max="1000000000" step="1" required')+
     field('hand_fee_cap','Cuota máxima por mano (diamantes)','number','0','min="0" max="1000000000" step="1" required')+
     field('hand_fee_step','Aumento de cuota (diamantes)','number','1','min="1" max="1000000000" step="1" required')+
@@ -496,7 +500,10 @@ function show(table,template=null){
    formHost.replaceChildren(f);
    if(table)formHost.append(payoutEditor(table));
    const countdown=mountCountdown(f,table);
-   saveHandler(f,'dfc_z37_admin_save_tournament',(x,submitter)=>{
+   saveHandler(f,'dfc_web_admin_save_tournament_copa',(x,submitter)=>{
+     for(const name of ['copa_points_per_pass','copa_goal_points','copa_goal_diamonds']){
+       if(!/^[1-9][0-9]{0,8}$/.test(String(x[name]??'')))throw Error('Indica los puntos por pase y las dos metas de referencia.');
+     }
      if(Number(x.min_players)<Number(x.paid_places))throw Error('El mínimo de jugadores debe ser igual o mayor que los puestos premiados.');
      const p=x.prize_pct.split(',').map(v=>Number(v.trim()));
      if(p.length!==Number(x.paid_places)||p.some(v=>!Number.isFinite(v)||v<=0))throw Error('Introduzca un porcentaje válido por puesto premiado');
@@ -535,9 +542,23 @@ function show(table,template=null){
    const publishNote=e('p',{'aria-live':'polite'},'');
    const status=f.querySelector('[data-status]');
    f.append(publish,publishNote);
-   let changed=false, opening=false;
+   let changed=false, opening=false, copaReady=false, copaTouched=false;
+   const copaFields=['copa_points_per_pass','copa_goal_points','copa_goal_diamonds'];
+   for(const name of copaFields)f.elements.namedItem(name).addEventListener('input',()=>{copaTouched=true;});
+   if(table)void(async()=>{
+     try{
+       const c=await rpc('dfc_web_admin_tournament_copa_read',{p_tournament:table.id});
+       if(!f.isConnected)return;
+       copaReady=Boolean(c&&c.points_per_pass>0&&c.cup_goal>0&&c.diamond_goal>0);
+       if(copaReady&&!copaTouched){
+         [c.points_per_pass,c.cup_goal,c.diamond_goal].forEach((v,i)=>{f.elements.namedItem(copaFields[i]).value=String(v);});
+       }
+     }catch(e){if(f.isConnected)status.textContent='No se pudo leer la Copa: '+e.message;}
+     if(f.isConnected)updatePublish();
+   })();
    function openingBlock(){
      if(!table||changed)return 'Guarda la configuración antes de abrir las inscripciones.';
+     if(!copaReady)return 'Guarda los puntos por pase y ambas metas antes de abrir las inscripciones.';
      if(Math.min(Date.parse(table.registration_closes_at),Date.parse(table.starts_at))<=Date.now())
        return 'Las fechas guardadas ya pasaron. Actualiza el cierre y el inicio y vuelve a guardar.';
      const prize=Number(table.guaranteed_fc)||0;
@@ -561,7 +582,7 @@ function show(table,template=null){
      opening=true;
      updatePublish();
      try{
-       await rpc('dfc_z39_admin_open_tournament',{p_tournament:table.id});
+       await rpc('dfc_web_admin_open_tournament_copa',{p_tournament:table.id});
        notice.textContent='Inscripciones abiertas.';
        await refresh(table.id);
      }catch(error){status.textContent=error.message;}
