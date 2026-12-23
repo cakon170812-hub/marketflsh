@@ -16,6 +16,7 @@ CREATE TABLE dfc_private.tournament_bot_account_pool_candidate (
  provisioned_at timestamptz NOT NULL DEFAULT clock_timestamp()
 );
 CREATE TABLE dfc_private.tournament_bot_instances_candidate (
+ id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
  tournament_id uuid NOT NULL REFERENCES public.dfc_z37_tournaments(id),
  bot_profile_id uuid NOT NULL REFERENCES dfc_private.tournament_bot_profiles_candidate(id),
  user_id uuid NOT NULL UNIQUE REFERENCES dfc_private.tournament_bot_account_pool_candidate(user_id),
@@ -25,17 +26,20 @@ CREATE TABLE dfc_private.tournament_bot_instances_candidate (
  rebuy_enabled boolean NOT NULL DEFAULT false,
  rebuy_limit integer NOT NULL DEFAULT 0 CHECK(rebuy_limit>=0),
  reserved_at timestamptz NOT NULL DEFAULT clock_timestamp(),
- PRIMARY KEY(tournament_id,bot_profile_id),
+ withdrawn_at timestamptz,
+ UNIQUE(tournament_id,user_id),
  CHECK(rebuy_enabled OR rebuy_limit=0)
 );
+CREATE UNIQUE INDEX active_tournament_bot_profile_candidate ON dfc_private.tournament_bot_instances_candidate(tournament_id,bot_profile_id) WHERE withdrawn_at IS NULL;
 CREATE TABLE dfc_private.tournament_bot_funds_candidate (
  id uuid PRIMARY KEY,
  tournament_id uuid NOT NULL REFERENCES public.dfc_z37_tournaments(id),
- user_id uuid NOT NULL REFERENCES dfc_private.tournament_bot_instances_candidate(user_id),
+ user_id uuid NOT NULL,
  operation text NOT NULL CHECK(operation IN ('signup','rebuy','refund','prize')),
  fc_amount numeric(18,3) NOT NULL CHECK(fc_amount>=0),
  diamond_amount numeric(18,3) NOT NULL CHECK(diamond_amount>=0),
- created_at timestamptz NOT NULL DEFAULT clock_timestamp()
+ created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ FOREIGN KEY(tournament_id,user_id) REFERENCES dfc_private.tournament_bot_instances_candidate(tournament_id,user_id)
 );
 ALTER TABLE dfc_private.tournament_bot_profiles_candidate ENABLE ROW LEVEL SECURITY;
 ALTER TABLE dfc_private.tournament_bot_account_pool_candidate ENABLE ROW LEVEL SECURITY;
@@ -65,7 +69,7 @@ BEGIN
  OR p_rebuy_limit>ev.rebuy_max OR (NOT p_rebuy_enabled AND p_rebuy_limit<>0)
  THEN RAISE EXCEPTION 'Límite de recompra del bot inválido'; END IF;
  SELECT * INTO prior FROM dfc_private.tournament_bot_instances_candidate
- WHERE tournament_id=p_tournament AND bot_profile_id=p_bot;
+ WHERE tournament_id=p_tournament AND bot_profile_id=p_bot AND withdrawn_at IS NULL;
  IF FOUND THEN
   IF prior.rebuy_enabled<>p_rebuy_enabled OR prior.rebuy_limit<>p_rebuy_limit THEN
    RAISE EXCEPTION 'Ya existe la instancia; cambia permisos con el flujo administrativo';
@@ -74,7 +78,7 @@ BEGIN
  END IF;
  SELECT max_bots INTO bot_max FROM public.dfc_bot_plan WHERE tournament_id=p_tournament;
  IF bot_max IS NULL THEN RAISE EXCEPTION 'Configura el máximo de bots del torneo'; END IF;
- SELECT count(*) INTO occupied FROM dfc_private.tournament_bot_instances_candidate WHERE tournament_id=p_tournament;
+ SELECT count(*) INTO occupied FROM dfc_private.tournament_bot_instances_candidate WHERE tournament_id=p_tournament AND withdrawn_at IS NULL;
  IF occupied>=bot_max THEN RAISE EXCEPTION 'Máximo de bots alcanzado'; END IF;
  -- A dedicated account must have been provisioned securely by the trusted
  -- service. Never borrow an existing table bot or a human account.
