@@ -39,7 +39,7 @@
    for(const button of tabs.children)button.setAttribute('aria-pressed',String(button.dataset.tab===id));
    return render(id);
   }
-  [['points','⚄ Mesas'],['tournaments','🏆 Torneos'],['updates','↻ Actualizaciones'],['funds','💰 Premios y fondos'],['cup','🏆 Copa VIP'],['cards','🎁 Tarjetas'],['status','▤ Supervisión']].forEach(([id,name])=>{
+  [['points','⚄ Mesas'],['tournaments','🏆 Torneos'],['updates','↻ Actualizaciones'],['funds','💰 Premios y fondos'],['cup','🏆 Copa VIP'],['vip-rules','Metas VIP por mesa'],['cards','🎁 Tarjetas'],['status','▤ Supervisión']].forEach(([id,name])=>{
    const button=e('button',{type:'button','data-tab':id,'aria-pressed':'false'},name);
    button.style.cssText='background:#1e486d;color:white;border:1px solid #81a1c5;border-radius:10px;padding:9px 12px';
    button.onclick=()=>selectTab(id);
@@ -636,6 +636,77 @@ function show(table,template=null){
    }
    await refresh();
  }
+ async function renderVipRules(host){
+  host.replaceChildren(e('h3',{},'Metas VIP por mesa'));
+  const notice=e('p',{'aria-live':'polite'},'Consultando mesas...');
+  const picker=e('select',{'aria-label':'Modalidad y mesa','style':'max-width:100%;padding:10px;color:white;background:#173753'});
+  const form=e('form',{style:formStyle});
+  host.append(notice,picker,form);picker.disabled=true;
+  let catalog=[],selected=null,saving=false,dirty=false,rows=[];
+  const labels={normal:'Por gane / Pintintín',points:'Por puntos',tournament:'Torneo'};
+  const key=x=>x.kind+':'+x.id;
+  async function load(prefer){
+   const data=await rpc('dfc_web_admin_vip_catalog_candidate');
+   if(!Array.isArray(data))throw Error('Catálogo inválido');
+   if(!host.isConnected)return;
+   catalog=data;picker.replaceChildren(e('option',{value:''},'Selecciona una mesa'));
+   for(const t of catalog)picker.append(e('option',{value:key(t)},(labels[t.kind]||t.kind)+' · '+t.name));
+   picker.disabled=false;picker.value=prefer||'';draw(catalog.find(t=>key(t)===picker.value));notice.textContent='';
+  }
+  function draw(t){
+   selected=t;dirty=false;rows=[];form.replaceChildren();
+   if(!t)return;
+   const pass=e('input',{name:'vip_pass',type:'text',inputmode:'numeric',required:'',style:'padding:10px;background:#132d49;color:white;border:1px solid #8194a9'});
+   pass.value=t.points_per_pass??'';
+   const pLabel=e('label',{style:'width:100%;display:grid;gap:6px'},'Puntos por cada pase');pLabel.append(pass);
+   const list=e('div',{style:'display:grid;width:100%;gap:10px'});
+   const count=e('p',{'aria-live':'polite',style:'width:100%;font-weight:700'});
+   const add=e('button',{type:'button'},'Agregar nivel VIP');const remove=e('button',{type:'button'},'Quitar último nivel');
+   const save=e('button',{type:'submit'},'Guardar metas VIP');
+   form.append(pLabel,count,list,add,remove,save);
+   function sync(){count.textContent='Cantidad de niveles VIP: '+rows.length;remove.disabled=!t.editable||rows.length<=1;}
+   function append(v={}){
+    const level=rows.length+1;
+    const fieldset=e('fieldset',{style:'min-width:0;border:1px solid #54728e;border-radius:12px;display:flex;flex-wrap:wrap;gap:8px'});
+    fieldset.append(e('legend',{},'VIP '+level));
+    fieldset.innerHTML+=field('target','Meta de puntos','text',v.target_points??'','inputmode="numeric" required')+
+      field('reward','Recompensa','text',v.reward_amount??'','inputmode="decimal" required')+
+      sel('currency','Moneda de recompensa',[['diamonds','Diamantes'],['fc','Flash Coin'],['none','Sin recompensa']]);
+    const target=fieldset.querySelector('[name=target]'),reward=fieldset.querySelector('[name=reward]'),currency=fieldset.querySelector('[name=currency]');
+    currency.value=v.reward_currency||'diamonds';
+    currency.addEventListener('change',()=>{if(currency.value==='none')reward.value='0';});
+    fieldset.disabled=!t.editable;list.append(fieldset);rows.push({fieldset,target,reward,currency});sync();
+   }
+   (t.levels?.length?t.levels:[{}]).forEach(append);
+   pass.disabled=add.disabled=save.disabled=!t.editable;
+   if(!t.editable)form.append(e('p',{style:'width:100%;color:#ffce9a'},'Las condiciones de un torneo publicado están protegidas. La edición requiere confirmar las nuevas condiciones con los inscritos.'));
+   add.onclick=()=>{append();dirty=true;};
+   remove.onclick=()=>{if(rows.length>1){rows.pop().fieldset.remove();dirty=true;sync();}};
+   form.oninput=()=>{dirty=true;};form.onchange=()=>{dirty=true;};
+   form.onsubmit=async event=>{
+    event.preventDefault();if(saving||!t.editable)return;
+    const p=pass.value.trim();
+    if(!/^[0-9]{1,18}$/.test(p)){notice.textContent='Indica un importe entero de puntos por pase.';return;}
+    const levels=rows.map(r=>({target_points:r.target.value.trim(),reward_amount:r.reward.value.trim(),reward_currency:r.currency.value}));
+    if(levels.some(l=>!(/^[1-9][0-9]{0,17}$/.test(l.target_points)&&/^[0-9]{1,15}([.][0-9]{1,3})?$/.test(l.reward_amount))||(l.reward_currency==='none'&&Number(l.reward_amount)!==0))){
+     notice.textContent='Revisa las metas y recompensas de todos los niveles.';return;
+    }
+    saving=true;save.disabled=picker.disabled=add.disabled=remove.disabled=true;
+    try{
+     const id=await rpc('dfc_web_admin_vip_save_candidate',{p_kind:t.kind,p_id:t.id,p_pass:p,p_levels:levels});
+     if(id==null)throw Error('El servidor no confirmó la nueva versión');
+     dirty=false;await load(key(t));notice.textContent='Metas VIP guardadas. Las copas en curso conservan su meta anterior.';
+    }catch(error){notice.textContent='No se pudo confirmar la configuración: '+error.message;}
+    finally{saving=false;picker.disabled=false;save.disabled=add.disabled=!t.editable;sync();}
+   };
+  }
+  picker.onchange=()=>{
+   const next=picker.value;
+   if(dirty&&!window.confirm('¿Descartar los cambios sin guardar?')){picker.value=selected?key(selected):'';return;}
+   draw(catalog.find(t=>key(t)===next));notice.textContent='';
+  };
+  try{await load();}catch(error){notice.textContent='No se pudo consultar la configuración VIP: '+error.message;}
+ }
  async function render(tab){
   if(!view)return;const host=view.querySelector('#z37-admin-body');host.innerHTML='<p>Consultando...</p>';
   if(tab==='tournaments'){
@@ -652,6 +723,8 @@ function show(table,template=null){
   }else if(tab==='updates'){
    host.innerHTML='<h3>Actualización Web y Android</h3><p>Consulta la versión disponible para Android y revisa la nueva versión web antes de publicarla. El panel indica si ya está disponible o si falta verificar la conexión con GitHub.</p><p>El icono instalado de la APK requiere reconstruir el proyecto nativo y firmarlo con el certificado original; las OTA web no modifican iconos nativos.</p><button type="button" id="z37-back-to-admin">Abrir publicación Android</button>';
    host.querySelector('#z37-back-to-admin').onclick=()=>{close();document.getElementById('dfcOTAAdminLaunch')?.click();};
+  }else if(tab==='vip-rules'){
+   await renderVipRules(host);
   }else if(tab==='cup'){
    if(window.dfcCupVIP?.renderAdmin)await window.dfcCupVIP.renderAdmin(host);
    else host.textContent='Copa VIP todavía no está disponible. Vuelve a abrir el panel.';
