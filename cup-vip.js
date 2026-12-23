@@ -330,7 +330,7 @@ function attach(){
  }
 }
 function clearScore(){
- cupSnapshot=null;cupUid='';lastTotal=null;scoreNext=0;shopNext=0;scoreEpoch++;attach();
+ cupSnapshot=null;cupUid='';lastTotal=null;scoreNext=0;shopNext=0;scoreEpoch++;copaVisualSeen.clear();copaVisualNext=0;attach();
 }
 function bindAuth(c){
  if(c===authClient)return;authClient=c;
@@ -341,6 +341,85 @@ function bindAuth(c){
  });
 }
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+
+// Tournament Copa sphere: visual-only queue; ledger entries are already applied
+// by the server. Red = deduction, green = credited points. Never call a wallet RPC.
+let copaVisualBusy=false,copaVisualNext=0;
+const copaVisualSeen=new Set();
+function copaHomeVisible(){
+ const home=document.getElementById('dfc39-home'),app=document.getElementById('appView');
+ return !document.hidden&&!tableActive()&&!!home?.isConnected&&!home.hidden&&home.getClientRects().length>0
+  &&!app?.classList.contains('hidden')&&!overlay&&!document.querySelector('dialog[open]')
+  &&!document.body.hasAttribute('data-dfc-z40-fc-motion');
+}
+const copaVisualStyle=el('style');copaVisualStyle.textContent=`
+.dfc-copa-settlement-orb{position:fixed;left:50%;top:48%;transform:translate(-50%,-50%);z-index:2147483646;pointer-events:none;width:clamp(132px,48vw,230px);aspect-ratio:1;border-radius:50%;display:grid;align-content:center;text-align:center;gap:5px;padding:15px;box-sizing:border-box;font-family:system-ui;color:#fff;box-shadow:inset 0 0 18px #fff8,0 0 35px #39e78a99;border:3px solid #b9ffd3;background:radial-gradient(circle at 32% 21%,#e4ffed,#2dbd72 38%,#086437 76%,#042b23)}
+.dfc-copa-settlement-orb[data-sign="negative"]{border-color:#ffbabd;box-shadow:inset 0 0 18px #fff8,0 0 35px #fa505999;background:radial-gradient(circle at 32% 21%,#ffc6c8,#d63b4c 38%,#791b30 76%,#2f0716)}
+.dfc-copa-settlement-orb strong{font-size:clamp(22px,7vw,38px);font-variant-numeric:tabular-nums;text-shadow:0 2px 3px #000}
+.dfc-copa-settlement-orb small{font-size:12px;font-weight:700;text-shadow:0 1px 2px #000}
+.dfc-copa-settlement-particle{position:fixed;z-index:2147483647;pointer-events:none;text-shadow:0 0 7px currentColor;font-size:19px;font-weight:900}
+`;document.head.append(copaVisualStyle);
+async function showCopaReceiptSphere(receipt,epoch,uid){
+ if(!/^-?[1-9][0-9]*$/.test(String(receipt.net_points)))return false;
+ const amount=BigInt(receipt.net_points),negative=amount<0n,magnitude=negative?-amount:amount;
+ const sign=negative?'-':'+',good=()=>epoch===scoreEpoch&&cupUid===uid&&copaHomeVisible();
+ if(!good())return false;
+ const orb=el('div',null,'dfc-copa-settlement-orb');orb.dataset.sign=negative?'negative':'positive';orb.setAttribute('role','status');
+ const heading=el('small',negative?'DESCUENTO DE COPA':'PUNTOS GANADOS'),counter=el('strong',sign+'0 pts'),name=el('small',String(receipt.tournament_name||'Torneo').slice(0,100));
+ orb.append(heading,counter,name);document.body.append(orb);
+ const particles=new Set(),reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+ const color=negative?'#ff777e':'#a4ffb8';
+ function particle(from,to,delay){
+  if(reduced||!good()||!orb.animate)return;
+  const p=el('span','✦','dfc-copa-settlement-particle');p.setAttribute('aria-hidden','true');p.style.cssText='left:'+from.x+'px;top:'+from.y+'px;color:'+color;document.body.append(p);particles.add(p);
+  p.animate([{transform:'translate(-50%,-50%) scale(.4)',opacity:0},{opacity:1,offset:.25},{transform:'translate('+(to.x-from.x)+'px,'+(to.y-from.y)+'px) scale(.2)',opacity:0}],{duration:650,delay,fill:'both'}).finished.catch(()=>{}).finally(()=>{p.remove();particles.delete(p);});
+ }
+ try{
+  window.dfcZ32Audio?.play(negative?'pass':'flashcoin');
+  const begin=performance.now();let lastBeat=-1;
+  while(good()){
+   const elapsed=performance.now()-begin,portion=Math.min(1000,Math.floor(elapsed/4.3));
+   const value=magnitude*BigInt(portion)/1000n;counter.textContent=sign+value.toLocaleString('es-DO')+' pts';
+   const beat=Math.floor(elapsed/380);
+   if(beat!==lastBeat&&elapsed<4300){lastBeat=beat;const target=document.querySelector('#dfc-cup-entry')?.getBoundingClientRect(),sphere=orb.getBoundingClientRect();if(target?.width){const a={x:target.left+target.width/2,y:target.top+target.height/2},b={x:sphere.left+sphere.width/2,y:sphere.top+sphere.height/2};particle(negative?a:b,negative?b:a,0);}}
+   if(elapsed>=4300)break;
+   await sleep(32);
+  }
+  if(!good())return false;
+  counter.textContent=sign+magnitude.toLocaleString('es-DO')+' pts';
+  window.dfcZ32Audio?.play('explode');
+  if(!reduced&&orb.animate){
+   const rect=orb.getBoundingClientRect(),center={x:rect.left+rect.width/2,y:rect.top+rect.height/2};
+   for(let i=0;i<14;i++){const a=i*Math.PI*2/14;particle(center,{x:center.x+Math.cos(a)*130,y:center.y+Math.sin(a)*130},0);}
+   orb.animate([{transform:'translate(-50%,-50%) scale(1)',opacity:1},{transform:'translate(-50%,-50%) scale(1.25)',opacity:0}],{duration:700,fill:'both'});
+  }
+  await sleep(Math.max(0,5000-(performance.now()-begin)));
+  return good();
+ }finally{orb.remove();particles.forEach(p=>p.remove());}
+}
+async function pollCopaVisuals(force=false){
+ if(copaVisualBusy||(!force&&Date.now()<copaVisualNext)||!cupUid||!copaHomeVisible())return;
+ const epoch=scoreEpoch,uid=cupUid;copaVisualBusy=true;copaVisualNext=Date.now()+12000;
+ try{
+  const c=db();if(!c)return;
+  const session=await c.auth.getSession();if(session?.data?.session?.user?.id!==uid)return;
+  const res=await c.rpc('dfc_web_copa_visuals_candidate');
+  if(res.error){if(['PGRST202','42883'].includes(res.error.code))copaVisualNext=Date.now()+60000;return;}
+  if(!Array.isArray(res.data))return;
+  for(const receipt of res.data){
+   if(epoch!==scoreEpoch||uid!==cupUid||!copaHomeVisible())break;
+   const id=String(receipt.tournament_id||'');
+   if(!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(id))continue;
+   if(!copaVisualSeen.has(id)){if(!await showCopaReceiptSphere(receipt,epoch,uid))break;copaVisualSeen.add(id);}
+   const current=await c.auth.getSession();if(epoch!==scoreEpoch||current?.data?.session?.user?.id!==uid)break;
+   // Acknowledgement is presentation only; retry an ACK without replaying it.
+   const ack=await c.rpc('dfc_web_copa_visual_seen_candidate',{p_event:id});
+   if(ack.error||ack.data!==true)break;
+   await sleep(50);
+  }
+ }catch(_){}finally{copaVisualBusy=false;}
+}
+
 async function animatePoints(amount,epoch){
  const stage=document.getElementById('dominoStage'),meter=document.getElementById('dfc-cup-table-counter');
  if(!stage||!meter||meter.hidden||!tableActive()||document.hidden||amount<=0)return;
@@ -383,9 +462,10 @@ async function syncScore(force=false){
 }
 window.dfcCupVIP=Object.freeze({open,renderAdmin,refreshScore:()=>syncScore(true)});
 attach();const observer=new MutationObserver(attach);observer.observe(document.body,{childList:true,subtree:true});
-setInterval(()=>{const inTable=tableActive();if(inTable!==wasTable){wasTable=inTable;scoreNext=0;}attach();void syncScore();},1000);
+setInterval(()=>{const inTable=tableActive();if(inTable!==wasTable){wasTable=inTable;scoreNext=0;}attach();void syncScore();void pollCopaVisuals();},1000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)void syncScore(true);});
 document.addEventListener('dfc:giftStateChanged',()=>{shopNext=0;void syncScore(true);});
+document.addEventListener('dfc:copa-receipt-state',()=>{copaVisualNext=0;void pollCopaVisuals(true);});
 document.addEventListener('keydown',event=>{if(event.key==='Escape'&&overlay)close();});
 void syncScore(true);
 })();
