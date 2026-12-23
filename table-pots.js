@@ -133,15 +133,15 @@
     const orb=flight('dfc-tg45-orb',mid.x,mid.y);
     orb.append(make('b','','💎 '+gems.format(p.paid)),make('small','','PASE'));
     const motion=!!orb.animate&&!root.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if(motion)orb.animate([{transform:shift(origin.x-mid.x,origin.y-mid.y,.45),opacity:.3},{transform:shift(0,0,1.12),offset:.8},{transform:shift(0,0,1)}],{duration:350});
-    await delay(motion?1750:1500);orb.remove();if(signal.aborted||!motion)continue;
+    if(motion)orb.animate([{transform:shift(origin.x-mid.x,origin.y-mid.y,.45),opacity:.3},{transform:shift(0,0,1.12),offset:.8},{transform:shift(0,0,1)}],{duration:550});
+    await delay(motion?2050:1500);orb.remove();if(signal.aborted||!motion)continue;
     const end=target(p.to)||center(seatOf(p.to));if(!end)continue;
     for(let j=0;j<16;j++){
      const gem=flight('',mid.x,mid.y);gem.textContent='💎';
      const a=j*2.39996,r=43+(j%5)*15;
-     gem.animate([{transform:shift(0,0,.25),opacity:0},{transform:shift(Math.cos(a)*r,Math.sin(a)*r,1),offset:.34,opacity:1},{transform:shift(end.x-mid.x,end.y-mid.y,.55),opacity:.6}],{duration:710,delay:j*25,fill:'both'}).finished.catch(()=>{}).finally(()=>gem.remove());
+     gem.animate([{transform:shift(0,0,.25),opacity:0},{transform:shift(Math.cos(a)*r,Math.sin(a)*r,1),offset:.34,opacity:1},{transform:shift(end.x-mid.x,end.y-mid.y,.55),opacity:.6}],{duration:950,delay:j*28,fill:'both'}).finished.catch(()=>{}).finally(()=>gem.remove());
     }
-    await delay(1100);
+    await delay(1450);
    }
   }finally{if(current===ctrl)current=null;}
  }
