@@ -421,7 +421,8 @@ function show(table,template=null){
     field('starts_at','Inicio (fecha y hora)','datetime-local','','required')+
     field('registration_closes_at','Cierre de inscripción','datetime-local','','required')+
     field('entry_minutes','Tiempo para entrar (minutos)','number','3','min="1" step="1" required')+
-    field('min_players','Mínimo de jugadores','number','8','min="2" required')+
+    field('min_players','Cantidad mínima para iniciar el torneo','number','8','min="2" step="1" required')+
+     field('max_players','Cantidad máxima de participantes','number','','min="2" max="999999999" step="1" required')+
     sel('entry_currency','Inscripción',[['fc','Solo Flash Coin'],['diamonds','Solo diamantes'],['both','Flash Coin + diamantes obligatorios'],['either','El jugador elige Flash Coin o diamantes'],['free','Gratis · Premio de Administración']])+
     field('entry_amount','Importe de inscripción (FC)','number','10','min=".01" max="1000000" step=".01" required')+
     field('entry_diamond_amount','Importe en diamantes','number','100','min=".001" max="1000000" step=".001" required')+
@@ -504,7 +505,8 @@ function show(table,template=null){
      for(const name of ['copa_points_per_pass','copa_goal_points','copa_goal_diamonds']){
        if(!/^[1-9][0-9]{0,8}$/.test(String(x[name]??'')))throw Error('Indica los puntos por pase y las dos metas de referencia.');
      }
-     if(Number(x.min_players)<Number(x.paid_places))throw Error('El mínimo de jugadores debe ser igual o mayor que los puestos premiados.');
+     if(!Number.isSafeInteger(Number(x.max_players))||Number(x.max_players)<Number(x.min_players)||Number(x.max_players)>999999999)throw Error('El cupo máximo debe ser un entero igual o mayor al mínimo de jugadores.');
+      if(Number(x.min_players)<Number(x.paid_places))throw Error('El mínimo de jugadores debe ser igual o mayor que los puestos premiados.');
      const p=x.prize_pct.split(',').map(v=>Number(v.trim()));
      if(p.length!==Number(x.paid_places)||p.some(v=>!Number.isFinite(v)||v<=0))throw Error('Introduzca un porcentaje válido por puesto premiado');
      if(Math.abs(p.reduce((sum,v)=>sum+v,0)+(x.entry_currency==='free'?0:Number(x.signup_admin_pct))-100)>0.0000001)throw Error('Premios y Administración deben sumar exactamente 100%');
@@ -529,7 +531,7 @@ function show(table,template=null){
        entry_fc:['fc','both','either'].includes(x.entry_currency)?Number(x.entry_amount):0,
        entry_diamonds:['diamonds','both','either'].includes(x.entry_currency)?Number(x.entry_diamond_amount):0,
        guaranteed_fc:prize,reserve_prize:free?(reserving?true:null):false,signup_admin_pct:free?0:Number(x.signup_admin_pct),
-       entry_minutes:Number(x.entry_minutes),min_players:Number(x.min_players),diamond_initial:Number(x.diamond_initial),diamond_pass_cost:Number(x.diamond_pass_cost),
+       entry_minutes:Number(x.entry_minutes),min_players:Number(x.min_players),max_players:Number(x.max_players),diamond_initial:Number(x.diamond_initial),diamond_pass_cost:Number(x.diamond_pass_cost),
        diamond_minimum:Number(x.diamond_minimum),max_negative_diamonds:negativeLimit,
        hand_fee_start:feeStart,hand_fee_cap:feeCap,hand_fee_step:Number(x.hand_fee_step),hand_fee_every:Number(x.hand_fee_every),
        rebuy_fc:Number(x.rebuy_fc),rebuy_prize_pct:Number(x.rebuy_prize_pct),rebuy_diamonds:Number(x.rebuy_diamonds),rebuy_max:rebuyMax,
@@ -558,6 +560,7 @@ function show(table,template=null){
    })();
    function openingBlock(){
      if(!table||changed)return 'Guarda la configuración antes de abrir las inscripciones.';
+     if(!Number.isSafeInteger(Number(table.max_players))||Number(table.max_players)<Number(table.min_players))return 'Configura y guarda la cantidad máxima de participantes.';
      if(!copaReady)return 'Guarda los puntos por pase y ambas metas antes de abrir las inscripciones.';
      if(Math.min(Date.parse(table.registration_closes_at),Date.parse(table.starts_at))<=Date.now())
        return 'Las fechas guardadas ya pasaron. Actualiza el cierre y el inicio y vuelve a guardar.';
