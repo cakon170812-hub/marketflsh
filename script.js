@@ -160,11 +160,13 @@ window.dfcExplicitPointsAbandon=async (state,table)=>{
 })();
 
 /* DFC web Z40.42 — cierre de manos y resultados sincronizados. */
-window.dfcLeaveConfirmedTable=async function(expectedTable){
+window.dfcLeaveConfirmedTable=async function(expectedTable,context=null){
+   const matches=()=>!context||(typeof me!=='undefined'&&String(me?.id||'')===context.owner&&typeof dfcChannelEpoch!=='undefined'&&dfcChannelEpoch===context.epoch&&!window.dominoSpectatorMode&&document.getElementById('dominoTablePanel')?.classList.contains('active'));
+   if(!matches())throw Error('La sesión o la mesa cambió.');
    const client=window.sb||window.dfcSupabase;
    if(!expectedTable||(Number(dominoCurrentTableId)||0)!==expectedTable)throw Error('La mesa cambió. Comprueba tu asiento actual.');
    const {data:seat,error}=await client.rpc('rf_domino_012r_my_seat');
-   if((Number(dominoCurrentTableId)||0)!==expectedTable)throw Error('La mesa cambió. Comprueba tu asiento actual.');
+   if(!matches()||(Number(dominoCurrentTableId)||0)!==expectedTable)throw Error('La mesa cambió. Comprueba tu asiento actual.');
    if(error||seat?.ok!==true||seat.state!=='free'||Number(seat.table_id||0)||Number(seat.waiting_table_id||0))throw Error(error?.message||'El servidor aún no confirma el asiento libre. Reintenta Abandonar.');
    // The server has confirmed that both the seat and waiting reservation are free.
    const releasedTable=Number(dominoCurrentTableId)||0;
@@ -5198,4 +5200,37 @@ document.addEventListener('dfc:giftRedeemed', event => {
   }catch(e){if(token===epoch&&authorized()){for(const k of ['online','seated','playing','bots'])put(k,'—');status.textContent='No se pudo confirmar la actividad.';}}finally{busy=false;}}
  new MutationObserver(()=>{if(authorized())void refresh();else reset();}).observe(leader,{attributes:true,attributeFilter:['class']});
  document.addEventListener('visibilitychange',()=>{if(authorized())void refresh();else reset();});setInterval(()=>{if(authorized())void refresh();else if(!box.hidden)reset();},12000);
+})();
+
+/* DFC: close stale ordinary tables only after the server confirms the seat is free. */
+(()=>{
+  const prior=window.renderDominoState;
+  if(typeof prior!=='function'||typeof window.dfcLeaveConfirmedTable!=='function')return;
+  let pending=null,lastAttempt=null;
+  function candidate(st){
+    const owner=typeof me!=='undefined'?String(me?.id||''):'';
+    const table=typeof dominoCurrentTableId!=='undefined'?Number(dominoCurrentTableId):0;
+    if(!owner||!table||document.hidden||window.dominoSpectatorMode||
+       !document.getElementById('dominoTablePanel')?.classList.contains('active')||
+       String(st?.me||'')!==owner||!Array.isArray(st?.seats)||!st?.config?.id||
+       typeof dfcIsTournamentState!=='function'||dfcIsTournamentState(st)||
+       st.seats.some(s=>String(s.user_id)===owner)||
+       (st.hand?.me_in_hand===true&&['playing','shuffling'].includes(st.hand.status)))return null;
+    return {owner,table,epoch:typeof dfcChannelEpoch!=='undefined'?dfcChannelEpoch:null};
+  }
+  window.renderDominoState=function(st){
+    const value=prior.apply(this,arguments),context=candidate(st);
+    if(!context||pending)return value;
+    const key=JSON.stringify(context);
+    if(lastAttempt?.key===key&&Date.now()-lastAttempt.at<4000)return value;
+    lastAttempt={key,at:Date.now()};
+    const task=Promise.resolve().then(()=>{
+      const live=candidate(typeof dominoState!=='undefined'?dominoState:null);
+      if(!live||JSON.stringify(live)!==key)return;
+      return window.dfcLeaveConfirmedTable(context.table,context);
+    }).catch(()=>{/* unconfirmed release: keep table and retry on later state */});
+    pending=task;
+    task.finally(()=>{if(pending===task)pending=null;});
+    return value;
+  };
 })();
