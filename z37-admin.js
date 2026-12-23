@@ -39,7 +39,7 @@
    for(const button of tabs.children)button.setAttribute('aria-pressed',String(button.dataset.tab===id));
    return render(id);
   }
-  [['points','⚄ Mesas'],['tournaments','🏆 Torneos'],['updates','↻ Actualizaciones'],['funds','💰 Premios y fondos'],['cup','🏆 Copa VIP'],['cards','🎁 Tarjetas'],['status','▤ Supervisión']].forEach(([id,name])=>{
+  [['points','⚄ Mesas'],['tournaments','🏆 Torneos'],['diamond-passes','💎 Pases de diamantes'],['updates','↻ Actualizaciones'],['funds','💰 Premios y fondos'],['cup','🏆 Copa VIP'],['cards','🎁 Tarjetas'],['status','▤ Supervisión']].forEach(([id,name])=>{
    const button=e('button',{type:'button','data-tab':id,'aria-pressed':'false'},name);
    button.style.cssText='background:#1e486d;color:white;border:1px solid #81a1c5;border-radius:10px;padding:9px 12px';
    button.onclick=()=>selectTab(id);
@@ -633,12 +633,59 @@ function show(table,template=null){
    }
    await refresh();
  }
+ async function renderDiamondPasses(host){
+   const section=e('section');
+   const headline=e('h3',{},'Pases de diamantes por mesa');
+   const info=e('p',{},'Al apagar, pasar no descuenta diamantes; no cambia el cobro FlashCoin ni los bonos de puntos. Se aplica desde la siguiente mano. Las reglas del torneo se mantienen iguales en todas sus mesas.');
+   const filter=e('select',{'aria-label':'Modalidad'});
+   for(const value of ['Todas','Por gane','Pintintín','Por puntos individual','Por puntos unidos','Torneo'])filter.append(e('option',{value},value));
+   const query=e('input',{type:'search',placeholder:'Buscar mesa', 'aria-label':'Buscar mesa'});
+   const status=e('p',{'role':'status','aria-live':'polite'},'Consultando las configuraciones…');
+   const rows=e('div',{style:'display:grid;gap:10px'});
+   section.append(headline,info,filter,query,status,rows);
+   host.replaceChildren(section);
+   let rules=[];
+   function draw(){
+     rows.replaceChildren();
+     const shown=rules.filter(r=>(filter.value==='Todas'||r.modality===filter.value)&&String(r.name).toLowerCase().includes(query.value.toLowerCase().trim()));
+     if(!shown.length)rows.append(e('p',{},'No hay mesas en esta selección.'));
+     for(const rule of shown){
+       const row=e('div',{style:'display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px;border:1px solid #54728e;border-radius:12px'});
+       const label=e('div');label.append(e('strong',{},rule.name),e('p',{},rule.modality));
+       const button=e('button',{type:'button',role:'switch','aria-label':'Pases de diamantes: '+rule.name});
+       const paint=()=>{button.setAttribute('aria-checked',String(rule.enabled===true));button.textContent=rule.enabled?'Activado':'Desactivado';button.style.cssText='color:#fff;border:1px solid #8ba8b8;border-radius:18px;padding:10px 14px;background:'+(rule.enabled?'#087653':'#465368');};
+       paint();button.disabled=!rule.editable||rule.pending===true;
+       if(!rule.editable)label.append(e('small',{},'Reglas fijas: torneo en curso o cerrado a nuevas inscripciones.'));
+       button.onclick=async()=>{
+         if(button.disabled||rule.pending||!section.isConnected)return;
+         const next=!rule.enabled;rule.pending=true;button.disabled=true;
+         try{
+           const result=await rpc('dfc_admin_set_diamond_pass_rule',{p_kind:rule.kind,p_key:rule.config_key,p_enabled:next});
+           if(result!==next)throw Error('El servidor no confirmó el cambio');
+           rule.enabled=result;paint();
+           status.textContent=rule.name+': '+(result?'pases activados':'pases desactivados')+' desde la siguiente mano.';
+         }catch(error){status.textContent='No se aplicó el cambio: '+error.message;}
+         finally{rule.pending=false;if(section.isConnected)draw();}
+       };
+       row.append(label,button);rows.append(row);
+     }
+   }
+   filter.onchange=query.oninput=draw;
+   try{
+     const data=await rpc('dfc_admin_diamond_pass_rules');
+     if(!section.isConnected)return;
+     if(!Array.isArray(data))throw Error('Respuesta de servidor inválida');
+     rules=data;status.textContent='Selecciona la mesa que deseas ajustar.';draw();
+   }catch(error){if(section.isConnected)status.textContent='Control aún no disponible: '+error.message;}
+ }
  async function render(tab){
   if(!view)return;const host=view.querySelector('#z37-admin-body');host.innerHTML='<p>Consultando...</p>';
   if(tab==='tournaments'){
    await renderTournaments(host);
   }else if(tab==='points'){
    await renderPoints(host);
+  }else if(tab==='diamond-passes'){
+   await renderDiamondPasses(host);
   }else if(tab==='cards'){
    host.innerHTML='<h3>Tarjetas FlashCoin de Z36 y premios Z37</h3><p>Se conserva el sistema existente de distribución de tarjetas FlashCoin y su historial. Los premios automáticos de torneos se activarán únicamente cuando la liquidación esté verificada.</p><button type="button" id="z37-open-existing-gifts">Abrir distribución actual de tarjetas</button>';
    host.querySelector('#z37-open-existing-gifts').onclick=()=>{

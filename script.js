@@ -4086,13 +4086,35 @@ const dfcRewardPackage=(()=>{
      standardBurstStarted=true;
      void burstPoints(total,()=>badge,()=>stillCurrent()&&!closed&&badge.isConnected,v=>{badge.textContent=v+' pts';}).finally(()=>setTimeout(()=>badge.remove(),2800));
    }
-   let timer;
+   let timer, giftPending=false;
+   const mayAcknowledge=!window.dominoSpectatorMode&&state.seats?.some(seat=>String(seat.user_id)===String(state.me));
+   function acknowledgeRenderedResult(){
+     if(!mayAcknowledge)return;
+     let started=0;
+     const attempt=async()=>{
+       if(!started)started=Date.now();
+       if(!stillCurrent()||window.dominoSpectatorMode||document.hidden)return;
+       if(giftPending||stage.hasAttribute('data-dfc-closing-preview')||document.body.hasAttribute('data-dfc-z40-fc-motion')||document.querySelector('.dfc-tg45-flight')){
+         if(Date.now()-started<6000)setTimeout(attempt,250);
+         return;
+       }
+       try{
+         await client?.rpc('dfc_acknowledge_domino_result',{p_table_id:Number(tableId),p_hand_id:Number(hand.id)});
+       }catch(_){/* The server deadline remains the fallback for older clients or offline players. */}
+     };
+     // Only acknowledge after the actual result had its display window.
+     setTimeout(attempt,8000);
+   }
    function close(){
      if(closed||!stillCurrent())return;
      closed=true;
      clearTimeout(timer);
      standardResult.hidden=true;
-     if(!tournament)void window.dfcZ32UniversalGiftAnnouncement?.finishHand(tableId,hand.id);
+     if(!tournament&&!window.dominoSpectatorMode){
+       giftPending=true;
+       void Promise.resolve().then(()=>window.dfcZ32UniversalGiftAnnouncement?.finishHand(tableId,hand.id))
+         .catch(()=>{}).finally(()=>{giftPending=false;});
+     }
    }
    function draw(){
      standardResult.replaceChildren();
@@ -4144,7 +4166,7 @@ const dfcRewardPackage=(()=>{
      standardResult.dataset.handKey=resultKey;delete standardResult.dataset.pendingKey;
      standardResult.scrollTop=0;
      standardResult.hidden=false;
-     beginStandardBurst();timer=setTimeout(close,8000);resolve(true);
+     beginStandardBurst();timer=setTimeout(close,8000);acknowledgeRenderedResult();resolve(true);
    },wait));
  }
  window.dfcShowStandardHandResult=showStandardHandResult;
