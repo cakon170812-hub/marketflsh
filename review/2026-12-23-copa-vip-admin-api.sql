@@ -1,6 +1,15 @@
 -- REVIEW ONLY. Admin-only API for versioned VIP configuration. Apply only as
 -- part of the complete verified package after copa-vip-versions.sql.
 BEGIN;
+CREATE OR REPLACE FUNCTION dfc_private.is_normal_vip_config_candidate(p_id smallint)
+ RETURNS boolean LANGUAGE sql STABLE SET search_path='' AS $function$
+ SELECT EXISTS(SELECT 1 FROM public.rf_domino_configs c
+  WHERE c.id=p_id AND c.id<>30000 AND c.mode IN ('normal','paid_pass')
+  AND NOT EXISTS(SELECT 1 FROM public.rf_domino_tables t JOIN public.dfc_z37_points_matches m ON m.engine_table_id=t.id WHERE t.config_id=c.id)
+  AND NOT EXISTS(SELECT 1 FROM public.rf_domino_tables t JOIN public.dfc_z39_tournament_tables m ON m.engine_table_id=t.id WHERE t.config_id=c.id)
+  AND NOT EXISTS(SELECT 1 FROM public.rf_domino_tables t JOIN public.rf_domino_012o_table_modes m ON m.table_id=t.id WHERE t.config_id=c.id AND m.game_mode='points'));
+$function$;
+REVOKE ALL ON FUNCTION dfc_private.is_normal_vip_config_candidate(smallint) FROM PUBLIC,anon,authenticated;
 CREATE OR REPLACE FUNCTION public.dfc_web_admin_vip_catalog_candidate()
  RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $function$
 DECLARE result jsonb;
@@ -9,7 +18,7 @@ BEGIN
   RAISE EXCEPTION 'Solo Administración' USING ERRCODE='42501';
  END IF;
  WITH scopes AS (
-  SELECT 'normal'::text AS kind,id::text AS scope_id,name, true AS editable FROM public.rf_domino_configs WHERE mode IN ('normal','paid_pass')
+  SELECT 'normal'::text AS kind,id::text AS scope_id,name, true AS editable FROM public.rf_domino_configs WHERE dfc_private.is_normal_vip_config_candidate(id)
   UNION ALL SELECT 'points',id::text,name,true FROM public.dfc_z37_points_configs WHERE archived_at IS NULL
   UNION ALL SELECT 'tournament',id::text,name,state='draft' FROM public.dfc_z37_tournaments WHERE archived_at IS NULL AND state IN ('draft','open','running','settlement_pending')
  ), data AS (
@@ -39,7 +48,7 @@ BEGIN
  END IF;
  CASE p_kind
  WHEN 'normal' THEN
-  IF NOT EXISTS(SELECT 1 FROM public.rf_domino_configs WHERE id=p_id::smallint AND mode IN ('normal','paid_pass'))
+  IF NOT dfc_private.is_normal_vip_config_candidate(p_id::smallint)
   THEN RAISE EXCEPTION 'Mesa normal no válida'; END IF;
   RETURN dfc_private.publish_copa_vip_config_candidate(p_id::smallint,NULL,NULL,p_pass,p_levels);
  WHEN 'points' THEN
