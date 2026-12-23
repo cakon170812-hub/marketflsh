@@ -381,7 +381,7 @@ async function showCopaReceiptSphere(receipt,epoch,uid){
    const elapsed=performance.now()-begin,portion=Math.min(1000,Math.floor(elapsed/4.3));
    const value=magnitude*BigInt(portion)/1000n;counter.textContent=sign+value.toLocaleString('es-DO')+' pts';
    const beat=Math.floor(elapsed/380);
-   if(beat!==lastBeat&&elapsed<4300){lastBeat=beat;const target=document.querySelector('#dfc-cup-entry')?.getBoundingClientRect(),sphere=orb.getBoundingClientRect();if(target?.width){const a={x:target.left+target.width/2,y:target.top+target.height/2},b={x:sphere.left+sphere.width/2,y:sphere.top+sphere.height/2};particle(negative?a:b,negative?b:a,0);}}
+   if(beat!==lastBeat&&elapsed<4300){lastBeat=beat;const targets=[document.querySelector('#dfc-cup-entry'),document.querySelector('.dfc-cup-header-marker[data-kind="points"]')],target=targets.map(x=>x?.getBoundingClientRect()).find(x=>x?.width&&x?.height),sphere=orb.getBoundingClientRect();if(target?.width){const a={x:target.left+target.width/2,y:target.top+target.height/2},b={x:sphere.left+sphere.width/2,y:sphere.top+sphere.height/2};particle(negative?a:b,negative?b:a,0);}}
    if(elapsed>=4300)break;
    await sleep(32);
   }
