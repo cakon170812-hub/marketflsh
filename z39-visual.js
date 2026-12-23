@@ -269,13 +269,13 @@
     : 'No informada';
   let coinNoticeOwner = null;
   // One canonical identifier per reward; external links only select a detail.
-  const noticeKey = card => card.kind==='flash'?'flash:'+card.gift_id:
+  const noticeKey = card => card.kind==='refund'?'refund:'+card.id:card.kind==='terms'?'terms:'+card.revision_id:card.kind==='copa'?'copa:'+card.tournament_id:card.kind==='flash'?'flash:'+card.gift_id:
     card.kind==='transfer'?'transfer:'+card.notification_id:
     card.prize_id?'prize:'+card.prize_id:'daily:'+card.created_on;
   const noticeDb = () => ['sb','dfcSupabase','supabaseClient','rfSupabase'].map(k=>window[k])
     .find(s=>typeof s?.rpc==='function'&&typeof s?.auth?.getSession==='function');
   const validOwner = value => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
-  const validRewardKey = value => /^(flash|prize):[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)||/^daily:\d{4}-\d{2}-\d{2}$/.test(value)||/^transfer:[1-9]\d*$/.test(value);
+  const validRewardKey = value => /^(flash|prize|refund|terms|copa):[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)||/^daily:\d{4}-\d{2}-\d{2}$/.test(value)||/^transfer:[1-9]\d*$/.test(value);
   async function clearRewardNotification(owner,key){
     if(!validOwner(owner)||!validRewardKey(key))return;
     try{
@@ -346,9 +346,67 @@
   setInterval(()=>{if(incomingReward&&!coinNoticeDialog?.open)void openIncomingReward();},2000);
   let coinNoticeBadge=null, badgeRequest=0;
   function paintNoticeCount(n,partial=false){if(!coinNoticeBadge)return;const count=n>99?'99+':partial&&n>0?n+'+':n;coinNoticeBadge.textContent=count?'🔔 '+count:'🔔';coinNoticeBadge.setAttribute('aria-label','Notificaciones de Flash Coin'+(count?' · '+count+' avisos pendientes':''));}
+  const signedPoints=value=>{try{const p=BigInt(value);return (p>0n?'+':'')+p.toLocaleString('es-DO')+' pts';}catch(_){return '— pts';}};
+  function openTournamentNoticeDetail(card,trigger){
+    const owner=coinNoticeOwner,detail=document.createElement('dialog');
+    detail.className='dfc39-notice-detail';detail.setAttribute('aria-label','Detalle del torneo');
+    const title=document.createElement('h2'),body=document.createElement('div'),status=document.createElement('p'),actions=document.createElement('div');
+    body.style.cssText='display:grid;gap:8px;max-height:55dvh;overflow:auto;text-align:left';status.setAttribute('role','status');actions.className='dfc39-open-actions';
+    let busy=false,finished=false;
+    const text=(v)=>{const p=document.createElement('p');p.textContent=v;body.append(p);return p;};
+    const close=button('× Salir',()=>{if(!busy)detail.close();});
+    const actionButtons=[];
+    async function run(name,args,validate){
+      if(busy||finished||!detail.open||coinNoticeOwner!==owner)return;
+      busy=true;for(const b of [...actionButtons,close])b.disabled=true;status.textContent='Confirmando…';
+      try{
+        const db=noticeDb();const session=await db?.auth.getSession();if(!db||session?.data?.session?.user?.id!==owner)throw Error('La sesión ha cambiado');
+        const r=await db.rpc(name,args);if(r.error)throw r.error;if(!validate(r.data))throw Error('El servidor no confirmó la operación');
+        const current=await db.auth.getSession();if(current?.data?.session?.user?.id!==owner)throw Error('La sesión ha cambiado');
+        finished=true;status.textContent='Confirmado';settleNotice(owner,noticeKey(card));
+        if(card.kind==='refund'){if(card.currency==='diamonds')document.dispatchEvent(new CustomEvent('dfc:diamondStateChanged'));else document.dispatchEvent(new CustomEvent('dfc:giftStateChanged'));}
+        if(card.kind==='copa'){document.dispatchEvent(new CustomEvent('dfc:copa-receipt-state'));window.dfcCupVIP?.refreshScore?.();}
+        void refreshNoticeBadge();if(coinNoticeOwner===owner&&coinNoticeDialog?.open){trigger.closest('li')?.remove();void refreshCoinNotices();}
+        if(card.kind!=='copa'||!String(card.net_points).startsWith('-'))detail.close();
+      }catch(err){status.textContent=err?.message||'No se pudo confirmar; reintenta.';}
+      finally{busy=false;close.disabled=false;if(!finished)for(const b of actionButtons)b.disabled=false;}
+    }
+    function addAction(label,fn){const b=button(label,fn,'dfc39-primary');actionButtons.push(b);actions.append(b);return b;}
+    if(card.kind==='refund'){
+      title.textContent='Devolución de torneo';
+      text(card.tournament_name||'Torneo');const value=text(String(card.amount)+(card.currency==='diamonds'?' diamantes':' FC'));value.style.cssText='font-weight:900;font-size:25px;color:#ffe19a';text('Sin vencimiento · '+coinNoticeDate(card.created_at));
+      addAction('Reclamar devolución',()=>void run('dfc_web_claim_tournament_refund_candidate',{p_receipt:card.id},d=>d?.id===card.id&&d.currency===card.currency&&!!d.claimed_at&&Number(d.amount)===Number(card.amount)));
+    }else if(card.kind==='copa'){
+      const negative=String(card.net_points).startsWith('-');title.textContent=negative?'Descuento de Copa':'Puntos de torneo ganados';
+      text(card.tournament_name||'Torneo');const value=text(signedPoints(card.net_points));value.style.cssText='font-size:27px;font-weight:900;color:'+(negative?'#ff8b8b':'#80f6a5');
+      text(negative?'El descuento ya se aplicó automáticamente a tu Copa personal.':'Reclama para acreditar los puntos en tu Copa personal.');
+      const open=()=>void run('dfc_web_copa_notice_open_candidate',{p_event:card.tournament_id},d=>d?.tournament_id===card.tournament_id&&String(d.net_points)===String(card.net_points)&&!!d.applied_at);
+      const b=addAction(negative?'Reintentar lectura':'Reclamar puntos',open);if(negative){b.hidden=true;queueMicrotask(()=>{open();b.hidden=false;});}
+    }else{
+      title.textContent='Confirmar condiciones del torneo';const before=card.previous_terms||{},after=card.proposed_terms||{};
+      text(after.name||'Torneo');text('Confirma antes de '+coinNoticeDate(card.confirm_until));
+      const summary=document.createElement('div');summary.style.cssText='display:grid;gap:5px;padding:10px;background:#142c50;border-radius:12px';
+      for(const [label,oldValue,newValue] of [['Nombre',before.name,after.name],['Descripción',before.description,after.description],['Inicio',coinNoticeDate(before.starts_at),coinNoticeDate(after.starts_at)],['Cierre',coinNoticeDate(before.registration_closes_at),coinNoticeDate(after.registration_closes_at)],['Flash Coin',before.entry_fc,after.entry_fc],['Diamantes',before.entry_diamonds,after.entry_diamonds]]){
+        if(String(oldValue??'')===String(newValue??''))continue;const line=document.createElement('p');line.textContent=label+': '+String(oldValue??'—')+' → '+String(newValue??'—');summary.append(line);
+      }
+      body.append(summary);
+      const currency=document.createElement('select');const options=after.signup_mode==='either'?['fc','diamonds']:[after.signup_mode];
+      for(const k of options.filter(k=>['free','fc','diamonds','both'].includes(k))){const option=document.createElement('option');option.value=k;option.textContent=({free:'Gratis',fc:'Flash Coin',diamonds:'Diamantes',both:'Flash Coin y diamantes'})[k];currency.append(option);}
+      if(after.signup_mode==='either'){const label=document.createElement('label');label.textContent='Moneda de inscripción';label.append(currency);body.append(label);}
+      const diff=text('');const amounts=()=>({fc:['fc','both'].includes(currency.value)?Number(after.entry_fc):0,d:['diamonds','both'].includes(currency.value)?Number(after.entry_diamonds):0});
+      function paintDiff(){const v=amounts();diff.textContent='Diferencia al aceptar: '+(v.fc-Number(card.old_fc)).toLocaleString('es-DO')+' FC, '+(v.d-Number(card.old_diamonds)).toLocaleString('es-DO')+' diamantes. Un importe negativo se devuelve.';}
+      currency.onchange=paintDiff;paintDiff();text('Si cancelas o vence el plazo, se devuelve lo aportado.');
+      addAction('Confirmar nuevas condiciones',()=>{const v=amounts();if(!currency.value||!Number.isFinite(v.fc)||!Number.isFinite(v.d)){status.textContent='Importe inválido';return;}void run('dfc_web_confirm_tournament_terms_candidate',{p_revision:card.revision_id,p_currency:currency.value,p_expected_fc:v.fc,p_expected_diamonds:v.d},d=>d?.status==='accepted'&&Number(d.version)===Number(card.version));});
+      addAction('Cancelar inscripción',()=>void run('dfc_web_decline_tournament_terms_candidate',{p_revision:card.revision_id},d=>d===true));
+    }
+    actions.append(close);detail.append(title,body,status,actions);detail.addEventListener('cancel',e=>{if(busy)e.preventDefault();});
+    detail.addEventListener('close',()=>{detail.remove();if(trigger.isConnected)trigger.focus({preventScroll:true});if(incomingReward)void openIncomingReward();},{once:true});
+    document.body.append(detail);detail.showModal();
+  }
   // Las transferencias ya acreditadas solo se marcan leídas.
   function openCoinNoticeDetail(card, trigger) {
     if (!coinNoticeDialog?.open || !coinNoticeOwner || document.querySelector('.dfc39-notice-detail[open]')) return;
+    if(['refund','terms','copa'].includes(card.kind))return openTournamentNoticeDetail(card,trigger);
     const detail=document.createElement('dialog');
     detail.className='dfc39-notice-detail';
     detail.setAttribute('aria-label','Detalle de la notificación');
@@ -514,6 +572,7 @@
       if(result.error||!Array.isArray(result.data))throw Error(name);
       return result.data;
     }
+    async function optionalRows(name){const result=await db.rpc(name);if(result.error&&['PGRST202','42883'].includes(result.error.code))return [];if(result.error||!Array.isArray(result.data))throw Error(name);return result.data;}
     async function transfers(){
       const all=[];let after='0';
       for(let page=0;page<100;page++){
@@ -538,7 +597,7 @@
       rows('dfc_gifts_with_origin','dfc_z32_gift_pending_dates'),
       rows('dfc_diamond_flashcards_pending_v1'),
       rows('dfc_z37_diamond_prizes_pending'),
-      transfers()
+      transfers(),optionalRows('dfc_web_tournament_refunds_candidate'),optionalRows('dfc_web_pending_tournament_terms_candidate'),optionalRows('dfc_web_copa_notices_candidate')
     ]);
     // Los dos RPC antiguos tienen un LIMIT 100; no afirmar ausencia si se alcanzó.
     for(const i of [0,1])if(sources[i].status==='fulfilled'&&sources[i].value.length>=100)sources[i].value.partial=true;
@@ -548,6 +607,7 @@
     const unique=new Map();
     sources.forEach((source,i)=>{
       if(source.status!=='fulfilled')return;
+      if(i>=4){for(const x of source.value){if(!x)continue;const id=i===4?x.id:i===5?x.revision_id:x.tournament_id;if(!validOwner(String(id||'')))continue;if(i===4&&(!['fc','diamonds'].includes(x.currency)||!(Number(x.amount)>0)))continue;if(i===5&&!x.proposed_terms)continue;if(i===6&&(!/^-?[1-9][0-9]*$/.test(String(x.net_points))))continue;const kind=i===4?'refund':i===5?'terms':'copa';unique.set(kind+':'+id,{...x,kind,created_at:x.created_at||x.confirm_until,expires_at:i===5?x.confirm_until:null});}return;}
       source.value.filter(x=>x&&Number.isFinite(Number(x.amount))&&Number(x.amount)>0).forEach(x=>{
         const id=i===0?x.gift_id:i===1?(x.card_id??x.created_on):i===2?x.prize_id:x.notification_id;
         if(id==null)return;
@@ -571,7 +631,7 @@
         if(!notice.tag?.startsWith(prefix)||!Number.isFinite(notice.timestamp)||notice.timestamp>=startedAt)continue;
         const key=notice.tag.slice(prefix.length);
         if(!validRewardKey(key)||pending.has(key))continue;
-        const i=key.startsWith('flash:')?0:key.startsWith('daily:')?1:key.startsWith('prize:')?2:3;
+        const i=key.startsWith('flash:')?0:key.startsWith('daily:')?1:key.startsWith('prize:')?2:key.startsWith('refund:')?4:key.startsWith('terms:')?5:key.startsWith('copa:')?6:3;
         if(sources[i].status==='fulfilled'&&!sources[i].value.partial)notice.close();
       }
     }catch(_){}
@@ -627,11 +687,15 @@
         const copy=document.createElement('div');
         copy.className='dfc39-notice-copy';
         const label=document.createElement('strong');
-        label.textContent=card.is_refund?'Devolución de torneo':card.kind==='diamond'?'Cofre de diamantes':card.kind==='transfer'?'Flash Coin recibido':'Cofre Flash Coin';
+        label.textContent=card.kind==='refund'?'Devolución de torneo':card.kind==='terms'?'Nuevas condiciones del torneo':card.kind==='copa'?(String(card.net_points).startsWith('-')?'Descuento de Copa':'Puntos de torneo ganados'):card.is_refund?'Devolución de torneo':card.kind==='diamond'?'Cofre de diamantes':card.kind==='transfer'?'Flash Coin recibido':'Cofre Flash Coin';
         if(card.kind==='transfer') art.textContent='⚡';
+        if(card.kind==='refund')art.textContent=card.currency==='fc'?'↩ ⚡':'↩ 💎';
+        if(card.kind==='terms')art.textContent='▤';
+        if(card.kind==='copa')art.textContent='🏆';
         const value=document.createElement('span');
         value.className='dfc39-notice-amount';
-        value.textContent=(card.kind==='transfer'?'+':'')+amount.format(Number(card.amount))+(card.kind==='diamond'?' 💎':' FC');
+        value.textContent=card.kind==='terms'?'Confirmar o cancelar':card.kind==='copa'?signedPoints(card.net_points):card.kind==='refund'?amount.format(Number(card.amount))+(card.currency==='diamonds'?' 💎':' FC'):(card.kind==='transfer'?'+':'')+amount.format(Number(card.amount))+(card.kind==='diamond'?' 💎':' FC');
+        if(card.kind==='copa')value.style.color=String(card.net_points).startsWith('-')?'#ff9393':'#9ef4a6';
         const date=document.createElement('small');
         date.style.display='block';
         date.textContent=(card.kind==='transfer'?'Recibido: ':'Emisión: ')+coinNoticeDate(card.created_at);
