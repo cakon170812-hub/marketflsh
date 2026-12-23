@@ -1,0 +1,25 @@
+'use strict';
+const assert=require('node:assert/strict');const {finalRanking:r,rebuyAllowed:b}=require('./tournament-final-ranking.js');
+const p=(id,points,diamonds,active=false,lastGroup=false)=>({id,points,diamonds,active,lastGroup});
+const closed={handOpen:false,pendingRebuy:false};let count=0;
+function test(name,fn){fn();count++;console.log('PASS '+name)}
+test('eliminado con más puntos no gana',()=>assert.equal(r([p('e',900,0),p('a',400,10,true)],closed).places[0].id,'a'));
+test('si quedan varios vigentes continúa',()=>assert.equal(r([p('a',400,10,true),p('b',900,20,true)],closed).state,'continue'));
+test('recompra pendiente conserva torneo',()=>assert.equal(r([p('a',400,10,true)],{...closed,pendingRebuy:true}).state,'continue'));
+test('mano en curso conserva torneo',()=>assert.equal(r([p('a',400,10,true)],{...closed,handOpen:true}).state,'continue'));
+test('todos eliminados simultáneamente: puntos primero',()=>assert.equal(r([p('a',500,3,false,true),p('b',499,9,false,true)],closed).places[0].id,'a'));
+test('empate puntos: diamantes restantes',()=>assert.equal(r([p('a',500,3,false,true),p('b',500,9,false,true)],closed).places[0].id,'b'));
+test('empatados exactos requieren mano gratis',()=>assert.equal(r([p('a',500,3,false,true),p('b',500,3,false,true)],closed).state,'champion-tiebreak'));
+test('eliminado anterior no entra en excepción de última mesa',()=>assert.equal(r([p('x',999,0),p('b',500,3,false,true)],closed).places[0].id,'b'));
+test('puestos restantes puntos antes de diamantes',()=>assert.deepEqual(r([p('a',0,5,true),p('b',500,0),p('c',499,100)],closed).places.map(x=>x.id),['a','b','c']));
+test('puestos empatados no se resuelven por ID',()=>assert.equal(r([p('a',0,5,true),p('b',5,0),p('c',5,0)],closed).state,'placement-tiebreak'));
+test('saldo negativo de puntos permitido',()=>assert.equal(r([p('a',-5,5,true),p('b',-7,0)],closed).places[0].id,'a'));
+test('falta último grupo: bloquear liquidación',()=>assert.throws(()=>r([p('a',0,0)],closed)));
+test('duplicados: bloquear liquidación',()=>assert.throws(()=>r([p('a',1,2,true),p('a',3,4)],closed)));
+const offer={diamonds:2,nextMinimum:3,remaining:1,enabled:true,deadline:10,now:9,finalLocked:false,handOpen:false};
+test('recompra solo si saldo insuficiente',()=>{assert.ok(b(offer));assert.ok(!b({...offer,diamonds:3}));});
+test('recompra vence aunque queden intentos',()=>assert.ok(!b({...offer,now:10})));
+test('recompra bloqueada en final definitiva',()=>assert.ok(!b({...offer,finalLocked:true})));
+test('no comprar en mitad de mano',()=>assert.ok(!b({...offer,handOpen:true})));
+test('bot sin permiso no recompra',()=>assert.ok(!b({...offer,enabled:false})));
+console.log(count+' pruebas unitarias del modelo; no prueban SQL ni producción.');
