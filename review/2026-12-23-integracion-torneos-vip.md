@@ -48,4 +48,17 @@ Estado: rama de revisión; no publicar ni aplicar SQL en producción hasta proba
 6. Emparejamiento, desconexión, retorno, pase, cierre de mano, liquidación y desempates sin duplicación.
 7. Validación de migraciones en base aislada, revisiones de permisos y RLS, pruebas integrales web/Android y publicación únicamente tras aprobación del resultado.
 
-Solo existe el candidato de cupos en esta rama al momento de redactar este documento. No se han ejecutado las pruebas de integración contra una base aislada ni se ha cambiado producción.
+## F. Clasificación definitiva (regla más reciente)
+- Mientras exista más de un jugador vigente, una mano sin liquidar o una ventana de recompra habilitada pendiente, no cerrar.
+- Último jugador vigente con diamantes suficientes: campeón; un eliminado no puede desplazarlo por puntos.
+- Excepción: todos los últimos jugadores quedan eliminados en el mismo cierre y nadie puede recomprar: entre ese último grupo, comparar puntos netos y después diamantes restantes. Empate exacto requiere mano sin apuesta de diamantes, con transferencia de puntos y bonos aplicables.
+- Puestos restantes: puntos netos descendentes; diamantes como desempate; empate exacto exige jugar el desempate para los puestos con premio. No decidir por ID.
+- Recomprar únicamente por saldo inferior al mínimo de la siguiente mano, cuando exista permiso, intentos y tiempo, antes del bloqueo de la mesa definitiva; no durante una mano ni para aumentar saldo suficiente.
+- Candidatos nuevos: `review/2026-12-23-ranking-final.sql`, `review/tournament-final-ranking.js`, `review/tournament-final-ranking.test.js`.
+- El campo active representa elegibilidad vigente verificada por el motor, no solamente diamantes > 0; last_group requiere registro persistente de la última eliminación conjunta. Ambos datos deben proceder del servidor, no del cliente.
+
+## Estado comprobado de esta revisión
+- SQL de cupos: corregido el bloque duplicado y la validación; protección de inscripción y reactivación. Al abrir un nuevo borrador exige máximo. La edición de cupos de torneos publicados necesita todavía flujo de consentimiento.
+- 18 pruebas unitarias de referencia de clasificación y recompra pasaron; 25 comprobaciones de contrato de importes, 6 de cierre/tiempos, 14 de espectadores, 5 de modalidades por puntos pasaron localmente. No equivalen a pruebas con jugadores reales ni PostgreSQL.
+- La interfaz de administración tiene aún el texto de ponderación antigua; no publicar hasta sustituir la clasificación real, sus textos y configuración.
+- Ni el SQL de cupos ni el de ranking final han sido ejecutados en PostgreSQL en esta revisión. No se aplicó ninguna migración ni se cambió la plataforma oficial.
