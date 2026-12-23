@@ -120,10 +120,10 @@ let overlay=null, panel=null, busy=false, lastFocus=null,viewToken=0,shopNext=0;
 const sessionUid=async()=>String((await db()?.auth?.getSession())?.data?.session?.user?.id||'');
 const pointsBalance=data=>data?.available_points??data?.total_points;
 const notifyDiamond=()=>{document.dispatchEvent(new CustomEvent('dfc:diamondStateChanged'));document.dispatchEvent(new CustomEvent('dfc:giftStateChanged'));};
-function trophy(progress,full){
- const n=Math.max(0,Math.min(10000,Number(progress)||0)),y=168-125*n/10000;
+function trophy(progress,full,target){
+ const goal=Number(target),fraction=target==null?1:goal>0?Math.max(0,Math.min(1,(Number(progress)||0)/goal)):0,y=168-125*fraction;
  const holder=el('div');holder.className=full?'dfc-cup-full':'';
- holder.innerHTML=`<svg viewBox="0 0 320 270" role="img" aria-label="Copa llena al ${Math.round(n/100)} por ciento"><defs><linearGradient id="dfcCupGold"><stop stop-color="#aa6815"/><stop offset=".3" stop-color="#fff2a2"/><stop offset=".6" stop-color="#dca334"/><stop offset="1" stop-color="#fff3ad"/></linearGradient><linearGradient id="dfcCupWater" x2="0" y2="1"><stop stop-color="#55efff"/><stop offset="1" stop-color="#1e57ee"/></linearGradient><clipPath id="dfcCupBowl"><path d="M100 43H220L212 114Q205 150 160 168Q115 150 108 114Z"/></clipPath></defs><path d="M98 55H65Q43 55 48 84Q54 123 115 132M222 55H255Q277 55 272 84Q266 123 205 132" fill="none" stroke="url(#dfcCupGold)" stroke-width="12" stroke-linecap="round"/><path d="M98 42H222L214 115Q208 152 160 172Q112 152 106 115Z" fill="#c9f4ff" fill-opacity=".14" stroke="url(#dfcCupGold)" stroke-width="7"/><g clip-path="url(#dfcCupBowl)"><path d="M95 ${y}Q125 ${y-10} 160 ${y}T225 ${y}V180H95Z" fill="url(#dfcCupWater)"/><path d="M114 48L124 118" stroke="white" stroke-width="5" opacity=".2" stroke-linecap="round"/></g><rect x="94" y="33" width="132" height="12" rx="6" fill="url(#dfcCupGold)"/><path d="M150 167H170V207L196 220H124L150 207Z" fill="url(#dfcCupGold)"/><rect x="114" y="219" width="92" height="14" rx="4" fill="url(#dfcCupGold)"/><rect x="105" y="233" width="110" height="25" rx="5" fill="#26344c" stroke="#daa842" stroke-width="2"/><text x="160" y="249" font-size="10" fill="#ffe497" font-weight="bold" text-anchor="middle">FLASH COIN VIP</text><path d="M160 63L165 76L179 76L168 85L172 99L160 91L148 99L152 85L141 76L155 76Z" fill="#ffd777"/>${full?'<path class="dfc-cup-overflow" d="M99 37Q83 6 68 27M221 37Q237 6 252 27" fill="none" stroke="#52eaff" stroke-width="6" stroke-linecap="round"/>':''}</svg>`;
+ holder.innerHTML=`<svg viewBox="0 0 320 270" role="img" aria-label="Copa llena al ${Math.round(fraction*100)} por ciento"><defs><linearGradient id="dfcCupGold"><stop stop-color="#aa6815"/><stop offset=".3" stop-color="#fff2a2"/><stop offset=".6" stop-color="#dca334"/><stop offset="1" stop-color="#fff3ad"/></linearGradient><linearGradient id="dfcCupWater" x2="0" y2="1"><stop stop-color="#55efff"/><stop offset="1" stop-color="#1e57ee"/></linearGradient><clipPath id="dfcCupBowl"><path d="M100 43H220L212 114Q205 150 160 168Q115 150 108 114Z"/></clipPath></defs><path d="M98 55H65Q43 55 48 84Q54 123 115 132M222 55H255Q277 55 272 84Q266 123 205 132" fill="none" stroke="url(#dfcCupGold)" stroke-width="12" stroke-linecap="round"/><path d="M98 42H222L214 115Q208 152 160 172Q112 152 106 115Z" fill="#c9f4ff" fill-opacity=".14" stroke="url(#dfcCupGold)" stroke-width="7"/><g clip-path="url(#dfcCupBowl)"><path d="M95 ${y}Q125 ${y-10} 160 ${y}T225 ${y}V180H95Z" fill="url(#dfcCupWater)"/><path d="M114 48L124 118" stroke="white" stroke-width="5" opacity=".2" stroke-linecap="round"/></g><rect x="94" y="33" width="132" height="12" rx="6" fill="url(#dfcCupGold)"/><path d="M150 167H170V207L196 220H124L150 207Z" fill="url(#dfcCupGold)"/><rect x="114" y="219" width="92" height="14" rx="4" fill="url(#dfcCupGold)"/><rect x="105" y="233" width="110" height="25" rx="5" fill="#26344c" stroke="#daa842" stroke-width="2"/><text x="160" y="249" font-size="10" fill="#ffe497" font-weight="bold" text-anchor="middle">FLASH COIN VIP</text><path d="M160 63L165 76L179 76L168 85L172 99L160 91L148 99L152 85L141 76L155 76Z" fill="#ffd777"/>${full?'<path class="dfc-cup-overflow" d="M99 37Q83 6 68 27M221 37Q237 6 252 27" fill="none" stroke="#52eaff" stroke-width="6" stroke-linecap="round"/>':''}</svg>`;
  return holder;
 }
 function close(){viewToken++;overlay?.remove();overlay=panel=null;lastFocus?.focus();lastFocus=null;}
@@ -140,7 +140,7 @@ async function refresh(){
   const data=await rpc('dfc_cup_score_status');if(panel!==current||token!==viewToken)return;
   if(data.enabled===false){current.replaceChildren(btn('× Salir',close),el('h2','🏆 Copa Flash Coin'),el('p','La Copa estará disponible próximamente.'));return;}
   const pending=data.pending_rewards||[];const full=pending.length>0;
-  current.replaceChildren(btn('× Salir',close),el('h2','🏆 Copa Flash Coin'),trophy(full?10000:data.progress,full),el('strong','VIP '+data.vip),el('p',fmt(data.progress)+' / '+fmt(data.target)+' puntos hacia la próxima copa'),el('p',fmt(data.completed_cups)+' copas completadas · '+fmt(data.total_points)+' puntos históricos'));
+  current.replaceChildren(btn('× Salir',close),el('h2','🏆 Copa Flash Coin'),trophy(data.progress,full,data.target),el('strong','VIP '+data.vip),el('p',data.target==null?'Nivel máximo · '+fmt(data.progress)+' puntos acumulados':fmt(data.progress)+' / '+fmt(data.target)+' puntos hacia la próxima copa'),el('p',fmt(data.completed_cups)+' copas completadas · '+fmt(data.total_points)+' puntos históricos'));
   const msg=el('p');msg.setAttribute('aria-live','polite');current.append(msg);
   const shop=btn('💎 Tienda de diamantes',renderShop);
   if(cupSnapshot?.available_points!=null)current.append(el('strong',fmt(cupSnapshot.available_points)+' puntos disponibles','dfc-cup-points-balance'));
@@ -257,7 +257,7 @@ function homeTrophy(){
 function syncHomeTrophy(button,snapshot){
  const icon=button.querySelector('.dfc-cup-glass');if(!icon)return;
  const target=Number(snapshot?.target),progress=Number(snapshot?.progress);
- const fraction=target>0&&Number.isFinite(progress)?Math.max(0,Math.min(1,progress/target)):0;
+ const fraction=snapshot&&snapshot.target==null?1:target>0&&Number.isFinite(progress)?Math.max(0,Math.min(1,progress/target)):0;
  const value=String(fraction);
  if(icon.style.getPropertyValue('--dfc-cup-fill')!==value)icon.style.setProperty('--dfc-cup-fill',value);
 }
@@ -315,7 +315,7 @@ function attach(){
   b.hidden=false;b.disabled=!cupUid;
   if(ready){syncHomeTrophy(b,cupSnapshot);put(b.querySelector('.dfc-cup-home-name'),'Copa VIP '+cupSnapshot.vip);
    put(b.querySelector('.dfc-cup-home-total'),fmt(pointsBalance(cupSnapshot))+' pts');
-   put(b.querySelector('.dfc-cup-home-progress'),fmt(cupSnapshot.progress)+' / '+fmt(cupSnapshot.target));
+   put(b.querySelector('.dfc-cup-home-progress'),(cupSnapshot.target==null?'Máximo · '+fmt(cupSnapshot.progress):fmt(cupSnapshot.progress)+' / '+fmt(cupSnapshot.target)));
    b.setAttribute('aria-label','Abrir Copa Flash Coin, '+fmt(pointsBalance(cupSnapshot))+' puntos disponibles, VIP '+cupSnapshot.vip);
   }else{put(b.querySelector('.dfc-cup-home-name'),'Puntos Copa');put(b.querySelector('.dfc-cup-home-total'),'— pts');put(b.querySelector('.dfc-cup-home-progress'),cupSnapshot?.enabled===false?'Próximamente':'Consultando');syncHomeTrophy(b,null);}
  }
@@ -323,8 +323,8 @@ function attach(){
   if(controls&&meter.parentElement!==controls)controls.append(meter);
   const ready=tableActive()&&!!cupSnapshot&&cupSnapshot.enabled!==false&&!!cupUid;
   meter.hidden=!ready;
-  if(ready){const label=fmt(pointsBalance(cupSnapshot))+' pts';syncHomeTrophy(meter,cupSnapshot);put(meter.querySelector('.dfc-cup-home-name'),'Copa VIP '+cupSnapshot.vip);put(meter.querySelector('.dfc-cup-home-total'),label);put(meter.querySelector('.dfc-cup-home-progress'),fmt(cupSnapshot.progress)+' / '+fmt(cupSnapshot.target));
-   meter.title='Copa VIP '+cupSnapshot.vip+' · '+fmt(cupSnapshot.progress)+' / '+fmt(cupSnapshot.target)+' hacia la próxima copa';
+  if(ready){const label=fmt(pointsBalance(cupSnapshot))+' pts';syncHomeTrophy(meter,cupSnapshot);put(meter.querySelector('.dfc-cup-home-name'),'Copa VIP '+cupSnapshot.vip);put(meter.querySelector('.dfc-cup-home-total'),label);put(meter.querySelector('.dfc-cup-home-progress'),(cupSnapshot.target==null?'Máximo · '+fmt(cupSnapshot.progress):fmt(cupSnapshot.progress)+' / '+fmt(cupSnapshot.target)));
+   meter.title='Copa VIP '+cupSnapshot.vip+' · '+(cupSnapshot.target==null?'Máximo · '+fmt(cupSnapshot.progress):fmt(cupSnapshot.progress)+' / '+fmt(cupSnapshot.target))+' hacia la próxima copa';
    meter.setAttribute('aria-label',label+' disponibles en la copa; abrir progreso');
   }
  }
