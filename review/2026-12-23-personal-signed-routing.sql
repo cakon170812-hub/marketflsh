@@ -67,7 +67,7 @@ BEGIN
  SELECT coalesce(jsonb_agg(to_jsonb(r) ORDER BY r.cycle_no),'[]'::jsonb) INTO rewards FROM
  (SELECT cycle_no,amount,currency,earned_at FROM dfc_private.cup_cycle_rewards WHERE user_id=uid AND claimed_at IS NULL ORDER BY cycle_no LIMIT 100) r;
  due:=dfc_private.cup_bonus_due(uid,cfg.interval_unit,cfg.interval_count);
- RETURN jsonb_build_object('enabled',(SELECT enabled FROM dfc_private.cup_feature_control WHERE id=1),'total_points',v_points,'available_points',v_points-coalesce((select sum(points) from dfc_private.cup_exchanges where user_id=uid),0),'progress',v_points%10000,'completed_cups',greatest(v_points,0)/10000,
+ RETURN jsonb_build_object('enabled',(SELECT enabled FROM dfc_private.cup_feature_control WHERE id=1),'total_points',v_points,'available_points',v_points-coalesce((select sum(points) from dfc_private.cup_exchanges where user_id=uid),0),'progress',CASE WHEN v_points<0 THEN v_points ELSE v_points%10000 END,'completed_cups',greatest(v_points,0)/10000,
  'vip',least(10,greatest(v_points,0)/10000),'target',10000,'cup_reward',cfg.cup_reward,'cup_currency',cfg.cup_currency,'cup_claims_enabled',cfg.cup_claims_enabled,
  'pending_rewards',rewards,'vip_bonus_enabled',cfg.vip_bonus_enabled,'vip_bonus',cfg.vip_bonus,'vip_currency',cfg.vip_currency,
  'vip_bonus_due',CASE WHEN isfinite(due) THEN due END,
