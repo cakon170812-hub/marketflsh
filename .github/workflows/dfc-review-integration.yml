@@ -75,3 +75,4 @@ jobs:
         run: |
           node review/copa-vip-admin-ui.test.js
           node review/table-import-visuals.test.js
+          node review/copa-signed-ui.test.js
