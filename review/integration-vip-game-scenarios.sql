@@ -80,5 +80,22 @@ BEGIN
  PERFORM public.dfc_web_copa_tournament_vip_claim_candidate(s,1);PERFORM public.dfc_web_copa_tournament_vip_claim_candidate(s,1);
  IF (SELECT balance FROM public.fixture_diamond_wallet WHERE user_id=d)<>5 THEN RAISE EXCEPTION 'Tournament prize duplicated';END IF;
  RAISE NOTICE 'PASS tournament-only VIP scope and prize, personal balance unchanged until final receipt';
+ -- Final personal receipt uses the same effective points, but never shares the tournament scope.
+ UPDATE public.dfc_z37_tournament_players SET final_position=CASE WHEN user_id=d THEN 1 ELSE 2 END WHERE tournament_id=t;
+ UPDATE public.dfc_z37_tournaments SET state='settlement_pending' WHERE id=t;
+ INSERT INTO dfc_private.tournament_copa_final_snapshot_candidate(tournament_id,user_id,net_points,is_bot) VALUES(t,d,15,false),(t,c,-5,false);
+ PERFORM dfc_private.prepare_tournament_copa_receipts_candidate(t);
+ PERFORM set_config('fixture.uid',d::text,true);PERFORM public.dfc_web_copa_notice_open_candidate(t);PERFORM public.dfc_web_copa_notice_open_candidate(t);
+ IF dfc_private.cup_effective_points_candidate(d)<>15 OR dfc_private.cup_effective_points_candidate(c)<>47 OR (public.dfc_cup_score_status()->>'vip')::int<>1 THEN RAISE EXCEPTION 'Final signed receipt did not update personal VIP';END IF;
+ -- Por puntos unido: two winning partners receive the full pip award, not separate match credit.
+ INSERT INTO public.rf_domino_tables(config_id,table_no) VALUES(116,2) RETURNING id INTO pt;
+ INSERT INTO public.dfc_z37_points_matches(config_id,players,target_points,entry_fc,entry_diamonds,admin_pct,engine_table_id,state,scoring_mode) VALUES(pc,4,200,0,0,0,pt,'playing','unido') RETURNING id INTO match;
+ INSERT INTO public.rf_domino_hands(table_id,status,last_play_user_id) VALUES(pt,'playing',c) RETURNING id INTO h;
+ INSERT INTO public.rf_domino_hand_players(hand_id,user_id,seat_no,tiles) VALUES(h,c,1,'[]'),(h,a,2,'[[6,6]]'),(h,d,3,'[[1,2]]'),(h,b,4,'[[3,4]]');
+ UPDATE public.rf_domino_hands SET status='settled',winner_user_id=c,winner_reason='ULTIMA_FICHA',settled_at=now() WHERE id=h;
+ IF dfc_private.cup_effective_points_candidate(c)<>69 OR dfc_private.cup_effective_points_candidate(d)<>37 THEN RAISE EXCEPTION 'United mode did not give both partners full points';END IF;
+ UPDATE public.dfc_z37_points_matches SET state='settled',winner_team=1,team_a_points=200 WHERE id=match;
+ IF dfc_private.cup_effective_points_candidate(c)<>69 OR dfc_private.cup_effective_points_candidate(d)<>37 THEN RAISE EXCEPTION 'United mode duplicated match award';END IF;
+ RAISE NOTICE 'PASS final signed receipt and both partners in united points mode without duplicate match credit';
 END $$;
 ROLLBACK;
