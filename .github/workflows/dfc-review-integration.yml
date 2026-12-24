@@ -47,3 +47,17 @@ jobs:
             run_sql "review/2026-12-23-$part.sql"
           done
           run_sql review/integration-scenarios.sql
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Prepare isolated browser
+        run: |
+          set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/dfc-browser" --no-save --ignore-scripts playwright@1.62.1
+          "$RUNNER_TEMP/dfc-browser/node_modules/.bin/playwright" install chromium
+      - name: Test VIP administration in Chromium with fake RPC
+        env:
+          NODE_PATH: ${{ runner.temp }}/dfc-browser/node_modules
+        run: node review/copa-vip-admin-ui.test.js
