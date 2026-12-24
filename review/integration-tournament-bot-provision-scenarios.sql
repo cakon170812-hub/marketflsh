@@ -2,6 +2,16 @@
 BEGIN;
 CREATE TABLE IF NOT EXISTS public.dfc_z31_gift_campaigns(id uuid DEFAULT gen_random_uuid() PRIMARY KEY,request_id uuid UNIQUE,administrator_id uuid,amount numeric,audience_all boolean,audience_ids text[],recipient_count integer);
 CREATE TRIGGER fixture_welcome_cards AFTER INSERT ON public.rf_profiles FOR EACH ROW EXECUTE FUNCTION public.rf_012n_credit_new_profile();
+-- Reproduce the real nested auth.users AFTER INSERT -> profile -> gift trigger.
+CREATE FUNCTION pg_temp.fixture_auth_bot_profile() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+ INSERT INTO public.rf_profiles(id,public_id,registration_bonus_paid)
+ VALUES(NEW.id,right(replace(NEW.id::text,'-',''),6),true);
+ RETURN NEW;
+END $$;
+CREATE TRIGGER fixture_auth_bot_profile AFTER INSERT ON auth.users FOR EACH ROW
+ WHEN (NEW.raw_app_meta_data->>'dfc_tournament_bot'='true')
+ EXECUTE FUNCTION pg_temp.fixture_auth_bot_profile();
 DO $$
 DECLARE a uuid:='75210000-0000-0000-0000-000000000001'; human uuid:='75210000-0000-0000-0000-000000000002';
 bot uuid:='75210000-0000-0000-0000-000000000003'; bot2 uuid:='75210000-0000-0000-0000-000000000004';
@@ -17,7 +27,6 @@ BEGIN
  INSERT INTO auth.users(id,email,raw_app_meta_data,banned_until) VALUES
  (bot,dfc_private.tournament_bot_email_candidate(req,1),jsonb_build_object('dfc_tournament_bot',true,'provision_request',req,'provision_ordinal',1),now()+interval '10 years'),
  (bot2,dfc_private.tournament_bot_email_candidate(req,2),jsonb_build_object('dfc_tournament_bot',true,'provision_request',req,'provision_ordinal',2),NULL);
- INSERT INTO public.rf_profiles(id,public_id,registration_bonus_paid) VALUES(bot,'752103',true),(bot2,'752104',true);
  IF EXISTS(SELECT 1 FROM public.dfc_z31_gift_cards WHERE recipient_id IN(bot,bot2)) THEN RAISE EXCEPTION 'Tournament bot received welcome cards';END IF;
  result:=public.dfc_service_tournament_bot_provision_lookup_candidate(a,req,1);
  IF result->>'user_id'<>bot::text OR (result->>'complete')::boolean THEN RAISE EXCEPTION 'Recovery rejected';END IF;
