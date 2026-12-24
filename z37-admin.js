@@ -754,6 +754,33 @@ function show(table,template=null){
   host.innerHTML='<h3>Bots de torneo</h3><p>Identidades dedicadas disponibles: <strong data-available></strong></p><p data-bot-status role="status"></p>';
   host.querySelector('[data-available]').textContent=String(data.available_identities??0);
   const status=host.querySelector('[data-bot-status]');
+  const provisionForm=wrap('<h4 style="width:100%">Identidades exclusivas de torneo</h4>'+field('bot_provision_count','Identidades nuevas','number','1','min="1" max="10" step="1" required')+'<button type="button" data-provision>Preparar identidades</button><p style="width:100%">Lotes de hasta 10. No inscribe bots, no cobra fondos y no reutiliza cuentas de otras mesas.</p>');
+  host.append(provisionForm);
+  const qty=provisionForm.querySelector('[name="bot_provision_count"]'),prepare=provisionForm.querySelector('[data-provision]');
+  prepare.onclick=async()=>{
+   if(prepare.disabled)return;
+   prepare.disabled=true;
+   try{
+    const client=db();if(!client?.functions?.invoke)throw Error('Servicio de identidades todavía no disponible.');
+    const session=(await client.auth.getSession())?.data?.session;
+    if(!session?.user?.id)throw Error('Sesión administrativa requerida.');
+    const key='dfc.tournament-bot-provision:'+session.user.id;
+    let pending=null;try{pending=JSON.parse(sessionStorage.getItem(key)||'null');}catch{}
+    if(pending){qty.value=String(pending.count);}
+    else{
+     const count=Number(qty.value);if(!Number.isInteger(count)||count<1||count>10)throw Error('Elige de 1 a 10 identidades.');
+     if(!confirm('¿Preparar '+count+' identidades exclusivas sin inscribirlas ni mover fondos?'))return;
+     pending={count,request_id:crypto.randomUUID()};sessionStorage.setItem(key,JSON.stringify(pending));
+    }
+    qty.disabled=true;status.textContent='Preparando identidades…';
+    const result=await client.functions.invoke('dfc-tournament-bot-provision',{body:pending});
+    if(result.error||result.data?.completed!==pending.count||result.data?.requested!==pending.count)throw Error('Lote pendiente. Pulsa de nuevo para reintentar la misma solicitud.');
+    sessionStorage.removeItem(key);
+    await renderTournamentBots(host);
+    if(host.isConnected)host.querySelector('[data-bot-status]').textContent='Identidades preparadas: '+pending.count+'.';
+   }catch(error){status.textContent=error.message;}
+   finally{prepare.disabled=false;qty.disabled=false;}
+  };
   const profileForm=wrap('<h4 style="width:100%">Crear o editar perfil</h4>'+sel('profile','Perfil',[['','Nuevo bot'],...profiles.map(p=>[p.id,p.name])])+field('bot_name','Nombre','text','','maxlength="100" required')+field('bot_avatar','URL HTTPS de la foto','url')+field('bot_skill','Dificultad','number','75','min="0" max="100" required')+'<label><input name="bot_active" type="checkbox" checked> Perfil habilitado</label><button type="button" data-save-profile>Guardar perfil</button>');
   host.append(profileForm);
   const input=(root,name)=>root.querySelector('[name="'+name+'"]');
