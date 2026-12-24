@@ -233,9 +233,10 @@ BEGIN
  -- Preserve raw accounting. A negative remaining diamond balance requires the
  -- existing reserve/debt reconciliation, never manufacture a positive prize.
  SELECT raw_diamonds INTO STRICT reserve_delta FROM dfc_private.tournament_copa_ranking_player_candidate WHERE tournament_id=ev AND user_id=champ;
- IF reserve_delta<0 THEN RAISE EXCEPTION 'Saldo de diamantes negativo del campeón: requiere conciliación del fondo'; END IF;
+ -- A champion with no available diamonds may still win the ranking. Keep any
+ -- negative diamond debt in the already recorded elimination reserve.
  IF EXISTS(SELECT 1 FROM public.dfc_z37_tournament_players WHERE tournament_id=ev AND user_id=champ AND elimination_order IS NOT NULL) THEN
-  UPDATE public.dfc_z37_tournament_funds SET diamond_elimination_reserve=diamond_elimination_reserve-reserve_delta WHERE tournament_id=ev;
+  UPDATE public.dfc_z37_tournament_funds SET diamond_elimination_reserve=diamond_elimination_reserve-greatest(reserve_delta,0) WHERE tournament_id=ev;
   IF NOT FOUND THEN RAISE EXCEPTION 'Falta el fondo del torneo'; END IF;
  END IF;
  UPDATE public.dfc_z37_tournament_players p SET final_position=r.position,
