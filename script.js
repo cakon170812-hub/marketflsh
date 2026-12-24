@@ -5245,3 +5245,45 @@ document.addEventListener('dfc:giftRedeemed', event => {
  new MutationObserver(()=>{if(authorized())void refresh();else reset();}).observe(leader,{attributes:true,attributeFilter:['class']});
  document.addEventListener('visibilitychange',()=>{if(authorized())void refresh();else reset();});setInterval(()=>{if(authorized())void refresh();else if(!box.hidden)reset();},12000);
 })();
+
+/* DFC_AUTO_EXIT_RECONCILE_BEGIN */
+(()=>{
+ 'use strict';
+ // UI reconciliation only: never changes seats, balances or tournament assignments.
+ function createExitReconciler({context,check,leave}){
+  let inflight=false,lastKey='',lastAt=0;
+  return async function reconcile(){
+   const c=context();
+   if(!c||!c.account||!c.table||!c.visible||c.spectating||!c.needsCheck||inflight)return false;
+   const key=c.account+':'+c.table,now=Date.now();
+   if(lastKey===key&&now-lastAt<2500)return false;
+   lastKey=key;lastAt=now;inflight=true;
+   try{
+    const result=await check();
+    const fresh=context();
+    if(!fresh||fresh.account!==c.account||fresh.table!==c.table||!fresh.visible||fresh.spectating)return false;
+    if(result?.error||result?.data?.ok!==true||result.data.state!=='free'||Number(result.data.table_id||0)||Number(result.data.waiting_table_id||0))return false;
+    await leave(c.table);return true;
+   }catch(error){return false;}finally{inflight=false;}
+  };
+ }
+ window.dfcCreateExitReconciler=createExitReconciler;
+ const context=()=>{
+  const account=typeof me!=='undefined'?String(me?.id||''):'';
+  const table=typeof dominoCurrentTableId!=='undefined'?Number(dominoCurrentTableId)||0:0;
+  const st=typeof dominoState!=='undefined'?dominoState:null;
+  const seats=st?.seats;
+  const own=Array.isArray(seats)?seats.find(s=>String(s.user_id)===account):null;
+  return {account,table,visible:!document.hidden&&!!document.getElementById('dominoTablePanel')?.classList.contains('active'),
+   spectating:!!window.dominoSpectatorMode,
+   needsCheck:window.dfc012jReadFailed===true||(Array.isArray(seats)&&(!own||own.state==='leave_after_hand'||own.state==='abandoned'))};
+ };
+ const reconcile=createExitReconciler({context,check:()=>{
+  const db=window.sb||window.dfcSupabase||(typeof sb!=='undefined'?sb:null);
+  return db?.rpc('rf_domino_012r_my_seat');
+ },leave:table=>window.dfcLeaveConfirmedTable(table)});
+ setInterval(()=>void reconcile(),3000);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)void reconcile();});
+ window.addEventListener('pageshow',()=>void reconcile());
+})();
+/* DFC_AUTO_EXIT_RECONCILE_END */
