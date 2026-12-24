@@ -52,7 +52,7 @@ BEGIN
  UPDATE public.dfc_z37_tournament_players SET status='eliminated',elimination_order=2 WHERE tournament_id=t1 AND user_id=c;
  INSERT INTO public.rf_domino_tables(config_id,table_no) VALUES(102,1) RETURNING id INTO tb;
  INSERT INTO public.dfc_z39_tournament_tables(tournament_id,engine_table_id,table_no) VALUES(t1,tb,1);
- INSERT INTO public.rf_domino_hands(table_id,status,settled_at) VALUES(tb,'settled',now()) RETURNING id INTO h;
+ INSERT INTO public.rf_domino_hands(table_id,status,settled_at) VALUES(tb,'settled',now()-interval '40 seconds') RETURNING id INTO h;
  INSERT INTO dfc_private.tournament_copa_awards_candidate VALUES(t1,h,a,'hand',h,900),(t1,h,b,'hand',h,400);
  UPDATE public.dfc_z39_tournament_tables SET last_balance_hand_id=h WHERE tournament_id=t1;
  PERFORM dfc_private.advance_tournament_final(t1);
@@ -99,7 +99,7 @@ BEGIN
 
  UPDATE public.rf_domino_hand_players SET tiles='[]' WHERE hand_id=h AND user_id=b;
  UPDATE public.rf_domino_hand_players SET tiles='[[1,1]]' WHERE hand_id=h AND user_id=a;
- UPDATE public.rf_domino_hands SET status='settled',winner_user_id=b,winner_reason='ULTIMA_FICHA',settled_at=now() WHERE id=h;
+ UPDATE public.rf_domino_hands SET status='settled',winner_user_id=b,winner_reason='ULTIMA_FICHA',settled_at=now()-interval '40 seconds' WHERE id=h;
  FOR i IN 1..12 LOOP PERFORM dfc_private.advance_tournament_final(t2);END LOOP;
  IF (SELECT final_position FROM public.dfc_z37_tournament_players WHERE tournament_id=t2 AND user_id=b) IS DISTINCT FROM 1
  OR (SELECT final_position FROM public.dfc_z37_tournament_players WHERE tournament_id=t2 AND user_id=a) IS DISTINCT FROM 2
@@ -124,7 +124,7 @@ BEGIN
    FOR payer_row IN SELECT id,k FROM unnest(hrow.entrants) WITH ORDINALITY q(id,k) WHERE k>1 LOOP
     INSERT INTO public.rf_domino_moves(hand_id,user_id,action) SELECT hrow.hand_id,payer_row.id,'PASS' FROM generate_series(1,payer_row.k::integer-1);
    END LOOP;
-   UPDATE public.rf_domino_hands SET status='settled',winner_user_id=hrow.entrants[1],winner_reason='ULTIMA_FICHA',settled_at=now() WHERE id=hrow.hand_id;
+   UPDATE public.rf_domino_hands SET status='settled',winner_user_id=hrow.entrants[1],winner_reason='ULTIMA_FICHA',settled_at=now()-interval '40 seconds' WHERE id=hrow.hand_id;
   END LOOP;
  END LOOP;
  IF (SELECT state FROM public.dfc_z37_tournaments WHERE id=t3) IS DISTINCT FROM 'settled'
