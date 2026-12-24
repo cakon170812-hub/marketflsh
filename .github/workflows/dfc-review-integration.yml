@@ -6,6 +6,8 @@ on:
     paths:
       - 'review/**'
       - 'z37-admin.js'
+      - 'script.js'
+      - 'z37-ui.js'
       - 'z39-visual.js'
       - 'cup-vip.js'
       - '.github/workflows/dfc-review-integration.yml'
@@ -33,6 +35,8 @@ jobs:
         run: |
           set -euo pipefail
           node --check z37-admin.js
+          node --check script.js
+          node --check z37-ui.js
           node --check cup-vip.js
           node --check z39-visual.js
           for f in review/tournament-final-ranking.test.js review/copa-personal-receipts.test.js review/copa-vip-path.test.js review/tournament-bot-isolation.test.js review/tournament-terms-revision.test.js review/tournament-notices-integration.test.js; do node "$f"; done
