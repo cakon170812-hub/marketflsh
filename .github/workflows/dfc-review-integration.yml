@@ -54,6 +54,8 @@ jobs:
           done
           run_sql review/2026-12-24-absence-reconciliation.sql
           run_sql review/2026-12-24-shuffle-continuity.sql
+          run_sql review/2026-12-24-tournament-bot-lifecycle.sql
+          run_sql review/2026-12-24-tournament-bot-turns.sql
           run_sql review/integration-scenarios.sql
           run_sql review/integration-scoring-scenarios.sql
           run_sql review/integration-final-engine-scenarios.sql
@@ -67,6 +69,7 @@ jobs:
           run_sql review/integration-ranking-live-scenarios.sql
           run_sql review/integration-absence-scenarios.sql
           run_sql review/integration-shuffle-continuity-scenarios.sql
+          run_sql review/integration-tournament-bot-lifecycle-scenarios.sql
   browser:
     runs-on: ubuntu-latest
     timeout-minutes: 8
