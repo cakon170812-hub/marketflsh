@@ -5,7 +5,7 @@ const ui=read('z37-ui.js'),admin=read('z37-admin.js');
 function between(s,a,b){const i=s.indexOf(a),j=s.indexOf(b,i);assert.ok(i>=0&&j>i,'source anchors');return s.slice(i,j);}
 const fmt=new Intl.NumberFormat('es-DO'), now=Date.now();
 function entry(){
- const note={textContent:''},button={textContent:'',hidden:false,disabled:false};
+ const note={textContent:''},button={textContent:'',hidden:false,disabled:false,classList:{toggle(){}}};
  const panel={dataset:{tournamentEntry:'test'},querySelector:s=>s==='[data-entry-time]'?note:button};
  const ctx={$:()=>panel,assignedTableKey:()=>'',attemptedTournamentTable:null,openingTournamentTable:false,entryRequests:new Set(),signupFormat:fmt,signupTerms:()=>({currency:'fc',label:'1 FC'})};
  vm.runInNewContext(between(ui,' function tournamentEntry(t){',' async function confirmTournamentEntry')+'\nthis.render=updateTournamentEntry;this.entry=tournamentEntry;',ctx);
@@ -40,8 +40,8 @@ async function protectAdmin(){
  await ctx.removeTournament({id:'a',state:'settlement_pending'});assert.equal(called,0);
 }
 function cancellation(){
- const ctx={signupTerms:()=>({currency:'fc',label:'1 FC'})};
- vm.runInNewContext(between(ui,' function signupStateNote(t){',' function drawSlide()')+'\nthis.note=signupStateNote;',ctx);
+ const ctx={signupFormat:fmt,signupTerms:()=>({currency:'fc',label:'1 FC',fc:1})};
+ vm.runInNewContext(between(ui,' function refundText(terms){',' function drawSlide()')+'\nthis.note=signupStateNote;',ctx);
  const message=ctx.note({state:'cancelled',archived_at:'x'});assert.match(message,/El torneo fue cancelado/);assert.doesNotMatch(message,/Administración canceló/);
  assert.match(ui,/Ver clasificación y eliminados/);assert.match(ui,/Resultados del torneo/);
 }
