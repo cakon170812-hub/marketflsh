@@ -43,12 +43,13 @@ jobs:
           set -euo pipefail
           run_sql() { echo "Checking $1"; docker exec -i "$PG_CONTAINER" psql -X -U postgres -d fixture -v ON_ERROR_STOP=1 < "$1"; }
           run_sql review/integration-schema-fixture.sql
-          for part in torneo-cupos ranking-final copa-net-ledger free-hand-signed copa-personal-receipts copa-vip-versions copa-vip-admin-api tournament-bot-identities tournament-bot-enrollment rebuy-insufficient-only terms-consent-refunds terms-consent-actions terms-revision-stage terms-close-worker copa-notice-api copa-hand-scoring copa-final-engine; do
+          for part in torneo-cupos ranking-final copa-net-ledger free-hand-signed copa-personal-receipts copa-vip-versions copa-vip-admin-api tournament-bot-identities tournament-bot-enrollment rebuy-insufficient-only terms-consent-refunds terms-consent-actions terms-revision-stage terms-close-worker copa-notice-api copa-hand-scoring copa-final-engine copa-prize-settlement; do
             run_sql "review/2026-12-23-$part.sql"
           done
           run_sql review/integration-scenarios.sql
           run_sql review/integration-scoring-scenarios.sql
           run_sql review/integration-final-engine-scenarios.sql
+          run_sql review/integration-prize-scenarios.sql
   browser:
     runs-on: ubuntu-latest
     timeout-minutes: 8
