@@ -13,7 +13,7 @@ DO $$
 DECLARE admin uuid:='75100000-0000-0000-0000-000000000001';human uuid:='75100000-0000-0000-0000-000000000002';
  a uuid:='75100000-0000-0000-0000-000000000003';b uuid:='75100000-0000-0000-0000-000000000004';c uuid:='75100000-0000-0000-0000-000000000005';
  e1 uuid:='75200000-0000-0000-0000-000000000001';e2 uuid:='75200000-0000-0000-0000-000000000002';e3 uuid:='75200000-0000-0000-0000-000000000003';
- profile uuid;u1 uuid;u2 uuid;u3 uuid;tb1 bigint;tb2 bigint; link1 uuid;link2 uuid;h bigint;
+ profile uuid;u1 uuid;u2 uuid;u3 uuid;catalog jsonb;denied boolean:=false;tb1 bigint;tb2 bigint; link1 uuid;link2 uuid;h bigint;
 BEGIN
  INSERT INTO auth.users VALUES(admin),(human),(a),(b),(c);
  INSERT INTO public.rf_profiles(id,public_id,balance) VALUES(admin,'751001',500),(human,'751002',500),(a,'751003',0),(b,'751004',0),(c,'751005',0);
@@ -27,10 +27,19 @@ BEGIN
  INSERT INTO public.dfc_bot_diamond_vault_z9(id,balance) VALUES(1,100);
  INSERT INTO public.rf_domino_bot_claims_v17(user_id) VALUES(a),(b),(c);
  INSERT INTO dfc_private.tournament_bot_account_pool_candidate(user_id) VALUES(a),(b),(c);
- INSERT INTO dfc_private.tournament_bot_profiles_candidate(display_name,difficulty,created_by) VALUES('Carlos',80,admin) RETURNING id INTO profile;
+ profile:=public.dfc_web_admin_tournament_bot_profile_candidate(NULL,'Carlos','https://example.test/carlos.webp',80,true);
+ PERFORM public.dfc_web_admin_tournament_bot_plan_candidate(e1,1,'both');
+ INSERT INTO dfc_private.tournament_copa_cutover_candidate(tournament_id) VALUES(e3);
  u1:=dfc_private.enroll_tournament_bot_candidate(e1,profile,true,1,'both',10,5,gen_random_uuid());
  u2:=dfc_private.enroll_tournament_bot_candidate(e2,profile,false,0,'both',10,5,gen_random_uuid());
- u3:=dfc_private.enroll_tournament_bot_candidate(e3,profile,true,2,'both',10,5,gen_random_uuid());
+ u3:=public.dfc_web_admin_tournament_bot_enroll_candidate(e3,profile,true,2,'both',10,5,gen_random_uuid());
+ catalog:=public.dfc_web_admin_tournament_bot_catalog_candidate();
+ IF catalog->>'available_identities' IS DISTINCT FROM '0' OR jsonb_array_length(catalog->'tournaments')<>3 THEN RAISE EXCEPTION 'Catalog did not reconcile assignments';END IF;
+ PERFORM set_config('fixture.admin','false',true);
+ BEGIN PERFORM public.dfc_web_admin_tournament_bot_catalog_candidate();EXCEPTION WHEN insufficient_privilege THEN denied:=true;END;
+ IF NOT denied THEN RAISE EXCEPTION 'Unauthorized bot catalog';END IF;
+ PERFORM set_config('fixture.admin','true',true);
+ IF (SELECT count(*) FROM public.rf_profiles WHERE id IN(u1,u2,u3) AND first_name='Carlos (Bot)' AND avatar_url='https://example.test/carlos.webp')<>3 THEN RAISE EXCEPTION 'Profile alias or avatar did not propagate';END IF;
  IF u1=u2 OR u1=u3 OR u2=u3 THEN RAISE EXCEPTION 'One bot profile shared an account';END IF;
  IF (SELECT balance FROM public.rf_domino_bot_fund_v17 WHERE id=1)<>70 OR (SELECT balance FROM public.dfc_bot_diamond_vault_z9 WHERE id=1)<>85 THEN RAISE EXCEPTION 'Enrollment funds not reconciled';END IF;
  -- Central cancellation routine must route to bot vault, never human account.
