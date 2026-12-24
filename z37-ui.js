@@ -1153,7 +1153,7 @@ dialog.dfc-rule-amount[open]{position:fixed;inset:0;margin:auto;width:min(94vw,4
      </nav><p role="status">Cargando clasificación…</p>
      <section id="dfcRankingActive" aria-label="Jugadores en juego">
        <p data-position hidden></p><div data-rows hidden><table><thead><tr><th scope="col">Puesto</th><th scope="col">Jugador</th>
-       <th scope="col">Diamantes</th></tr></thead><tbody></tbody></table></div>
+       <th scope="col" data-score hidden>Puntos</th><th scope="col">Diamantes</th></tr></thead><tbody></tbody></table></div>
      </section><section id="dfcRankingHistory" aria-label="Historial de eliminados" hidden>
        <div data-rows hidden><table><thead><tr><th scope="col">Jugador</th><th scope="col">ID público</th>
        <th scope="col">Nivel</th><th scope="col">Puesto final</th></tr></thead><tbody></tbody></table></div>
@@ -1234,17 +1234,20 @@ dialog.dfc-rule-amount[open]{position:fixed;inset:0;margin:auto;width:min(94vw,4
          }
        }else{
          const entries=data.ranking;
-         status.textContent=entries.length?'':'Todavía no hay jugadores en la clasificación.';
+         const copa=data.ranking_mode==='copa_points';
+         const waiting=entries.some(row=>row.tie_pending===true);
+         status.textContent=!entries.length?'Todavía no hay jugadores en la clasificación.':copa?(waiting?(data.state==='running'?'Empate provisional · primero puntos, después diamantes.':'Desempate pendiente · mano gratis.'):(data.state==='running'?'Clasificación provisional · primero puntos, después diamantes.':'')):'';
+         $('[data-score]',activeRows).hidden=!copa;
          const snapshot=JSON.stringify(entries);
          if(snapshot!==lastRanking){
            lastRanking=snapshot;
            const player=entries.find(row=>row.is_me);
            position.hidden=!player;
-           position.textContent=player?'Tu puesto: '+signupFormat.format(player.position)+' / '+signupFormat.format(entries.length):'';
+           position.textContent=player?(player.position==null?'Tu puesto está pendiente':(copa&&!player.position_final?'Tu puesto provisional: ':'Tu puesto: ')+signupFormat.format(player.position)+' / '+signupFormat.format(entries.length)):'';
            activeRows.hidden=!entries.length;
-           $('tbody',activeRows).innerHTML=entries.map(row=>`<tr${row.is_me?' data-me':''}><td>${signupFormat.format(row.position)}.</td>
-             <th scope="row">${esc(row.player_name)}${row.is_me?' (Tú)':''}</th>
-             <td>${signupFormat.format(row.diamonds)}</td></tr>`).join('');
+           $('tbody',activeRows).innerHTML=entries.map(row=>`<tr${row.is_me?' data-me':''}><td>${row.position==null?'—':signupFormat.format(row.position)+'.'}${row.tie_pending?' · empate':''}</td>
+             <th scope="row">${esc(row.player_name)}${row.is_me?' (Tú)':''}${copa&&row.player_status==='rebuy_window'?'<small> · Espera recompra</small>':''}${copa&&row.player_status==='eliminated'?'<small> · Eliminado</small>':''}</th>
+             ${copa?'<td>'+signupFormat.format(row.points)+'</td>':''}<td>${signupFormat.format(row.diamonds)}</td></tr>`).join('');
          }
        }
      }catch{
