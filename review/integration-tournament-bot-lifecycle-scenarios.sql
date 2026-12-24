@@ -9,7 +9,7 @@ BEGIN IF tiles<>'[[6,6]]'::jsonb OR difficulty<>80 THEN RAISE EXCEPTION 'Bot did
 CREATE FUNCTION public.rf_domino_play_internal_v11(h bigint,uid uuid,choice integer,side text,automatic boolean) RETURNS void LANGUAGE plpgsql AS $$
 BEGIN IF NOT automatic THEN RAISE EXCEPTION 'Bot move not automatic';END IF;INSERT INTO played VALUES(h,uid,choice);UPDATE public.rf_domino_hands SET turn_user_id=NULL WHERE id=h;END $$;
 CREATE FUNCTION public.rf_domino_pass_internal_v11(h bigint,uid uuid,automatic boolean) RETURNS void LANGUAGE plpgsql AS $$BEGIN RAISE EXCEPTION 'Unexpected pass';END $$;
-DO $
+DO $$
 DECLARE admin uuid:='75100000-0000-0000-0000-000000000001';human uuid:='75100000-0000-0000-0000-000000000002';
  a uuid:='75100000-0000-0000-0000-000000000003';b uuid:='75100000-0000-0000-0000-000000000004';c uuid:='75100000-0000-0000-0000-000000000005';
  e1 uuid:='75200000-0000-0000-0000-000000000001';e2 uuid:='75200000-0000-0000-0000-000000000002';e3 uuid:='75200000-0000-0000-0000-000000000003';
