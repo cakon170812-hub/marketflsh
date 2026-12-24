@@ -665,8 +665,8 @@ function show(table,template=null){
    const add=e('button',{type:'button'},'Agregar nivel VIP');const remove=e('button',{type:'button'},'Quitar último nivel');
    const save=e('button',{type:'submit'},'Guardar metas VIP');
    form.append(pLabel,count,list,add,remove,save);
-   let deadline=null;
-   if(t.revision_editable){const label=e('label',{style:'width:100%;display:grid;gap:6px'},'Plazo para que los inscritos confirmen');deadline=e('input',{type:'datetime-local',required:''});label.append(deadline);form.insertBefore(label,save);save.textContent='Enviar cambios a los inscritos';form.append(e('p',{style:'width:100%;color:#ffce9a'},'Los cambios no se activan hasta resolver las confirmaciones. Quien no confirme recibirá su devolución.'));}
+   let deadline=null,capacity=null;
+   if(t.revision_editable){const capLabel=e('label',{style:'width:100%;display:grid;gap:6px'},'Cantidad máxima de participantes');capacity=e('input',{type:'number',name:'max_players',min:String(t.minimum_capacity??2),max:'1000000',step:'1',required:''});capacity.value=t.max_players??'';capLabel.append(capacity);form.insertBefore(capLabel,save);const label=e('label',{style:'width:100%;display:grid;gap:6px'},'Plazo para que los inscritos confirmen');deadline=e('input',{type:'datetime-local',required:''});label.append(deadline);form.insertBefore(label,save);save.textContent='Enviar cambios a los inscritos';form.append(e('p',{style:'width:100%;color:#ffce9a'},'Los cambios no se activan hasta resolver las confirmaciones. Quien no confirme recibirá su devolución.'));}
    function sync(){count.textContent='Cantidad de niveles VIP: '+rows.length;remove.disabled=!t.editable||rows.length<=1;}
    function append(v={}){
     const level=rows.length+1;
@@ -697,7 +697,8 @@ function show(table,template=null){
     saving=true;save.disabled=picker.disabled=add.disabled=remove.disabled=true;
     try{
      if(deadline&&(!deadline.value||!Number.isFinite(Date.parse(deadline.value))||Date.parse(deadline.value)<=Date.now()||Date.parse(deadline.value)>Date.parse(t.close_at)))throw Error('Indica un plazo futuro anterior al cierre de inscripción');
-     const id=deadline?await rpc('dfc_web_stage_tournament_vip_candidate',{p_event:t.id,p_pass:p,p_levels:levels,p_confirm_until:new Date(deadline.value).toISOString()}):await rpc('dfc_web_admin_vip_save_candidate',{p_kind:t.kind,p_id:t.id,p_pass:p,p_levels:levels});
+     if(capacity&&(!Number.isInteger(Number(capacity.value))||Number(capacity.value)<Number(capacity.min)||Number(capacity.value)>1000000))throw Error('Define el cupo máximo de participantes.');
+     const id=deadline?await rpc('dfc_web_stage_tournament_vip_candidate',{p_event:t.id,p_pass:p,p_levels:levels,p_confirm_until:new Date(deadline.value).toISOString(),p_capacity:Number(capacity.value)}):await rpc('dfc_web_admin_vip_save_candidate',{p_kind:t.kind,p_id:t.id,p_pass:p,p_levels:levels});
      if(id==null)throw Error('El servidor no confirmó la nueva versión');
      dirty=false;await load(key(t));notice.textContent=deadline?'Revisión de Copa enviada. Las condiciones se aplicarán al resolver las confirmaciones.':'Metas VIP guardadas. Las copas en curso conservan su meta anterior.';
     }catch(error){notice.textContent='No se pudo confirmar la configuración: '+error.message;}
