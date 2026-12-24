@@ -5,6 +5,7 @@ on:
       - review/integracion-torneos-vip-20261223
     paths:
       - 'review/**'
+      - 'supabase/functions/dfc-tournament-bot-provision/**'
       - 'z37-admin.js'
       - 'script.js'
       - 'table-pots.js'
@@ -36,6 +37,7 @@ jobs:
         run: |
           set -euo pipefail
           node --check z37-admin.js
+          node review/tournament-bot-provision.test.mjs
           node --check script.js
           node --check table-pots.js
           node --check z37-ui.js
@@ -57,6 +59,7 @@ jobs:
           run_sql review/2026-12-24-tournament-bot-lifecycle.sql
           run_sql review/2026-12-24-tournament-bot-turns.sql
           run_sql review/2026-12-24-tournament-bot-admin.sql
+          run_sql review/2026-12-24-tournament-bot-provision.sql
           run_sql review/integration-scenarios.sql
           run_sql review/integration-scoring-scenarios.sql
           run_sql review/integration-final-engine-scenarios.sql
@@ -71,6 +74,7 @@ jobs:
           run_sql review/integration-absence-scenarios.sql
           run_sql review/integration-shuffle-continuity-scenarios.sql
           run_sql review/integration-tournament-bot-lifecycle-scenarios.sql
+          run_sql review/integration-tournament-bot-provision-scenarios.sql
   browser:
     runs-on: ubuntu-latest
     timeout-minutes: 8
