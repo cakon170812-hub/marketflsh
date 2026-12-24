@@ -9,7 +9,9 @@ const service=cfg.SERVICE_ROLE_KEY,anon=cfg.ANON_KEY;
 assert.ok(service&&anon,'Local JWT keys missing');
 async function call(path,{key=service,token=key,method='GET',body,status=200}={}){
  const response=await fetch(new URL(path,base),{method,headers:{apikey:key,Authorization:'Bearer '+token,'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});
- const raw=await response.text();assert.equal(response.status,status,path+' returned status '+response.status);
+ const raw=await response.text();
+ let diagnostic='';if(response.status!==status){try{const data=JSON.parse(raw);for(const field of ['stage','code','error_code'])if(typeof data[field]==='string'&&/^[a-zA-Z0-9_]{1,40}$/.test(data[field]))diagnostic+=' '+field+'='+data[field];}catch{}}
+ assert.equal(response.status,status,path.split('?')[0]+' returned status '+response.status+diagnostic);
  return raw?JSON.parse(raw):null;
 }
 const pwd=()=>randomBytes(32).toString('hex')+'Aa1!';
@@ -34,6 +36,9 @@ const rpc=(name,body)=>call('/rest/v1/rpc/dfc_service_tournament_bot_provision_'
 await rpc('begin',{p_actor:admin,p_request:request,p_count:2});
 const recoveredEmail='tournament-bot-'+request+'-1@example.invalid',recoveredPassword=pwd();
 const recovered=await user(recoveredEmail,recoveredPassword,{dfc_tournament_bot:true,provision_request:request,provision_ordinal:1});
+const recoveredState=await rpc('lookup',{p_actor:admin,p_request:request,p_ordinal:1});
+assert.equal(recoveredState.user_id,recovered,'Recovery lookup must see actual Auth marker');
+assert.equal((await call('/rest/v1/dfc_z31_gift_cards?recipient_id=eq.'+recovered)).length,0,'Real Auth trigger must skip welcome cards');
 const result=await invoke(adminToken,{request_id:request,count:2});
 assert.deepEqual(result,{completed:2,requested:2});
 assert.deepEqual(await invoke(adminToken,{request_id:request,count:2}),result);
