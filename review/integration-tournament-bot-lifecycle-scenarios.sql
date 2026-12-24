@@ -3,11 +3,17 @@ BEGIN;
 -- Entry-refund and seat-return collaborators are stubs; bot accounting is real candidate SQL.
 CREATE FUNCTION dfc_private.refund_tournament_absent_entries(uuid) RETURNS text LANGUAGE sql AS $$SELECT 'refunded'::text$$;
 CREATE FUNCTION public.rf_domino_return_seat_v11(s uuid,why text) RETURNS void LANGUAGE sql AS $$DELETE FROM public.rf_domino_seats WHERE id=s$$;
-DO $$
+CREATE TEMP TABLE played(id bigint,uid uuid,choice int);
+CREATE FUNCTION dfc_private.domino_bot_choose_turn(h bigint,uid uuid,tiles jsonb,l integer,r integer,difficulty integer) RETURNS jsonb LANGUAGE plpgsql AS $
+BEGIN IF tiles<>'[[6,6]]'::jsonb OR difficulty<>80 THEN RAISE EXCEPTION 'Bot did not receive own tiles/difficulty';END IF;RETURN '[0,"left"]'::jsonb;END $;
+CREATE FUNCTION public.rf_domino_play_internal_v11(h bigint,uid uuid,choice integer,side text,automatic boolean) RETURNS void LANGUAGE plpgsql AS $
+BEGIN IF NOT automatic THEN RAISE EXCEPTION 'Bot move not automatic';END IF;INSERT INTO played VALUES(h,uid,choice);UPDATE public.rf_domino_hands SET turn_user_id=NULL WHERE id=h;END $;
+CREATE FUNCTION public.rf_domino_pass_internal_v11(h bigint,uid uuid,automatic boolean) RETURNS void LANGUAGE plpgsql AS $BEGIN RAISE EXCEPTION 'Unexpected pass';END $;
+DO $
 DECLARE admin uuid:='75100000-0000-0000-0000-000000000001';human uuid:='75100000-0000-0000-0000-000000000002';
  a uuid:='75100000-0000-0000-0000-000000000003';b uuid:='75100000-0000-0000-0000-000000000004';c uuid:='75100000-0000-0000-0000-000000000005';
  e1 uuid:='75200000-0000-0000-0000-000000000001';e2 uuid:='75200000-0000-0000-0000-000000000002';e3 uuid:='75200000-0000-0000-0000-000000000003';
- profile uuid;u1 uuid;u2 uuid;u3 uuid;tb1 bigint;tb2 bigint; link1 uuid;link2 uuid;
+ profile uuid;u1 uuid;u2 uuid;u3 uuid;tb1 bigint;tb2 bigint; link1 uuid;link2 uuid;h bigint;
 BEGIN
  INSERT INTO auth.users VALUES(admin),(human),(a),(b),(c);
  INSERT INTO public.rf_profiles(id,public_id,balance) VALUES(admin,'751001',500),(human,'751002',500),(a,'751003',0),(b,'751004',0),(c,'751005',0);
@@ -47,6 +53,14 @@ BEGIN
  UPDATE public.dfc_z37_tournament_players SET status='playing',diamonds_remaining=0,seat_table_id=link1 WHERE tournament_id=e1 AND user_id=u1;
  UPDATE public.dfc_z37_tournament_players SET status='playing',diamonds_remaining=0,seat_table_id=link2 WHERE tournament_id=e2 AND user_id=u2;
  INSERT INTO public.rf_domino_seats(table_id,user_id,seat_no) VALUES(tb1,u1,1),(tb2,u2,1);
+ INSERT INTO public.rf_domino_hands(table_id,status,turn_user_id,turn_deadline) VALUES(tb1,'playing',u1,clock_timestamp()+interval '15 seconds') RETURNING id INTO h;
+ INSERT INTO public.rf_domino_hand_players(hand_id,user_id,seat_no,tiles) VALUES(h,u1,1,'[[6,6]]');
+ IF NOT dfc_private.play_tournament_bot_turn_candidate(tb1) OR EXISTS(SELECT 1 FROM played) THEN RAISE EXCEPTION 'Bot moved before time';END IF;
+ UPDATE public.rf_domino_hands SET turn_deadline=clock_timestamp()+interval '1 second' WHERE id=h;
+ PERFORM dfc_private.play_tournament_bot_turn_candidate(tb1);
+ IF (SELECT count(*) FROM played WHERE uid=u1 AND id=h)<>1 THEN RAISE EXCEPTION 'Bot move not dispatched';END IF;
+ IF dfc_private.play_tournament_bot_turn_candidate(tb1) THEN RAISE EXCEPTION 'Bot played another turn';END IF;
+ UPDATE public.rf_domino_hands SET status='settled',settled_at=now()-interval '40 seconds' WHERE id=h;
  PERFORM dfc_private.finish_tournament_table_round(tb1);
  IF NOT EXISTS(SELECT 1 FROM public.dfc_z37_tournament_players WHERE tournament_id=e1 AND user_id=u1 AND status='playing' AND rebuys_used=1 AND diamonds_remaining=20) THEN RAISE EXCEPTION 'Bot did not buy authorized package';END IF;
  IF (SELECT rebuys_used FROM public.dfc_z37_tournament_players WHERE tournament_id=e2 AND user_id=u2)<>0 THEN RAISE EXCEPTION 'Other event changed';END IF;
@@ -56,6 +70,6 @@ BEGIN
  IF dfc_private.tournament_bot_rebuy_candidate(e1,u1,tb1) THEN RAISE EXCEPTION 'Individual cap bypassed';END IF;
  IF (SELECT balance FROM public.rf_domino_bot_fund_v17 WHERE id=1)<>73 OR (SELECT fc_rebuy_gross FROM public.dfc_z37_tournament_funds WHERE tournament_id=e1)<>7 OR (SELECT fc_rebuy_gross FROM public.dfc_z37_tournament_funds WHERE tournament_id=e2)<>0 THEN RAISE EXCEPTION 'Rebuy funds crossed';END IF;
  IF EXISTS(SELECT 1 FROM public.rf_wallet_ledger) OR EXISTS(SELECT 1 FROM public.rf_profiles WHERE (id IN(admin,human) AND balance<>500) OR (id IN(a,b,c) AND balance<>0)) THEN RAISE EXCEPTION 'Human wallet affected';END IF;
- RAISE NOTICE 'PASS three isolated tournament bots: signup, automatic confirmation, refund once, individual rebuy and no human-wallet movement';
+ RAISE NOTICE 'PASS three isolated tournament bots: signup, automatic confirmation, own-tile timed move, refund once, individual rebuy and no human-wallet movement';
 END $$;
 ROLLBACK;
