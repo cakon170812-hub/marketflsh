@@ -3,6 +3,53 @@
   'use strict';
   const $ = id => document.getElementById(id);
   const root = document.documentElement;
+  // La selección pertenece al carril, nunca a los clones ni al catálogo anterior.
+  const focusedRails=new WeakMap();
+  window.dfc39FocusRail=function(rail, preferred){
+    if(!rail)return null;
+    const cards=()=>[...rail.children].filter(el=>el.matches('[data-dfc39-official],.dfc39-points-room')&&!el.hidden);
+    const key=el=>el?.dataset.dfc39FocusKey||el?.dataset.tableId||'';
+    let state=focusedRails.get(rail);
+    if(!state){
+      state={nodes:[],key:'',frame:0};
+      const select=()=>{
+        if(!rail.clientWidth)return;
+        const box=rail.getBoundingClientRect(),center=box.left+box.width/2;
+        const list=cards();
+        const active=list.reduce((best,el)=>{
+          const distance=node=>{const r=node.getBoundingClientRect();return Math.abs(r.left+r.width/2-center)};
+          return !best||distance(el)<distance(best)?el:best;
+        },null);
+        for(const el of list){el.toggleAttribute('data-dfc39-focused',el===active);if(el===active)el.setAttribute('aria-current','true');else el.removeAttribute('aria-current')}
+        if(active)state.key=key(active);
+      };
+      const center=(el,behavior='auto')=>{
+        if(!el||!rail.clientWidth)return;
+        const a=rail.getBoundingClientRect(),b=el.getBoundingClientRect();
+        rail.scrollTo({left:rail.scrollLeft+b.left+b.width/2-a.left-a.width/2,behavior});
+      };
+      state.select=select;state.center=center;
+      state.step=dir=>{
+        const list=cards();select();
+        const i=list.findIndex(el=>key(el)===state.key);
+        center(list[Math.max(0,Math.min(list.length-1,i+dir))],matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth');
+      };
+      rail.addEventListener('scroll',()=>{if(state.frame)return;state.frame=requestAnimationFrame(()=>{state.frame=0;select()})},{passive:true});
+      focusedRails.set(rail,state);
+    }
+    const list=cards(),changed=list.length!==state.nodes.length||list.some((el,i)=>el!==state.nodes[i]);
+    if(changed||preferred!==undefined){
+      state.nodes=list;
+      const wanted=preferred===undefined?state.key:preferred;
+      const target=list.find(el=>key(el)===wanted)||list[0];
+      if(target){
+        list.forEach(el=>el.toggleAttribute('data-dfc39-focused',el===target));
+        state.key=key(target);
+        requestAnimationFrame(()=>{if(state.nodes===list&&rail.isConnected){state.center(target);state.select()}});
+      }
+    }else if(!state.frame){state.frame=requestAnimationFrame(()=>{state.frame=0;state.select()})}
+    return state;
+  };
   const entry = document.currentScript;
   const cashierArt = new URL('./images2/z39/cajero-promotor.webp', entry?.src || location.href).href;
 
@@ -1257,8 +1304,7 @@ html.dfc39-electric body #dfc39-coin-notices button[data-dfc39-personality="conf
     roomControls.hidden = true;
     for (const [direction, label] of [[-1, '‹ Anterior'], [1, 'Siguiente ›']]) {
       roomControls.append(button(label, () => {
-        const card = lobby.querySelector('.dfc39-room-card:not([data-dfc39-filtered])');
-        if (card) lobby.scrollBy({left:direction*(card.offsetWidth+(parseFloat(getComputedStyle(lobby).columnGap)||0)),behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+        window.dfc39FocusRail(lobby)?.step(direction);
       }));
     }
     lobbyCenter.append(lobby, roomControls);
@@ -1410,7 +1456,7 @@ html.dfc39-electric body #dfc39-coin-notices button[data-dfc39-personality="conf
       // se conservan fuera de la presentación únicamente si contienen un control de sesión.
       for(const child of [...lobby.children]){
         if(child.matches('.dfc012o-table-card')||child.querySelector('#dominoRetryLobbyBtn,.domino-spinner')||child.matches('.dfc28-resume')||child.querySelector('#dominoResumeTableBtn'))continue;
-        if(child.matches('.dfc28-room,.domino-choice-card,[data-config-card]'))child.remove();
+        if(child.matches('.dfc28-room,.domino-choice-card,[data-config-card],[data-dfc-z36-future],.dfc-z36-coming-card'))child.remove();
       }
       const cards = [...lobby.querySelectorAll(':scope > .dfc012o-table-card')];
       const seen = new Set();
@@ -1466,6 +1512,7 @@ html.dfc39-electric body #dfc39-coin-notices button[data-dfc39-personality="conf
           }
         }
       }
+      window.dfc39FocusRail(lobby);
       syncSeat();
       checkRenderedLobby();
       lobbyStatus.hidden = loading || shown > 0 || Boolean($('dominoRetryLobbyBtn'));

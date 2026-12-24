@@ -1613,10 +1613,12 @@ dialog.dfc-rule-amount[open]{position:fixed;inset:0;margin:auto;width:min(94vw,4
  }
  function drawPoints(){
   const e=$('#dfc-z37-content');
-  const tiles=state.pointTables.map(t=>{
+  const previous=$('.dfc39-points-room[data-dfc39-focused]',e)?.dataset.dfc39FocusKey;
+  const uniqueTables=[...new Map(state.pointTables.map(t=>[String(t.id),t])).values()];
+  const tiles=uniqueTables.map(t=>{
     const boards=pointIds.filter(row=>row.config_id===t.id);
     const watch=boards.find(row=>row.state==='playing')||boards[0];
-    return '<article class="dfc-z37-tile dfc39-points-room dfc39-card-size" data-art="points"><span class="dfc39-art dfc39-room-art" aria-hidden="true"></span><h3><button type="button" class="dfc39-room-detail-trigger">'+esc(t.name)+'</button></h3>'+
+    return '<article class="dfc-z37-tile dfc39-points-room dfc39-card-size" data-art="points" data-dfc39-focus-key="'+esc(t.id)+'"><span class="dfc39-art dfc39-room-art" aria-hidden="true"></span><h3><button type="button" class="dfc39-room-detail-trigger">'+esc(t.name)+'</button></h3>'+
      '<div class="dfc-z37-actions dfc39-room-actions"><button type="button" class="dfc-z37-btn" data-z37-watch="'+esc(watch?.table_id||'')+'" '+(watch?'':'disabled')+'>Ver mesa</button>'+
      '<button type="button" class="dfc-z37-btn" data-z37-point-config="'+esc(t.id)+'" data-seat-table="">Sentarse</button><p role="status"></p></div>'+
      '<p class="dfc39-point-detail">Meta '+esc(t.target_points)+' puntos</p><p class="dfc39-points-entry dfc39-point-detail">Entrada <strong>'+esc(t.entry_fc)+' FC + '+esc(t.entry_diamonds)+' diamantes</strong></p>'+
@@ -1624,12 +1626,13 @@ dialog.dfc-rule-amount[open]{position:fixed;inset:0;margin:auto;width:min(94vw,4
      '<p class="dfc39-point-detail">'+esc(t.players)+' jugadores · '+(t.scoring_mode==='individual'?'Individual':'Unido')+'</p>'+pointIdControls(boards,watch,t)+'</article>';
   }).join('');
   e.innerHTML=catalogNotice()+(tiles?'<div class="dfc-z37-points-carousel dfc39-card-carousel" aria-label="Mesas por puntos" tabindex="0">'+tiles+'</div>'+
-    (state.pointTables.length>1?'<nav class="dfc-z37-points-nav" aria-label="Cambiar de mesa"><button type="button" class="dfc-z37-btn" data-step="-1">‹ Anterior</button><button type="button" class="dfc-z37-btn" data-step="1">Siguiente ›</button></nav>':''):
+    (uniqueTables.length>1?'<nav class="dfc-z37-points-nav" aria-label="Cambiar de mesa"><button type="button" class="dfc-z37-btn" data-step="-1">‹ Anterior</button><button type="button" class="dfc-z37-btn" data-step="1">Siguiente ›</button></nav>':''):
     state.catalogStatus==='ready'?'<div class="dfc-z37-summary">No hay mesas por puntos publicadas.</div>':'');
   const carousel=$('.dfc-z37-points-carousel',e);
+  const focus=window.dfc39FocusRail?.(carousel,previous);
   state.screen?.addEventListener('touchmove',allowPanelGesture,{passive:true});
   for(const control of e.querySelectorAll('[data-step]')){
-    control.onclick=()=>carousel.scrollBy({left:Number(control.dataset.step)*(carousel.firstElementChild.offsetWidth+(parseFloat(getComputedStyle(carousel).columnGap)||0)),behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+    control.onclick=()=>focus?focus.step(Number(control.dataset.step)):carousel.scrollBy({left:Number(control.dataset.step)*(carousel.firstElementChild.offsetWidth+(parseFloat(getComputedStyle(carousel).columnGap)||0)),behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
   }
   for(const button of e.querySelectorAll('[data-z37-watch]:not(:disabled)')){
     button.onclick=async()=>{

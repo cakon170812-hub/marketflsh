@@ -2144,6 +2144,11 @@ const dfcRewardPackage=(()=>{
  `;
  function update(){
   const host=document.getElementById('dominoLobbyModes');if(!host)return;
+  // Las modalidades ya tienen catálogos reales; no generar tarjetas históricas.
+  if(document.getElementById('dfc39-app')||document.documentElement.classList.contains('dfc39-electric')){
+   host.querySelectorAll('[data-dfc-z36-future],.dfc-z36-coming-card').forEach(el=>el.remove());
+   return;
+  }
   if(!document.getElementById(styles.id))document.head.append(styles);
   for(const config of [
    {id:'points',label:'POR PUNTOS',symbol:'🎯',detail:'En preparación · Sin aportes ni partidas'},
@@ -2184,7 +2189,7 @@ const dfcRewardPackage=(()=>{
  function boot(){
    if(document.querySelector('script[data-dfc-z37-ui]'))return;
    const s=document.createElement('script');
-   s.src='./z37-ui.js?v=dfc-visual-reinscripcion-20261224-r3';s.defer=true;s.dataset.dfcZ37Ui='true';
+   s.src='./z37-ui.js?v=dfc-carrusel-centrado-20261224-r4';s.defer=true;s.dataset.dfcZ37Ui='true';
    s.onerror=()=>console.warn('[DFC Z37] modulo visual no disponible');
    document.head.append(s);
    if(!document.querySelector('script[data-dfc-z37-admin]')){
