@@ -532,8 +532,8 @@ CREATE TABLE dfc_private.cup_feature_control(id int PRIMARY KEY,enabled boolean 
 INSERT INTO dfc_private.cup_feature_control VALUES(1,true);
 -- Only the referenced columns are simulated for non-tournament regressions.
 CREATE TABLE public.rf_domino_012n_matches(table_id bigint,status text);
-CREATE FUNCTION dfc_private.cup_credit_score(u uuid,k text,s text,m text,p integer) RETURNS void LANGUAGE sql AS $$
- INSERT INTO dfc_private.cup_score_events(user_id,source_kind,source_id,game_mode,points) VALUES(u,k,s,m,p) ON CONFLICT DO NOTHING;
+CREATE FUNCTION dfc_private.cup_credit_score(p_user uuid,p_kind text,p_source text,p_mode text,p_points integer) RETURNS void LANGUAGE sql AS $$
+ INSERT INTO dfc_private.cup_score_events(user_id,source_kind,source_id,game_mode,points) VALUES(p_user,p_kind,p_source,p_mode,p_points) ON CONFLICT DO NOTHING;
 $$;
 CREATE OR REPLACE FUNCTION public.rf_domino_tiles_pips_v11(p_tiles jsonb)
  RETURNS integer
@@ -879,3 +879,107 @@ END $function$
 
 CREATE SCHEMA dfc_table_style;
 CREATE FUNCTION dfc_table_style.resolve(bigint,bigint,bigint) RETURNS jsonb LANGUAGE sql STABLE AS $$SELECT '{}'::jsonb$$;
+
+CREATE TABLE dfc_private.cup_cycle_rewards (user_id uuid NOT NULL, cycle_no bigint NOT NULL, amount numeric(18,3) NOT NULL, currency text NOT NULL, sponsor_id uuid, gift_id uuid, earned_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL, claimed_at timestamp with time zone, CHECK ((amount > (0)::numeric)), CHECK ((currency = ANY (ARRAY['diamonds'::text, 'fc'::text, 'fc_chest'::text]))), CHECK ((cycle_no > 0)), PRIMARY KEY (user_id, cycle_no));
+
+CREATE TABLE dfc_private.cup_exchanges (id uuid DEFAULT gen_random_uuid() NOT NULL, user_id uuid NOT NULL, request_id uuid NOT NULL, package_id uuid, points bigint NOT NULL, diamonds integer NOT NULL, created_at timestamp with time zone DEFAULT now() NOT NULL, claimed_at timestamp with time zone, CHECK (((diamonds >= 1) AND (diamonds <= 1000000))), PRIMARY KEY (id), CHECK ((points > 0)), UNIQUE (user_id, request_id));
+
+CREATE TABLE dfc_private.cup_reward_config (id integer NOT NULL, cup_reward numeric(18,3) DEFAULT 5 NOT NULL, cup_currency text DEFAULT 'diamonds'::text NOT NULL, cup_claims_enabled boolean DEFAULT true NOT NULL, vip_bonus_enabled boolean DEFAULT false NOT NULL, vip_currency text DEFAULT 'diamonds'::text NOT NULL, vip_bonus numeric(18,3) DEFAULT 5 NOT NULL, interval_unit text DEFAULT 'day'::text NOT NULL, interval_count integer DEFAULT 1 NOT NULL, updated_by uuid, updated_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL, CHECK ((cup_currency = ANY (ARRAY['diamonds'::text, 'fc'::text, 'fc_chest'::text]))), CHECK (((cup_reward >= 0.001) AND (cup_reward <= (1000000)::numeric))), CHECK ((id = 1)), CHECK (((interval_count >= 1) AND (interval_count <= 365))), CHECK ((interval_unit = ANY (ARRAY['day'::text, 'week'::text, 'month'::text]))), PRIMARY KEY (id), CHECK (((vip_bonus >= 0.001) AND (vip_bonus <= (1000000)::numeric))), CHECK ((vip_currency = ANY (ARRAY['diamonds'::text, 'fc'::text, 'fc_chest'::text]))));
+
+CREATE TABLE dfc_private.cup_shop_config (id integer NOT NULL, enabled boolean NOT NULL, points_per_diamond integer NOT NULL, minimum_points integer NOT NULL, packages jsonb NOT NULL, CHECK ((id = 1)), CHECK ((minimum_points > 0)), PRIMARY KEY (id), CHECK ((points_per_diamond > 0)));
+
+CREATE TABLE dfc_private.cup_vip_bonus_claims (user_id uuid NOT NULL, request_id uuid NOT NULL, amount numeric(18,3) NOT NULL, currency text NOT NULL, gift_id uuid, claimed_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL, CHECK ((amount > (0)::numeric)), CHECK ((currency = ANY (ARRAY['diamonds'::text, 'fc'::text, 'fc_chest'::text]))), PRIMARY KEY (user_id, request_id));
+
+INSERT INTO dfc_private.cup_reward_config(id) VALUES(1);
+INSERT INTO dfc_private.cup_shop_config VALUES(1,true,100,100,'[]');
+-- Minimal row-lock fixture; real payout function uses the separately simulated low-level diamond transfer.
+CREATE TABLE public.dfc_diamond_wallet_z9(user_id uuid PRIMARY KEY);
+CREATE OR REPLACE FUNCTION dfc_private.cup_bonus_due(p_user uuid, p_unit text, p_count integer)
+ RETURNS timestamp with time zone
+ LANGUAGE sql
+ STABLE
+ SET search_path TO ''
+AS $function$
+ SELECT coalesce(
+   (max(claimed_at) AT TIME ZONE 'America/Santo_Domingo' +
+    CASE p_unit WHEN 'month' THEN make_interval(months=>p_count)
+      WHEN 'week' THEN make_interval(days=>7*p_count) ELSE make_interval(days=>p_count) END)
+    AT TIME ZONE 'America/Santo_Domingo','-infinity'::timestamptz)
+ FROM dfc_private.cup_vip_bonus_claims WHERE user_id=p_user
+$function$
+;
+CREATE OR REPLACE FUNCTION dfc_private.cup_pay_diamonds(p_user uuid, p_amount numeric, p_event text)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+DECLARE v_after numeric;
+BEGIN
+ INSERT INTO public.dfc_diamond_wallet_z9(user_id) VALUES(p_user) ON CONFLICT DO NOTHING;
+ PERFORM 1 FROM public.dfc_diamond_wallet_z9 WHERE user_id=p_user FOR UPDATE;
+ UPDATE public.dfc_z15_admin_diamond_vault SET balance=balance-p_amount,updated_at=clock_timestamp()
+ WHERE id=1 AND balance>=p_amount RETURNING balance INTO v_after;
+ IF NOT FOUND THEN RAISE EXCEPTION 'Premio pendiente: saldo administrativo insuficiente'; END IF;
+ IF NOT public.dfc_z9_diamond_transfer(NULL,p_user,p_amount,p_event,'COPA_FLASH_COIN',false,jsonb_build_object('source','cup_vip')) THEN
+   RAISE EXCEPTION 'Referencia de premio duplicada';
+ END IF;
+ INSERT INTO public.dfc_z15_admin_diamond_ledger(event_key,delta,balance_after,movement_type,target_id)
+ VALUES(p_event,-p_amount,v_after,'COPA_FLASH_COIN',p_user);
+END $function$
+;
+CREATE OR REPLACE FUNCTION dfc_private.cup_pay_reward(p_user uuid, p_amount numeric, p_currency text, p_event text, p_sponsor uuid)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+DECLARE v_after numeric; v_wallet numeric; v_card uuid; v_campaign uuid; v_public_id text;
+BEGIN
+ IF p_currency='diamonds' THEN
+   PERFORM dfc_private.cup_pay_diamonds(p_user,p_amount,p_event);
+   RETURN NULL;
+ ELSIF p_currency='fc' THEN
+   UPDATE public.rf_admin_wallet SET balance=balance-p_amount,updated_at=clock_timestamp()
+   WHERE id=1 AND balance>=p_amount RETURNING balance INTO v_after;
+   IF NOT FOUND THEN RAISE EXCEPTION 'Premio pendiente: saldo administrativo Flash Coin insuficiente'; END IF;
+   UPDATE public.rf_profiles SET balance=balance+p_amount,updated_at=clock_timestamp()
+   WHERE id=p_user RETURNING balance INTO STRICT v_wallet;
+   INSERT INTO public.rf_admin_wallet_ledger(delta,balance_after,movement_type,reference,actor_user_id,target_user_id)
+   VALUES(-p_amount,v_after,'COPA_FLASH_COIN',p_event,p_sponsor,p_user);
+   INSERT INTO public.rf_wallet_ledger(user_id,delta,balance_after,movement_type,reference,created_by)
+   VALUES(p_user,p_amount,v_wallet,'COPA_FLASH_COIN',p_event,p_sponsor);
+   RETURN NULL;
+ ELSIF p_currency='fc_chest' THEN
+   IF p_sponsor IS NULL THEN RAISE EXCEPTION 'Premio pendiente: falta el administrador que autoriza el cofre'; END IF;
+   SELECT public_id::text INTO STRICT v_public_id FROM public.rf_profiles WHERE id=p_user;
+   INSERT INTO public.dfc_z31_gift_campaigns(request_id,administrator_id,amount,audience_all,audience_ids,recipient_count)
+   VALUES(md5(p_event||':campaign')::uuid,p_sponsor,p_amount,false,ARRAY[v_public_id],1) RETURNING id INTO v_campaign;
+   -- The campaign trigger must have reserved the exact amount.
+   IF NOT EXISTS(SELECT 1 FROM dfc_private.z40_funded_campaign WHERE campaign_id=v_campaign AND funded=p_amount)
+   THEN RAISE EXCEPTION 'No se reservó el cofre desde la cartera administrativa'; END IF;
+   v_card:=md5(p_event||':card')::uuid;
+   INSERT INTO public.dfc_z31_gift_cards(id,campaign_id,recipient_id,amount,origin_name,origin_detail)
+   VALUES(v_card,v_campaign,p_user,p_amount,'Copa Flash Coin VIP','Premio de Copa · '||CASE WHEN p_event LIKE 'DFC-CUP-VIP:%' THEN 'VIP 10' ELSE 'Copa completada' END);
+   RETURN v_card;
+ ELSE RAISE EXCEPTION 'Tipo de recompensa no permitido'; END IF;
+END $function$
+;
+CREATE OR REPLACE FUNCTION dfc_private.cup_snapshot_cycles()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+DECLARE v_old bigint:=0; cfg dfc_private.cup_reward_config%rowtype;
+BEGIN
+ IF TG_OP='UPDATE' THEN v_old:=OLD.total_points/10000; END IF;
+ IF NEW.total_points/10000<=v_old THEN RETURN NEW; END IF;
+ SELECT * INTO STRICT cfg FROM dfc_private.cup_reward_config WHERE id=1;
+ INSERT INTO dfc_private.cup_cycle_rewards(user_id,cycle_no,amount,currency,sponsor_id)
+ SELECT NEW.user_id,c,cfg.cup_reward,cfg.cup_currency,cfg.updated_by FROM generate_series(v_old+1,NEW.total_points/10000) c
+ ON CONFLICT DO NOTHING;
+ RETURN NEW;
+END $function$
+;
+CREATE TRIGGER cup_snapshot_cycles AFTER INSERT OR UPDATE OF total_points ON dfc_private.cup_score_totals FOR EACH ROW EXECUTE FUNCTION dfc_private.cup_snapshot_cycles();
