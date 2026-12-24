@@ -790,3 +790,9 @@ CREATE FUNCTION public.rf_domino_credit_admin_v11(p_amount numeric,p_kind text,p
  INSERT INTO public.fixture_admin_fc_receipts VALUES(p_event,p_amount);
 $$;
 
+-- Minimal fixture-only dependencies for the real state RPC.
+CREATE TABLE public.dfc_z11_seat_control(user_id uuid,table_id bigint,auto_mode boolean);
+CREATE TABLE dfc_private.tournament_hand_fees(hand_id bigint PRIMARY KEY,tournament_id uuid,amount bigint,players uuid[],settled_at timestamptz);
+CREATE FUNCTION public.rf_is_leader(uuid) RETURNS boolean LANGUAGE sql STABLE AS $$SELECT false$$;
+CREATE FUNCTION dfc_private.points_exit_contract_web_candidate(bigint,bigint) RETURNS jsonb LANGUAGE sql STABLE AS $$SELECT '{}'::jsonb$$;
+CREATE FUNCTION dfc_private.table_gems_045(bigint,bigint) RETURNS jsonb LANGUAGE sql STABLE AS $$SELECT '{}'::jsonb$$;
