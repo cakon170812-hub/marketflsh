@@ -56,6 +56,7 @@ jobs:
           run_sql review/2026-12-24-shuffle-continuity.sql
           run_sql review/2026-12-24-tournament-bot-lifecycle.sql
           run_sql review/2026-12-24-tournament-bot-turns.sql
+          run_sql review/2026-12-24-tournament-bot-admin.sql
           run_sql review/integration-scenarios.sql
           run_sql review/integration-scoring-scenarios.sql
           run_sql review/integration-final-engine-scenarios.sql
@@ -90,3 +91,4 @@ jobs:
           node review/tournament-ranking-ui.test.js
           node review/absence-ui.test.js
           node review/shuffle-visual-gate.test.js
+          node review/tournament-bot-admin-ui.test.js
