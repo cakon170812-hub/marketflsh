@@ -231,4 +231,7 @@ BEGIN
 END;
 $function$;
 
+REVOKE ALL ON FUNCTION dfc_private.cup_credit_score(uuid,text,text,text,integer),dfc_private.cup_snapshot_cycles() FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON FUNCTION public.dfc_cup_score_status(),public.dfc_cup_shop_status(),public.dfc_cup_shop_exchange(uuid,bigint,uuid,integer),public.dfc_cup_claim_cycle(bigint),public.dfc_cup_claim_vip(uuid) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.dfc_cup_score_status(),public.dfc_cup_shop_status(),public.dfc_cup_shop_exchange(uuid,bigint,uuid,integer),public.dfc_cup_claim_cycle(bigint),public.dfc_cup_claim_vip(uuid) TO authenticated;
 COMMIT;
