@@ -6,6 +6,85 @@
   const entry = document.currentScript;
   const cashierArt = new URL('./images2/z39/cajero-promotor.webp', entry?.src || location.href).href;
 
+  // Sonido original de trinquete: una muesca breve, reutiliza el motor de sonido de dominó.
+  const ratchetWav='UklGRrYIAABXQVZFZm10IBAAAAABAAEAwF0AAIC7AAACABAATElTVBoAAABJTkZPSVNGVA0AAABMYXZmNjEuNy4xMDMAAGRhdGFwCAAA+v8GAA0ANwAaAAEAJwDb/3r/7v/J/2D/hP/7/1UAFACDAcP/EwCgACn/NAGHAf/9tP2AAnn7qfu2A3/+h/98Ao8CpwAVANwBb/6B/qT/Uv1k/mL/Ev9VAMP++gGy/hYCiQPQ/Q0CS/67/koAWP8K/9T/2f/z/KUA9gADAYAC/v8yAl8ALv7E/iv+5f+F/+ECAgH3/WgBg/08/8oA0P/6AAcBggCT/b0A5f9D/lkArgOV/xn/9QL7/vj+z/3JAX/+Cf1RAzcAHP/TAOsBff/X/43+dv/H/wH/rgC0/xEALv/n/wf/LwDQADgBpwAp//H+AP+D/z8AeQFW/g0A2wLh/ZX+QQCr/KX+mQC4Ac0Av/9hBCr/cQEzAbf8EwGM/iwDewARA8wA6vyYAUz9l/5N/ygBRwEYAi0DkgD4/+H+Z/4R/9P/lv9FABYCOv+T/gECJf41/n8CPwAZACz/HACx/Tn+ogJnAbkAvQEhAQ7+WP7r/+z9CPyZAikArP/DA6oBdQLz/RX+Zv+g/w4BoAFWAMT9Af7t/pQCIwHZARwBr/4P/h3/cQJa/2sAX/4x/NT8hf9zAKT/GQGd/bH9nP0N/lz/Dv7LAowCewRf+XEEpu9PAW/jsBDpCa8KVyVW8mr7XN9nLWfVIws2F8sHi/xt6ccVrNEx98jyYOBC1kAMyS4t9hAeJiPdBh4AMSVXJG7nzBPbJ0vxT/aVBsAJsd3lBnkXzAJq+XgCF/MUzfX5jfHl1xHm8fhfBSUD5BHO/CAREQfGGZ8MigoJGEwhmQtj8VcNtPSR3yLsYNzV6J0BVRg3Ad/1qfx86KLoye1uChgGxvr+ASEHjQD9FX0iyBUHDXQTtP5q+YAPCBTbCWQO9hDx+2MBr//U9lrzvfeY8hjjtems82zrI/DX+ef/5/i2/nb5/fQ4/q8LewwFBPIOoQsgCasKCA+4ARoBmgZ9AQ39sQFoB0kELvh59mz2hPY281j+sf5X8/n71fxo+zT+vQI2BLH3cf7YAEv8WgFpBDwJywKNCG0DU//sBPcE1v0I/poABAONBfwDwgMSADv/5wARAeMAowK9ADj/MvvP/CoDVgMa/wkDtP2u++D6tf6C/fMCBgfvAI/6j/u9AnkGqQcWC4oGG/2VAUwAfv29AOsFnwR5/Q3/SQTLAOUCMgIK/0/8WQKmARIAPwG4AGT8Q/nh+LP4d/w3/Bf9F/is9rX4Vfo3+of46fk4/G//fQK1ByMK+gQeBikGtwQkBwkHuwPAAlwGbQL6/HoA4f0f+9sEiQHW/8ABtQXdA80Bbf40/Pb9IQAuAXr9eP+i/mv+L/si/IP9cf/LADUA+ALg/5/6kfxb/5H6p/6OBcP/oP1B/tYA7/8jAuUFHgRWAXABEP+6+gr85P58AMf/pP7ZAcoDxQPsAdIDTwII/vv7c/r1/Oz+7/1/+oH9YwB3AL79Cv8XAv8DxARxAwkAQ/6UAMP9n/p8+wUAfP/d/1ICCwBI/AP7PP0h/YkA3AKOAIr+MPyo+of8SP/2ASIDqQA6AJb/Bv7VAMIBaANvA4ECHwS2A1MBov/ZAYf/0/1tAQcCqP9jANn/Ff/S/vL9/f5D/9AB7f+Z/38B1QGG/6D+nAF3AdcAfAGjAbX/0f1j/2UB8AHcApcBRAF6/3r+uP5s/fH+Ff8//qv+7f+v/2n/8/19/2QAYgB3Ak4DfAFwAOABfgHVAGwBvQAIAKr+VP1NAGT/cf2t/Qn+OPyy/dH9Tf5lADcB7f9u/40AYv+u/ycBQQFjAmwAngD7/ur9p////0gASwDx////yP3k/9sBsAD9/RX+M/7u/fL+zf59/gv/Rv5+/cz/2wHOA9MBNwA6AFb/x/9LAUsBkQBj/z3+d/8M/4P/aAGPABf/4f7d/W39yfyB/kcBSgIGAoUB+/4I/cYAwQAUAYwB9wBb/1L/f/8V/qD+TAE/AjkB/wEpAgsBGQEhAawATv9iAFAA8/86/wb/qf+N/0f+yP6LAUYBBQAqAWICEAJkAWMBjACfAHMAfAALAAgA3P6O/WL+Gv9A/9r9/v6f/6//6gADAY4Apv80/i3++/4+/00B0wKBAkABwQAOAQcBoAHOAI4Aif/E/7sA8P+K/7P/c/8N/0f+Lf5j/vP9iv1Q/or/UwD//0T/p/64/yUBLgETAZsBBgHW/3j//f43/0AAbgEXAbL/iv8P/8T+Df+2/9j/zP/c/8j/7/+1APAAWAC0/1P//P6P/wkB7QCGAGgA0wASAI7/8v+T/7j/2v+G/7z/AwBb/4n/MgBTADwAm/+c/73/ugBQAeYAHQAhAJEAuwAjAbgADQB3ADUAhv8h/37/f/8p/6z/FwDK/8//3v+E/2P/0P/B/4b/af/9/zAARgCMAEEA/P+///v/3/8uAJYAuwC+AEMALwD5/9b/IAD3/7b/uf/T/7P/XP9o/8n/0P/S/wwAOQABAD8ACwBY/7n/iwCMAGoApgAOAAcAOQBeAD8A0v/q/4//eP/A//P/9f8TABcA1v/C/7f/EgCcAKIAnwBxABcA2/8HAIQArQB1AGUAZgATADMAOQATADoABADS/8//z/+x/8//1//k/+n/5v/y//3/AQArAB4A3v/0/zQAXQBiADEADQD2/77/7/8qABUA7P/k/+P/6v/4/yQAPgAdAA0A+P/K/9P/7f/T/+H/JAAyACAAJAAbAAEA7v/x/wAA+/8MAB4ACwAAAAEACgANAAgABQD2/+X/6P/s/+3/AAAGAAAA+P/z//f/9//3//3//f/3//7/+//3/wQABwACAAIABQACAAUADgARAAcA/f/9//3//v8DAAQA/f/4//n//P///wAAAAD//wAAAwADAAEAAQACAAIAAQABAAEAAAAAAAAA';
+  let ratchetBuffer=null,ratchetLoading=null,lastRatchet=-Infinity;
+  function carouselSoundAllowed(){
+    try{return !document.hidden&&typeof dominoSoundIsEnabled==='function'&&dominoSoundIsEnabled();}catch{return false}
+  }
+  function prepareRatchet(){
+    if(!carouselSoundAllowed()||typeof getAudioContext!=='function')return;
+    try{
+      const ctx=getAudioContext();
+      if(!ctx)return;
+      if(ctx.state==='suspended')ctx.resume().catch(()=>{});
+      if(!ratchetBuffer&&!ratchetLoading){
+        const bytes=Uint8Array.from(atob(ratchetWav),c=>c.charCodeAt(0));
+        ratchetLoading=ctx.decodeAudioData(bytes.buffer).then(buffer=>{ratchetBuffer=buffer;}).catch(()=>{}).finally(()=>{ratchetLoading=null;});
+      }
+    }catch{}
+  }
+  function carouselTick(){
+    if(!carouselSoundAllowed())return;
+    const now=performance.now();
+    if(now-lastRatchet<65)return;
+    prepareRatchet();
+    if(!ratchetBuffer)return;
+    try{
+      const ctx=getAudioContext();
+      if(ctx?.state!=='running')return;
+      const output=typeof audioOutput==='function'?audioOutput():ctx.destination;
+      if(!output)return;
+      const source=ctx.createBufferSource(),gain=ctx.createGain();
+      source.buffer=ratchetBuffer;
+      gain.gain.value=.22;
+      source.connect(gain);gain.connect(output);
+      source.onended=()=>{source.disconnect();gain.disconnect();};
+      source.start();lastRatchet=now;
+    }catch{}
+  }
+  window.dfcCarouselTick=carouselTick;
+  window.dfcPrepareCarouselSound=prepareRatchet;
+  const scrollRails='.dfc39-card-carousel,#dfc39-lobby #dominoLobbyModes';
+  const railStates=new WeakMap();
+  function armRail(rail){
+    if(!rail||rail.scrollWidth<=rail.clientWidth+4)return;
+    railStates.set(rail,{last:rail.scrollLeft,travel:0,until:performance.now()+1800});
+    prepareRatchet();
+  }
+  function railFrom(target){
+    return target?.closest?.(scrollRails);
+  }
+  function armFromControl(target){
+    const button=target?.closest?.('button');
+    if(!button||button.disabled)return;
+    if(button.closest('.dfc39-dots'))armRail($('dfc39-home')?.querySelector('.dfc39-carousel'));
+    else if(button.closest('.dfc39-room-controls'))armRail($('dominoLobbyModes'));
+    else if(button.matches('[data-step]')&&button.closest('#dfc-z37-screen'))armRail($('dfc-z37-content')?.querySelector('.dfc-z37-points-carousel'));
+  }
+  for(const eventName of ['pointerdown','touchstart','wheel']){
+    document.addEventListener(eventName,event=>{
+      if(!event.isTrusted)return;
+      if(eventName==='pointerdown'&&!ratchetBuffer)prepareRatchet();
+      const rail=railFrom(event.target);
+      if(rail)armRail(rail);
+      else armFromControl(event.target);
+    },{capture:true,passive:true});
+  }
+  document.addEventListener('click',event=>{if(event.isTrusted)armFromControl(event.target);},{capture:true});
+  document.addEventListener('keydown',event=>{
+    if(!event.isTrusted)return;
+    if(['ArrowLeft','ArrowRight','Home','End','PageUp','PageDown'].includes(event.key))armRail(railFrom(event.target));
+    else if(['Enter',' '].includes(event.key))armFromControl(event.target);
+  },{capture:true});
+  document.addEventListener('scroll',event=>{
+    const rail=event.target,state=railStates.get(rail);
+    if(!state||performance.now()>state.until)return;
+    const pos=rail.scrollLeft;
+    state.travel+=Math.abs(pos-state.last);state.last=pos;
+    if(state.travel>=26){state.travel%=26;carouselTick();}
+  },{capture:true,passive:true});
+
   function cashierImage() {
     const image = document.createElement('img');
     image.className = 'dfc39-cashier-art';
@@ -1345,6 +1424,8 @@ html.dfc39-electric body #dfc39-coin-notices button[data-dfc39-personality="conf
         card.classList.add('dfc39-room-card', 'dfc39-card-size');
         card.dataset.art = paid ? 'table' : 'flashcoin';
         card.toggleAttribute('data-dfc39-filtered', !featured);
+        card.hidden=!featured;
+        card.toggleAttribute('inert',!featured);
         if (!featured) continue;
         shown++;
         if (!card.querySelector('.dfc39-room-art')) {

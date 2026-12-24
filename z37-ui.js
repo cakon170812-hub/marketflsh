@@ -15,7 +15,6 @@
  const tournamentCover=new URL('./images2/z37/trofeo-torneos-z39.webp',scriptUrl).href;
  Object.values(artwork).forEach(src=>{const image=new Image();image.src=src});
  const state={screen:null,slide:0,timer:null,items:[],pointTables:[],mode:'tournament',pointsMode:'unido',lastInteraction:0,infoOpen:false,catalogStatus:'loading',pendingSlide:false};
- const previewStyles=[['Azul y oro','gold_blue'],['Morado neón','purple_neon'],['Campeonato rojo','red_championship'],['Verde esmeralda','emerald_green']].map(([name,artwork_key])=>({name,artwork_key,state:'Vista previa',preview:true}));
  const accents={gold_blue:'#cfaf60',purple_neon:'#bb82ef',red_championship:'#e57d6b',emerald_green:'#88d5ac'};
  function style(){
  if($('#dfc-z37-styles'))return;
@@ -666,8 +665,12 @@ function refreshClock(t,host){
 }
  function drawSlide(){
   const host=$('#dfc-z37-content');if(!host)return;
-  if(!state.items.length&&state.catalogStatus==='ready'){host.textContent='No hay torneos disponibles en este momento.';return;}
-  const slides=state.items.length?state.items:previewStyles;
+  if(!state.items.length){
+   host.ontouchstart=host.ontouchmove=host.ontouchend=host.ontouchcancel=null;
+   host.innerHTML=state.catalogStatus==='ready'?'<p role="status">No hay torneos disponibles en este momento.</p>':catalogNotice();
+   return;
+  }
+  const slides=state.items;
   state.slide=(state.slide+slides.length)%slides.length;
   const t=slides[state.slide],accent=Object.hasOwn(accents,t.artwork_key)?accents[t.artwork_key]:accents.gold_blue;
   host.style.setProperty('--accent',accent);
@@ -756,12 +759,13 @@ function refreshClock(t,host){
    '<nav class="dfc-z37-controls" aria-label="Carrusel de torneos"><button type="button" class="dfc-z37-btn" data-z37-nav="-1">❮ Anterior</button><div class="dfc-z37-dots">'+slides.map((slide,i)=>'<button type="button" aria-label="'+esc(slide.name)+'" aria-current="'+(i===state.slide)+'" data-z37-nav="'+(i-state.slide)+'"></button>').join('')+'</div><button type="button" class="dfc-z37-btn" data-z37-nav="1">Siguiente ❯</button></nav>';
   fixedClock(t,host);
   host.querySelectorAll('.dfc-z37-controls > button').forEach(b=>{b.disabled=slides.length<2});
-  host.querySelectorAll('[data-z37-nav]').forEach(b=>b.onclick=()=>{state.lastInteraction=Date.now();if(!state.infoOpen&&slides.length>1){state.slide+=Number(b.dataset.z37Nav);drawSlide()}});
-  let start=null;
-  host.ontouchstart=ev=>{start=ev.touches.length===1?ev.touches[0]:null;state.lastInteraction=Date.now()};
+  host.querySelectorAll('[data-z37-nav]').forEach(b=>b.onclick=()=>{state.lastInteraction=Date.now();if(!state.infoOpen&&slides.length>1&&Number(b.dataset.z37Nav)!==0){window.dfcCarouselTick?.();state.slide+=Number(b.dataset.z37Nav);drawSlide()}});
+  let start=null,lastX=0,dragTravel=0,dragTicks=0;
+  host.ontouchstart=ev=>{start=ev.touches.length===1?ev.touches[0]:null;lastX=start?.clientX||0;dragTravel=0;dragTicks=0;state.lastInteraction=Date.now();if(start&&slides.length>1)window.dfcPrepareCarouselSound?.()};
+  host.ontouchmove=ev=>{if(!start||ev.touches.length!==1||slides.length<2||state.infoOpen)return;const p=ev.touches[0];if(Math.abs(p.clientX-start.clientX)<=Math.abs(p.clientY-start.clientY))return;dragTravel+=Math.abs(p.clientX-lastX);lastX=p.clientX;if(dragTravel>=26){dragTravel%=26;dragTicks++;window.dfcCarouselTick?.()}};
   host.ontouchcancel=()=>{start=null};
   host.ontouchend=ev=>{if(!start)return;const end=ev.changedTouches[0];const distance=end.clientX-start.clientX;const vertical=end.clientY-start.clientY;start=null;
-    if(slides.length>1&&Math.abs(distance)>45 && Math.abs(distance)>Math.abs(vertical) && !state.infoOpen){state.slide+=distance<0?1:-1;state.lastInteraction=Date.now();drawSlide()}
+    if(slides.length>1&&Math.abs(distance)>45 && Math.abs(distance)>Math.abs(vertical) && !state.infoOpen){if(!dragTicks)window.dfcCarouselTick?.();state.slide+=distance<0?1:-1;state.lastInteraction=Date.now();drawSlide()}
   };
   const enter=host.querySelector('[data-entry-action]');
   if(enter){
