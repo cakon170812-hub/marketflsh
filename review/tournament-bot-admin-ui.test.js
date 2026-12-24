@@ -9,7 +9,7 @@ const assert=require('node:assert/strict');const {chromium}=require('playwright'
   await page.evaluate(()=>{
    window.botCalls=[];
    window.botCatalog={available_identities:3,profiles:[{id:'b1',name:'Carlos',difficulty:80,enabled:true}],tournaments:[{id:'t1',name:'Torneo prueba',state:'open',max_players:8,registered:2,entry_mode:'both',entry_fc:10,entry_diamonds:5,rebuy_max:2,editable:true,ready:true,max_bots:4,currency:'both',bots:[]}]};
-   window.sb={auth:{getSession(){}},rpc:async(name,args)=>{
+   window.provisionCalls=[];window.sb={auth:{async getSession(){return {data:{session:{user:{id:'fake-admin'}}}}}},functions:{async invoke(name,args){window.provisionCalls.push(args.body);if(window.provisionCalls.length===1)return {error:'retry'};window.botCatalog.available_identities+=args.body.count;return {data:{completed:args.body.count,requested:args.body.count}};}},rpc:async(name,args)=>{
     if(name==='dfc_z37_is_admin')return {data:true};
     if(name==='dfc_web_admin_tournament_bot_catalog_candidate')return {data:window.botCatalog};
     if(name==='dfc_web_admin_tournament_bot_enroll_candidate'){window.botCalls.push(args);window.botCatalog.available_identities--;window.botCatalog.tournaments[0].bots=[{profile:'b1',name:'Carlos',status:'registered',rebuy_enabled:args.p_rebuy,rebuy_limit:args.p_limit,rebuys_used:0}];return {data:'instance'};}
@@ -20,6 +20,14 @@ const assert=require('node:assert/strict');const {chromium}=require('playwright'
   await page.addScriptTag({path:__dirname+'/../z37-admin.js'});
   await page.evaluate(()=>window.dfcZ37Admin.open('points'));
   await page.getByRole('button',{name:'Bots de torneo'}).click();
+  page.on('dialog',dialog=>dialog.accept());
+  await page.getByRole('spinbutton',{name:'Identidades nuevas'}).fill('2');
+  await page.getByRole('button',{name:'Preparar identidades'}).click();
+  await page.getByText('Lote pendiente.',{exact:false}).waitFor();
+  await page.getByRole('button',{name:'Preparar identidades'}).click();
+  await page.getByText('Identidades preparadas: 2.').waitFor();
+  const provisionCalls=await page.evaluate(()=>window.provisionCalls);
+  assert.deepEqual(provisionCalls[0],provisionCalls[1]);
   await page.getByRole('combobox',{name:'Torneo',exact:true}).selectOption('t1');
   await page.getByRole('spinbutton',{name:'Cantidad máxima de bots'}).fill('3');
   await page.getByRole('button',{name:'Guardar cupos de bots'}).click();
