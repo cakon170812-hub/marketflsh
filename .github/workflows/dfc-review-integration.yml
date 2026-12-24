@@ -1,0 +1,49 @@
+name: DFC candidate integration (isolated)
+on:
+  push:
+    branches:
+      - review/integracion-torneos-vip-20261223
+    paths:
+      - 'review/**'
+      - 'z37-admin.js'
+      - 'z39-visual.js'
+      - 'cup-vip.js'
+      - '.github/workflows/dfc-review-integration.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: fixture-only
+          POSTGRES_DB: fixture
+        options: >-
+          --health-cmd "pg_isready -U postgres -d fixture"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Node syntax and reference checks
+        run: |
+          set -euo pipefail
+          node --check z37-admin.js
+          node --check cup-vip.js
+          node --check z39-visual.js
+          for f in review/tournament-final-ranking.test.js review/copa-personal-receipts.test.js review/copa-vip-path.test.js review/tournament-bot-isolation.test.js review/tournament-terms-revision.test.js review/tournament-notices-integration.test.js; do node "$f"; done
+      - name: Compile candidate SQL and run transaction fixtures
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          run_sql() { echo "Checking $1"; docker exec -i "$PG_CONTAINER" psql -X -U postgres -d fixture -v ON_ERROR_STOP=1 < "$1"; }
+          run_sql review/integration-schema-fixture.sql
+          for part in torneo-cupos ranking-final copa-net-ledger free-hand-signed copa-personal-receipts copa-vip-versions copa-vip-admin-api tournament-bot-identities tournament-bot-enrollment rebuy-insufficient-only terms-consent-refunds terms-consent-actions terms-revision-stage terms-close-worker copa-notice-api; do
+            run_sql "review/2026-12-23-$part.sql"
+          done
+          run_sql review/integration-scenarios.sql
