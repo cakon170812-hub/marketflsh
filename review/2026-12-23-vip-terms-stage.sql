@@ -73,5 +73,92 @@ END $$;
 CREATE TRIGGER zzz_dfc_activate_draft_vip_candidate AFTER UPDATE OF state ON public.dfc_z37_tournaments FOR EACH ROW EXECUTE FUNCTION dfc_private.activate_draft_vip_tournament_candidate();
 REVOKE ALL ON FUNCTION dfc_private.activate_draft_vip_tournament_candidate() FROM PUBLIC,anon,authenticated;
 REVOKE ALL ON FUNCTION public.dfc_web_stage_tournament_vip_candidate(uuid,bigint,jsonb,timestamptz) FROM PUBLIC,anon;
-GRANT EXECUTE ON FUNCTION public.dfc_web_stage_tournament_vip_candidate(uuid,bigint,jsonb,timestamptz) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.dfc_web_stage_tournament_vip_candidate(uuid,bigint,jsonb,timestamptz) TO authenticated;CREATE OR REPLACE FUNCTION public.dfc_web_admin_vip_catalog_candidate()
+ RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $function$
+DECLARE result jsonb;
+BEGIN
+ IF auth.uid() IS NULL OR NOT coalesce(public.dfc_z37_is_admin(),false) THEN
+  RAISE EXCEPTION 'Solo Administración' USING ERRCODE='42501';
+ END IF;
+ WITH scopes AS (
+  SELECT 'normal'::text AS kind,id::text AS scope_id,name, true AS editable,false AS revision_editable,NULL::timestamptz AS close_at FROM public.rf_domino_configs WHERE dfc_private.is_normal_vip_config_candidate(id)
+  UNION ALL SELECT 'points',id::text,name,true,false,NULL::timestamptz FROM public.dfc_z37_points_configs WHERE archived_at IS NULL
+  UNION ALL SELECT 'tournament',id::text,name,state='draft',state='open' AND clock_timestamp()<least(registration_closes_at,starts_at),least(registration_closes_at,starts_at) FROM public.dfc_z37_tournaments WHERE archived_at IS NULL AND state IN ('draft','open','running','settlement_pending')
+ ), data AS (
+  SELECT s.*,c.id AS config_id,c.points_per_pass,
+   coalesce((SELECT jsonb_agg(jsonb_build_object('level',l.vip_level,'target_points',l.target_points::text,
+      'reward_amount',l.reward_amount::text,'reward_currency',l.reward_currency) ORDER BY l.vip_level)
+    FROM dfc_private.copa_vip_level_candidate l WHERE l.config_id=c.id),'[]'::jsonb) AS levels
+  FROM scopes s LEFT JOIN LATERAL (
+   SELECT v.id,v.points_per_pass FROM dfc_private.copa_vip_config_candidate v
+   WHERE (s.kind='normal' AND v.normal_config_id::text=s.scope_id)
+      OR (s.kind='points' AND v.points_config_id::text=s.scope_id)
+      OR (s.kind='tournament' AND v.tournament_id::text=s.scope_id)
+   ORDER BY v.id DESC LIMIT 1
+  ) c ON true
+ )
+ SELECT coalesce(jsonb_agg(jsonb_build_object('kind',kind,'id',scope_id,'name',name,'editable',editable,
+  'revision_editable',revision_editable,'close_at',close_at,'config_id',config_id,'points_per_pass',points_per_pass::text,'levels',levels) ORDER BY kind,name,scope_id),'[]'::jsonb)
+ INTO result FROM data;
+ RETURN result;
+END;
+$function$;
+CREATE OR REPLACE FUNCTION public.dfc_web_confirm_tournament_terms_candidate(
+ p_revision uuid,p_currency text,p_expected_fc numeric,p_expected_diamonds numeric
+) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $function$
+DECLARE uid uuid:=auth.uid();ev uuid;t public.dfc_z37_tournaments%rowtype;r dfc_private.tournament_terms_revision_candidate%rowtype;
+ c dfc_private.tournament_terms_consent_candidate%rowtype;p public.dfc_z37_tournament_players%rowtype;
+ m text;f numeric;d numeric;delta_f numeric;delta_d numeric;balance_after numeric;ref text;
+BEGIN
+ IF uid IS NULL THEN RAISE EXCEPTION 'Inicia sesión' USING ERRCODE='42501'; END IF;
+ SELECT tournament_id INTO STRICT ev FROM dfc_private.tournament_terms_revision_candidate WHERE id=p_revision;
+ SELECT * INTO STRICT t FROM public.dfc_z37_tournaments WHERE id=ev FOR UPDATE;
+ SELECT * INTO STRICT r FROM dfc_private.tournament_terms_revision_candidate WHERE id=p_revision FOR UPDATE;
+ SELECT * INTO STRICT c FROM dfc_private.tournament_terms_consent_candidate WHERE revision_id=p_revision AND user_id=uid FOR UPDATE;
+ SELECT * INTO STRICT p FROM public.dfc_z37_tournament_players WHERE tournament_id=ev AND user_id=uid FOR UPDATE;
+ IF c.decision='accepted' THEN
+  IF c.new_fc IS DISTINCT FROM p_expected_fc OR c.new_diamonds IS DISTINCT FROM p_expected_diamonds THEN RAISE EXCEPTION 'La confirmación ya fue registrada con otros importes'; END IF;
+  RETURN jsonb_build_object('status','accepted','version',r.version);
+ END IF;
+ IF c.decision<>'pending' OR r.state<>'pending' OR t.state<>'open' OR clock_timestamp()>=r.confirm_until
+  OR p.signup_cancelled_at IS NOT NULL OR p.entry_confirmed_at IS NOT NULL OR p.status<>'registered' THEN RAISE EXCEPTION 'La confirmación ya no está disponible'; END IF;
+ IF EXISTS(SELECT 1 FROM dfc_private.tournament_bot_instances_candidate i WHERE i.tournament_id=ev AND i.user_id=uid)
+ THEN RAISE EXCEPTION 'El bot requiere confirmación administrativa'; END IF;
+ IF r.proposed_terms ? 'vip_levels' AND p_currency IS DISTINCT FROM p.signup_currency THEN RAISE EXCEPTION 'Mantén la moneda de inscripción original';END IF;
+ m:=r.proposed_terms->>'signup_mode';
+ IF p_currency IS NULL OR m IS NULL OR p_currency NOT IN ('free','fc','diamonds','both')
+  OR NOT (p_currency=m OR (m='either' AND p_currency IN ('fc','diamonds'))) THEN RAISE EXCEPTION 'Moneda inválida'; END IF;
+ f:=CASE WHEN p_currency IN ('fc','both') THEN (r.proposed_terms->>'entry_fc')::numeric ELSE 0 END;
+ d:=CASE WHEN p_currency IN ('diamonds','both') THEN (r.proposed_terms->>'entry_diamonds')::numeric ELSE 0 END;
+ IF f IS NULL OR d IS NULL OR f<0 OR d<0 OR f>1000000 OR d>1000000 OR trunc(f,2)<>f OR trunc(d,3)<>d
+ OR f IS DISTINCT FROM p_expected_fc OR d IS DISTINCT FROM p_expected_diamonds THEN RAISE EXCEPTION 'Cambió el importe'; END IF;
+ IF (CASE WHEN p.signup_currency IN ('fc','both') THEN p.signup_amount ELSE 0 END) IS DISTINCT FROM c.old_fc
+ OR (CASE WHEN p.signup_currency='diamonds' THEN p.signup_amount WHEN p.signup_currency='both' THEN p.signup_both_diamonds ELSE 0 END) IS DISTINCT FROM c.old_diamonds
+ THEN RAISE EXCEPTION 'El recibo anterior no coincide'; END IF;
+ delta_f:=f-c.old_fc;delta_d:=d-c.old_diamonds;ref:='DFC:TOURNAMENT:TERMS:'||p_revision||':'||uid;
+ IF delta_f>0 THEN
+  UPDATE public.rf_profiles SET balance=balance-delta_f,updated_at=clock_timestamp() WHERE id=uid AND balance>=delta_f RETURNING balance INTO balance_after;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Flash Coin insuficiente'; END IF;
+  INSERT INTO public.rf_wallet_ledger(user_id,delta,balance_after,movement_type,reference) VALUES(uid,-delta_f,balance_after,'TORNEO_CAMBIO_INSCRIPCION',ref||':fc');
+ ELSIF delta_f<0 THEN
+  PERFORM dfc_private.issue_tournament_refund_candidate(ev,uid,ref||':fc','fc',-delta_f,'terms_difference');
+ END IF;
+ IF delta_d>0 THEN
+  IF NOT public.dfc_z9_diamond_transfer(uid,NULL,delta_d,ref||':diamonds','TORNEO_CAMBIO_INSCRIPCION',true,jsonb_build_object('tournament_id',ev))
+  THEN RAISE EXCEPTION 'Cargo de diamantes no confirmado'; END IF;
+ ELSIF delta_d<0 THEN
+  PERFORM dfc_private.issue_tournament_refund_candidate(ev,uid,ref||':diamonds','diamonds',-delta_d,'terms_difference');
+ END IF;
+ UPDATE public.dfc_z37_tournament_funds SET fc_signup_gross=fc_signup_gross+delta_f,diamond_signup_gross=diamond_signup_gross+delta_d,updated_at=clock_timestamp()
+ WHERE tournament_id=ev AND fc_signup_gross+delta_f>=0 AND diamond_signup_gross+delta_d>=0;
+ IF NOT FOUND THEN RAISE EXCEPTION 'Fondos del torneo no conciliados'; END IF;
+ UPDATE public.dfc_z37_tournament_players SET signup_currency=p_currency,
+  signup_amount=CASE WHEN p_currency='diamonds' THEN d ELSE f END,signup_both_diamonds=CASE WHEN p_currency='both' THEN d ELSE 0 END
+ WHERE tournament_id=ev AND user_id=uid;
+ UPDATE dfc_private.tournament_terms_consent_candidate SET decision='accepted',new_fc=f,new_diamonds=d,decided_at=clock_timestamp()
+ WHERE revision_id=p_revision AND user_id=uid;
+ RETURN jsonb_build_object('status','accepted','version',r.version,'delta_fc',delta_f,'delta_diamonds',delta_d);
+END;
+$function$;
+
 COMMIT;
