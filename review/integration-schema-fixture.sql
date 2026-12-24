@@ -5,6 +5,7 @@ CREATE SCHEMA auth;
 CREATE SCHEMA dfc_private;
 CREATE ROLE anon NOLOGIN;
 CREATE ROLE authenticated NOLOGIN;
+CREATE ROLE service_role NOLOGIN;
 CREATE TABLE auth.users(id uuid PRIMARY KEY);
 CREATE TABLE dfc_private.cup_score_events (
  "user_id" uuid NOT NULL,
