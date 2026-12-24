@@ -8,7 +8,7 @@ CREATE TRIGGER dfc_tournament_copa_pass_review AFTER INSERT ON public.rf_domino_
 DO $$
 DECLARE a uuid:='20000000-0000-0000-0000-000000000001';b uuid:='20000000-0000-0000-0000-000000000002';
  c uuid:='20000000-0000-0000-0000-000000000003';d uuid:='20000000-0000-0000-0000-000000000004';
- t uuid:='30000000-0000-0000-0000-000000000001'; ht bigint; hf bigint; hn bigint; tb bigint; normal_tb bigint;
+ t uuid:='30000000-0000-0000-0000-000000000001'; ht bigint; hf bigint; hc bigint; hn bigint; tb bigint; normal_tb bigint;
 BEGIN
  INSERT INTO auth.users VALUES(a),(b),(c),(d);
  INSERT INTO public.rf_profiles(id,public_id) VALUES(a,'200001'),(b,'200002'),(c,'200003'),(d,'200004');
@@ -35,10 +35,10 @@ BEGIN
  UPDATE public.rf_domino_hands SET consecutive_passes=3,turn_user_id=a WHERE id=ht;
  UPDATE public.rf_domino_hands SET status='settled',winner_user_id=a,winner_reason='CAPICUA' WHERE id=ht;
  UPDATE public.rf_domino_hands SET status='settled' WHERE id=ht;
- IF (SELECT net_points FROM dfc_private.tournament_copa_net_candidate(t) WHERE user_id=a)<>115
- OR (SELECT net_points FROM dfc_private.tournament_copa_net_candidate(t) WHERE user_id=c)<>35
- OR (SELECT net_points FROM dfc_private.tournament_copa_net_candidate(t) WHERE user_id=b)<>-5
- OR (SELECT net_points FROM dfc_private.tournament_copa_net_candidate(t) WHERE user_id=d)<>-5
+ IF (SELECT net_points FROM dfc_private.tournament_copa_net_candidate(t) WHERE user_id=a) IS DISTINCT FROM 115
+ OR (SELECT net_points FROM dfc_private.tournament_copa_net_candidate(t) WHERE user_id=c) IS DISTINCT FROM 35
+ OR (SELECT net_points FROM dfc_private.tournament_copa_net_candidate(t) WHERE user_id=b) IS DISTINCT FROM -5
+ OR (SELECT net_points FROM dfc_private.tournament_copa_net_candidate(t) WHERE user_id=d) IS DISTINCT FROM -5
  THEN RAISE EXCEPTION 'Wrong hand score or partner/bonus'; END IF;
  IF EXISTS(SELECT 1 FROM dfc_private.cup_score_events WHERE source_id=ht::text) THEN RAISE EXCEPTION 'Duplicate personal credit'; END IF;
  RAISE NOTICE 'PASS live hand triggers, frozen pass cost, signed pass, 30 bonuses, team points';
@@ -48,13 +48,26 @@ BEGIN
  INSERT INTO dfc_private.tournament_free_hand_review(tournament_id,place,hand_id,entrants) VALUES(t,2,hf,ARRAY[a,b]);
  INSERT INTO public.rf_domino_moves(hand_id,user_id,action) VALUES(hf,a,'PASS');
  UPDATE public.rf_domino_hands SET status='settled',winner_user_id=b,winner_reason='ULTIMA_FICHA' WHERE id=hf;
- IF (SELECT net_points FROM dfc_private.tournament_free_hand_signed_candidate(hf) WHERE user_id=a)<>-11
- OR (SELECT net_points FROM dfc_private.tournament_free_hand_signed_candidate(hf) WHERE user_id=b)<>18
- OR (SELECT net_points FROM dfc_private.tournament_copa_net_candidate(t) WHERE user_id=a)<>104
- OR (SELECT net_points FROM dfc_private.tournament_copa_net_candidate(t) WHERE user_id=b)<>13
+ IF (SELECT net_points FROM dfc_private.tournament_free_hand_signed_candidate(hf) WHERE user_id=a) IS DISTINCT FROM -11
+ OR (SELECT net_points FROM dfc_private.tournament_free_hand_signed_candidate(hf) WHERE user_id=b) IS DISTINCT FROM 18
+ OR (SELECT net_points FROM dfc_private.tournament_copa_net_candidate(t) WHERE user_id=a) IS DISTINCT FROM 104
+ OR (SELECT net_points FROM dfc_private.tournament_copa_net_candidate(t) WHERE user_id=b) IS DISTINCT FROM 13
  THEN RAISE EXCEPTION 'Wrong free hand score'; END IF;
  IF EXISTS(SELECT 1 FROM dfc_private.cup_score_events WHERE source_id=hf::text) THEN RAISE EXCEPTION 'Duplicate personal free hand credit'; END IF;
  RAISE NOTICE 'PASS free hand signed score and tournament accumulation';
+ -- Champion tie uses the separate finals table; the marker must survive clearing hand_id.
+ UPDATE public.dfc_z37_tournaments SET state='running' WHERE id=t;
+ INSERT INTO public.rf_domino_hands(table_id,status,last_play_user_id,turn_user_id) VALUES(tb,'playing',a,b) RETURNING id INTO hc;
+ INSERT INTO public.rf_domino_hand_players(hand_id,user_id,seat_no,tiles) VALUES(hc,a,1,'[]'),(hc,b,2,'[[2,3]]');
+ INSERT INTO dfc_private.tournament_finals(tournament_id,hand_id,place_in_play) VALUES(t,hc,1);
+ INSERT INTO public.rf_domino_moves(hand_id,user_id,action) VALUES(hc,b,'PASS');
+ UPDATE public.rf_domino_hands SET status='settled',winner_user_id=a,winner_reason='ULTIMA_FICHA' WHERE id=hc;
+ UPDATE dfc_private.tournament_finals SET hand_id=null WHERE tournament_id=t;
+ IF (SELECT net_points FROM dfc_private.tournament_free_hand_signed_candidate(hc) WHERE user_id=a) IS DISTINCT FROM 16
+ OR (SELECT net_points FROM dfc_private.tournament_free_hand_signed_candidate(hc) WHERE user_id=b) IS DISTINCT FROM -11
+ THEN RAISE EXCEPTION 'Champion free hand classification lost'; END IF;
+ RAISE NOTICE 'PASS champion free hand preserves signed history after clearing active hand';
+
  INSERT INTO public.rf_domino_hands(table_id,status) VALUES(normal_tb,'playing') RETURNING id INTO hn;
  INSERT INTO public.rf_domino_hand_players(hand_id,user_id,seat_no,tiles) VALUES(hn,a,1,'[]'),(hn,b,2,'[[3,4]]');
  UPDATE public.rf_domino_hands SET status='settled',winner_user_id=a,winner_reason='ULTIMA_FICHA' WHERE id=hn;
