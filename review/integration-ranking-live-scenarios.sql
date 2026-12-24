@@ -17,6 +17,7 @@ BEGIN
  VALUES(ev,'Ranking fixture','gold_blue',now()+interval '1 day',now(),100,1,10,1,6,true);
  INSERT INTO public.dfc_z37_tournament_funds(tournament_id) VALUES(ev);
  INSERT INTO dfc_private.tournament_copa_cutover_candidate(tournament_id) VALUES(ev);
+ INSERT INTO dfc_private.copa_vip_config_candidate(tournament_id,points_per_pass,level_count,created_by) VALUES(ev,5,1,a);
  INSERT INTO public.dfc_z37_tournament_players(tournament_id,user_id,entry_confirmed_at,status,diamonds_remaining,elimination_order)
  VALUES(ev,a,now(),'playing',20,NULL),(ev,b,now(),'playing',100,NULL),(ev,c,now(),'playing',20,NULL),(ev,d,now(),'eliminated',0,1),(ev,e,now(),'rebuy_window',0,NULL);
  UPDATE public.dfc_z37_tournaments SET state='running' WHERE id=ev;
