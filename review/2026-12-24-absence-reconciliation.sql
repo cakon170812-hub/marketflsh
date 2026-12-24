@@ -174,7 +174,7 @@ BEGIN
              WHERE hp.hand_id=h.id AND hp.user_id=v_uid)
  ORDER BY h.id DESC LIMIT 1;
  SELECT * INTO v_old FROM public.dfc_z29_table_presence WHERE user_id=v_uid FOR UPDATE;
- IF exists(select 1 from public.dfc_z39_tournament_tables m join public.dfc_z37_tournaments e on e.id=m.tournament_id where m.engine_table_id=p_table_id and e.state='running') THEN
+ IF exists(select 1 from public.dfc_z39_tournament_tables m join public.dfc_z37_tournaments e on e.id=m.tournament_id where m.engine_table_id=p_table_id and e.state in('running','settlement_pending')) THEN
   IF NOT p_inside OR v_old.inside_table IS DISTINCT FROM true OR v_old.table_id IS DISTINCT FROM p_table_id THEN
    INSERT INTO public.dfc_z11_seat_control(user_id,table_id,auto_mode,updated_at)
    VALUES(v_uid,p_table_id,NOT p_inside,clock_timestamp())
@@ -211,12 +211,14 @@ BEGIN
  ELSE
   IF v_hand IS NULL THEN
    IF EXISTS(SELECT 1 FROM public.dfc_z37_points_matches m WHERE m.engine_table_id=p_table_id AND m.state='playing') OR EXISTS(SELECT 1 FROM public.rf_domino_012n_matches m WHERE m.table_id=p_table_id AND m.status='active') THEN
-    RETURN jsonb_build_object('ok',true,'inside_table',false,'status','points_match_continues');
-   END IF;
+    SELECT h.id INTO v_hand FROM public.rf_domino_hands h JOIN public.rf_domino_hand_players hp ON hp.hand_id=h.id AND hp.user_id=v_uid WHERE h.table_id=p_table_id ORDER BY h.id DESC LIMIT 1;
+    IF v_hand IS NULL THEN RETURN jsonb_build_object('ok',false,'reason','points_match_waiting_for_hand');END IF;
+   ELSE
    -- No existe mano viva: devolver saldo inmediatamente por la ruta contable existente.
    PERFORM public.rf_domino_return_seat_v11(v_seat,'Salida de pantalla Z29, sin mano activa');
    DELETE FROM public.dfc_z29_table_presence WHERE user_id=v_uid;
    RETURN jsonb_build_object('ok',true,'seat_released',true);
+   END IF;
   END IF;
   INSERT INTO public.dfc_z29_table_presence
    (user_id,table_id,inside_table,pending_hand_id,left_screen_at,updated_at)
@@ -267,6 +269,7 @@ begin
   and h.table_id=p_table_id and uid=any(fr.entrants);
   if found then return;end if;
  end if;
+  IF EXISTS(SELECT 1 FROM public.dfc_z39_tournament_tables t WHERE t.engine_table_id=p_table_id) THEN RAISE EXCEPTION 'El asiento de torneo ya no está asignado';END IF;
   select exists(
     select 1
     from public.rf_domino_hands dh
@@ -291,7 +294,7 @@ begin
       last_seen_at=now()
   where table_id=p_table_id
     and user_id=uid
-    and state='active';
+    and (state='active' OR (state='leave_after_hand' AND v_live));
 
   if not found then
     raise exception 'Ese asiento ya no está disponible';
