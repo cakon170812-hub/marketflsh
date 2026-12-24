@@ -711,17 +711,6 @@ begin
 end $function$
 ;
 
-CREATE OR REPLACE FUNCTION dfc_private.tournament_allocate_diamonds(p_total numeric, p_percentages jsonb)
- RETURNS jsonb
- LANGUAGE sql
- IMMUTABLE
- SET search_path TO ''
-AS $function$
-SELECT coalesce(jsonb_agg(jsonb_build_object('position',p.position,'amount_diamonds',p.amount_fc/10) ORDER BY p.position),'[]'::jsonb)
-FROM jsonb_to_recordset(dfc_private.tournament_allocate_prizes(p_total*10,p_percentages)) p(position integer,amount_fc numeric)
-$function$
-;
-
 CREATE OR REPLACE FUNCTION dfc_private.tournament_allocate_prizes(p_total numeric, p_percentages jsonb)
  RETURNS jsonb
  LANGUAGE sql
@@ -741,6 +730,17 @@ AS $function$
   select coalesce(jsonb_agg(jsonb_build_object('position',position,'amount_fc',
     (whole+case when remainder_order<=cents_left then 1 else 0 end)/100) order by position),'[]'::jsonb)
   from rounded
+$function$
+;
+
+CREATE OR REPLACE FUNCTION dfc_private.tournament_allocate_diamonds(p_total numeric, p_percentages jsonb)
+ RETURNS jsonb
+ LANGUAGE sql
+ IMMUTABLE
+ SET search_path TO ''
+AS $function$
+SELECT coalesce(jsonb_agg(jsonb_build_object('position',p.position,'amount_diamonds',p.amount_fc/10) ORDER BY p.position),'[]'::jsonb)
+FROM jsonb_to_recordset(dfc_private.tournament_allocate_prizes(p_total*10,p_percentages)) p(position integer,amount_fc numeric)
 $function$
 ;
 
