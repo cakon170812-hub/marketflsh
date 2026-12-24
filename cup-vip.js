@@ -156,7 +156,10 @@ async function refresh(){
    if(!data.cup_claims_enabled)box.append(el('p','Reclamos pausados por Administración. Tus premios se conservan.'));
    current.append(box);
   }
-  if(Number(data.vip)===10){const box=el('div',null,'dfc-cup-reward');box.append(el('h3','👑 Beneficio VIP 10'));
+  const tournamentRewards=Array.isArray(data.tournament_rewards)?data.tournament_rewards:[];
+  if(tournamentRewards.length){const box=el('div',null,'dfc-cup-reward');box.append(el('h3','🏆 Premios VIP de torneos'));
+   for(const reward of tournamentRewards){const b=btn('Reclamar '+rewardLabel(reward.amount,reward.currency)+' · '+reward.name+' · VIP '+reward.level,()=>claim('dfc_web_copa_tournament_vip_claim_candidate',{p_scope:reward.scope_id,p_level:reward.level},b));b.disabled=!data.cup_claims_enabled;box.append(b);}current.append(box);}
+  if(!data.versioned_vip&&Number(data.vip)===10){const box=el('div',null,'dfc-cup-reward');box.append(el('h3','👑 Beneficio VIP 10'));
    if(data.vip_bonus_claimable){let request=null;const b=btn((data.vip_currency==='fc_chest'?'🎁 ':data.vip_currency==='fc'?'⚡ ':'💎 ')+'Reclamar '+rewardLabel(data.vip_bonus,data.vip_currency),()=>{if(!request)request=crypto.randomUUID();return claim('dfc_cup_claim_vip',{p_request:request},b)});box.append(b);}
    else box.append(el('p',data.vip_bonus_enabled&&data.vip_bonus_due?'Disponible: '+new Date(data.vip_bonus_due).toLocaleString('es-DO',{timeZone:'America/Santo_Domingo'}):'Bonificación temporalmente desactivada.'));
    current.append(box);
