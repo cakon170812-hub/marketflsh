@@ -521,3 +521,26 @@ CREATE FUNCTION dfc_private.tournament_next_hand_fee(p_table bigint) RETURNS big
 CREATE FUNCTION dfc_private.refund_tournament_signup(p_event uuid,p_user uuid,p_currency text,p_amount numeric) RETURNS void LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'Legacy refund intentionally not simulated'; END $$;
 CREATE FUNCTION dfc_private.close_tournament_registration(p_event uuid) RETURNS text LANGUAGE plpgsql AS $$ BEGIN RETURN dfc_private.close_tournament_registration(p_event,false); END $$;
 
+-- Additional hand engine metadata and legacy trigger dependencies.
+CREATE TABLE public.rf_domino_hand_players(
+ hand_id bigint NOT NULL REFERENCES public.rf_domino_hands(id),
+ user_id uuid NOT NULL,seat_no smallint NOT NULL,tiles jsonb NOT NULL DEFAULT '[]',
+ exit_forfeit_prize boolean NOT NULL DEFAULT false,left_table boolean NOT NULL DEFAULT false,
+ detached_balance numeric NOT NULL DEFAULT 0,PRIMARY KEY(hand_id,user_id),UNIQUE(hand_id,seat_no)
+);
+CREATE TABLE dfc_private.cup_feature_control(id int PRIMARY KEY,enabled boolean NOT NULL);
+INSERT INTO dfc_private.cup_feature_control VALUES(1,true);
+-- Only the referenced columns are simulated for non-tournament regressions.
+CREATE TABLE public.rf_domino_012n_matches(table_id bigint,status text);
+CREATE FUNCTION dfc_private.cup_credit_score(u uuid,k text,s text,m text,p integer) RETURNS void LANGUAGE sql AS $$
+ INSERT INTO dfc_private.cup_score_events(user_id,source_kind,source_id,game_mode,points) VALUES(u,k,s,m,p) ON CONFLICT DO NOTHING;
+$$;
+CREATE OR REPLACE FUNCTION public.rf_domino_tiles_pips_v11(p_tiles jsonb)
+ RETURNS integer
+ LANGUAGE sql
+ IMMUTABLE
+ SET search_path TO 'pg_catalog'
+AS $function$
+  select coalesce(sum((x->>0)::int+(x->>1)::int),0)::int from jsonb_array_elements(coalesce(p_tiles,'[]'::jsonb)) x;
+$function$
+;
