@@ -81,9 +81,15 @@
   width:clamp(78px,20vmin,120px);aspect-ratio:1;border:3px solid #abf5ff;border-radius:50%;
   background:radial-gradient(circle at 32% 23%,#d4ffff,#27bdef 28%,#0057a1 66%,#001c52);
   color:white;box-shadow:0 0 24px #36caff;font:950 clamp(14px,4vmin,25px)/1 system-ui;text-align:center;text-shadow:0 1px 4px #003155}
- .dfc-tg45-orb small{font:800 clamp(9px,2vmin,12px)/1 system-ui}
+ .dfc-tg45-orb small{font:800 clamp(9px,2vmin,12px)/1.1 system-ui}
+ .dfc-tg45-orb.dfc-copa-import{border-color:#acffd1;background:radial-gradient(circle at 32% 23%,#defff0,#29c87e 28%,#075d41 66%,#003a2c);box-shadow:0 0 24px #52f9b5}
+ .dfc-tg45-orb .dfc-import-debit{color:#fff1ee;font-size:clamp(9px,2vmin,12px);text-shadow:0 1px 4px #6e1022}
  `;
- let displayKey='',handKey='',balances={},frame=0,seen=new Set(),queue=[],current=null;
+ let displayKey='',handKey='',balances={},frame=0,seen=new Set(),queue=[],current=null,playingEvent=null,candidateImports=false;
+ const wrappedLegacy=new WeakSet();
+ function guardLegacy(){const legacy=root.DFC_Z163;if(!legacy||typeof legacy.onSync!=='function'||wrappedLegacy.has(legacy))return;const base=legacy.onSync;
+  try{legacy.onSync=function(data,tid){if(candidateImports&&String(tid)===String(table)&&Array.isArray(data?.passes))data={...data,passes:data.passes.map(p=>/^z15-pass:[0-9]+:table:sender$/.test(String(p.key))?{...p,key:''}:p)};return base.call(this,data,tid);};wrappedLegacy.add(legacy);}catch(_){}
+ }
  function resetSeats(){
   for(const seat of doc.querySelectorAll('#dominoSeats [data-tg41]'))seat.removeAttribute('data-tg41');
   chips().forEach(x=>x.remove());
@@ -109,7 +115,7 @@
  root.addEventListener('resize',schedule);
  let observed=null;
  function stopEffects(){
-  current?.abort();current=null;queue=[];seen.clear();
+  current?.abort();current=null;playingEvent=null;queue=[];seen.clear();
   doc.querySelectorAll('.dfc-tg45-flight').forEach(el=>el.remove());
  }
  const center=n=>{const b=n?.getBoundingClientRect();return b?.width?{x:b.left+b.width/2,y:b.top+b.height/2}:null;};
@@ -123,27 +129,31 @@
   const shift=(x,y,k)=>'translate(-50%,-50%) translate('+x+'px,'+y+'px) scale('+k+')';
   try{
    while(queue.length&&!signal.aborted){
-    const p=queue.shift();
-    if(Date.now()-p.at>18000)continue;
-    await delay(140);if(signal.aborted)break;
-    const target=id=>center(seatOf(id)?.querySelector('.dfc-tg45'));
+    const p=queue.shift();playingEvent=p;
+    if(!p.authoritative&&Date.now()-p.at>18000)continue;
+    await delay(50);if(signal.aborted)break;
+    const target=id=>{const s=seatOf(id);return center(p.currency==='points'?s:s?.querySelector('.dfc-tg45,#dfcZ16DiamondChip,.dfc-z163-guest-gems'))||center(s);};
     const src=target(p.from),dst=target(p.to),mid=center(byId('dominoStage'));
     if(!mid)continue;
     const origin=src||center(seatOf(p.from))||mid;
-    const orb=flight('dfc-tg45-orb',mid.x,mid.y);
-    orb.append(make('b','','💎 '+gems.format(p.paid)),make('small','','PASE'));
+    const points=p.currency==='points',symbol=points?'🏆':'💎';
+    const labels={pass:points?'PASE · COPA':'PASE DIAMANTES',last_tile:'ÚLTIMA FICHA',hand:'MANO · COPA',capicua:'CAPICÚA',opening_pass:'30 · PASE DE SALIDA',round_pass:'30 · PASE REDONDO'};
+    const orb=flight('dfc-tg45-orb'+(points?' dfc-copa-import':''),mid.x,mid.y);
+    orb.append(make('b','',symbol+' +'+gems.format(p.paid)),make('small','',labels[p.kind]||'IMPORTE'));
+    if(p.from&&Number(p.debited)>0)orb.append(make('small','dfc-import-debit','−'+gems.format(p.debited)+' al jugador que pasó'));
+    root.DFC_Z163Audio?.('gem');
     const motion=!!orb.animate&&!root.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if(motion)orb.animate([{transform:shift(origin.x-mid.x,origin.y-mid.y,.45),opacity:.3},{transform:shift(0,0,1.12),offset:.8},{transform:shift(0,0,1)}],{duration:350});
-    await delay(motion?1750:1500);orb.remove();if(signal.aborted||!motion)continue;
+    await delay(queue.length>2?1000:motion?1750:1500);orb.remove();if(signal.aborted||!motion)continue;
     const end=target(p.to)||center(seatOf(p.to));if(!end)continue;
     for(let j=0;j<16;j++){
-     const gem=flight('',mid.x,mid.y);gem.textContent='💎';
+     const gem=flight('',mid.x,mid.y);gem.textContent=symbol;
      const a=j*2.39996,r=43+(j%5)*15;
      gem.animate([{transform:shift(0,0,.25),opacity:0},{transform:shift(Math.cos(a)*r,Math.sin(a)*r,1),offset:.34,opacity:1},{transform:shift(end.x-mid.x,end.y-mid.y,.55),opacity:.6}],{duration:710,delay:j*25,fill:'both'}).finished.catch(()=>{}).finally(()=>gem.remove());
     }
     await delay(1100);
    }
-  }finally{if(current===ctrl)current=null;}
+  }finally{if(current===ctrl){current=null;playingEvent=null;}}
  }
  let lastFieldAt=0;
  function showField(d){
@@ -173,26 +183,34 @@
   badge.setAttribute('aria-label',badge.title);
  }
  function syncGems(s){
-  const d=s?.tournament_display;
-  const key=d?.id&&String(d.table)===String(table)?context+':'+d.id:'';
-  showField(key?d:null);
+  const d=s?.tournament_display,tournament=!!(d?.id&&String(d.table)===String(table));
+  const authoritative=Array.isArray(s?.diamond_imports),copa=Array.isArray(s?.copa_imports);
+  const key=table&&(tournament||authoritative||copa)?context+':'+(tournament?d.id:'imports'):'';
+  const hand=String(s?.hand?.id??s?.last_result?.id??d?.hand??'');
+  showField(tournament?d:null);
   const fresh=key!==displayKey;
   if(fresh){stopEffects();resetSeats();displayKey=key;handKey='';}
-  balances=key?d.balances||{}:{};
+  candidateImports=!!key&&authoritative;guardLegacy();
+  balances=tournament?d.balances||{}:{};
   if(!key)return;
   const seats=byId('dominoSeats');
-  if(seats&&observed!==seats){observer.disconnect();observer.observe(seats,{childList:true,subtree:true,attributes:true,attributeFilter:['data-seat-user']});observed=seats;}
-  schedule();
-  if(handKey!==d.hand){stopEffects();handKey=d.hand;}
-  for(const p of d.passes||[]){
-   if(!p.key||seen.has(p.key))continue;
+  if(tournament&&seats&&observed!==seats){observer.disconnect();observer.observe(seats,{childList:true,subtree:true,attributes:true,attributeFilter:['data-seat-user']});observed=seats;}
+  if(tournament)schedule();
+  if(handKey!==hand){stopEffects();handKey=hand;}
+  const records=[];
+  if(authoritative)for(const i of s.diamond_imports)records.push({key:'diamond:'+i.id,from:i.payer,to:i.recipient,paid:i.points,debited:i.debited,kind:i.kind,currency:'diamonds',authoritative:true});
+  else if(tournament)for(const i of d.passes||[])records.push({...i,key:'legacy:'+i.key,kind:'pass',currency:'diamonds'});
+  if(copa)for(const i of s.copa_imports)records.push({key:'copa:'+i.id,from:i.payer,to:i.recipient,paid:i.points,debited:i.payer?i.points:0,kind:i.kind,currency:'points',authoritative:true});
+  for(const p of records){
+   if(!p.key||p.key.endsWith(':undefined')||seen.has(p.key)||!p.to||!Number.isFinite(Number(p.paid))||Number(p.paid)<=0)continue;
    seen.add(p.key);
-   if(!fresh&&!doc.hidden&&Number(p.paid)>0)queue.push({...p,at:Date.now()});
+   if(!fresh&&!doc.hidden)queue.push({...p,hand,at:Date.now()});
   }
   void drainPasses();
  }
+ root.dfcCopaImportQueue=Object.freeze({pending(id,hand){return String(id)===String(table)&&[playingEvent,...queue].some(p=>p&&String(p.hand)===String(hand));}});
  const observer=new MutationObserver(schedule);
- doc.addEventListener('visibilitychange',()=>{if(doc.hidden){stopEffects();displayKey='';resetSeats();balances={};}});
+ doc.addEventListener('visibilitychange',()=>{if(doc.hidden){stopEffects();displayKey='';candidateImports=false;resetSeats();balances={};}});
  function key(id,uid){return String(uid||'')+':'+String(id||0);}
  function setContext(id,uid){
   const k=key(id,uid);if(k===context)return;
