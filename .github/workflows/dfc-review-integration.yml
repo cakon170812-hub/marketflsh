@@ -7,6 +7,7 @@ on:
       - 'review/**'
       - 'z37-admin.js'
       - 'script.js'
+      - 'table-pots.js'
       - 'z37-ui.js'
       - 'z39-visual.js'
       - 'cup-vip.js'
@@ -36,6 +37,7 @@ jobs:
           set -euo pipefail
           node --check z37-admin.js
           node --check script.js
+          node --check table-pots.js
           node --check z37-ui.js
           node --check cup-vip.js
           node --check z39-visual.js
@@ -69,4 +71,6 @@ jobs:
       - name: Test VIP administration in Chromium with fake RPC
         env:
           NODE_PATH: ${{ runner.temp }}/dfc-browser/node_modules
-        run: node review/copa-vip-admin-ui.test.js
+        run: |
+          node review/copa-vip-admin-ui.test.js
+          node review/table-import-visuals.test.js
