@@ -25,7 +25,7 @@ BEGIN
  UPDATE public.dfc_z37_tournaments SET state='running' WHERE id=t1;
  INSERT INTO public.rf_domino_tables(config_id,table_no) VALUES(103,1) RETURNING id INTO tb;
  INSERT INTO public.dfc_z39_tournament_tables(tournament_id,engine_table_id,table_no) VALUES(t1,tb,1);
- INSERT INTO public.rf_domino_hands(table_id,status,settled_at) VALUES(tb,'settled',now()) RETURNING id INTO h;
+ INSERT INTO public.rf_domino_hands(table_id,status,settled_at) VALUES(tb,'settled',now()-interval '40 seconds') RETURNING id INTO h;
  INSERT INTO dfc_private.tournament_copa_awards_candidate VALUES(t1,h,a,'hand',h,50),(t1,h,b,'hand',h,20),(t1,h,c,'hand',h,10);
  UPDATE public.dfc_z39_tournament_tables SET last_balance_hand_id=h WHERE tournament_id=t1;
  INSERT INTO public.dfc_z37_financial_events(tournament_id,user_id,external_request_id,event_type,metadata)
