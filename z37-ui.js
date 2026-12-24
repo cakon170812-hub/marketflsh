@@ -251,13 +251,13 @@
      ]);
      if(state.screen!==screen)return;
      result=results[0];
-     pointIds=Array.isArray(results[1]?.data)?results[1].data.filter(row=>['waiting','playing'].includes(row.state)):[];
+     pointIds=Array.isArray(results[1]?.data)?[...new Map(results[1].data.filter(row=>row?.table_id&&['waiting','playing'].includes(row.state)).map(row=>[String(row.table_id),row])).values()]:[];
    }catch(error){
      result={error};
    }
    if(!screen || state.screen!==screen)return;
    state.catalogStatus=result.error || !Array.isArray(result.data)?'error':'ready';
-   const items=state.catalogStatus==='ready'?result.data.filter(t=>isPoints||t.state!=='cancelled'):[];
+   const items=state.catalogStatus==='ready'?[...new Map(result.data.filter(t=>t?.id&&(isPoints||t.state!=='cancelled')).map(t=>[String(t.id),t])).values()]:[];
    if(isPoints){
      state.pointTables=items.filter(row=>(row.terms?.scoring_mode||'unido')===state.pointsMode).map(row=>({...row.terms,id:row.id,name:row.name,terms:row.terms}));
      drawPoints();

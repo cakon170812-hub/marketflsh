@@ -2049,3 +2049,13 @@ html.dfc39-electric body #dfc39-lobby #dominoLobbyModes > .dfc39-room-card:not([
 html.dfc39-electric body #dfc39-lobby #dominoLobbyModes > .dfc39-room-card[data-art=flashcoin]:not([data-dfc39-filtered]){
   border-color:#ecc35e!important;
 }
+
+/* Catálogo oficial: nunca mostrar elementos de un renderizador histórico, ni durante una actualización. */
+html.dfc39-electric body #appView #dfc39-app #dfc39-lobby #dominoLobbyModes > :not([data-dfc39-official]):not(:has(#dominoRetryLobbyBtn,.domino-spinner)){display:none!important}
+html.dfc39-electric body #appView #dfc39-app #dfc39-lobby #dominoLobbyModes > [data-dfc39-official].dfc012o-table-card{display:grid!important;position:relative!important;isolation:isolate!important;overflow:hidden!important}
+html.dfc39-electric body #appView #dfc39-app #dfc39-lobby #dominoLobbyModes > [data-dfc39-official] > :is(.dfc012o-art,.dfc28-room-scene,.domino-premium-card-visual,.dfc-lab-close006,.dfc13-actions:not(.dfc39-room-actions)){display:none!important}
+html.dfc39-electric body #appView #dfc39-app #dfc39-lobby #dominoLobbyModes > [data-dfc39-official] > .dfc39-room-art,
+html.dfc39-electric body #dfc-z37-screen .dfc39-points-room > .dfc39-room-art{display:block!important;position:absolute!important;inset:0!important;width:100%!important;height:100%!important;visibility:visible!important;opacity:1!important;pointer-events:none!important;z-index:-2!important}
+html.dfc39-electric body #dfc39-lobby [data-dfc39-official][data-art="flashcoin"] > .dfc39-room-art{background-image:var(--dfc39-art)!important;background-size:594.26% auto!important;background-position:32.17% 12.06%!important;background-repeat:no-repeat!important}
+html.dfc39-electric body #dfc39-lobby [data-dfc39-official][data-art="table"] > .dfc39-room-art,
+html.dfc39-electric body #dfc-z37-screen .dfc39-points-room > .dfc39-room-art{background:center/cover no-repeat url('./images2/z37/pool.webp')!important}

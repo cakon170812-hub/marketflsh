@@ -1406,8 +1406,13 @@ html.dfc39-electric body #dfc39-coin-notices button[data-dfc39-personality="conf
     function renderTables() {
       // El catálogo moderno es el único propietario del carrusel visible.
       if (lobby.parentElement !== lobbyCenter) lobbyCenter.insertBefore(lobby, roomControls);
-      const cards = [...lobby.querySelectorAll('.dfc012o-table-card, .dfc28-room')];
-      const physicalIds = new Set(cards.filter(c=>c.classList.contains('dfc012o-table-card')).map(c=>c.dataset.tableId));
+      // Solo las tarjetas físicas nuevas son una representación válida. Las capas históricas
+      // se conservan fuera de la presentación únicamente si contienen un control de sesión.
+      for(const child of [...lobby.children]){
+        if(child.matches('.dfc012o-table-card')||child.querySelector('#dominoRetryLobbyBtn,.domino-spinner')||child.matches('.dfc28-resume')||child.querySelector('#dominoResumeTableBtn'))continue;
+        if(child.matches('.dfc28-room,.domino-choice-card,[data-config-card]'))child.remove();
+      }
+      const cards = [...lobby.querySelectorAll(':scope > .dfc012o-table-card')];
       const seen = new Set();
       let shown = 0;
       for (const card of cards) {
@@ -1418,17 +1423,20 @@ html.dfc39-electric body #dfc39-coin-notices button[data-dfc39-personality="conf
         const mode = config?.mode === 'paid_pass' || rules?.paid_pass ? 'paid_pass' : (rules?.game_mode || table?.game_mode || config?.mode);
         const paid = mode === 'paid_pass';
         const points = mode === 'points';
-        const duplicate = !tableId || seen.has(tableId) || (!card.classList.contains('dfc012o-table-card') && physicalIds.has(tableId));
+        const duplicate = !tableId || seen.has(tableId);
         const featured = !duplicate && !!config && config.active !== false && table.is_visible !== false && table.visible !== false && rules?.is_visible !== false && !points && !dfcIsTournamentConfig(config) && !dfcIsTournamentTable(table) && !card.classList.contains('dfc-tournament-card') && (paid ? 'pintintin' : 'gane') === lobbyMode;
         if (featured) seen.add(tableId);
         card.classList.add('dfc39-room-card', 'dfc39-card-size');
         card.dataset.art = paid ? 'table' : 'flashcoin';
         card.toggleAttribute('data-dfc39-filtered', !featured);
+        card.toggleAttribute('data-dfc39-official',featured);
         card.hidden=!featured;
         card.toggleAttribute('inert',!featured);
-        if (!featured) continue;
+        if (!featured){card.style.setProperty('display','none','important');card.dataset.dfc39Suppressed='1';continue;}
+        if(card.dataset.dfc39Suppressed==='1'){card.style.removeProperty('display');delete card.dataset.dfc39Suppressed;}
+        card.classList.remove('dfc-lab-expanded006','dfc-lab-focused007');
         shown++;
-        if (!card.querySelector('.dfc39-room-art')) {
+        if (!card.querySelector(':scope > .dfc39-room-art')) {
           const artwork = document.createElement('span');
           artwork.className = 'dfc39-art dfc39-room-art';
           artwork.setAttribute('aria-hidden', 'true');
