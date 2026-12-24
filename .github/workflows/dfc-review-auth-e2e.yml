@@ -1,0 +1,71 @@
+name: DFC isolated real Supabase Auth
+on:
+  push:
+    branches: [review/integracion-torneos-vip-20261223]
+    paths:
+      - '.github/workflows/dfc-review-auth-e2e.yml'
+      - 'review/tournament-bot-auth-*'
+      - 'review/2026-12-24-tournament-bot-provision.sql'
+      - 'supabase/functions/dfc-tournament-bot-provision/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: dfc-auth-fixture
+  cancel-in-progress: true
+jobs:
+  auth-local:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@3c2f5e2ae34c34e428e8e206e2c4d21fa2d20fbf
+        with:
+          version: 2.81.3
+      - name: Start disposable, unlinked local Supabase
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/dfc-auth-fixture"
+          cd "$RUNNER_TEMP/dfc-auth-fixture"
+          supabase --version
+          supabase init --help
+          supabase init
+          mkdir -p supabase/functions
+          cp -R "$GITHUB_WORKSPACE/supabase/functions/dfc-tournament-bot-provision" supabase/functions/
+          supabase start --help
+          # No project link, cloud credentials, production data or remote DB.
+          supabase start -x studio,imgproxy,storage-api,logflare,vector,realtime,postgres-meta,supavisor,inbucket > "$RUNNER_TEMP/dfc-start.log" 2>&1 || { tail -n 25 "$RUNNER_TEMP/dfc-start.log"; exit 1; }
+          supabase status --help
+          supabase status -o json > "$RUNNER_TEMP/dfc-local.json"
+          jq -e '.API_URL | startswith("http://127.0.0.1:") or startswith("http://localhost:")' "$RUNNER_TEMP/dfc-local.json" >/dev/null
+          jq -e '.DB_URL | contains("@127.0.0.1:") or contains("@localhost:")' "$RUNNER_TEMP/dfc-local.json" >/dev/null
+          db_url="$(jq -r .DB_URL "$RUNNER_TEMP/dfc-local.json")"
+          psql "$db_url" -X -v ON_ERROR_STOP=1 -f "$GITHUB_WORKSPACE/review/tournament-bot-auth-fixture.sql"
+          psql "$db_url" -X -v ON_ERROR_STOP=1 -f "$GITHUB_WORKSPACE/review/2026-12-24-tournament-bot-provision.sql"
+          psql "$db_url" -X -v ON_ERROR_STOP=1 -c "NOTIFY pgrst, 'reload schema';"
+      - name: Exercise real Auth, PostgREST and Edge function
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/dfc-auth-fixture"
+          supabase functions serve --help
+          supabase functions serve dfc-tournament-bot-provision > "$RUNNER_TEMP/dfc-edge.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          url="$(jq -r .API_URL "$RUNNER_TEMP/dfc-local.json")/functions/v1/dfc-tournament-bot-provision"
+          for i in {1..60}; do
+            code="$(curl -s -o /dev/null -w '%{http_code}' -X OPTIONS "$url" || true)"
+            if [[ "$code" == 200 || "$code" == 204 ]]; then break; fi
+            sleep 2
+          done
+          node "$GITHUB_WORKSPACE/review/tournament-bot-auth-real.test.mjs" "$RUNNER_TEMP/dfc-local.json"
+      - name: Stop and discard local stack
+        if: always()
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP/dfc-auth-fixture" || exit 0
+          supabase stop --help
+          supabase stop --no-backup || true
