@@ -7,7 +7,8 @@ CREATE TABLE dfc_private.tournament_copa_hand_rule_candidate (
  tournament_id uuid NOT NULL REFERENCES dfc_private.tournament_copa_cutover_candidate(tournament_id),
  config_id bigint REFERENCES dfc_private.copa_vip_config_candidate(id),
  points_per_pass bigint NOT NULL CHECK(points_per_pass>=0),
- team_points boolean NOT NULL
+ team_points boolean NOT NULL,
+ is_free boolean NOT NULL DEFAULT false
 );
 ALTER TABLE dfc_private.tournament_copa_hand_rule_candidate ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON dfc_private.tournament_copa_hand_rule_candidate FROM PUBLIC,anon,authenticated;
@@ -24,16 +25,33 @@ BEGIN
  WHERE t.engine_table_id=NEW.table_id;
  IF NOT FOUND THEN RETURN NEW; END IF;
  IF r.pass IS NULL THEN RAISE EXCEPTION 'Falta importe por pase del torneo'; END IF;
- INSERT INTO dfc_private.tournament_copa_hand_rule_candidate VALUES(NEW.id,r.tournament_id,r.config_id,r.pass,r.team_points);
+ INSERT INTO dfc_private.tournament_copa_hand_rule_candidate(hand_id,tournament_id,config_id,points_per_pass,team_points) VALUES(NEW.id,r.tournament_id,r.config_id,r.pass,r.team_points);
  RETURN NEW;
 END $$;
 CREATE TRIGGER aaa_dfc_snapshot_tournament_copa_candidate AFTER INSERT ON public.rf_domino_hands
  FOR EACH ROW EXECUTE FUNCTION dfc_private.snapshot_tournament_copa_hand_candidate();
 CREATE FUNCTION dfc_private.is_tournament_free_hand_candidate(p_hand bigint) RETURNS boolean
  LANGUAGE sql STABLE SET search_path='' AS $$
- SELECT EXISTS(SELECT 1 FROM dfc_private.tournament_free_hand_review WHERE hand_id=p_hand)
+ SELECT EXISTS(SELECT 1 FROM dfc_private.tournament_copa_hand_rule_candidate WHERE hand_id=p_hand AND is_free)
+ OR EXISTS(SELECT 1 FROM dfc_private.tournament_free_hand_review WHERE hand_id=p_hand)
  OR EXISTS(SELECT 1 FROM dfc_private.tournament_finals WHERE hand_id=p_hand);
 $$;
+-- A championship hand is created before finals.hand_id is assigned and the
+-- reference is later cleared. Persist its classification at assignment.
+CREATE FUNCTION dfc_private.mark_tournament_copa_free_candidate() RETURNS trigger
+ LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+BEGIN
+ IF NEW.hand_id IS NOT NULL THEN
+  UPDATE dfc_private.tournament_copa_hand_rule_candidate SET is_free=true
+  WHERE hand_id=NEW.hand_id AND tournament_id=NEW.tournament_id;
+ END IF;
+ RETURN NEW;
+END $$;
+CREATE TRIGGER aaa_dfc_copa_free_registry_candidate AFTER INSERT ON dfc_private.tournament_free_hand_review
+ FOR EACH ROW EXECUTE FUNCTION dfc_private.mark_tournament_copa_free_candidate();
+CREATE TRIGGER aaa_dfc_copa_free_final_candidate AFTER INSERT OR UPDATE OF hand_id ON dfc_private.tournament_finals
+ FOR EACH ROW EXECUTE FUNCTION dfc_private.mark_tournament_copa_free_candidate();
+REVOKE ALL ON FUNCTION dfc_private.mark_tournament_copa_free_candidate() FROM PUBLIC,anon,authenticated;
 CREATE OR REPLACE FUNCTION dfc_private.record_tournament_copa_pass_review()
  RETURNS trigger
  LANGUAGE plpgsql
