@@ -15,10 +15,10 @@ BEGIN
 END $$;
 CREATE FUNCTION public.rf_domino_tick_v11(bigint) RETURNS jsonb LANGUAGE sql AS $$SELECT '{}'::jsonb$$;
 CREATE FUNCTION public.rf_domino_return_seat_v11(s uuid,why text) RETURNS void LANGUAGE sql AS $$DELETE FROM public.rf_domino_seats WHERE id=s$$;
-CREATE FUNCTION dfc_private.settle_tournament_prizes(ev uuid) RETURNS void LANGUAGE plpgsql AS $$
+CREATE OR REPLACE FUNCTION dfc_private.settle_tournament_prizes(p_tournament uuid) RETURNS void LANGUAGE plpgsql AS $$
 BEGIN
- PERFORM dfc_private.apply_tournament_copa_ranking_review(ev);
- UPDATE public.dfc_z37_tournaments SET state='settled' WHERE id=ev;
+ PERFORM dfc_private.apply_tournament_copa_ranking_review(p_tournament);
+ UPDATE public.dfc_z37_tournaments SET state='settled' WHERE id=p_tournament;
 END $$;
 CREATE TRIGGER aaa_dfc_cup_standard_hand AFTER UPDATE OF status ON public.rf_domino_hands FOR EACH ROW
  WHEN(NEW.status='settled' AND OLD.status IS DISTINCT FROM NEW.status) EXECUTE FUNCTION dfc_private.cup_credit_standard_hand();
