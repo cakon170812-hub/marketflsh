@@ -1,0 +1,523 @@
+-- Synthetic schema fixture generated from production catalog metadata only.
+-- No production rows, keys or secrets. Foreign keys to unrelated legacy tables and
+-- server functions below are deliberately simulated. Not a production database clone.
+CREATE SCHEMA auth;
+CREATE SCHEMA dfc_private;
+CREATE ROLE anon NOLOGIN;
+CREATE ROLE authenticated NOLOGIN;
+CREATE TABLE auth.users(id uuid PRIMARY KEY);
+CREATE TABLE dfc_private.cup_score_events (
+ "user_id" uuid NOT NULL,
+ "source_kind" text NOT NULL,
+ "source_id" text NOT NULL,
+ "game_mode" text NOT NULL,
+ "points" integer NOT NULL,
+ "earned_at" timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
+ CONSTRAINT "cup_score_events_game_mode_check" CHECK ((game_mode = ANY (ARRAY['normal'::text, 'paid_pass'::text, 'points'::text, 'tournament'::text]))),
+ CONSTRAINT "cup_score_events_pkey" PRIMARY KEY (user_id, source_kind, source_id),
+ CONSTRAINT "cup_score_events_points_check" CHECK ((points > 0)),
+ CONSTRAINT "cup_score_events_source_kind_check" CHECK ((source_kind = ANY (ARRAY['hand'::text, 'match'::text])))
+);
+CREATE TABLE dfc_private.cup_score_totals (
+ "user_id" uuid NOT NULL,
+ "total_points" bigint DEFAULT 0 NOT NULL,
+ "updated_at" timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
+ CONSTRAINT "cup_score_totals_pkey" PRIMARY KEY (user_id),
+ CONSTRAINT "cup_score_totals_total_points_check" CHECK ((total_points >= 0))
+);
+CREATE TABLE dfc_private.tournament_copa_pass_review (
+ "move_id" bigint NOT NULL,
+ "tournament_id" uuid NOT NULL,
+ "hand_id" bigint NOT NULL,
+ "payer" uuid NOT NULL,
+ "recipient" uuid NOT NULL,
+ "points" integer NOT NULL,
+ CONSTRAINT "tournament_copa_pass_review_check" CHECK ((recipient <> payer)),
+ CONSTRAINT "tournament_copa_pass_review_pkey" PRIMARY KEY (move_id),
+ CONSTRAINT "tournament_copa_pass_review_points_check" CHECK ((points > 0))
+);
+CREATE TABLE dfc_private.tournament_copa_rule_review (
+ "tournament_id" uuid NOT NULL,
+ "points_per_pass" integer NOT NULL,
+ "cup_goal" bigint NOT NULL,
+ "diamond_goal" bigint NOT NULL,
+ CONSTRAINT "tournament_copa_rule_review_cup_goal_check" CHECK ((cup_goal > 0)),
+ CONSTRAINT "tournament_copa_rule_review_diamond_goal_check" CHECK ((diamond_goal > 0)),
+ CONSTRAINT "tournament_copa_rule_review_pkey" PRIMARY KEY (tournament_id),
+ CONSTRAINT "tournament_copa_rule_review_points_per_pass_check" CHECK ((points_per_pass > 0))
+);
+CREATE TABLE dfc_private.tournament_finals (
+ "tournament_id" uuid NOT NULL,
+ "hand_id" bigint,
+ "place_in_play" integer,
+ "last_winner" uuid,
+ CONSTRAINT "tournament_finals_pkey" PRIMARY KEY (tournament_id)
+);
+CREATE TABLE dfc_private.tournament_free_hand_review (
+ "tournament_id" uuid NOT NULL,
+ "place" integer NOT NULL,
+ "hand_id" bigint NOT NULL,
+ "entrants" uuid[] NOT NULL,
+ "attempt" integer DEFAULT 1 NOT NULL,
+ "band_size" integer DEFAULT 0 NOT NULL,
+ "table_slot" integer DEFAULT 0 NOT NULL,
+ CONSTRAINT "tournament_free_hand_review_attempt_check" CHECK ((attempt > 0)),
+ CONSTRAINT "tournament_free_hand_review_entrants_check" CHECK (((cardinality(entrants) >= 2) AND (cardinality(entrants) <= 4))),
+ CONSTRAINT "tournament_free_hand_review_hand_id_key" UNIQUE (hand_id),
+ CONSTRAINT "tournament_free_hand_review_pkey" PRIMARY KEY (tournament_id, place, attempt, band_size, table_slot),
+ CONSTRAINT "tournament_free_hand_review_place_check" CHECK ((place >= 2))
+);
+CREATE TABLE dfc_private.tournament_free_pass_review (
+ "move_id" bigint NOT NULL,
+ "hand_id" bigint NOT NULL,
+ "recipient" uuid NOT NULL,
+ "cup" integer NOT NULL,
+ "diamonds" bigint NOT NULL,
+ CONSTRAINT "tournament_free_pass_review_cup_check" CHECK ((cup > 0)),
+ CONSTRAINT "tournament_free_pass_review_diamonds_check" CHECK ((diamonds >= 0)),
+ CONSTRAINT "tournament_free_pass_review_pkey" PRIMARY KEY (move_id)
+);
+CREATE TABLE public.dfc_bot_diamond_vault_z9 (
+ "id" smallint DEFAULT 1 NOT NULL,
+ "balance" numeric(18,3) DEFAULT 0 NOT NULL,
+ "updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+ CONSTRAINT "dfc_bot_diamond_vault_z9_id_check" CHECK ((id = 1)),
+ CONSTRAINT "dfc_bot_diamond_vault_z9_pkey" PRIMARY KEY (id)
+);
+CREATE TABLE public.dfc_bot_plan (
+ "tournament_id" uuid NOT NULL,
+ "max_bots" integer NOT NULL,
+ "general" integer NOT NULL,
+ "overrides" jsonb DEFAULT '{}'::jsonb NOT NULL,
+ "currency" text,
+ CONSTRAINT "dfc_bot_plan_currency_check" CHECK ((currency = ANY (ARRAY['fc'::text, 'diamonds'::text, 'both'::text, 'free'::text]))),
+ CONSTRAINT "dfc_bot_plan_general_check" CHECK ((general >= 0)),
+ CONSTRAINT "dfc_bot_plan_max_bots_check" CHECK ((max_bots >= 0)),
+ CONSTRAINT "dfc_bot_plan_pkey" PRIMARY KEY (tournament_id)
+);
+CREATE TABLE public.dfc_z37_financial_events (
+ "id" uuid DEFAULT gen_random_uuid() NOT NULL,
+ "tournament_id" uuid,
+ "user_id" uuid,
+ "external_request_id" uuid NOT NULL,
+ "event_type" text NOT NULL,
+ "fc_delta" numeric(20,2) DEFAULT 0 NOT NULL,
+ "diamond_delta" bigint DEFAULT 0 NOT NULL,
+ "metadata" jsonb DEFAULT '{}'::jsonb NOT NULL,
+ "created_at" timestamp with time zone DEFAULT now() NOT NULL,
+ CONSTRAINT "dfc_z37_financial_events_event_type_check" CHECK ((event_type = ANY (ARRAY['signup'::text, 'rebuy'::text, 'admin_fund'::text, 'admin_share'::text, 'prize_card'::text, 'diamond_transfer'::text, 'diamond_pass'::text, 'diamond_elimination'::text, 'refund'::text, 'reconciliation'::text]))),
+ CONSTRAINT "dfc_z37_financial_events_external_request_id_key" UNIQUE (external_request_id),
+ CONSTRAINT "dfc_z37_financial_events_pkey" PRIMARY KEY (id)
+);
+CREATE TABLE public.dfc_z37_points_configs (
+ "id" uuid DEFAULT gen_random_uuid() NOT NULL,
+ "name" text NOT NULL,
+ "players" smallint NOT NULL,
+ "target_points" integer NOT NULL,
+ "entry_fc" numeric(20,2) NOT NULL,
+ "entry_diamonds" bigint NOT NULL,
+ "max_negative_diamonds" bigint DEFAULT 0 NOT NULL,
+ "admin_pct" numeric(5,2) NOT NULL,
+ "enabled" boolean DEFAULT false NOT NULL,
+ "created_at" timestamp with time zone DEFAULT now() NOT NULL,
+ "updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+ "diamond_admin_pct" numeric DEFAULT 10 NOT NULL,
+ "bots_allowed" boolean DEFAULT false NOT NULL,
+ "pass_fee_fc" numeric(18,3) DEFAULT 0 NOT NULL,
+ "archived_at" timestamp with time zone,
+ "min_pass_balance_fc" numeric(18,3) DEFAULT 0 NOT NULL,
+ "allow_short_start" boolean DEFAULT false NOT NULL,
+ "scoring_mode" text DEFAULT 'unido'::text NOT NULL,
+ CONSTRAINT "dfc_points_archived_disabled" CHECK (((archived_at IS NULL) OR (NOT enabled))),
+ CONSTRAINT "dfc_points_min_pass_balance_valid" CHECK (((min_pass_balance_fc >= (0)::numeric) AND (min_pass_balance_fc <= (10000)::numeric))),
+ CONSTRAINT "dfc_z37_points_configs_admin_pct_check" CHECK (((admin_pct >= (0)::numeric) AND (admin_pct <= (50)::numeric))),
+ CONSTRAINT "dfc_z37_points_configs_diamond_admin_pct_check" CHECK (((diamond_admin_pct >= (0)::numeric) AND (diamond_admin_pct <= (50)::numeric))),
+ CONSTRAINT "dfc_z37_points_configs_entry_diamonds_check" CHECK ((entry_diamonds >= 0)),
+ CONSTRAINT "dfc_z37_points_configs_entry_fc_check" CHECK ((entry_fc >= (0)::numeric)),
+ CONSTRAINT "dfc_z37_points_configs_max_negative_diamonds_check" CHECK ((max_negative_diamonds >= 0)),
+ CONSTRAINT "dfc_z37_points_configs_name_check" CHECK (((length(TRIM(BOTH FROM name)) >= 1) AND (length(TRIM(BOTH FROM name)) <= 160))),
+ CONSTRAINT "dfc_z37_points_configs_pass_fee_fc_check" CHECK ((pass_fee_fc >= (0)::numeric)),
+ CONSTRAINT "dfc_z37_points_configs_pkey" PRIMARY KEY (id),
+ CONSTRAINT "dfc_z37_points_configs_players_check" CHECK (((players >= 2) AND (players <= 4))),
+ CONSTRAINT "dfc_z37_points_configs_scoring_mode_check" CHECK ((scoring_mode = ANY (ARRAY['individual'::text, 'unido'::text]))),
+ CONSTRAINT "dfc_z37_points_configs_target_points_check" CHECK ((target_points > 0))
+);
+CREATE TABLE public.dfc_z37_points_matches (
+ "id" uuid DEFAULT gen_random_uuid() NOT NULL,
+ "config_id" uuid NOT NULL,
+ "players" smallint NOT NULL,
+ "target_points" integer NOT NULL,
+ "entry_fc" numeric(20,2) NOT NULL,
+ "entry_diamonds" bigint NOT NULL,
+ "admin_pct" numeric(5,2) NOT NULL,
+ "state" text DEFAULT 'waiting'::text NOT NULL,
+ "team_a_points" integer DEFAULT 0 NOT NULL,
+ "team_b_points" integer DEFAULT 0 NOT NULL,
+ "winner_team" smallint,
+ "created_at" timestamp with time zone DEFAULT now() NOT NULL,
+ "settled_at" timestamp with time zone,
+ "engine_table_id" bigint,
+ "diamond_admin_pct" numeric DEFAULT 10 NOT NULL,
+ "starts_at" timestamp with time zone,
+ "replay_from" uuid,
+ "replay_v2" boolean DEFAULT false NOT NULL,
+ "pass_fee_fc" numeric(18,3),
+ "flexible_capacity" smallint,
+ "scoring_mode" text DEFAULT 'unido'::text NOT NULL,
+ CONSTRAINT "dfc_z37_points_matches_admin_pct_check" CHECK (((admin_pct >= (0)::numeric) AND (admin_pct <= (50)::numeric))),
+ CONSTRAINT "dfc_z37_points_matches_check" CHECK ((((flexible_capacity >= 2) AND (flexible_capacity <= 4)) AND (flexible_capacity >= players))),
+ CONSTRAINT "dfc_z37_points_matches_diamond_admin_pct_check" CHECK (((diamond_admin_pct >= (0)::numeric) AND (diamond_admin_pct <= (50)::numeric))),
+ CONSTRAINT "dfc_z37_points_matches_engine_table_id_key" UNIQUE (engine_table_id),
+ CONSTRAINT "dfc_z37_points_matches_entry_diamonds_check" CHECK ((entry_diamonds >= 0)),
+ CONSTRAINT "dfc_z37_points_matches_entry_fc_check" CHECK ((entry_fc >= (0)::numeric)),
+ CONSTRAINT "dfc_z37_points_matches_pass_fee_fc_check" CHECK ((pass_fee_fc >= (0)::numeric)),
+ CONSTRAINT "dfc_z37_points_matches_pkey" PRIMARY KEY (id),
+ CONSTRAINT "dfc_z37_points_matches_players_check" CHECK (((players >= 2) AND (players <= 4))),
+ CONSTRAINT "dfc_z37_points_matches_replay_from_key" UNIQUE (replay_from),
+ CONSTRAINT "dfc_z37_points_matches_scoring_mode_check" CHECK ((scoring_mode = ANY (ARRAY['individual'::text, 'unido'::text]))),
+ CONSTRAINT "dfc_z37_points_matches_state_check" CHECK ((state = ANY (ARRAY['waiting'::text, 'playing'::text, 'settlement_pending'::text, 'settled'::text, 'cancelled'::text]))),
+ CONSTRAINT "dfc_z37_points_matches_target_points_check" CHECK ((target_points > 0)),
+ CONSTRAINT "dfc_z37_points_matches_team_a_points_check" CHECK ((team_a_points >= 0)),
+ CONSTRAINT "dfc_z37_points_matches_team_b_points_check" CHECK ((team_b_points >= 0)),
+ CONSTRAINT "dfc_z37_points_matches_winner_team_check" CHECK (((winner_team = ANY (ARRAY[1, 2, 3])) OR ((winner_team = 4) AND (scoring_mode = 'individual'::text))))
+);
+CREATE TABLE public.dfc_z37_tournament_funds (
+ "tournament_id" uuid NOT NULL,
+ "fc_signup_gross" numeric(20,2) DEFAULT 0 NOT NULL,
+ "fc_rebuy_gross" numeric(20,2) DEFAULT 0 NOT NULL,
+ "fc_admin_share" numeric(20,2) DEFAULT 0 NOT NULL,
+ "fc_prize_share" numeric(20,2) DEFAULT 0 NOT NULL,
+ "diamond_elimination_reserve" bigint DEFAULT 0 NOT NULL,
+ "diamond_issued_total" bigint DEFAULT 0 NOT NULL,
+ "diamond_transferred_personal" bigint DEFAULT 0 NOT NULL,
+ "updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+ "diamond_signup_gross" numeric(18,3) DEFAULT 0 NOT NULL,
+ "diamond_admin_share" numeric(18,3) DEFAULT 0 NOT NULL,
+ "diamond_prize_share" numeric(18,3) DEFAULT 0 NOT NULL,
+ CONSTRAINT "dfc_z37_tournament_funds_diamond_admin_share_check" CHECK ((diamond_admin_share >= (0)::numeric)),
+ CONSTRAINT "dfc_z37_tournament_funds_diamond_issued_total_check" CHECK ((diamond_issued_total >= 0)),
+ CONSTRAINT "dfc_z37_tournament_funds_diamond_prize_share_check" CHECK ((diamond_prize_share >= (0)::numeric)),
+ CONSTRAINT "dfc_z37_tournament_funds_diamond_signup_gross_check" CHECK ((diamond_signup_gross >= (0)::numeric)),
+ CONSTRAINT "dfc_z37_tournament_funds_diamond_transferred_personal_check" CHECK ((diamond_transferred_personal >= 0)),
+ CONSTRAINT "dfc_z37_tournament_funds_fc_admin_share_check" CHECK ((fc_admin_share >= (0)::numeric)),
+ CONSTRAINT "dfc_z37_tournament_funds_fc_prize_share_check" CHECK ((fc_prize_share >= (0)::numeric)),
+ CONSTRAINT "dfc_z37_tournament_funds_fc_rebuy_gross_check" CHECK ((fc_rebuy_gross >= (0)::numeric)),
+ CONSTRAINT "dfc_z37_tournament_funds_fc_signup_gross_check" CHECK ((fc_signup_gross >= (0)::numeric)),
+ CONSTRAINT "dfc_z37_tournament_funds_pkey" PRIMARY KEY (tournament_id)
+);
+CREATE TABLE public.dfc_z37_tournament_players (
+ "tournament_id" uuid NOT NULL,
+ "user_id" uuid NOT NULL,
+ "registered_at" timestamp with time zone DEFAULT now() NOT NULL,
+ "status" text DEFAULT 'registered'::text NOT NULL,
+ "seat_table_id" uuid,
+ "diamonds_remaining" bigint DEFAULT 0 NOT NULL,
+ "rebuys_used" smallint DEFAULT 0 NOT NULL,
+ "rebuy_deadline" timestamp with time zone,
+ "eliminated_at" timestamp with time zone,
+ "elimination_order" bigint,
+ "final_position" integer,
+ "signup_currency" text,
+ "signup_amount" numeric(18,3),
+ "signup_cancelled_at" timestamp with time zone,
+ "entry_confirmed_at" timestamp with time zone,
+ "signup_both_diamonds" numeric(18,3) DEFAULT 0 NOT NULL,
+ CONSTRAINT "dfc_z37_tournament_players_final_position_check" CHECK ((final_position > 0)),
+ CONSTRAINT "dfc_z37_tournament_players_pkey" PRIMARY KEY (tournament_id, user_id),
+ CONSTRAINT "dfc_z37_tournament_players_rebuys_used_check" CHECK (((rebuys_used >= 0) AND (rebuys_used <= 2))),
+ CONSTRAINT "dfc_z37_tournament_players_status_check" CHECK ((status = ANY (ARRAY['registered'::text, 'playing'::text, 'rebuy_window'::text, 'eliminated'::text, 'champion'::text]))),
+ CONSTRAINT "dfc_z37_tournament_players_tournament_id_elimination_order_key" UNIQUE (tournament_id, elimination_order),
+ CONSTRAINT "dfc_z37_tournament_players_tournament_id_final_position_key" UNIQUE (tournament_id, final_position),
+ CONSTRAINT "dfc_z40_signup_receipt_valid" CHECK ((((signup_currency IS NULL) AND (signup_amount IS NULL) AND (signup_both_diamonds = (0)::numeric)) OR ((signup_currency IS NOT NULL) AND (signup_amount IS NOT NULL) AND (((signup_currency = 'free'::text) AND (signup_amount = (0)::numeric) AND (signup_both_diamonds = (0)::numeric)) OR ((signup_currency = ANY (ARRAY['fc'::text, 'diamonds'::text])) AND (signup_amount > (0)::numeric) AND (signup_both_diamonds = (0)::numeric)) OR ((signup_currency = 'both'::text) AND (signup_amount > (0)::numeric) AND (signup_both_diamonds > (0)::numeric))))))
+);
+CREATE TABLE public.dfc_z37_tournaments (
+ "id" uuid DEFAULT gen_random_uuid() NOT NULL,
+ "name" text NOT NULL,
+ "description" text DEFAULT ''::text NOT NULL,
+ "artwork_key" text NOT NULL,
+ "starts_at" timestamp with time zone NOT NULL,
+ "registration_closes_at" timestamp with time zone NOT NULL,
+ "min_players" integer DEFAULT 2 NOT NULL,
+ "entry_fc" numeric(20,2) DEFAULT 0 NOT NULL,
+ "guaranteed_fc" numeric(20,2) DEFAULT 0 NOT NULL,
+ "funded_fc" numeric(20,2) DEFAULT 0 NOT NULL,
+ "diamond_initial" bigint NOT NULL,
+ "diamond_pass_cost" bigint NOT NULL,
+ "diamond_minimum" bigint NOT NULL,
+ "rebuy_fc" numeric(20,2) DEFAULT 0 NOT NULL,
+ "rebuy_diamonds" bigint DEFAULT 0 NOT NULL,
+ "rebuy_max" smallint DEFAULT 2 NOT NULL,
+ "paid_places" smallint NOT NULL,
+ "signup_admin_pct" numeric(5,2) DEFAULT 0 NOT NULL,
+ "prize_pct" jsonb DEFAULT '[]'::jsonb NOT NULL,
+ "card_expiry_days" integer DEFAULT 30 NOT NULL,
+ "state" text DEFAULT 'draft'::text NOT NULL,
+ "frozen_at" timestamp with time zone,
+ "created_at" timestamp with time zone DEFAULT now() NOT NULL,
+ "updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+ "visible" boolean DEFAULT false NOT NULL,
+ "entry_diamonds" numeric(18,3) DEFAULT 0 NOT NULL,
+ "prize_sponsor_id" uuid,
+ "entry_minutes" integer DEFAULT 3 NOT NULL,
+ "entry_closed_at" timestamp with time zone,
+ "max_negative_diamonds" bigint DEFAULT 0 NOT NULL,
+ "rebuy_prize_pct" numeric(5,2) DEFAULT 50 NOT NULL,
+ "hand_fee_start" bigint DEFAULT 0 NOT NULL,
+ "hand_fee_cap" bigint DEFAULT 0 NOT NULL,
+ "hand_fee_step" bigint DEFAULT 1 NOT NULL,
+ "hand_fee_every" integer DEFAULT 5 NOT NULL,
+ "archived_at" timestamp with time zone,
+ "signup_mode" text DEFAULT 'free'::text NOT NULL,
+ CONSTRAINT "dfc_z37_tournaments_artwork_key_check" CHECK ((artwork_key = ANY (ARRAY['gold_blue'::text, 'purple_neon'::text, 'red_championship'::text, 'emerald_green'::text]))),
+ CONSTRAINT "dfc_z37_tournaments_card_expiry_days_check" CHECK ((card_expiry_days > 0)),
+ CONSTRAINT "dfc_z37_tournaments_check" CHECK ((registration_closes_at <= starts_at)),
+ CONSTRAINT "dfc_z37_tournaments_check1" CHECK (((entry_fc > (0)::numeric) OR (guaranteed_fc >= (0)::numeric))),
+ CONSTRAINT "dfc_z37_tournaments_diamond_initial_check" CHECK ((diamond_initial > 0)),
+ CONSTRAINT "dfc_z37_tournaments_diamond_minimum_check" CHECK ((diamond_minimum >= 0)),
+ CONSTRAINT "dfc_z37_tournaments_diamond_pass_cost_check" CHECK ((diamond_pass_cost > 0)),
+ CONSTRAINT "dfc_z37_tournaments_entry_fc_check" CHECK ((entry_fc >= (0)::numeric)),
+ CONSTRAINT "dfc_z37_tournaments_entry_minutes_check" CHECK ((entry_minutes > 0)),
+ CONSTRAINT "dfc_z37_tournaments_funded_fc_check" CHECK ((funded_fc >= (0)::numeric)),
+ CONSTRAINT "dfc_z37_tournaments_guaranteed_fc_check" CHECK ((guaranteed_fc >= (0)::numeric)),
+ CONSTRAINT "dfc_z37_tournaments_max_negative_diamonds_check" CHECK ((max_negative_diamonds >= 0)),
+ CONSTRAINT "dfc_z37_tournaments_min_players_check" CHECK ((min_players >= 2)),
+ CONSTRAINT "dfc_z37_tournaments_name_check" CHECK (((length(TRIM(BOTH FROM name)) >= 1) AND (length(TRIM(BOTH FROM name)) <= 160))),
+ CONSTRAINT "dfc_z37_tournaments_paid_places_check" CHECK (((paid_places >= 1) AND (paid_places <= 10))),
+ CONSTRAINT "dfc_z37_tournaments_pkey" PRIMARY KEY (id),
+ CONSTRAINT "dfc_z37_tournaments_prize_pct_check" CHECK ((jsonb_typeof(prize_pct) = 'array'::text)),
+ CONSTRAINT "dfc_z37_tournaments_rebuy_diamonds_check" CHECK ((rebuy_diamonds >= 0)),
+ CONSTRAINT "dfc_z37_tournaments_rebuy_fc_check" CHECK ((rebuy_fc >= (0)::numeric)),
+ CONSTRAINT "dfc_z37_tournaments_rebuy_max_check" CHECK (((rebuy_max >= 0) AND (rebuy_max <= 2))),
+ CONSTRAINT "dfc_z37_tournaments_rebuy_prize_pct_check" CHECK (((rebuy_prize_pct >= (0)::numeric) AND (rebuy_prize_pct <= (100)::numeric))),
+ CONSTRAINT "dfc_z37_tournaments_signup_admin_pct_check" CHECK (((signup_admin_pct >= (0)::numeric) AND (signup_admin_pct <= (100)::numeric))),
+ CONSTRAINT "dfc_z37_tournaments_state_check" CHECK ((state = ANY (ARRAY['draft'::text, 'open'::text, 'locked'::text, 'running'::text, 'settlement_pending'::text, 'settled'::text, 'cancelled'::text]))),
+ CONSTRAINT "dfc_z39_hand_fee_settings" CHECK ((((hand_fee_start >= 0) AND (hand_fee_start <= 1000000000)) AND ((hand_fee_cap >= hand_fee_start) AND (hand_fee_cap <= 1000000000)) AND ((hand_fee_step >= 1) AND (hand_fee_step <= 1000000000)) AND ((hand_fee_every >= 1) AND (hand_fee_every <= 1000000)) AND (hand_fee_start <= diamond_initial) AND ((hand_fee_start > 0) OR (hand_fee_cap = 0)))),
+ CONSTRAINT "dfc_z40_tournament_entry_mode" CHECK ((((entry_diamonds >= (0)::numeric) AND (entry_diamonds <= (1000000)::numeric)) AND (((signup_mode = 'free'::text) AND (entry_fc = (0)::numeric) AND (entry_diamonds = (0)::numeric)) OR ((signup_mode = 'fc'::text) AND (entry_fc > (0)::numeric) AND (entry_diamonds = (0)::numeric)) OR ((signup_mode = 'diamonds'::text) AND (entry_fc = (0)::numeric) AND (entry_diamonds > (0)::numeric)) OR ((signup_mode = ANY (ARRAY['both'::text, 'either'::text])) AND (entry_fc > (0)::numeric) AND (entry_diamonds > (0)::numeric)))))
+);
+CREATE TABLE public.dfc_z39_tournament_tables (
+ "id" uuid DEFAULT gen_random_uuid() NOT NULL,
+ "tournament_id" uuid NOT NULL,
+ "table_no" integer NOT NULL,
+ "engine_table_id" bigint,
+ "last_balance_hand_id" bigint,
+ CONSTRAINT "dfc_z39_tournament_tables_engine_table_id_key" UNIQUE (engine_table_id),
+ CONSTRAINT "dfc_z39_tournament_tables_pkey" PRIMARY KEY (id),
+ CONSTRAINT "dfc_z39_tournament_tables_table_no_check" CHECK ((table_no > 0)),
+ CONSTRAINT "dfc_z39_tournament_tables_tournament_id_id_key" UNIQUE (tournament_id, id),
+ CONSTRAINT "dfc_z39_tournament_tables_tournament_id_table_no_key" UNIQUE (tournament_id, table_no)
+);
+CREATE TABLE public.rf_domino_012o_table_modes (
+ "table_id" bigint NOT NULL,
+ "game_mode" text DEFAULT 'normal'::text NOT NULL,
+ "points_target" integer DEFAULT 100 NOT NULL,
+ "capicua_bonus" integer DEFAULT 30 NOT NULL,
+ "pass_round_bonus" integer DEFAULT 20 NOT NULL,
+ "theme" text DEFAULT 'classic'::text NOT NULL,
+ "updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+ "is_visible" boolean DEFAULT true NOT NULL,
+ "entry_stake" numeric(18,3),
+ "commission_pct" numeric(7,3),
+ "points_seats_target" integer DEFAULT 4 NOT NULL,
+ CONSTRAINT "rf_012p_entry_stake_positive" CHECK (((entry_stake IS NULL) OR ((entry_stake >= 0.001) AND (entry_stake <= (5000)::numeric)))),
+ CONSTRAINT "rf_domino_012o_table_modes_capicua_bonus_check" CHECK (((capicua_bonus >= 0) AND (capicua_bonus <= 10000))),
+ CONSTRAINT "rf_domino_012o_table_modes_game_mode_check" CHECK ((game_mode = ANY (ARRAY['normal'::text, 'points'::text, 'paid_pass'::text]))),
+ CONSTRAINT "rf_domino_012o_table_modes_pass_round_bonus_check" CHECK (((pass_round_bonus >= 0) AND (pass_round_bonus <= 10000))),
+ CONSTRAINT "rf_domino_012o_table_modes_pkey" PRIMARY KEY (table_id),
+ CONSTRAINT "rf_domino_012o_table_modes_points_target_check" CHECK (((points_target >= 10) AND (points_target <= 50000))),
+ CONSTRAINT "rf_domino_012o_table_modes_theme_check" CHECK ((theme = ANY (ARRAY['classic'::text, 'diamond'::text, 'gold'::text]))),
+ CONSTRAINT "rf_domino_012q_commission_range" CHECK (((commission_pct IS NULL) OR ((commission_pct >= (0)::numeric) AND (commission_pct < (100)::numeric)))),
+ CONSTRAINT "rf_domino_012r_seats_range" CHECK ((points_seats_target = ANY (ARRAY[2, 3, 4])))
+);
+CREATE TABLE public.rf_domino_bot_agents_v17 (
+ "slot" smallint NOT NULL,
+ "user_id" uuid,
+ "display_name" text DEFAULT 'Jugador'::text NOT NULL,
+ "difficulty" smallint DEFAULT 50 NOT NULL,
+ "enabled" boolean DEFAULT false NOT NULL,
+ "avatar_url" text,
+ "updated_at" timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
+ "play_delay_seconds" smallint DEFAULT 3 NOT NULL,
+ CONSTRAINT "rf_bot_delay_range_v195" CHECK (((play_delay_seconds >= 1) AND (play_delay_seconds <= 10))),
+ CONSTRAINT "rf_domino_bot_agents_v17_check" CHECK (((user_id IS NOT NULL) OR (enabled = false))),
+ CONSTRAINT "rf_domino_bot_agents_v17_difficulty_check" CHECK (((difficulty >= 0) AND (difficulty <= 100))),
+ CONSTRAINT "rf_domino_bot_agents_v17_pkey" PRIMARY KEY (slot),
+ CONSTRAINT "rf_domino_bot_agents_v17_slot_check" CHECK (((slot >= 1) AND (slot <= 4))),
+ CONSTRAINT "rf_domino_bot_agents_v17_user_id_key" UNIQUE (user_id)
+);
+CREATE TABLE public.rf_domino_bot_claims_v17 (
+ "user_id" uuid NOT NULL,
+ "claimed_at" timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
+ CONSTRAINT "rf_domino_bot_claims_v17_pkey" PRIMARY KEY (user_id)
+);
+CREATE TABLE public.rf_domino_bot_fund_moves_v17 (
+ "id" bigint GENERATED ALWAYS AS IDENTITY NOT NULL,
+ "delta" numeric(18,3) NOT NULL,
+ "balance_after" numeric(18,3) NOT NULL,
+ "movement_type" text NOT NULL,
+ "user_id" uuid,
+ "table_id" bigint,
+ "created_at" timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
+ CONSTRAINT "rf_domino_bot_fund_moves_v17_balance_after_check" CHECK ((balance_after >= (0)::numeric)),
+ CONSTRAINT "rf_domino_bot_fund_moves_v17_pkey" PRIMARY KEY (id)
+);
+CREATE TABLE public.rf_domino_bot_fund_v17 (
+ "id" smallint DEFAULT 1 NOT NULL,
+ "balance" numeric(18,3) DEFAULT 0 NOT NULL,
+ "active_table_id" bigint,
+ "enabled" boolean DEFAULT false NOT NULL,
+ "last_tick_at" timestamp with time zone DEFAULT '-infinity'::timestamp with time zone NOT NULL,
+ "updated_at" timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
+ "receiver_user_id" uuid,
+ "wallet_public_id" character varying(6),
+ CONSTRAINT "rf_domino_bot_fund_v17_balance_check" CHECK ((balance >= (0)::numeric)),
+ CONSTRAINT "rf_domino_bot_fund_v17_id_check" CHECK ((id = 1)),
+ CONSTRAINT "rf_domino_bot_fund_v17_pkey" PRIMARY KEY (id)
+);
+CREATE TABLE public.rf_domino_bot_instances_v18 (
+ "table_id" bigint NOT NULL,
+ "slot" smallint NOT NULL,
+ "user_id" uuid,
+ CONSTRAINT "rf_domino_bot_instances_v18_pkey" PRIMARY KEY (table_id, slot),
+ CONSTRAINT "rf_domino_bot_instances_v18_slot_check" CHECK (((slot >= 1) AND (slot <= 4))),
+ CONSTRAINT "rf_domino_bot_instances_v18_user_id_key" UNIQUE (user_id)
+);
+CREATE TABLE public.rf_domino_configs (
+ "id" smallint NOT NULL,
+ "name" text NOT NULL,
+ "mode" text NOT NULL,
+ "active" boolean DEFAULT true NOT NULL,
+ "min_entry" numeric(18,3) DEFAULT 0.300 NOT NULL,
+ "hand_stake" numeric(18,3) DEFAULT 0.030 NOT NULL,
+ "commission_pct" numeric(6,3) DEFAULT 1.000 NOT NULL,
+ "pass_fee" numeric(18,3) DEFAULT 0.000 NOT NULL,
+ "min_continue_balance" numeric(18,3) DEFAULT 0.060 NOT NULL,
+ "turn_seconds" integer DEFAULT 15 NOT NULL,
+ "shuffle_seconds" numeric(6,2) DEFAULT 4.00 NOT NULL,
+ "updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+ CONSTRAINT "rf_domino_configs_commission_pct_check" CHECK (((commission_pct >= (0)::numeric) AND (commission_pct <= (100)::numeric))),
+ CONSTRAINT "rf_domino_configs_hand_stake_check" CHECK ((hand_stake >= (0)::numeric)),
+ CONSTRAINT "rf_domino_configs_min_continue_balance_check" CHECK ((min_continue_balance >= (0)::numeric)),
+ CONSTRAINT "rf_domino_configs_min_entry_check" CHECK ((min_entry > (0)::numeric)),
+ CONSTRAINT "rf_domino_configs_mode_check" CHECK ((mode = ANY (ARRAY['normal'::text, 'paid_pass'::text]))),
+ CONSTRAINT "rf_domino_configs_pass_fee_check" CHECK ((pass_fee >= (0)::numeric)),
+ CONSTRAINT "rf_domino_configs_pkey" PRIMARY KEY (id),
+ CONSTRAINT "rf_domino_configs_shuffle_seconds_check" CHECK (((shuffle_seconds >= (1)::numeric) AND (shuffle_seconds <= (15)::numeric))),
+ CONSTRAINT "rf_domino_configs_turn_seconds_check" CHECK (((turn_seconds >= 5) AND (turn_seconds <= 120)))
+);
+CREATE TABLE public.rf_domino_hands (
+ "id" bigint GENERATED BY DEFAULT AS IDENTITY NOT NULL,
+ "table_id" bigint NOT NULL,
+ "status" text DEFAULT 'shuffling'::text NOT NULL,
+ "board" jsonb DEFAULT '[]'::jsonb NOT NULL,
+ "open_left" integer,
+ "open_right" integer,
+ "turn_user_id" uuid,
+ "turn_deadline" timestamp with time zone,
+ "play_starts_at" timestamp with time zone,
+ "consecutive_passes" integer DEFAULT 0 NOT NULL,
+ "last_play_user_id" uuid,
+ "pot" numeric(18,3) DEFAULT 0 NOT NULL,
+ "commission" numeric(18,3) DEFAULT 0 NOT NULL,
+ "winner_user_id" uuid,
+ "winner_reason" text,
+ "created_at" timestamp with time zone DEFAULT now() NOT NULL,
+ "settled_at" timestamp with time zone,
+ "auto_pass_started_at" timestamp with time zone,
+ CONSTRAINT "rf_domino_hands_pkey" PRIMARY KEY (id),
+ CONSTRAINT "rf_domino_hands_status_check" CHECK ((status = ANY (ARRAY['shuffling'::text, 'playing'::text, 'settled'::text])))
+);
+CREATE TABLE public.rf_domino_moves (
+ "id" bigint GENERATED BY DEFAULT AS IDENTITY NOT NULL,
+ "hand_id" bigint NOT NULL,
+ "user_id" uuid,
+ "action" text NOT NULL,
+ "tile" jsonb,
+ "amount" numeric(18,3),
+ "created_at" timestamp with time zone DEFAULT now() NOT NULL,
+ "side" text,
+ CONSTRAINT "rf_domino_moves_pkey" PRIMARY KEY (id)
+);
+CREATE TABLE public.rf_domino_seats (
+ "id" uuid DEFAULT gen_random_uuid() NOT NULL,
+ "table_id" bigint NOT NULL,
+ "user_id" uuid NOT NULL,
+ "seat_no" smallint NOT NULL,
+ "table_balance" numeric(18,3) DEFAULT 0 NOT NULL,
+ "state" text DEFAULT 'active'::text NOT NULL,
+ "joined_at" timestamp with time zone DEFAULT now() NOT NULL,
+ "last_seen_at" timestamp with time zone,
+ "is_ready" boolean DEFAULT true NOT NULL,
+ CONSTRAINT "rf_domino_seats_pkey" PRIMARY KEY (id),
+ CONSTRAINT "rf_domino_seats_seat_no_check" CHECK (((seat_no >= 1) AND (seat_no <= 4))),
+ CONSTRAINT "rf_domino_seats_state_check" CHECK ((state = ANY (ARRAY['active'::text, 'leave_after_hand'::text, 'abandoned'::text]))),
+ CONSTRAINT "rf_domino_seats_table_id_seat_no_key" UNIQUE (table_id, seat_no),
+ CONSTRAINT "rf_domino_seats_user_id_key" UNIQUE (user_id)
+);
+CREATE TABLE public.rf_domino_tables (
+ "id" bigint GENERATED BY DEFAULT AS IDENTITY NOT NULL,
+ "config_id" smallint NOT NULL,
+ "table_no" integer NOT NULL,
+ "created_at" timestamp with time zone DEFAULT now() NOT NULL,
+ CONSTRAINT "rf_domino_tables_config_id_table_no_key" UNIQUE (config_id, table_no),
+ CONSTRAINT "rf_domino_tables_pkey" PRIMARY KEY (id)
+);
+CREATE TABLE public.rf_profiles (
+ "id" uuid NOT NULL,
+ "public_id" character varying(6) NOT NULL,
+ "first_name" text DEFAULT ''::text NOT NULL,
+ "last_name" text DEFAULT ''::text NOT NULL,
+ "role" text DEFAULT 'user'::text NOT NULL,
+ "balance" numeric(18,3) DEFAULT 0 NOT NULL,
+ "whatsapp" text,
+ "auto_repeat" boolean DEFAULT false NOT NULL,
+ "saved_plays" jsonb DEFAULT '{}'::jsonb NOT NULL,
+ "created_at" timestamp with time zone DEFAULT now() NOT NULL,
+ "updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+ "saved_play_taps" jsonb DEFAULT '{}'::jsonb NOT NULL,
+ "fixed_stake_enabled" boolean DEFAULT false NOT NULL,
+ "fixed_stake_amount" numeric(18,3),
+ "sound_enabled" boolean DEFAULT true NOT NULL,
+ "flash_enabled" boolean DEFAULT true NOT NULL,
+ "registration_bonus_paid" boolean DEFAULT false NOT NULL,
+ "avatar_url" text,
+ CONSTRAINT "rf_profiles_pkey" PRIMARY KEY (id),
+ CONSTRAINT "rf_profiles_public_id_key" UNIQUE (public_id),
+ CONSTRAINT "rf_profiles_role_check" CHECK ((role = ANY (ARRAY['leader'::text, 'promoter'::text, 'user'::text])))
+);
+CREATE TABLE public.rf_wallet_ledger (
+ "id" bigint GENERATED BY DEFAULT AS IDENTITY NOT NULL,
+ "user_id" uuid NOT NULL,
+ "delta" numeric(18,3) NOT NULL,
+ "balance_after" numeric(18,3) NOT NULL,
+ "movement_type" text NOT NULL,
+ "reference" text,
+ "created_by" uuid,
+ "created_at" timestamp with time zone DEFAULT now() NOT NULL,
+ CONSTRAINT "rf_wallet_ledger_pkey" PRIMARY KEY (id)
+);
+
+CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$ SELECT nullif(current_setting('fixture.uid',true),'')::uuid $$;
+CREATE FUNCTION public.dfc_z37_is_admin() RETURNS boolean LANGUAGE sql STABLE AS $$ SELECT coalesce(current_setting('fixture.admin',true),'')='true' $$;
+CREATE TABLE public.fixture_diamond_wallet(user_id uuid PRIMARY KEY, balance numeric NOT NULL);
+CREATE TABLE public.fixture_diamond_events(event_key text PRIMARY KEY);
+CREATE FUNCTION public.dfc_z9_diamond_transfer(p_sender uuid,p_recipient uuid,p_amount numeric,p_event text,p_category text,p_require boolean,p_details jsonb)
+ RETURNS boolean LANGUAGE plpgsql AS $$ BEGIN
+ INSERT INTO public.fixture_diamond_events VALUES(p_event) ON CONFLICT DO NOTHING;
+ IF NOT FOUND THEN RETURN false; END IF;
+ IF p_sender IS NOT NULL THEN UPDATE public.fixture_diamond_wallet SET balance=balance-p_amount WHERE user_id=p_sender AND (NOT p_require OR balance>=p_amount); IF NOT FOUND THEN RAISE EXCEPTION 'Diamantes insuficientes'; END IF; END IF;
+ IF p_recipient IS NOT NULL THEN INSERT INTO public.fixture_diamond_wallet VALUES(p_recipient,p_amount) ON CONFLICT(user_id) DO UPDATE SET balance=fixture_diamond_wallet.balance+excluded.balance; END IF;
+ RETURN true;
+ END $$;
+CREATE FUNCTION public.dfc_z37_admin_save_tournament(p_input jsonb) RETURNS uuid LANGUAGE plpgsql AS $$
+DECLARE v_id uuid:=coalesce((p_input->>'id')::uuid,(p_input->>'draft_id')::uuid,gen_random_uuid());
+BEGIN
+ INSERT INTO public.dfc_z37_tournaments(id,name,artwork_key,starts_at,registration_closes_at,diamond_initial,diamond_pass_cost,diamond_minimum,paid_places,min_players)
+ VALUES(v_id,'Fixture','gold_blue',now()+interval '2 days',now()+interval '1 day',100,1,10,1,(p_input->>'min_players')::integer)
+ ON CONFLICT ON CONSTRAINT dfc_z37_tournaments_pkey DO UPDATE SET min_players=excluded.min_players;
+ RETURN v_id;
+END $$;
+CREATE FUNCTION dfc_private.tournament_balance_too_low(p_balance bigint,p_min bigint) RETURNS boolean LANGUAGE sql IMMUTABLE AS $$ SELECT p_balance<p_min $$;
+CREATE FUNCTION dfc_private.tournament_next_hand_fee(p_table bigint) RETURNS bigint LANGUAGE sql STABLE AS $$ SELECT 10::bigint $$;
+CREATE FUNCTION dfc_private.refund_tournament_signup(p_event uuid,p_user uuid,p_currency text,p_amount numeric) RETURNS void LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'Legacy refund intentionally not simulated'; END $$;
+CREATE FUNCTION dfc_private.close_tournament_registration(p_event uuid) RETURNS text LANGUAGE plpgsql AS $$ BEGIN RETURN dfc_private.close_tournament_registration(p_event,false); END $$;
+
