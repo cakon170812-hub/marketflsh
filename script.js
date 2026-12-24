@@ -3877,6 +3877,22 @@ const dfcRewardPackage=(()=>{
    retryAfter=0;
    void update();
  }
+ /* DFC_RESULT_VISUAL_GATE_BEGIN */
+ async function waitForResultVisuals({valid,pending,minWait=0,limit=15000,clock=()=>Date.now(),sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms))}){
+   const started=clock(),notBefore=started+Math.max(0,minWait);
+   while(valid()){
+     const now=clock();
+     if(now>=notBefore&&!pending())return true;
+     if(now-started>=limit)return false;
+     await sleep(Math.min(50,Math.max(1,limit-(now-started))));
+   }
+   return false;
+ }
+ /* DFC_RESULT_VISUAL_GATE_END */
+ function tableImportsPending(id,handId){
+   return stage.hasAttribute('data-dfc-closing-preview')||document.body.hasAttribute('data-dfc-z40-fc-motion')||
+     !!document.querySelector('.dfc-tg45-flight')||!!window.dfcCopaImportQueue?.pending?.(id,handId);
+ }
  function addPanelClose(data,handId,duration){
    if(data.victory_auto){
      const advance=()=>{
@@ -3907,13 +3923,10 @@ const dfcRewardPackage=(()=>{
      try{
        const client=window.sb||window.dfcSupabase;
        if(data.state!=='settled'){
-         const ends=Date.now()+3500;
-         while(pointFlow?.key===String(data.match_id)+':'+String(handId)&&Date.now()<ends){
-           if(token!==epoch||current()!==table)return;
-           await new Promise(resolve=>setTimeout(resolve,150));
-         }
          try{await window.dfcZ32UniversalGiftAnnouncement?.finishHand(table,handId);}catch(_){}
-         if(token!==epoch||current()!==table||last?.match_id!==data.match_id)return;
+         const valid=()=>token===epoch&&current()===table&&last?.match_id===data.match_id&&!document.hidden&&!window.dominoSpectatorMode;
+         const ready=await waitForResultVisuals({valid,pending:()=>pointFlow?.key===String(data.match_id)+':'+String(handId)||tableImportsPending(table,handId)});
+         if(!ready){if(valid())throw Error('Los importes todavía se están mostrando.');return;}
        }
        const {data:accepted,error}=await client.rpc('dfc_points_close_panel',{
          p_match_id:data.match_id,p_hand_id:handId,p_phase:'hand'
@@ -4094,22 +4107,15 @@ const dfcRewardPackage=(()=>{
      standardBurstStarted=true;
      void burstPoints(total,()=>badge,()=>stillCurrent()&&!closed&&badge.isConnected,v=>{badge.textContent=v+' pts';}).finally(()=>setTimeout(()=>badge.remove(),2800));
    }
-   let timer, shownAt=0;
+   let timer;
    const canAcknowledge=!window.dominoSpectatorMode&&state.seats?.some(seat=>String(seat.user_id)===String(state.me));
-   const waitForVisual=async()=>{
-     const until=Date.now()+6000;
-     while(stillCurrent()&&!document.hidden&&(
-       stage.hasAttribute('data-dfc-closing-preview')||document.body.hasAttribute('data-dfc-z40-fc-motion')||
-       document.querySelector('.dfc-tg45-flight')||window.dfcCopaImportQueue?.pending?.(tableId,hand.id))){
-       if(Date.now()>=until)return false;
-       await new Promise(resolve=>setTimeout(resolve,200));
-     }
-     return stillCurrent()&&!document.hidden;
-   };
    async function acknowledgeAfterImports(){
      if(!canAcknowledge||window.dominoSpectatorMode)return;
-     await new Promise(resolve=>setTimeout(resolve,Math.max(0,shownAt+8000-Date.now())));
-     if(!await waitForVisual())return;
+     const settled=Date.parse(hand.settled_at);
+     const now=typeof mfDominoNow==='function'?mfDominoNow():Date.now();
+     const minWait=Number.isFinite(settled)?Math.max(0,settled+8000-now):0;
+     const ready=await waitForResultVisuals({valid:()=>stillCurrent()&&!document.hidden&&!window.dominoSpectatorMode,pending:()=>tableImportsPending(tableId,hand.id),minWait});
+     if(!ready)return;
      for(let i=0;i<4&&stillCurrent()&&!document.hidden&&!window.dominoSpectatorMode;i++){
        try{
          const {data,error}=await client.rpc('dfc_acknowledge_domino_result',{p_table_id:Number(tableId),p_hand_id:Number(hand.id)});
@@ -4180,7 +4186,7 @@ const dfcRewardPackage=(()=>{
      standardResult.dataset.handKey=resultKey;delete standardResult.dataset.pendingKey;
      standardResult.scrollTop=0;
      standardResult.hidden=false;
-     shownAt=Date.now();beginStandardBurst();timer=setTimeout(close,8000);resolve(true);
+     beginStandardBurst();timer=setTimeout(close,8000);resolve(true);
    },wait));
  }
  window.dfcShowStandardHandResult=showStandardHandResult;
