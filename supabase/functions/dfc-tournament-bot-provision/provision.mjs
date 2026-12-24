@@ -1,8 +1,15 @@
 // Server-side only; callers receive counts, never credentials or IDs.
+export class ProvisionError extends Error {
+  constructor(stage,source,message='Provisioning failed') {
+    super(message);this.stage=stage;
+    const code=source?.code;
+    this.code=typeof code==='string'&&/^[a-zA-Z0-9_]{1,32}$/.test(code)?code:'unknown';
+  }
+}
 export async function provisionTournamentBots(db, actor, request, count, randomPassword) {
   const rpc = async (name, args) => {
     const result = await db.rpc('dfc_service_tournament_bot_provision_' + name + '_candidate', args);
-    if (result.error) throw new Error('Provisioning failed');
+    if (result.error) throw new ProvisionError('rpc_'+name,result.error);
     return result.data;
   };
   const base = {p_actor:actor,p_request:request};
@@ -25,12 +32,12 @@ export async function provisionTournamentBots(db, actor, request, count, randomP
       state=await rpc('lookup',args);
       if(state.complete){completed++;continue;}
       id=state.user_id;
-      if(!id)throw new Error('Auth identity unavailable');
-      if(!created.error&&created.data?.user?.id!==id)throw new Error('Auth identity mismatch');
+      if(!id)throw new ProvisionError('auth_create',created.error,'Auth identity unavailable');
+      if(!created.error&&created.data?.user?.id!==id)throw new ProvisionError('auth_mismatch',null,'Auth identity mismatch');
     }
     const blocked=await db.auth.admin.updateUserById(id,{ban_duration:'876000h'});
-    if(blocked.error)throw new Error('Auth identity could not be blocked');
-    if(await rpc('finalize',{...args,p_user:id})!==true)throw new Error('Identity not finalized');
+    if(blocked.error)throw new ProvisionError('auth_ban',blocked.error,'Auth identity could not be blocked');
+    if(await rpc('finalize',{...args,p_user:id})!==true)throw new ProvisionError('rpc_finalize_result',null,'Identity not finalized');
     completed++;
   }
   return {completed,requested:count};
