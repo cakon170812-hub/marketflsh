@@ -31,12 +31,14 @@ CREATE OR REPLACE FUNCTION public.rf_domino_try_start_v189(p_table_id bigint) RE
 BEGIN INSERT INTO public.fixture_points_dispatch VALUES(p_table_id);RETURN jsonb_build_object('started',true);END $$;
 DO $$
 DECLARE a uuid:='74100000-0000-0000-0000-000000000001'; b uuid:='74100000-0000-0000-0000-000000000002';
- m uuid;tb bigint;h bigint;t0 timestamptz;
+ m uuid;tb bigint;h bigint;t0 timestamptz;accepted boolean;waiting boolean;
 BEGIN
  SELECT id,engine_table_id INTO STRICT m,tb FROM public.dfc_z37_points_matches WHERE scoring_mode='individual';
  SELECT id,settled_at INTO STRICT h,t0 FROM public.rf_domino_hands WHERE table_id=tb;
  PERFORM set_config('fixture.uid',b::text,true);
- IF NOT public.dfc_points_close_panel(m,h,'hand') OR dfc_private.points_result_waiting_candidate(m,h,clock_timestamp()) THEN RAISE EXCEPTION 'Absent auto player blocked continuity';END IF;
+ accepted:=public.dfc_points_close_panel(m,h,'hand');
+ waiting:=dfc_private.points_result_waiting_candidate(m,h,clock_timestamp());
+ IF NOT accepted OR waiting THEN RAISE EXCEPTION 'Absent auto player blocked continuity (accepted %, waiting %, closed %)',accepted,waiting,(SELECT closed_by FROM dfc_private.points_panel_closures WHERE match_id=m);END IF;
  IF (SELECT count(*) FROM public.fixture_points_dispatch)<>1 THEN RAISE EXCEPTION 'No immediate dispatch after last actual viewer';END IF;
  PERFORM public.dfc_points_close_panel(m,h,'hand');
  IF (SELECT count(*) FROM public.fixture_points_dispatch)<>1 THEN RAISE EXCEPTION 'Duplicate close dispatched again';END IF;
@@ -51,7 +53,8 @@ BEGIN
  UPDATE public.dfc_z37_points_matches SET state='settled',settled_at=clock_timestamp() WHERE id=m;
  INSERT INTO dfc_private.points_final_players(match_id,user_id,auto_mode) VALUES(m,a,false);
  PERFORM set_config('fixture.uid',a::text,true);
- IF NOT public.dfc_points_close_panel(m,0,'victory') OR NOT EXISTS(SELECT 1 FROM dfc_private.points_final_players WHERE match_id=m AND user_id=a AND continued_at IS NOT NULL) THEN RAISE EXCEPTION 'Final confirmation broken';END IF;
+ accepted:=public.dfc_points_close_panel(m,0,'victory');
+ IF NOT accepted OR NOT EXISTS(SELECT 1 FROM dfc_private.points_final_players WHERE match_id=m AND user_id=a AND continued_at IS NOT NULL) THEN RAISE EXCEPTION 'Final confirmation broken';END IF;
  IF (SELECT count(*) FROM public.fixture_points_dispatch)<>1 THEN RAISE EXCEPTION 'Final confirmation started extra hand';END IF;
  RAISE NOTICE 'PASS points continuity: immediate hand dispatch, auto excluded, individual/unido, idempotency, final confirmation and fallbacks';
 END $$;
