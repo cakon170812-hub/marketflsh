@@ -1,5 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2.121.0";
-import { provisionTournamentBots } from "./provision.mjs";
+import { provisionTournamentBots, ProvisionError } from "./provision.mjs";
 const cors={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type","Access-Control-Allow-Methods":"POST, OPTIONS"};
 const reply=(status:number,data:unknown)=>new Response(JSON.stringify(data),{status,headers:{...cors,"Content-Type":"application/json","Cache-Control":"no-store"}});
 Deno.serve(async req=>{
@@ -21,8 +21,8 @@ Deno.serve(async req=>{
     if(typeof request!=="string"||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(request)||!Number.isInteger(count)||count<1||count>10)return reply(400,{error:"Solicitud o cantidad inválida"});
     const result=await provisionTournamentBots(db,data.user.id,request,count,()=>Array.from(crypto.getRandomValues(new Uint8Array(32)),x=>x.toString(16).padStart(2,"0")).join("")+"aA1!");
     return reply(200,result);
-  }catch{
+  }catch(error){
     // No Auth response, email, IDs, token, or password returned or logged.
-    return reply(409,{error:"No se completó el lote; reintenta con la misma solicitud"});
+    return reply(409,{error:"No se completó el lote; reintenta con la misma solicitud",stage:error instanceof ProvisionError?error.stage:"unknown",code:error instanceof ProvisionError?error.code:"unknown"});
   }
 });
