@@ -18,7 +18,8 @@ BEGIN
  -- Same payment mode; no change to reserved prizes in this limited revision.
  UPDATE public.dfc_z37_tournaments SET name=r.proposed_terms->>'name',description=r.proposed_terms->>'description',
  starts_at=(r.proposed_terms->>'starts_at')::timestamptz,registration_closes_at=(r.proposed_terms->>'registration_closes_at')::timestamptz,
- entry_fc=(r.proposed_terms->>'entry_fc')::numeric,entry_diamonds=(r.proposed_terms->>'entry_diamonds')::numeric,updated_at=clock_timestamp()
+ entry_fc=(r.proposed_terms->>'entry_fc')::numeric,entry_diamonds=(r.proposed_terms->>'entry_diamonds')::numeric,
+ max_players=CASE WHEN r.proposed_terms ? 'max_players' THEN (r.proposed_terms->>'max_players')::int ELSE t.max_players END,updated_at=clock_timestamp()
  WHERE id=p_event;
  IF r.proposed_terms ? 'vip_levels' THEN
   INSERT INTO dfc_private.copa_vip_config_candidate(tournament_id,points_per_pass,level_count,created_by)
@@ -35,9 +36,31 @@ END;
 $function$;
 
 
-CREATE FUNCTION public.dfc_web_stage_tournament_vip_candidate(p_event uuid,p_pass bigint,p_levels jsonb,p_confirm_until timestamptz)
+-- Published capacity can change only through a fully resolved immutable revision.
+CREATE OR REPLACE FUNCTION dfc_private.require_tournament_capacity_review()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE occupied bigint;
+BEGIN
+ IF OLD.state='draft' AND NEW.state='open' AND NEW.max_players IS NULL THEN
+  RAISE EXCEPTION 'Configura la cantidad máxima de participantes antes de abrir inscripciones' USING ERRCODE='23514';
+ END IF;
+ IF NEW.max_players IS DISTINCT FROM OLD.max_players THEN
+  IF OLD.state IS DISTINCT FROM 'draft' AND NOT(OLD.state='open' AND EXISTS(
+    SELECT 1 FROM dfc_private.tournament_terms_revision_candidate r
+    WHERE r.tournament_id=OLD.id AND r.state='pending' AND r.proposed_terms ? 'max_players'
+      AND (r.proposed_terms->>'max_players')::int=NEW.max_players
+      AND NOT EXISTS(SELECT 1 FROM dfc_private.tournament_terms_consent_candidate c WHERE c.revision_id=r.id AND c.decision='pending')
+  )) THEN RAISE EXCEPTION 'Los cupos de un torneo publicado requieren la confirmación de los inscritos' USING ERRCODE='23514';END IF;
+  SELECT count(*) INTO occupied FROM public.dfc_z37_tournament_players WHERE tournament_id=NEW.id AND signup_cancelled_at IS NULL;
+  IF NEW.max_players IS NULL OR NEW.max_players<greatest(occupied,NEW.min_players,NEW.paid_places) THEN
+   RAISE EXCEPTION 'El cupo máximo debe cubrir inscritos, mínimo y plazas premiadas' USING ERRCODE='23514';
+  END IF;
+ END IF;
+ RETURN NEW;
+END $$;
+CREATE FUNCTION public.dfc_web_stage_tournament_vip_candidate(p_event uuid,p_pass bigint,p_levels jsonb,p_confirm_until timestamptz,p_capacity integer DEFAULT NULL)
  RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
-DECLARE t public.dfc_z37_tournaments%rowtype; rev uuid; v int; old jsonb; new jsonb; existing bigint;
+DECLARE t public.dfc_z37_tournaments%rowtype; rev uuid; v int; old jsonb; new jsonb; existing bigint;capacity integer;occupied bigint;
 BEGIN
  IF auth.uid() IS NULL OR NOT coalesce(public.dfc_z37_is_admin(),false) THEN RAISE EXCEPTION 'Solo Administración' USING ERRCODE='42501';END IF;
  SELECT * INTO STRICT t FROM public.dfc_z37_tournaments WHERE id=p_event FOR UPDATE;
@@ -45,12 +68,15 @@ BEGIN
  IF EXISTS(SELECT 1 FROM public.dfc_z39_tournament_tables x JOIN public.rf_domino_hands h ON h.table_id=x.engine_table_id WHERE x.tournament_id=p_event) OR EXISTS(SELECT 1 FROM public.dfc_z37_tournament_players WHERE tournament_id=p_event AND entry_confirmed_at IS NOT NULL AND signup_cancelled_at IS NULL) THEN RAISE EXCEPTION 'No se cambian reglas con jugadores activos o manos previas';END IF;
  IF EXISTS(SELECT 1 FROM dfc_private.tournament_terms_revision_candidate WHERE tournament_id=p_event AND state='pending') THEN RAISE EXCEPTION 'Resuelve la revisión anterior';END IF;
  IF EXISTS(SELECT 1 FROM dfc_private.tournament_bot_instances_candidate WHERE tournament_id=p_event AND withdrawn_at IS NULL) THEN RAISE EXCEPTION 'Primero resuelve la autorización de los bots inscritos';END IF;
+ SELECT count(*) INTO occupied FROM public.dfc_z37_tournament_players WHERE tournament_id=p_event AND signup_cancelled_at IS NULL;
+ capacity:=coalesce(p_capacity,t.max_players);
+ IF capacity IS NULL OR capacity<greatest(t.min_players,t.paid_places,occupied) OR capacity>1000000 THEN RAISE EXCEPTION 'Define un cupo máximo que cubra a los inscritos y las plazas premiadas';END IF;
  IF p_pass IS NULL OR p_pass<0 OR jsonb_typeof(p_levels) IS DISTINCT FROM 'array' OR jsonb_array_length(p_levels)=0 THEN RAISE EXCEPTION 'Configuración VIP incompleta';END IF;
  IF EXISTS(SELECT 1 FROM jsonb_array_elements(p_levels) item WHERE jsonb_typeof(item) IS DISTINCT FROM 'object' OR NOT coalesce((item->>'target_points')~'^[1-9][0-9]{0,17}$',false) OR NOT coalesce((item->>'reward_amount')~'^[0-9]{1,15}([.][0-9]{1,3})?$',false) OR coalesce(item->>'reward_currency','') NOT IN('none','fc','diamonds') OR (item->>'reward_currency'='none' AND (item->>'reward_amount')::numeric<>0)) THEN RAISE EXCEPTION 'Revisa metas y recompensas VIP';END IF;
- old:=jsonb_build_object('name',t.name,'description',t.description,'starts_at',t.starts_at,'registration_closes_at',t.registration_closes_at,'entry_fc',t.entry_fc,'entry_diamonds',t.entry_diamonds,'signup_mode',t.signup_mode);
+ old:=jsonb_build_object('name',t.name,'description',t.description,'starts_at',t.starts_at,'registration_closes_at',t.registration_closes_at,'entry_fc',t.entry_fc,'entry_diamonds',t.entry_diamonds,'signup_mode',t.signup_mode,'max_players',t.max_players);
  SELECT id INTO existing FROM dfc_private.copa_vip_config_candidate WHERE tournament_id=p_event ORDER BY id DESC LIMIT 1;
  IF existing IS NOT NULL THEN old:=old||jsonb_build_object('vip_pass',(SELECT points_per_pass FROM dfc_private.copa_vip_config_candidate WHERE id=existing),'vip_levels',(SELECT jsonb_agg(jsonb_build_object('target_points',target_points::text,'reward_amount',reward_amount::text,'reward_currency',reward_currency) ORDER BY vip_level) FROM dfc_private.copa_vip_level_candidate WHERE config_id=existing));END IF;
- new:=old||jsonb_build_object('vip_pass',p_pass,'vip_levels',p_levels);
+ new:=old||jsonb_build_object('vip_pass',p_pass,'vip_levels',p_levels,'max_players',capacity);
  IF old=new THEN RAISE EXCEPTION 'No hay cambios de condiciones';END IF;
  SELECT coalesce(max(version),0)+1 INTO v FROM dfc_private.tournament_terms_revision_candidate WHERE tournament_id=p_event;
  INSERT INTO dfc_private.tournament_terms_revision_candidate(tournament_id,version,previous_terms,proposed_terms,confirm_until,created_by) VALUES(p_event,v,old,new,p_confirm_until,auth.uid()) RETURNING id INTO rev;
@@ -72,8 +98,8 @@ BEGIN
 END $$;
 CREATE TRIGGER zzz_dfc_activate_draft_vip_candidate AFTER UPDATE OF state ON public.dfc_z37_tournaments FOR EACH ROW EXECUTE FUNCTION dfc_private.activate_draft_vip_tournament_candidate();
 REVOKE ALL ON FUNCTION dfc_private.activate_draft_vip_tournament_candidate() FROM PUBLIC,anon,authenticated;
-REVOKE ALL ON FUNCTION public.dfc_web_stage_tournament_vip_candidate(uuid,bigint,jsonb,timestamptz) FROM PUBLIC,anon;
-GRANT EXECUTE ON FUNCTION public.dfc_web_stage_tournament_vip_candidate(uuid,bigint,jsonb,timestamptz) TO authenticated;CREATE OR REPLACE FUNCTION public.dfc_web_admin_vip_catalog_candidate()
+REVOKE ALL ON FUNCTION public.dfc_web_stage_tournament_vip_candidate(uuid,bigint,jsonb,timestamptz,integer) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.dfc_web_stage_tournament_vip_candidate(uuid,bigint,jsonb,timestamptz,integer) TO authenticated;CREATE OR REPLACE FUNCTION public.dfc_web_admin_vip_catalog_candidate()
  RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $function$
 DECLARE result jsonb;
 BEGIN
@@ -81,9 +107,9 @@ BEGIN
   RAISE EXCEPTION 'Solo Administración' USING ERRCODE='42501';
  END IF;
  WITH scopes AS (
-  SELECT 'normal'::text AS kind,id::text AS scope_id,name, true AS editable,false AS revision_editable,NULL::timestamptz AS close_at FROM public.rf_domino_configs WHERE dfc_private.is_normal_vip_config_candidate(id)
-  UNION ALL SELECT 'points',id::text,name,true,false,NULL::timestamptz FROM public.dfc_z37_points_configs WHERE archived_at IS NULL
-  UNION ALL SELECT 'tournament',id::text,name,state='draft',state='open' AND clock_timestamp()<least(registration_closes_at,starts_at),least(registration_closes_at,starts_at) FROM public.dfc_z37_tournaments WHERE archived_at IS NULL AND state IN ('draft','open','running','settlement_pending')
+  SELECT 'normal'::text AS kind,id::text AS scope_id,name, true AS editable,false AS revision_editable,NULL::timestamptz AS close_at,NULL::int AS max_players,NULL::int AS minimum_capacity FROM public.rf_domino_configs WHERE dfc_private.is_normal_vip_config_candidate(id)
+  UNION ALL SELECT 'points',id::text,name,true,false,NULL::timestamptz,NULL::int,NULL::int FROM public.dfc_z37_points_configs WHERE archived_at IS NULL
+  UNION ALL SELECT 'tournament',id::text,name,state='draft',state='open' AND clock_timestamp()<least(registration_closes_at,starts_at),least(registration_closes_at,starts_at),max_players,greatest(min_players,paid_places,(SELECT count(*)::int FROM public.dfc_z37_tournament_players p WHERE p.tournament_id=dfc_z37_tournaments.id AND p.signup_cancelled_at IS NULL)) FROM public.dfc_z37_tournaments WHERE archived_at IS NULL AND state IN ('draft','open','running','settlement_pending')
  ), data AS (
   SELECT s.*,c.id AS config_id,c.points_per_pass,
    coalesce((SELECT jsonb_agg(jsonb_build_object('level',l.vip_level,'target_points',l.target_points::text,
@@ -98,7 +124,7 @@ BEGIN
   ) c ON true
  )
  SELECT coalesce(jsonb_agg(jsonb_build_object('kind',kind,'id',scope_id,'name',name,'editable',editable,
-  'revision_editable',revision_editable,'close_at',close_at,'config_id',config_id,'points_per_pass',points_per_pass::text,'levels',levels) ORDER BY kind,name,scope_id),'[]'::jsonb)
+  'revision_editable',revision_editable,'close_at',close_at,'max_players',max_players,'minimum_capacity',minimum_capacity,'config_id',config_id,'points_per_pass',points_per_pass::text,'levels',levels) ORDER BY kind,name,scope_id),'[]'::jsonb)
  INTO result FROM data;
  RETURN result;
 END;
