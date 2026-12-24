@@ -51,6 +51,7 @@ const {chromium}=require('playwright');
   await page.getByRole('button',{name:'Guardar metas VIP'}).click();
   await page.getByText('Revisa las metas y recompensas de todos los niveles.').waitFor();
   assert.equal((await page.evaluate(()=>window.saved)).length,1);
+  page.once('dialog',d=>d.accept());
   await picker.selectOption('tournament:t2');
   await page.locator('[name=vip_pass]').fill('9');
   const deadline=await page.evaluate(()=>{const d=new Date(Date.now()+3600000);return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16)});
