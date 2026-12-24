@@ -373,10 +373,10 @@
      const signupOwner=accountId();const terms=await chooseSignup(t);
      if(!terms||!await signupPanel(t,terms)||signupOwner!==accountId()||!control.isConnected||t.my_registered||!t.can_register)return;
      status.textContent='Registrando inscripción…';
-     const {data,error}=await rpc('dfc_z40_register_tournament_multi',{p_tournament:t.id,p_currency:terms.currency,p_fc:terms.fc,p_diamonds:terms.diamonds});
+     const {data,error}=await rpc('dfc_web_register_tournament_signup_v2',{p_tournament:t.id,p_currency:terms.currency,p_fc:terms.fc,p_diamonds:terms.diamonds,p_expected_cycle:Number(t.signup_cycle||0)});
      if(error)throw Error(error.message);
      if(!['registered','already_registered'].includes(data?.status))throw Error('El servidor no confirmó la inscripción');
-     const receipt={my_registered:true,my_signup_currency:data.currency,my_signup_amount:data.amount,my_signup_both_diamonds:data.signup_both_diamonds??(terms.currency==='both'?terms.diamonds:0)};
+     const receipt={my_registered:true,my_voluntary_cancelled:false,entry_declined:false,entry_missed:false,signup_cycle:Number(data.signup_cycle),my_signup_currency:data.currency,my_signup_amount:data.amount,my_signup_both_diamonds:data.signup_both_diamonds??(terms.currency==='both'?terms.diamonds:0)};
      Object.assign(t,receipt);
      const current=state.items.find(item=>item.id===t.id);
      if(current)Object.assign(current,receipt);
@@ -406,6 +406,8 @@
      fresh=result.data;
      if(owner!==accountId()||!control.isConnected||!canCancelOrbitEntry(fresh,Date.parse(fresh?.server_now||'')))return;
    }catch(_){if(control.isConnected&&owner===accountId())status.textContent='No se pudo comprobar si aún puedes cancelar tu inscripción. Recarga el torneo.';return;}
+   const cycle=Number(fresh.signup_cycle);
+   if(!Number.isInteger(cycle)||cycle<1||Number(t.signup_cycle)!==cycle)return;
    const offset=Date.parse(fresh.server_now)-Date.now();
    const deadline=Date.parse(fresh.cancel_deadline);
    if(Date.now()+offset>=deadline)return;
@@ -416,23 +418,24 @@
    control.onclick=async()=>{
      if(cancelSignupPending.has(t.id)||owner!==accountId()||!control.isConnected)return;
      if(Date.now()+offset>=deadline){control.hidden=true;status.textContent='Las inscripciones ya cerraron.';return;}
-     if(!window.confirm('¿Cancelar tu inscripción a este torneo? Se libera tu plaza y se devuelve lo aportado en la moneda original. Esta acción no puede deshacerse.'))return;
+     if(!window.confirm('¿Cancelar tu inscripción a este torneo? Se libera tu plaza y se devuelve lo aportado en la moneda original. Podrás volver a inscribirte si quedan cupos y las inscripciones continúan abiertas.'))return;
      cancelSignupPending.add(t.id);control.disabled=true;status.textContent='Confirmando la cancelación…';
      try{
        const check=await rpc('dfc_web_tournament_signup_cancel_status_v1',{p_tournament:t.id});
        if(check.error)throw check.error;
        if(owner!==accountId())return;
-       if(!canCancelOrbitEntry(check.data,Date.parse(check.data?.server_now||''))){control.hidden=true;status.textContent='Las inscripciones cerraron o tu inscripción ya no está activa.';return;}
-       const result=await rpc('dfc_web_cancel_tournament_signup_v1',{p_tournament:t.id});
+       if(!canCancelOrbitEntry(check.data,Date.parse(check.data?.server_now||''))||Number(check.data?.signup_cycle)!==cycle){control.hidden=true;status.textContent='Las inscripciones cerraron o tu inscripción ya no está activa.';return;}
+       const result=await rpc('dfc_web_cancel_tournament_signup_v2',{p_tournament:t.id,p_expected_cycle:cycle});
        if(owner!==accountId())return;
        if(result.error||result.data?.status!=='cancelled')throw result.error||Error('No se confirmó la cancelación');
-       t.my_registered=false;t.entry_declined=true;t.can_register=false;
+       Object.assign(t,{my_registered:false,my_voluntary_cancelled:true,entry_declined:false,entry_missed:false,can_register:false,signup_cycle:cycle});
        const current=state.items.find(item=>item.id===t.id);
-       if(current)Object.assign(current,{my_registered:false,entry_declined:true,can_register:false});
+       if(current)Object.assign(current,{my_registered:false,my_voluntary_cancelled:true,entry_declined:false,entry_missed:false,can_register:false,signup_cycle:cycle});
        control.hidden=true;
        status.textContent='Inscripción cancelada. Si pagaste, revisa la devolución en Notificaciones.';
-       if(state.screen){const join=state.screen.querySelector('[data-z37-action="join"][data-tournament-id="'+CSS.escape(String(t.id))+'"]');if(join){join.disabled=true;join.textContent='Inscripción cancelada';}}
-       void refresh('tournament',state.screen);
+       if(state.screen){const join=state.screen.querySelector('[data-z37-action="join"][data-tournament-id="'+CSS.escape(String(t.id))+'"]');if(join){join.disabled=true;join.textContent='Comprobando cupo…';}}
+       const dialog=control.closest('dialog');if(dialog?.open)dialog.close();
+       await refresh('tournament',state.screen);
      }catch(error){if(owner===accountId()&&control.isConnected)status.textContent=error?.message||'No se pudo confirmar la cancelación.';}
      finally{cancelSignupPending.delete(t.id);control.disabled=false;}
    };
@@ -636,6 +639,7 @@
        :refundText(terms));
    }
    if (t.state==='locked') return 'Inscripciones cerradas. Se alcanzó el mínimo de jugadores.';
+   if(t.my_voluntary_cancelled&&t.can_register)return 'Cancelaste tu inscripción. Puedes volver a inscribirte mientras haya cupos.';
    if(t.state==='scheduled'||(t.state==='open'&&!t.can_register&&!t.my_registered)){
      const closes=Date.parse(t.registration_closes_at);
      if(closes<=Date.now()+(t.clockOffset||0))return 'Pasó la hora de cierre de inscripción.';
@@ -754,7 +758,7 @@ function refreshClock(t,host){
    '<div><h2 class="dfc-z37-title">'+esc(t.name)+'</h2>'+(t.description?'<p class="dfc-z37-tournament-desc">'+esc(t.description)+'</p>':'')+'</div>'+
    (!cancelled&&Number(t.guaranteed_fc)>0?'<aside class="dfc-z37-guaranteed-prize"><strong>'+esc(t.prize_funded?'Premio garantizado':'Premio previsto')+' · '+esc(signupFormat.format(t.guaranteed_fc))+' FC</strong><span> '+(t.prize_funded?'Aportado por Administración':'Aporte de Administración pendiente de reserva')+'</span></aside>':'')+
    facts+
-   '<div class="dfc-z37-actions">'+(entry?'<button type="button" class="dfc-z37-btn dfc-z37-primary" data-entry-action>Entrar</button>':cancelled?'':'<button class="dfc-z37-btn dfc-z37-primary" data-z37-action="join" data-tournament-id="'+esc(t.id||'')+'" '+(t.my_registered||(t.can_register&&!signupPending.has(t.id))?'':'disabled')+'>'+(t.my_registered?'Ver torneo':'Registrarse')+'</button>')+'<button class="dfc-z37-btn" data-z37-action="info">Reglas y premios</button></div>'+((!entry&&note)||t.preview?'<p class="dfc-z37-note">'+esc(note||'Inscripciones aún cerradas.')+'</p>':'')+'<p class="dfc-z37-signup-status" role="status"></p>'+
+   '<div class="dfc-z37-actions">'+(entry?'<button type="button" class="dfc-z37-btn dfc-z37-primary" data-entry-action>Entrar</button>':cancelled?'':'<button class="dfc-z37-btn dfc-z37-primary" data-z37-action="join" data-tournament-id="'+esc(t.id||'')+'" '+(t.my_registered||(t.can_register&&!signupPending.has(t.id))?'':'disabled')+'>'+(t.my_registered?'Ver torneo':t.my_voluntary_cancelled?'Volver a inscribirme':'Registrarse')+'</button>')+'<button class="dfc-z37-btn" data-z37-action="info">Reglas y premios</button></div>'+((!entry&&note)||t.preview?'<p class="dfc-z37-note">'+esc(note||'Inscripciones aún cerradas.')+'</p>':'')+'<p class="dfc-z37-signup-status" role="status"></p>'+
    (entry?'<p data-entry-time></p>':'')+'</div></article>'+
    '<nav class="dfc-z37-controls" aria-label="Carrusel de torneos"><button type="button" class="dfc-z37-btn" data-z37-nav="-1">❮ Anterior</button><div class="dfc-z37-dots">'+slides.map((slide,i)=>'<button type="button" aria-label="'+esc(slide.name)+'" aria-current="'+(i===state.slide)+'" data-z37-nav="'+(i-state.slide)+'"></button>').join('')+'</div><button type="button" class="dfc-z37-btn" data-z37-nav="1">Siguiente ❯</button></nav>';
   fixedClock(t,host);
@@ -1991,7 +1995,7 @@ function installOrbitEntryInfo(d){
  back.onclick=()=>{if(!working)close()};
  rank.onclick=()=>{if(!selected||working||actor!==d.account())return;const id=selected.id;close();d.rank(id)};
  cancel.onclick=()=>{if(working||!canCancelOrbitEntry(windowStatus,d.now())||actor!==d.account())return;
-   confirm.hidden=false;status.textContent='Si confirmas, pierdes tu plaza y no podrás volver a inscribirte en este torneo. Se devuelve lo pagado en la moneda original.';};
+   confirm.hidden=false;status.textContent='Si confirmas, pierdes tu plaza y podrás volver a inscribirte mientras haya cupos y no cierre la inscripción. Se devuelve lo pagado en la moneda original.';};
  confirm.onclick=async()=>{
    const t=selected,a=actor;if(!t||!same(t,a)||working||confirm.hidden||!canCancelOrbitEntry(windowStatus,d.now()))return;
    working=true;[cancel,confirm,back,rank].forEach(b=>b.disabled=true);
@@ -2000,13 +2004,13 @@ function installOrbitEntryInfo(d){
      const fresh=await d.getFresh(t.id);
      if(!same(t,a))return;
      const serverTime=Date.parse(fresh?.server_now??'');
-     if(!fresh||!canCancelOrbitEntry(fresh,serverTime)){
+     if(!fresh||!canCancelOrbitEntry(fresh,serverTime)||Number(fresh.signup_cycle)!==Number(windowStatus?.signup_cycle)){
        cancel.hidden=confirm.hidden=true;status.textContent='Las inscripciones cerraron o tu inscripción ya no está activa.';return;
      }
-     const result=await d.cancel(t.id);
+     const result=await d.cancel(t.id,Number(fresh.signup_cycle));
      if(!same(t,a))return;
      if(result?.error||result?.data?.status!=='cancelled')throw Error('not_confirmed');
-     t.my_registered=false;t.entry_declined=true;
+     t.my_registered=false;t.my_voluntary_cancelled=true;t.entry_declined=true;
      $('[data-summary]').textContent='Inscripción cancelada';
      cancel.hidden=confirm.hidden=true;
      status.textContent='Inscripción cancelada. Si pagaste, revisa la devolución en tus avisos.';
@@ -2276,7 +2280,7 @@ function applyReminder(t){
   summary:t=>[get('#cost').textContent,t.starts_at?new Date(t.starts_at).toLocaleString('es-DO'):''].filter(Boolean).join(' · '),
   rules:()=>get('#rules').textContent,
   getFresh:async id=>{const r=await rpc('dfc_web_tournament_signup_cancel_status_v1',{p_tournament:id});if(r.error)throw Error('catalog');return r.data;},
-  cancel:id=>rpc('dfc_web_cancel_tournament_signup_v1',{p_tournament:id}),
+  cancel:(id,cycle)=>rpc('dfc_web_cancel_tournament_signup_v2',{p_tournament:id,p_expected_cycle:cycle}),
   changed:()=>{rows=rows.filter(t=>!t.entry_declined);render();void sync()}
  });
  function tick(){
