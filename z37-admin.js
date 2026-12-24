@@ -39,7 +39,7 @@
    for(const button of tabs.children)button.setAttribute('aria-pressed',String(button.dataset.tab===id));
    return render(id);
   }
-  [['points','⚄ Mesas'],['tournaments','🏆 Torneos'],['updates','↻ Actualizaciones'],['funds','💰 Premios y fondos'],['cup','🏆 Copa VIP'],['vip-rules','Metas VIP por mesa'],['cards','🎁 Tarjetas'],['status','▤ Supervisión']].forEach(([id,name])=>{
+  [['points','⚄ Mesas'],['tournaments','🏆 Torneos'],['updates','↻ Actualizaciones'],['funds','💰 Premios y fondos'],['cup','🏆 Copa VIP'],['vip-rules','Metas VIP por mesa'],['diamond-pass','Pases por diamantes'],['cards','🎁 Tarjetas'],['status','▤ Supervisión']].forEach(([id,name])=>{
    const button=e('button',{type:'button','data-tab':id,'aria-pressed':'false'},name);
    button.style.cssText='background:#1e486d;color:white;border:1px solid #81a1c5;border-radius:10px;padding:9px 12px';
    button.onclick=()=>selectTab(id);
@@ -707,6 +707,42 @@ function show(table,template=null){
   };
   try{await load();}catch(error){notice.textContent='No se pudo consultar la configuración VIP: '+error.message;}
  }
+ async function renderDiamondPassRules(host){
+  host.innerHTML='<h3>Pases por diamantes</h3><p>Configura cada mesa o torneo por separado. El cambio aplica desde la próxima mano; no modifica los puntos de Copa ni los Flash Coin.</p><label for="z37-diamond-scope">Mesa o torneo</label><select id="z37-diamond-scope" disabled></select><label style="display:flex;gap:10px;align-items:center;margin:14px 0"><input type="checkbox" role="switch" id="z37-diamond-enabled" disabled> Pagar pases con diamantes</label><p id="z37-diamond-current"></p><button type="button" id="z37-diamond-save" disabled>Guardar configuración</button><p id="z37-diamond-notice" role="status"></p>';
+  const picker=host.querySelector('#z37-diamond-scope'),enabled=host.querySelector('#z37-diamond-enabled'),save=host.querySelector('#z37-diamond-save'),notice=host.querySelector('#z37-diamond-notice'),current=host.querySelector('#z37-diamond-current');
+  const names={normal:'Mesas por gane y Pintintín',points:'Mesas por puntos',tournament:'Torneos',engine:'Mesas específicas'};
+  let catalog=[],selected=null,saving=false;
+  const key=t=>t.kind+':'+t.id;
+  const sync=()=>{enabled.disabled=saving||!selected;save.disabled=saving||!selected||enabled.checked===selected.enabled;};
+  const show=t=>{selected=t||null;enabled.checked=!!t?.enabled;current.textContent=t?('Estado guardado: '+(t.enabled?'Activado':'Desactivado')+(t.explicit?' · configuración individual':' · configuración heredada')):'';sync();};
+  try{
+   const data=await rpc('dfc_web_admin_diamond_pass_catalog_candidate');
+   if(!Array.isArray(data))throw Error('El servidor no devolvió el catálogo');
+   catalog=data.filter(t=>Object.hasOwn(names,t.kind)&&typeof t.enabled==='boolean');
+   const placeholder=document.createElement('option');placeholder.value='';placeholder.textContent='Selecciona una mesa o torneo';picker.append(placeholder);
+   for(const [kind,label] of Object.entries(names)){
+    const group=document.createElement('optgroup');group.label=label;
+    for(const t of catalog.filter(t=>t.kind===kind)){const opt=document.createElement('option');opt.value=key(t);opt.textContent=t.name+' · '+t.id;group.append(opt);}
+    if(group.children.length)picker.append(group);
+   }
+   picker.disabled=!catalog.length;
+   if(!catalog.length)notice.textContent='No hay mesas configuradas.';
+  }catch(error){notice.textContent='No se pudo consultar: '+error.message;return;}
+  picker.onchange=()=>{if(selected&&enabled.checked!==selected.enabled&&!window.confirm('¿Descartar el cambio sin guardar?')){picker.value=key(selected);return;}show(catalog.find(t=>key(t)===picker.value));notice.textContent='';};
+  enabled.onchange=sync;
+  save.onclick=async()=>{
+   if(!selected||saving||enabled.checked===selected.enabled)return;
+   const t=selected,next=enabled.checked;saving=true;picker.disabled=true;sync();notice.textContent='Guardando...';
+   try{
+    const result=await rpc('dfc_web_admin_diamond_pass_set_candidate',{p_kind:t.kind,p_id:String(t.id),p_enabled:next});
+    if(result!==next)throw Error('El servidor no confirmó el estado solicitado');
+    const data=await rpc('dfc_web_admin_diamond_pass_catalog_candidate');
+    if(!Array.isArray(data))throw Error('No se pudo verificar la configuración guardada');
+    catalog=data;show(catalog.find(x=>key(x)===key(t)));notice.textContent='Guardado. El cambio aplica desde la próxima mano.';
+   }catch(error){notice.textContent='No se pudo verificar el cambio: '+error.message;}
+   finally{saving=false;picker.disabled=false;sync();}
+  };
+ }
  async function render(tab){
   if(!view)return;const host=view.querySelector('#z37-admin-body');host.innerHTML='<p>Consultando...</p>';
   if(tab==='tournaments'){
@@ -723,6 +759,8 @@ function show(table,template=null){
   }else if(tab==='updates'){
    host.innerHTML='<h3>Actualización Web y Android</h3><p>Consulta la versión disponible para Android y revisa la nueva versión web antes de publicarla. El panel indica si ya está disponible o si falta verificar la conexión con GitHub.</p><p>El icono instalado de la APK requiere reconstruir el proyecto nativo y firmarlo con el certificado original; las OTA web no modifican iconos nativos.</p><button type="button" id="z37-back-to-admin">Abrir publicación Android</button>';
    host.querySelector('#z37-back-to-admin').onclick=()=>{close();document.getElementById('dfcOTAAdminLaunch')?.click();};
+  }else if(tab==='diamond-pass'){
+   await renderDiamondPassRules(host);
   }else if(tab==='vip-rules'){
    await renderVipRules(host);
   }else if(tab==='cup'){
