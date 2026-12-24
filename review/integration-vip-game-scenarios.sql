@@ -97,5 +97,14 @@ BEGIN
  UPDATE public.dfc_z37_points_matches SET state='settled',winner_team=1,team_a_points=200 WHERE id=match;
  IF dfc_private.cup_effective_points_candidate(c)<>69 OR dfc_private.cup_effective_points_candidate(d)<>37 THEN RAISE EXCEPTION 'United mode duplicated match award';END IF;
  RAISE NOTICE 'PASS final signed receipt and both partners in united points mode without duplicate match credit';
+ PERFORM set_config('fixture.uid',a::text,true);
+ INSERT INTO public.rf_domino_configs(id,name,mode) VALUES(118,'Pintintin','paid_pass');
+ PERFORM public.dfc_web_admin_vip_save_candidate('normal','118',3,levels);
+ INSERT INTO public.rf_domino_tables(config_id,table_no) VALUES(118,1) RETURNING id INTO tb;
+ INSERT INTO public.rf_domino_hands(table_id,status,last_play_user_id) VALUES(tb,'playing',d) RETURNING id INTO h;
+ INSERT INTO public.rf_domino_hand_players(hand_id,user_id,seat_no,tiles) VALUES(h,d,1,'[]'),(h,c,2,'[[4,5]]');
+ INSERT INTO public.rf_domino_moves(hand_id,user_id,action) VALUES(h,c,'PASS');
+ IF dfc_private.cup_effective_points_candidate(c)<>66 OR dfc_private.cup_effective_points_candidate(d)<>40 THEN RAISE EXCEPTION 'Pintintin pass configuration failed';END IF;
+ RAISE NOTICE 'PASS Pintintin independent pass points';
 END $$;
 ROLLBACK;
