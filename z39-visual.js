@@ -1740,7 +1740,7 @@ html.dfc39-electric body .dfc39-notice-detail .dfc-reward-flash[data-dfc39-opene
 })();
 
 /* Copa VIP feature branch: load independent module after home renderer. */
-(()=>{if(document.getElementById('dfc-cup-module'))return;const script=document.createElement('script');script.id='dfc-cup-module';script.src='./cup-vip.js?v=40.46';document.head.append(script);})();
+(()=>{if(document.getElementById('dfc-cup-module'))return;const script=document.createElement('script');script.id='dfc-cup-module';script.src='./cup-vip.js?v=dfc-torneos-vip-20261224-candidate1';document.head.append(script);})();
 
 // Inicio fijo y descarga web Android. La OTA nativa sigue en native-bridge.
 (function(){
