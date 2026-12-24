@@ -800,7 +800,7 @@ CREATE FUNCTION dfc_private.table_gems_045(bigint,bigint) RETURNS jsonb LANGUAGE
 -- Minimal dependencies of the actual dealer's early result gate.
 ALTER TABLE public.rf_domino_012n_matches ADD COLUMN finished_at timestamptz;
 CREATE TABLE public.dfc_z37_points_events(match_id uuid,engine_hand_id bigint);
-CREATE TABLE dfc_private.points_panel_closures(match_id uuid,hand_id bigint,phase text,completed_at timestamptz);
+CREATE TABLE dfc_private.points_panel_closures(match_id uuid,hand_id bigint,phase text,completed_at timestamptz,closed_by uuid[] DEFAULT '{}',is_final boolean DEFAULT false,PRIMARY KEY(match_id,hand_id,phase));
 CREATE FUNCTION dfc_private.solo_allowed(bigint) RETURNS boolean LANGUAGE sql STABLE AS $$SELECT true$$;
 CREATE FUNCTION dfc_private.tournament_merge_pending(bigint) RETURNS boolean LANGUAGE sql STABLE AS $$SELECT false$$;
 -- Actual diamond ledger schema and seat-wallet mutation logic, synthetic rows only.
@@ -989,6 +989,7 @@ CREATE TRIGGER cup_snapshot_cycles AFTER INSERT OR UPDATE OF total_points ON dfc
 ALTER TABLE public.dfc_z11_seat_control ADD COLUMN updated_at timestamptz;
 ALTER TABLE public.dfc_z11_seat_control ADD PRIMARY KEY(user_id);
 CREATE TABLE public.dfc_z29_table_presence(user_id uuid PRIMARY KEY,table_id bigint,inside_table boolean,pending_hand_id bigint,left_screen_at timestamptz,updated_at timestamptz);
-CREATE TABLE dfc_private.points_final_players(match_id uuid,user_id uuid,auto_mode boolean);
+CREATE TABLE dfc_private.points_final_players(match_id uuid,user_id uuid,auto_mode boolean,continued_at timestamptz);
+CREATE TABLE public.dfc_z37_points_participants(match_id uuid,user_id uuid,charged boolean DEFAULT true,team smallint DEFAULT 1,absent_at timestamptz);
 CREATE TABLE public.rf_domino_012r_waitlist(user_id uuid,table_id bigint,status text,created_at timestamptz DEFAULT now());
 CREATE FUNCTION auth.role() RETURNS text LANGUAGE sql STABLE AS $$SELECT 'service_role'::text$$;
