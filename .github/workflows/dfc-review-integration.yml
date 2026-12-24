@@ -53,15 +53,39 @@ jobs:
           set -euo pipefail
           run_sql() { echo "Checking $1"; docker exec -i "$PG_CONTAINER" psql -X -U postgres -d fixture -v ON_ERROR_STOP=1 < "$1"; }
           run_sql review/integration-schema-fixture.sql
-          for part in torneo-cupos ranking-final copa-net-ledger free-hand-signed copa-personal-receipts copa-vip-versions copa-vip-admin-api tournament-bot-identities tournament-bot-enrollment rebuy-insufficient-only terms-consent-refunds terms-consent-actions terms-revision-stage terms-close-worker copa-notice-api copa-hand-scoring copa-final-engine copa-prize-settlement copa-final-visibility result-barrier diamond-pass-policy personal-signed-routing vip-path-engine vip-game-routing vip-game-api vip-terms-stage ranking-live; do
-            run_sql "review/2026-12-23-$part.sql"
-          done
-          run_sql review/2026-12-24-absence-reconciliation.sql
-          run_sql review/2026-12-24-shuffle-continuity.sql
-          run_sql review/2026-12-24-tournament-bot-lifecycle.sql
-          run_sql review/2026-12-24-tournament-bot-turns.sql
-          run_sql review/2026-12-24-tournament-bot-admin.sql
-          run_sql review/2026-12-24-tournament-bot-provision.sql
+          # The CI instance is synthetic. The real project is not linked or accessed.
+          node review/build-release-candidate.mjs "$RUNNER_TEMP/dfc-release-candidate.sql"
+          docker exec -i "$PG_CONTAINER" psql -X -U postgres -d fixture -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE TABLE IF NOT EXISTS public.rf_admin_wallet(id smallint PRIMARY KEY,balance numeric NOT NULL);
+          INSERT INTO public.rf_domino_hands(table_id,status) VALUES(987654321,'playing');
+          SQL
+          if run_sql "$RUNNER_TEMP/dfc-release-candidate.sql" > "$RUNNER_TEMP/dfc-blocked.log" 2>&1; then
+            echo "FAIL: release ran during play"; exit 1
+          fi
+          grep -q 'BLOCKED: active gameplay' "$RUNNER_TEMP/dfc-blocked.log"
+          docker exec -i "$PG_CONTAINER" psql -X -U postgres -d fixture -v ON_ERROR_STOP=1 <<'SQL'
+          DO $$ BEGIN IF to_regclass('dfc_private.tournament_bot_account_pool_candidate') IS NOT NULL THEN RAISE EXCEPTION 'Partial migration after guard';END IF;END $$;
+          DELETE FROM public.rf_domino_hands WHERE table_id=987654321;
+          INSERT INTO auth.users(id) VALUES('cdf00000-0000-0000-0000-000000000001');
+          INSERT INTO public.rf_profiles(id,public_id,balance) VALUES('cdf00000-0000-0000-0000-000000000001','987654',123.456);
+          INSERT INTO public.dfc_diamond_wallet_z9(user_id,balance) VALUES('cdf00000-0000-0000-0000-000000000001',50);
+          INSERT INTO public.rf_admin_wallet(id,balance) VALUES(1,999);
+          SQL
+          run_sql "$RUNNER_TEMP/dfc-release-candidate.sql"
+          docker exec -i "$PG_CONTAINER" psql -X -U postgres -d fixture -v ON_ERROR_STOP=1 <<'SQL'
+          DO $$ BEGIN
+          IF (SELECT balance FROM public.rf_profiles WHERE public_id='987654') IS DISTINCT FROM 123.456::numeric OR (SELECT balance FROM public.dfc_diamond_wallet_z9 WHERE user_id='cdf00000-0000-0000-0000-000000000001') IS DISTINCT FROM 50::numeric OR (SELECT balance FROM public.rf_admin_wallet WHERE id=1) IS DISTINCT FROM 999::numeric THEN RAISE EXCEPTION 'Protected balances changed';END IF;
+          END $$;
+          DELETE FROM public.rf_profiles WHERE public_id='987654';
+          DELETE FROM public.dfc_diamond_wallet_z9 WHERE user_id='cdf00000-0000-0000-0000-000000000001';
+          DELETE FROM auth.users WHERE id='cdf00000-0000-0000-0000-000000000001';
+          DELETE FROM public.rf_admin_wallet WHERE id=1;
+          SQL
+          if run_sql "$RUNNER_TEMP/dfc-release-candidate.sql" > "$RUNNER_TEMP/dfc-repeated.log" 2>&1; then
+            echo "FAIL: second installation permitted"; exit 1
+          fi
+          grep -q 'BLOCKED: candidate already or partially installed' "$RUNNER_TEMP/dfc-repeated.log"
+          echo "PASS atomic deployment: blocked during play, complete install, wallet integrity, second installation rejected"
           run_sql review/integration-scenarios.sql
           run_sql review/integration-scoring-scenarios.sql
           run_sql review/integration-final-engine-scenarios.sql
