@@ -16,7 +16,11 @@ REVOKE ALL ON dfc_private.tournament_bot_provision_requests_candidate,dfc_privat
 CREATE FUNCTION dfc_private.tournament_bot_email_candidate(r uuid,i integer) RETURNS text LANGUAGE sql IMMUTABLE SET search_path='' AS $$
  SELECT 'tournament-bot-'||r::text||'-'||i::text||'@example.invalid'
 $$;
-CREATE FUNCTION dfc_private.is_tournament_bot_auth_candidate(u uuid) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
+-- This lookup runs inside the nested profile AFTER INSERT trigger while
+-- GoTrue's auth.users INSERT is still executing. STABLE would use the
+-- outer statement's snapshot and miss the just-created identity.
+-- VOLATILE takes a fresh snapshot and sees the trusted app_metadata.
+CREATE FUNCTION dfc_private.is_tournament_bot_auth_candidate(u uuid) RETURNS boolean LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path='' AS $$
  SELECT EXISTS(SELECT 1 FROM auth.users WHERE id=u AND raw_app_meta_data->>'dfc_tournament_bot'='true')
 $$;
 -- Preserve the verified live welcome-card trigger for humans. A trusted
