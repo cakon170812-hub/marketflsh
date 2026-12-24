@@ -802,3 +802,80 @@ CREATE TABLE public.dfc_z37_points_events(match_id uuid,engine_hand_id bigint);
 CREATE TABLE dfc_private.points_panel_closures(match_id uuid,hand_id bigint,phase text,completed_at timestamptz);
 CREATE FUNCTION dfc_private.solo_allowed(bigint) RETURNS boolean LANGUAGE sql STABLE AS $$SELECT true$$;
 CREATE FUNCTION dfc_private.tournament_merge_pending(bigint) RETURNS boolean LANGUAGE sql STABLE AS $$SELECT false$$;
+-- Actual diamond ledger schema and seat-wallet mutation logic, synthetic rows only.
+CREATE TABLE public.dfc_diamond_moves_z9 (
+id bigint GENERATED ALWAYS AS IDENTITY NOT NULL,
+event_key text NOT NULL,
+sender uuid,
+recipient uuid,
+amount numeric(18,3) NOT NULL,
+category text NOT NULL,
+details jsonb DEFAULT '{}'::jsonb NOT NULL,
+created_at timestamp with time zone DEFAULT now() NOT NULL,
+CONSTRAINT dfc_diamond_moves_z9_amount_check CHECK ((amount > (0)::numeric)),
+CONSTRAINT dfc_diamond_moves_z9_check CHECK ((sender IS DISTINCT FROM recipient)),
+CONSTRAINT dfc_diamond_moves_z9_event_key_key UNIQUE (event_key),
+CONSTRAINT dfc_diamond_moves_z9_pkey PRIMARY KEY (id)
+);
+CREATE TABLE public.dfc_z16_table_diamond_wallet (
+seat_id uuid NOT NULL,
+user_id uuid NOT NULL,
+table_id bigint NOT NULL,
+generation integer DEFAULT 0 NOT NULL,
+balance numeric(18,3) DEFAULT 0 NOT NULL,
+updated_at timestamp with time zone DEFAULT now() NOT NULL,
+CONSTRAINT dfc_z16_table_diamond_wallet_pkey PRIMARY KEY (seat_id)
+);
+CREATE TABLE public.dfc_z16_table_diamond_ledger (
+event_key text NOT NULL,
+seat_id uuid NOT NULL,
+user_id uuid NOT NULL,
+table_id bigint NOT NULL,
+delta numeric(18,3) NOT NULL,
+balance_after numeric(18,3) NOT NULL,
+category text NOT NULL,
+created_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
+CONSTRAINT dfc_z16_table_diamond_ledger_pkey PRIMARY KEY (event_key)
+);
+CREATE TABLE public.dfc_orbita_config (
+tournament_id uuid NOT NULL,
+enabled boolean DEFAULT false NOT NULL,
+minutes integer DEFAULT 30 NOT NULL,
+design text DEFAULT 'Órbita'::text NOT NULL,
+note text DEFAULT ''::text NOT NULL,
+reminders integer[] DEFAULT '{}'::integer[] NOT NULL,
+schedule_revision uuid DEFAULT gen_random_uuid() NOT NULL,
+CONSTRAINT dfc_orbita_config_design_check CHECK ((design = ANY (ARRAY['Nebulosa'::text, 'Órbita'::text, 'Eclipse'::text]))),
+CONSTRAINT dfc_orbita_config_minutes_check CHECK (((minutes >= 1) AND (minutes <= 10080))),
+CONSTRAINT dfc_orbita_config_note_check CHECK ((length(note) <= 240)),
+CONSTRAINT dfc_orbita_config_pkey PRIMARY KEY (tournament_id),
+CONSTRAINT orbit_reminders_range CHECK (((array_position(reminders, NULL::integer) IS NULL) AND (1 <= ALL (reminders)) AND (10080 >= ALL (reminders))))
+);
+CREATE OR REPLACE FUNCTION public.dfc_z16_table_delta(p_seat_id uuid, p_amount numeric, p_event text, p_category text)
+ RETURNS boolean
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+DECLARE w public.dfc_z16_table_diamond_wallet%ROWTYPE; v_new numeric(18,3);
+BEGIN
+ IF p_seat_id IS NULL OR p_amount IS NULL OR round(p_amount,3)<>p_amount
+ OR p_amount=0 OR nullif(p_event,'') IS NULL THEN
+  RAISE EXCEPTION 'Movimiento de mesa inválido'; END IF;
+ SELECT * INTO w FROM public.dfc_z16_table_diamond_wallet
+ WHERE seat_id=p_seat_id FOR UPDATE;
+ IF NOT FOUND THEN RAISE EXCEPTION 'La cartera de asiento ya no existe'; END IF;
+ IF EXISTS(SELECT 1 FROM public.dfc_z16_table_diamond_ledger WHERE event_key=p_event)
+ THEN RETURN false; END IF;
+ v_new:=w.balance+p_amount;
+ INSERT INTO public.dfc_z16_table_diamond_ledger
+  (event_key,seat_id,user_id,table_id,delta,balance_after,category)
+ VALUES(p_event,w.seat_id,w.user_id,w.table_id,p_amount,v_new,p_category);
+ UPDATE public.dfc_z16_table_diamond_wallet
+ SET balance=v_new,updated_at=now() WHERE seat_id=p_seat_id;
+ RETURN true;
+END $function$
+;
+
+CREATE SCHEMA dfc_table_style;
+CREATE FUNCTION dfc_table_style.resolve(bigint,bigint,bigint) RETURNS jsonb LANGUAGE sql STABLE AS $$SELECT '{}'::jsonb$$;
