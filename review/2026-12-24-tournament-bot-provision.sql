@@ -23,11 +23,26 @@ $$;
 CREATE FUNCTION dfc_private.is_tournament_bot_auth_candidate(u uuid) RETURNS boolean LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path='' AS $$
  SELECT EXISTS(SELECT 1 FROM auth.users WHERE id=u AND raw_app_meta_data->>'dfc_tournament_bot'='true')
 $$;
+-- GoTrue may write app_metadata only after the auth.users INSERT trigger.
+-- At profile creation, recognize the exact reserved, non-deliverable email
+-- of a service-authorized request. This exception controls welcome GIFTS only:
+-- it never authorizes a bot, transfers funds, or grants any account privilege.
+CREATE FUNCTION dfc_private.is_reserved_tournament_bot_signup_candidate(u uuid)
+RETURNS boolean LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path='' AS $$
+DECLARE address text; parts text[];
+BEGIN
+ SELECT email INTO address FROM auth.users WHERE id=u;
+ parts:=regexp_match(address,'^tournament-bot-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})-([1-9]|10)@example[.]invalid$');
+ IF parts IS NULL THEN RETURN false;END IF;
+ RETURN EXISTS(SELECT 1 FROM dfc_private.tournament_bot_provision_requests_candidate r
+  WHERE request_id=parts[1]::uuid AND parts[2]::int BETWEEN 1 AND quantity
+  AND NOT EXISTS(SELECT 1 FROM dfc_private.tournament_bot_provision_items_candidate i WHERE i.request_id=r.request_id AND i.ordinal=parts[2]::int));
+END $$;
 -- Preserve the verified live welcome-card trigger for humans. A trusted
--- app_metadata marker (not editable user_metadata) is the only exception.
+-- app_metadata marker or exact service-reserved email: no user_metadata trust.
 CREATE OR REPLACE FUNCTION public.rf_012n_credit_new_profile() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public','pg_temp' AS $$
 BEGIN
- IF dfc_private.is_tournament_bot_auth_candidate(NEW.id) THEN RETURN NEW;END IF;
+ IF dfc_private.is_tournament_bot_auth_candidate(NEW.id) OR dfc_private.is_reserved_tournament_bot_signup_candidate(NEW.id) THEN RETURN NEW;END IF;
  IF EXISTS(SELECT 1 FROM public.rf_wallet_ledger WHERE user_id=NEW.id AND movement_type='BONO_REGISTRO_012N') THEN RETURN NEW;END IF;
  WITH new_campaigns AS (
  INSERT INTO public.dfc_z31_gift_campaigns(request_id,administrator_id,amount,audience_all,audience_ids,recipient_count)
@@ -101,7 +116,7 @@ BEGIN
  INSERT INTO dfc_private.tournament_bot_provision_items_candidate(request_id,ordinal,user_id) VALUES(p_request,p_ordinal,p_user);
  RETURN true;
 END $$;
-REVOKE ALL ON FUNCTION dfc_private.tournament_bot_email_candidate(uuid,integer),dfc_private.is_tournament_bot_auth_candidate(uuid),dfc_private.reject_tournament_bot_in_ordinary_pool_candidate(),dfc_private.check_tournament_bot_provision_actor_candidate(uuid) FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON FUNCTION dfc_private.tournament_bot_email_candidate(uuid,integer),dfc_private.is_reserved_tournament_bot_signup_candidate(uuid),dfc_private.is_tournament_bot_auth_candidate(uuid),dfc_private.reject_tournament_bot_in_ordinary_pool_candidate(),dfc_private.check_tournament_bot_provision_actor_candidate(uuid) FROM PUBLIC,anon,authenticated;
 REVOKE ALL ON FUNCTION public.dfc_service_tournament_bot_provision_begin_candidate(uuid,uuid,integer),public.dfc_service_tournament_bot_provision_lookup_candidate(uuid,uuid,integer),public.dfc_service_tournament_bot_provision_finalize_candidate(uuid,uuid,integer,uuid) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.dfc_service_tournament_bot_provision_begin_candidate(uuid,uuid,integer),public.dfc_service_tournament_bot_provision_lookup_candidate(uuid,uuid,integer),public.dfc_service_tournament_bot_provision_finalize_candidate(uuid,uuid,integer,uuid) TO service_role;
 COMMIT;
