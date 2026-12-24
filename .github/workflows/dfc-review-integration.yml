@@ -5,6 +5,7 @@ on:
       - review/integracion-torneos-vip-20261223
     paths:
       - 'review/**'
+      - 'index.html'
       - 'supabase/functions/dfc-tournament-bot-provision/**'
       - 'z37-admin.js'
       - 'script.js'
@@ -36,6 +37,7 @@ jobs:
       - name: Node syntax and reference checks
         run: |
           set -euo pipefail
+          node review/web-candidate-asset-version.test.js
           node --check z37-admin.js
           node review/tournament-bot-provision.test.mjs
           node --check script.js
