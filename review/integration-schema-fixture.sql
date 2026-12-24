@@ -6,7 +6,7 @@ CREATE SCHEMA dfc_private;
 CREATE ROLE anon NOLOGIN;
 CREATE ROLE authenticated NOLOGIN;
 CREATE ROLE service_role NOLOGIN;
-CREATE TABLE auth.users(id uuid PRIMARY KEY);
+CREATE TABLE auth.users(id uuid PRIMARY KEY,email text UNIQUE,raw_app_meta_data jsonb DEFAULT '{}'::jsonb,banned_until timestamptz);
 CREATE TABLE dfc_private.cup_score_events (
  "user_id" uuid NOT NULL,
  "source_kind" text NOT NULL,
@@ -894,7 +894,7 @@ CREATE TABLE dfc_private.cup_vip_bonus_claims (user_id uuid NOT NULL, request_id
 INSERT INTO dfc_private.cup_reward_config(id) VALUES(1);
 INSERT INTO dfc_private.cup_shop_config VALUES(1,true,100,100,'[]');
 -- Minimal row-lock fixture; real payout function uses the separately simulated low-level diamond transfer.
-CREATE TABLE public.dfc_diamond_wallet_z9(user_id uuid PRIMARY KEY);
+CREATE TABLE public.dfc_diamond_wallet_z9(user_id uuid PRIMARY KEY,balance numeric NOT NULL DEFAULT 0);
 CREATE OR REPLACE FUNCTION dfc_private.cup_bonus_due(p_user uuid, p_unit text, p_count integer)
  RETURNS timestamp with time zone
  LANGUAGE sql
