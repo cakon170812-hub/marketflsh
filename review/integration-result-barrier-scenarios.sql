@@ -26,12 +26,15 @@ CREATE TABLE public.fixture_dealer_dispatch(table_id bigint);
 CREATE OR REPLACE FUNCTION public.rf_domino_try_start_v189(p_table_id bigint) RETURNS jsonb LANGUAGE plpgsql AS $$
 BEGIN INSERT INTO public.fixture_dealer_dispatch VALUES(p_table_id);RETURN jsonb_build_object('started',true);END $$;
 DO $$
-DECLARE a uuid:='80000000-0000-0000-0000-000000000001';b uuid:='80000000-0000-0000-0000-000000000002';tb bigint;h bigint;n bigint;t0 timestamptz; t uuid:='81000000-0000-0000-0000-000000000001';
+DECLARE a uuid:='80000000-0000-0000-0000-000000000001';b uuid:='80000000-0000-0000-0000-000000000002';tb bigint;h bigint;n bigint;t0 timestamptz; accepted boolean; pending boolean; dispatched int; t uuid:='81000000-0000-0000-0000-000000000001';
 BEGIN
  SELECT table_id INTO STRICT tb FROM public.rf_domino_seats WHERE user_id=a;
  SELECT id,settled_at INTO STRICT h,t0 FROM public.rf_domino_hands WHERE table_id=tb;
  PERFORM set_config('fixture.uid',b::text,true);
- IF NOT public.dfc_acknowledge_domino_result(tb,h) OR dfc_private.domino_result_waiting_candidate(h,clock_timestamp()) OR (SELECT count(*) FROM public.fixture_dealer_dispatch)<>1 THEN RAISE EXCEPTION 'Final verified acknowledgement did not dispatch';END IF;
+ accepted:=public.dfc_acknowledge_domino_result(tb,h);
+ pending:=dfc_private.domino_result_waiting_candidate(h,clock_timestamp());
+ SELECT count(*) INTO dispatched FROM public.fixture_dealer_dispatch;
+ IF NOT accepted OR pending OR dispatched<>1 THEN RAISE EXCEPTION 'Final verified acknowledgement did not dispatch (accepted %, pending %, dispatched %)',accepted,pending,dispatched;END IF;
  INSERT INTO public.rf_domino_hands(table_id,status) VALUES(tb,'shuffling') RETURNING id INTO n;
  IF public.dfc_acknowledge_domino_result(tb,h) THEN RAISE EXCEPTION 'Stale acknowledgement accepted';END IF;
  UPDATE public.rf_domino_hands SET status='settled',settled_at=clock_timestamp(),winner_reason='TRANQUE_MENOS_PUNTOS' WHERE id=n;
