@@ -45,7 +45,7 @@ BEGIN
  UPDATE public.dfc_z37_tournaments SET state='settlement_pending' WHERE id=t;
  INSERT INTO public.rf_domino_hands(table_id,status,last_play_user_id,turn_user_id) VALUES(tb,'playing',b,a) RETURNING id INTO hf;
  INSERT INTO public.rf_domino_hand_players(hand_id,user_id,seat_no,tiles) VALUES(hf,a,1,'[[3,4]]'),(hf,b,2,'[]');
- INSERT INTO dfc_private.tournament_free_hand_review(tournament_id,place,hand_id,entrants) VALUES(t,1,hf,ARRAY[a,b]);
+ INSERT INTO dfc_private.tournament_free_hand_review(tournament_id,place,hand_id,entrants) VALUES(t,2,hf,ARRAY[a,b]);
  INSERT INTO public.rf_domino_moves(hand_id,user_id,action) VALUES(hf,a,'PASS');
  UPDATE public.rf_domino_hands SET status='settled',winner_user_id=b,winner_reason='ULTIMA_FICHA' WHERE id=hf;
  IF (SELECT net_points FROM dfc_private.tournament_free_hand_signed_candidate(hf) WHERE user_id=a)<>-11
