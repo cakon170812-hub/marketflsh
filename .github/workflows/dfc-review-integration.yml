@@ -53,6 +53,7 @@ jobs:
             run_sql "review/2026-12-23-$part.sql"
           done
           run_sql review/2026-12-24-absence-reconciliation.sql
+          run_sql review/2026-12-24-shuffle-continuity.sql
           run_sql review/integration-scenarios.sql
           run_sql review/integration-scoring-scenarios.sql
           run_sql review/integration-final-engine-scenarios.sql
@@ -65,6 +66,7 @@ jobs:
           run_sql review/integration-vip-terms-scenarios.sql
           run_sql review/integration-ranking-live-scenarios.sql
           run_sql review/integration-absence-scenarios.sql
+          run_sql review/integration-shuffle-continuity-scenarios.sql
   browser:
     runs-on: ubuntu-latest
     timeout-minutes: 8
@@ -84,3 +86,4 @@ jobs:
           node review/copa-signed-ui.test.js
           node review/tournament-ranking-ui.test.js
           node review/absence-ui.test.js
+          node review/shuffle-visual-gate.test.js
