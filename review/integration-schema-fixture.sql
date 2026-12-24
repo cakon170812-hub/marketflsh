@@ -983,3 +983,11 @@ BEGIN
 END $function$
 ;
 CREATE TRIGGER cup_snapshot_cycles AFTER INSERT OR UPDATE OF total_points ON dfc_private.cup_score_totals FOR EACH ROW EXECUTE FUNCTION dfc_private.cup_snapshot_cycles();
+
+-- Presence and seat query fixture; no production data or wallet effects.
+ALTER TABLE public.dfc_z11_seat_control ADD COLUMN updated_at timestamptz;
+ALTER TABLE public.dfc_z11_seat_control ADD PRIMARY KEY(user_id);
+CREATE TABLE public.dfc_z29_table_presence(user_id uuid PRIMARY KEY,table_id bigint,inside_table boolean,pending_hand_id bigint,left_screen_at timestamptz,updated_at timestamptz);
+CREATE TABLE dfc_private.points_final_players(match_id uuid,user_id uuid,auto_mode boolean);
+CREATE TABLE public.rf_domino_012r_waitlist(user_id uuid,table_id bigint,status text,created_at timestamptz DEFAULT now());
+CREATE FUNCTION auth.role() RETURNS text LANGUAGE sql STABLE AS $$SELECT 'service_role'::text$$;
