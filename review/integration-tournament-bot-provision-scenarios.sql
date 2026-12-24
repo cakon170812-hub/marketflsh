@@ -10,7 +10,7 @@ BEGIN
  RETURN NEW;
 END $$;
 CREATE TRIGGER fixture_auth_bot_profile AFTER INSERT ON auth.users FOR EACH ROW
- WHEN (NEW.raw_app_meta_data->>'dfc_tournament_bot'='true')
+ WHEN (NEW.email LIKE 'tournament-bot-%@example.invalid')
  EXECUTE FUNCTION pg_temp.fixture_auth_bot_profile();
 DO $$
 DECLARE a uuid:='75210000-0000-0000-0000-000000000001'; human uuid:='75210000-0000-0000-0000-000000000002';
@@ -26,8 +26,12 @@ BEGIN
  IF public.dfc_service_tournament_bot_provision_begin_candidate(a,req,2)<>0 THEN RAISE EXCEPTION 'Initial count incorrect';END IF;
  INSERT INTO auth.users(id,email,raw_app_meta_data,banned_until) VALUES
  (bot,dfc_private.tournament_bot_email_candidate(req,1),jsonb_build_object('dfc_tournament_bot',true,'provision_request',req,'provision_ordinal',1),now()+interval '10 years'),
- (bot2,dfc_private.tournament_bot_email_candidate(req,2),jsonb_build_object('dfc_tournament_bot',true,'provision_request',req,'provision_ordinal',2),NULL);
+ (bot2,dfc_private.tournament_bot_email_candidate(req,2),'{}'::jsonb,NULL);
  IF EXISTS(SELECT 1 FROM public.dfc_z31_gift_cards WHERE recipient_id IN(bot,bot2)) THEN RAISE EXCEPTION 'Tournament bot received welcome cards';END IF;
+ -- Reservation alone must not confer trusted identity.
+ result:=public.dfc_service_tournament_bot_provision_lookup_candidate(a,req,2);
+ IF result->>'user_id' IS NOT NULL THEN RAISE EXCEPTION 'Email-only identity trusted';END IF;
+ UPDATE auth.users SET raw_app_meta_data=jsonb_build_object('dfc_tournament_bot',true,'provision_request',req,'provision_ordinal',2) WHERE id=bot2;
  result:=public.dfc_service_tournament_bot_provision_lookup_candidate(a,req,1);
  IF result->>'user_id'<>bot::text OR (result->>'complete')::boolean THEN RAISE EXCEPTION 'Recovery rejected';END IF;
  PERFORM public.dfc_service_tournament_bot_provision_finalize_candidate(a,req,1,bot);
