@@ -113,6 +113,9 @@ BEGIN
  END IF;
  -- Stops the old round scheduler. All free hands are explicitly tagged.
  INSERT INTO dfc_private.tournament_finals(tournament_id) VALUES(ev) ON CONFLICT DO NOTHING;
+ -- Existing UI already exposes its tie waiting panel in this state. Payout is
+ -- held by the candidate final ranking guard until the full ranking is ready.
+ UPDATE public.dfc_z37_tournaments SET state='settlement_pending',updated_at=now() WHERE id=ev;
  RETURN true;
 END $$;
 
