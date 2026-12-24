@@ -3,14 +3,19 @@ BEGIN;
 -- Synthetic dealer, tick and payout. No real cards, funds or users are used.
 -- The candidate ranking, scoring, final receipt and existing dispatcher are real SQL.
 CREATE FUNCTION dfc_private.deal_tournament_tiebreak(ev uuid,ids uuid[]) RETURNS bigint LANGUAGE plpgsql AS $$
-DECLARE tb bigint; h bigint; ord int;
+DECLARE tb bigint; h bigint; ord int; link_id uuid; player_row record;
 BEGIN
  SELECT coalesce(max(table_no),0)+1 INTO ord FROM public.rf_domino_tables WHERE config_id=102;
  INSERT INTO public.rf_domino_tables(config_id,table_no) VALUES(102,ord) RETURNING id INTO tb;
  INSERT INTO public.dfc_z39_tournament_tables(tournament_id,engine_table_id,table_no)
- SELECT ev,tb,coalesce(max(table_no),0)+1 FROM public.dfc_z39_tournament_tables WHERE tournament_id=ev;
+ SELECT ev,tb,coalesce(max(table_no),0)+1 FROM public.dfc_z39_tournament_tables WHERE tournament_id=ev RETURNING id INTO link_id;
+ UPDATE public.dfc_z37_tournament_players SET seat_table_id=link_id WHERE tournament_id=ev AND user_id=ANY(ids);
  INSERT INTO public.rf_domino_hands(table_id,status) VALUES(tb,'playing') RETURNING id INTO h;
  INSERT INTO public.rf_domino_hand_players(hand_id,user_id,seat_no,tiles) SELECT h,id,k::smallint,'[]' FROM unnest(ids) WITH ORDINALITY x(id,k);
+ FOR player_row IN SELECT id,k FROM unnest(ids) WITH ORDINALITY x(id,k) LOOP
+  UPDATE public.rf_domino_seats SET table_id=tb,seat_no=player_row.k::smallint,state='active' WHERE user_id=player_row.id;
+  IF NOT FOUND THEN INSERT INTO public.rf_domino_seats(table_id,user_id,seat_no) VALUES(tb,player_row.id,player_row.k::smallint); END IF;
+ END LOOP;
  RETURN h;
 END $$;
 CREATE FUNCTION public.rf_domino_tick_v11(bigint) RETURNS jsonb LANGUAGE sql AS $$SELECT '{}'::jsonb$$;
@@ -29,7 +34,7 @@ DECLARE a uuid:='40000000-0000-0000-0000-000000000001'; b uuid:='40000000-0000-0
  c uuid:='40000000-0000-0000-0000-000000000003'; d uuid:='40000000-0000-0000-0000-000000000004';
  e uuid:='40000000-0000-0000-0000-000000000005'; f uuid:='40000000-0000-0000-0000-000000000006';
  t1 uuid:='50000000-0000-0000-0000-000000000001';t2 uuid:='50000000-0000-0000-0000-000000000002';
- t3 uuid:='50000000-0000-0000-0000-000000000003'; u uuid; h bigint; tb bigint; i int; payer_row record; hrow record; rejected boolean:=false;
+ t3 uuid:='50000000-0000-0000-0000-000000000003'; u uuid; h bigint; tb bigint; i int; payer_row record; hrow record; rejected boolean:=false; payload jsonb; watched_table bigint;
 BEGIN
  INSERT INTO auth.users VALUES(a),(b),(c),(d),(e),(f);
  INSERT INTO public.rf_profiles(id,public_id) VALUES(a,'400001'),(b,'400002'),(c,'400003'),(d,'400004'),(e,'400005'),(f,'400006');
@@ -71,6 +76,28 @@ BEGIN
  SELECT r.hand_id INTO STRICT h FROM dfc_private.tournament_copa_rank_hand_candidate r JOIN dfc_private.tournament_copa_rank_band_candidate z ON z.id=r.band_id WHERE z.tournament_id=t2;
  UPDATE public.rf_domino_hands SET last_play_user_id=b,turn_user_id=a WHERE id=h;
  INSERT INTO public.rf_domino_moves(hand_id,user_id,action) VALUES(h,a,'PASS');
+ SELECT table_id INTO STRICT watched_table FROM public.rf_domino_hands WHERE id=h;
+ UPDATE public.rf_domino_hands SET board='[{"a":6,"b":5,"secret":"fixture-only"}]' WHERE id=h;
+ UPDATE public.rf_domino_hand_players SET tiles='[[6,6]]' WHERE hand_id=h AND user_id=b;
+ PERFORM set_config('fixture.uid',a::text,true);
+ PERFORM public.rf_domino_resume_v11(watched_table);
+ payload:=public.rf_domino_get_state_v160(watched_table);
+ IF payload->'tournament'->>'is_tiebreak' IS DISTINCT FROM 'true' OR payload->'hand'->>'me_in_hand' IS DISTINCT FROM 'true'
+ OR payload->'hand'->'my_tiles' IS DISTINCT FROM '[]'::jsonb OR payload->'copa_imports'->0->>'points' IS DISTINCT FROM '5'
+ THEN RAISE EXCEPTION 'Eliminated free-hand participant could not resume or see own public awards';END IF;
+ PERFORM set_config('fixture.uid',c::text,true);
+ payload:=public.dfc_tournament_tiebreak_view_review(t2,watched_table);
+ IF payload->>'assigned_table' IS NOT NULL OR payload->'board'->0->>'a' IS DISTINCT FROM '6'
+ OR (payload->'board'->0) ? 'secret' OR payload ? 'my_tiles' OR payload->'imports'->0->>'points' IS DISTINCT FROM '5'
+ THEN RAISE EXCEPTION 'Waiting spectator board privacy or imports failed'; END IF;
+ PERFORM set_config('fixture.uid',d::text,true);
+ IF public.dfc_tournament_tiebreak_view_review(t2,watched_table) IS NOT NULL THEN RAISE EXCEPTION 'Hidden tournament leaked to outsider'; END IF;
+ UPDATE public.dfc_z37_tournaments SET visible=true WHERE id=t2;
+ payload:=public.dfc_tournament_tiebreak_view_review(t2,watched_table);
+ IF payload->'imports'->0->>'points' IS DISTINCT FROM '5' OR payload->>'assigned_table' IS NOT NULL THEN RAISE EXCEPTION 'Public spectator imports failed';END IF;
+ RAISE NOTICE 'PASS free-hand resume, player and spectator point imports, hidden tournament and tile privacy';
+
+ UPDATE public.rf_domino_hand_players SET tiles='[]' WHERE hand_id=h AND user_id=b;
  UPDATE public.rf_domino_hand_players SET tiles='[[1,1]]' WHERE hand_id=h AND user_id=a;
  UPDATE public.rf_domino_hands SET status='settled',winner_user_id=b,winner_reason='ULTIMA_FICHA',settled_at=now() WHERE id=h;
  FOR i IN 1..12 LOOP PERFORM dfc_private.advance_tournament_final(t2);END LOOP;
