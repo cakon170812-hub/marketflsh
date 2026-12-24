@@ -52,6 +52,7 @@ jobs:
           for part in torneo-cupos ranking-final copa-net-ledger free-hand-signed copa-personal-receipts copa-vip-versions copa-vip-admin-api tournament-bot-identities tournament-bot-enrollment rebuy-insufficient-only terms-consent-refunds terms-consent-actions terms-revision-stage terms-close-worker copa-notice-api copa-hand-scoring copa-final-engine copa-prize-settlement copa-final-visibility result-barrier diamond-pass-policy personal-signed-routing vip-path-engine vip-game-routing vip-game-api vip-terms-stage ranking-live; do
             run_sql "review/2026-12-23-$part.sql"
           done
+          run_sql review/2026-12-24-absence-reconciliation.sql
           run_sql review/integration-scenarios.sql
           run_sql review/integration-scoring-scenarios.sql
           run_sql review/integration-final-engine-scenarios.sql
@@ -63,6 +64,7 @@ jobs:
           run_sql review/integration-vip-game-scenarios.sql
           run_sql review/integration-vip-terms-scenarios.sql
           run_sql review/integration-ranking-live-scenarios.sql
+          run_sql review/integration-absence-scenarios.sql
   browser:
     runs-on: ubuntu-latest
     timeout-minutes: 8
@@ -81,3 +83,4 @@ jobs:
           node review/table-import-visuals.test.js
           node review/copa-signed-ui.test.js
           node review/tournament-ranking-ui.test.js
+          node review/absence-ui.test.js
