@@ -9,11 +9,13 @@ const {chromium}=require('playwright');
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.setContent('<div id="leaderPanel" class="active"><div class="panel"></div></div>');
   await page.evaluate(()=>{
-   window.saved=[];
+   window.saved=[];window.diamondSaved=[];window.diamondCatalog=[{kind:'normal',id:'1',name:'Gane',enabled:true,explicit:false},{kind:'points',id:'p1',name:'Meduza',enabled:true,explicit:false},{kind:'tournament',id:'t1',name:'Abierto',enabled:true,explicit:false},{kind:'engine',id:'12',name:'Mesa 12',enabled:true,explicit:false}];
    window.catalog=[{kind:'normal',id:'1',name:'Gane',editable:true,points_per_pass:null,levels:[]},
     {kind:'points',id:'p1',name:'Meduza',editable:true,points_per_pass:'5',levels:[{target_points:'5000',reward_amount:'5',reward_currency:'diamonds'}]},
     {kind:'tournament',id:'t1',name:'Abierto',editable:false,points_per_pass:'5',levels:[{target_points:'5000',reward_amount:'5',reward_currency:'diamonds'}]}];
    window.sb={auth:{getSession(){}},rpc:async(name,args)=>{
+    if(name==='dfc_web_admin_diamond_pass_catalog_candidate')return {data:window.diamondCatalog};
+    if(name==='dfc_web_admin_diamond_pass_set_candidate'){window.diamondSaved.push(args);const t=window.diamondCatalog.find(t=>t.kind===args.p_kind&&t.id===args.p_id);t.enabled=args.p_enabled;t.explicit=true;return {data:args.p_enabled};}
     if(name==='dfc_z37_is_admin')return {data:true};
     if(name==='dfc_z37_admin_points'||name==='dfc_z37_points_table_ids')return {data:[]};
     if(name==='dfc_web_admin_vip_catalog_candidate')return {data:window.catalog};
@@ -47,6 +49,21 @@ const {chromium}=require('playwright');
   await page.getByRole('button',{name:'Guardar metas VIP'}).click();
   await page.getByText('Revisa las metas y recompensas de todos los niveles.').waitFor();
   assert.equal((await page.evaluate(()=>window.saved)).length,1);
+  await page.getByRole('button',{name:'Pases por diamantes'}).click();
+  const diamondPicker=page.getByRole('combobox',{name:'Mesa o torneo'}),diamondSwitch=page.getByRole('switch',{name:'Pagar pases con diamantes'});
+  const diamondSave=page.getByRole('button',{name:'Guardar configuración'});
+  for(const k of ['normal:1','points:p1','tournament:t1','engine:12']){
+   await diamondPicker.selectOption(k);
+   assert.equal(await diamondSwitch.isChecked(),true);
+   assert.equal(await diamondSave.isDisabled(),true);
+   await diamondSwitch.uncheck();await diamondSave.click();
+   await page.getByText('Guardado. El cambio aplica desde la próxima mano.',{exact:true}).waitFor();
+   assert.equal(await diamondSwitch.isChecked(),false);
+  }
+  await diamondPicker.selectOption('normal:1');await diamondSwitch.check();await diamondSave.click();
+  await page.getByText('Guardado. El cambio aplica desde la próxima mano.',{exact:true}).waitFor();
+  const diamondSaved=await page.evaluate(()=>window.diamondSaved);
+  assert.equal(diamondSaved.length,5);assert.equal(diamondSaved[0].p_enabled,false);assert.equal(diamondSaved[4].p_enabled,true);
   assert.deepEqual(errors,[]);
   console.log('PASS: carga de configuración, edición de dos VIP, payload, torneo publicado protegido, meta cero rechazada; RPC simulado.');
  }finally{await browser.close();}
