@@ -796,3 +796,9 @@ CREATE TABLE dfc_private.tournament_hand_fees(hand_id bigint PRIMARY KEY,tournam
 CREATE FUNCTION public.rf_is_leader(uuid) RETURNS boolean LANGUAGE sql STABLE AS $$SELECT false$$;
 CREATE FUNCTION dfc_private.points_exit_contract_web_candidate(bigint,bigint) RETURNS jsonb LANGUAGE sql STABLE AS $$SELECT '{}'::jsonb$$;
 CREATE FUNCTION dfc_private.table_gems_045(bigint,bigint) RETURNS jsonb LANGUAGE sql STABLE AS $$SELECT '{}'::jsonb$$;
+-- Minimal dependencies of the actual dealer's early result gate.
+ALTER TABLE public.rf_domino_012n_matches ADD COLUMN finished_at timestamptz;
+CREATE TABLE public.dfc_z37_points_events(match_id uuid,engine_hand_id bigint);
+CREATE TABLE dfc_private.points_panel_closures(match_id uuid,hand_id bigint,phase text,completed_at timestamptz);
+CREATE FUNCTION dfc_private.solo_allowed(bigint) RETURNS boolean LANGUAGE sql STABLE AS $$SELECT true$$;
+CREATE FUNCTION dfc_private.tournament_merge_pending(bigint) RETURNS boolean LANGUAGE sql STABLE AS $$SELECT false$$;
