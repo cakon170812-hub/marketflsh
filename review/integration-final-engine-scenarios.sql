@@ -29,7 +29,7 @@ DECLARE a uuid:='40000000-0000-0000-0000-000000000001'; b uuid:='40000000-0000-0
  c uuid:='40000000-0000-0000-0000-000000000003'; d uuid:='40000000-0000-0000-0000-000000000004';
  e uuid:='40000000-0000-0000-0000-000000000005'; f uuid:='40000000-0000-0000-0000-000000000006';
  t1 uuid:='50000000-0000-0000-0000-000000000001';t2 uuid:='50000000-0000-0000-0000-000000000002';
- t3 uuid:='50000000-0000-0000-0000-000000000003'; u uuid; h bigint; tb bigint; i int; r record; hrow record; rejected boolean:=false;
+ t3 uuid:='50000000-0000-0000-0000-000000000003'; u uuid; h bigint; tb bigint; i int; payer_row record; hrow record; rejected boolean:=false;
 BEGIN
  INSERT INTO auth.users VALUES(a),(b),(c),(d),(e),(f);
  INSERT INTO public.rf_profiles(id,public_id) VALUES(a,'400001'),(b,'400002'),(c,'400003'),(d,'400004'),(e,'400005'),(f,'400006');
@@ -94,8 +94,8 @@ BEGIN
   FOR hrow IN SELECT r.hand_id,r.entrants FROM dfc_private.tournament_copa_rank_hand_candidate r JOIN dfc_private.tournament_copa_rank_band_candidate z ON z.id=r.band_id
     JOIN public.rf_domino_hands h2 ON h2.id=r.hand_id WHERE z.tournament_id=t3 AND h2.status='playing' LOOP
    UPDATE public.rf_domino_hands SET last_play_user_id=hrow.entrants[1],turn_user_id=hrow.entrants[2] WHERE id=hrow.hand_id;
-   FOR r IN SELECT id,k FROM unnest(hrow.entrants) WITH ORDINALITY q(id,k) WHERE k>1 LOOP
-    INSERT INTO public.rf_domino_moves(hand_id,user_id,action) SELECT hrow.hand_id,r.id,'PASS' FROM generate_series(1,r.k::integer-1);
+   FOR payer_row IN SELECT id,k FROM unnest(hrow.entrants) WITH ORDINALITY q(id,k) WHERE k>1 LOOP
+    INSERT INTO public.rf_domino_moves(hand_id,user_id,action) SELECT hrow.hand_id,payer_row.id,'PASS' FROM generate_series(1,payer_row.k::integer-1);
    END LOOP;
    UPDATE public.rf_domino_hands SET status='settled',winner_user_id=hrow.entrants[1],winner_reason='ULTIMA_FICHA',settled_at=now() WHERE id=hrow.hand_id;
   END LOOP;
