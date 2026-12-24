@@ -3906,13 +3906,21 @@ const dfcRewardPackage=(()=>{
      if(token!==epoch||last?.match_id!==data.match_id)return;
      try{
        const client=window.sb||window.dfcSupabase;
+       if(data.state!=='settled'){
+         const ends=Date.now()+3500;
+         while(pointFlow?.key===String(data.match_id)+':'+String(handId)&&Date.now()<ends){
+           if(token!==epoch||current()!==table)return;
+           await new Promise(resolve=>setTimeout(resolve,150));
+         }
+         try{await window.dfcZ32UniversalGiftAnnouncement?.finishHand(table,handId);}catch(_){}
+         if(token!==epoch||current()!==table||last?.match_id!==data.match_id)return;
+       }
        const {data:accepted,error}=await client.rpc('dfc_points_close_panel',{
          p_match_id:data.match_id,p_hand_id:handId,p_phase:'hand'
        });
        if(error||!accepted)throw Error(error?.message||'No se pudo cerrar el importe.');
        result.hidden=true;
        closeHandResult=null;
-       if(data.state!=='settled')void window.dfcZ32UniversalGiftAnnouncement?.finishHand(table,handId);
      }catch(error){
        if(token!==epoch||last?.match_id!==data.match_id)return;
        closeHandResult=null;
@@ -4086,13 +4094,42 @@ const dfcRewardPackage=(()=>{
      standardBurstStarted=true;
      void burstPoints(total,()=>badge,()=>stillCurrent()&&!closed&&badge.isConnected,v=>{badge.textContent=v+' pts';}).finally(()=>setTimeout(()=>badge.remove(),2800));
    }
-   let timer;
+   let timer, shownAt=0;
+   const canAcknowledge=!window.dominoSpectatorMode&&state.seats?.some(seat=>String(seat.user_id)===String(state.me));
+   const waitForVisual=async()=>{
+     const until=Date.now()+6000;
+     while(stillCurrent()&&!document.hidden&&(
+       stage.hasAttribute('data-dfc-closing-preview')||document.body.hasAttribute('data-dfc-z40-fc-motion')||
+       document.querySelector('.dfc-tg45-flight')||window.dfcCopaImportQueue?.pending?.(tableId,hand.id))){
+       if(Date.now()>=until)return false;
+       await new Promise(resolve=>setTimeout(resolve,200));
+     }
+     return stillCurrent()&&!document.hidden;
+   };
+   async function acknowledgeAfterImports(){
+     if(!canAcknowledge||window.dominoSpectatorMode)return;
+     await new Promise(resolve=>setTimeout(resolve,Math.max(0,shownAt+8000-Date.now())));
+     if(!await waitForVisual())return;
+     for(let i=0;i<4&&stillCurrent()&&!document.hidden&&!window.dominoSpectatorMode;i++){
+       try{
+         const {data,error}=await client.rpc('dfc_acknowledge_domino_result',{p_table_id:Number(tableId),p_hand_id:Number(hand.id)});
+         if(!error&&data===true)return;
+         if(error?.code==='PGRST202')return; // Older server retains the legacy deadline.
+       }catch(_){}
+       if(i<3)await new Promise(resolve=>setTimeout(resolve,400));
+     }
+   }
    function close(){
      if(closed||!stillCurrent())return;
      closed=true;
      clearTimeout(timer);
      standardResult.hidden=true;
-     if(!tournament)void window.dfcZ32UniversalGiftAnnouncement?.finishHand(tableId,hand.id);
+     void (async()=>{
+       if(!tournament&&!window.dominoSpectatorMode){
+         try{await window.dfcZ32UniversalGiftAnnouncement?.finishHand(tableId,hand.id);}catch(_){}
+       }
+       await acknowledgeAfterImports();
+     })();
    }
    function draw(){
      standardResult.replaceChildren();
@@ -4143,7 +4180,7 @@ const dfcRewardPackage=(()=>{
      standardResult.dataset.handKey=resultKey;delete standardResult.dataset.pendingKey;
      standardResult.scrollTop=0;
      standardResult.hidden=false;
-     beginStandardBurst();timer=setTimeout(close,8000);resolve(true);
+     shownAt=Date.now();beginStandardBurst();timer=setTimeout(close,8000);resolve(true);
    },wait));
  }
  window.dfcShowStandardHandResult=showStandardHandResult;
@@ -4620,7 +4657,16 @@ const dfcRewardPackage=(()=>{
      }
      drawReplay();
      drawTopup();
-     if(!handId||window.dominoSpectatorMode){result.hidden=true;return;}
+     if(!handId){result.hidden=true;return;}
+     if(window.dominoSpectatorMode){
+       // Spectators see only the server-confirmed settled hand; they never close a player panel.
+       const latestAge=Date.now()+replayOffset-settledAt;
+       if(handId!==shown&&Number.isFinite(latestAge)&&latestAge>=-3000&&latestAge<=25000&&preview?.delay(handId)<=0){
+         const winner=data.players.find(player=>player.seat===hand.seat);
+         if(winner){shown=handId;showHand(data,hand,winner);void animateHandPoints(hand,token);}
+       }
+       return;
+     }
      // A scoreboard response for the previous hand must not hide a newer result.
      if(observedClosure&&BigInt(handId)<BigInt(observedClosure)){preview?.finish(handId);return;}
      if(hand.closed||outdatedHand()){
