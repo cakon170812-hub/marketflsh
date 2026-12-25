@@ -2191,3 +2191,82 @@ html.dfc39-electric body #dfc-z37-screen dialog.dfc-rules-art [data-prize-disclo
   html.dfc39-electric body #dfc-z37-screen dialog.dfc-rules-art[open]{display:grid!important;grid-template-columns:minmax(100px,27%) minmax(0,1fr)!important;max-height:88dvh!important;overflow:hidden!important}
   html.dfc39-electric body #dfc-z37-screen dialog.dfc-rules-art .dfc-rules-body{overflow-y:auto!important;max-height:calc(88dvh - 2rem)!important;min-width:0!important}
 }
+
+/* R6: superficies navegables dentro de la altura visible, sin cambiar el tablero ni las fichas. */
+html.dfc39-electric {--dfc-visible-height:var(--mf-vh,100vh);--dfc-visible-width:100vw}
+html.dfc39-electric body #appView:not(.hidden) {
+  max-height:var(--dfc-visible-height)!important;
+}
+html.dfc39-electric body #dfc39-app .dfc39-scroll {
+  min-height:0;overflow-y:auto!important;overflow-x:hidden!important;
+  overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;
+  scroll-padding-block:8px;
+}
+html.dfc39-electric body #dfc39-app #dfc39-home :is(.dfc39-shortcut-rail,.dfc39-home-access) button {
+  overflow-wrap:normal!important;word-break:normal!important;
+}
+html.dfc39-electric body #dfc-z37-screen,
+html.dfc39-electric body #dfc-z37-admin-panel {
+  max-height:var(--dfc-visible-height)!important;min-height:0!important;
+  overflow-y:auto!important;overflow-x:hidden!important;overscroll-behavior-y:contain;
+  -webkit-overflow-scrolling:touch;scroll-padding-block:8px;touch-action:pan-x pan-y!important;
+}
+html.dfc39-electric body #dfc-z37-screen[data-mode="tournament"] #dfc-z37-content {
+  flex:1 0 auto!important;min-height:0!important;
+}
+html.dfc39-electric body #dfc-z37-screen[data-mode="tournament"] :is(.dfc-z37-tournament-card,.dfc-z37-controls) {flex-shrink:0}
+html.dfc39-electric body #dfc-z37-screen[data-mode="tournament"] .dfc-z37-tournament-card {margin-inline:auto}
+html.dfc39-electric body #dfc-z37-screen[data-mode="tournament"] .dfc-z37-tournament-body .dfc-z37-title {overflow-wrap:anywhere;word-break:normal}
+html.dfc39-electric body #dfc-z37-screen dialog.dfc-rules-art[open] {
+  max-height:calc(var(--dfc-visible-height) - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom))!important;
+  max-width:calc(var(--dfc-visible-width) - 16px - env(safe-area-inset-left) - env(safe-area-inset-right))!important;
+  box-sizing:border-box!important;overscroll-behavior:contain;touch-action:pan-y;
+}
+@media(orientation:landscape) and (min-width:570px){
+  html.dfc39-electric body #dfc-z37-screen dialog.dfc-rules-art[open] {overflow-y:auto!important;align-items:start}
+  html.dfc39-electric body #dfc-z37-screen dialog.dfc-rules-art .dfc-rules-body {max-height:none!important;overflow:visible!important}
+  html.dfc39-electric body #dfc-z37-screen dialog.dfc-rules-art .dfc-rules-hero {position:sticky;top:0;min-width:0}
+}
+html.dfc39-electric body .overlay.active:not(#dominoTablePanel,#promotersPanel,#dominoPhotoFullscreen) {
+  max-height:var(--dfc-visible-height)!important;overflow-y:auto!important;
+  overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;
+  scroll-padding-block:12px;touch-action:pan-x pan-y;
+}
+html.dfc39-electric body .overlay.active:not(#dominoTablePanel,#promotersPanel,#dominoPhotoFullscreen) > .panel {
+  box-sizing:border-box;min-width:0;max-width:100%;overflow-wrap:break-word;scroll-padding-block:10px;
+}
+html.dfc39-electric body :is(#dfcTournamentRanking,#dfcTournamentHandResult,#dfc39-coin-notices,.dfc39-notice-detail,.dfc41-panel,#dfcTableStylesDialog,#dfcSkinPicker,#dfcExpiredTrashDialog,#dfcZ32ExpiryModal)[open] {
+  max-height:calc(var(--dfc-visible-height) - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom))!important;
+  max-width:calc(var(--dfc-visible-width) - 16px - env(safe-area-inset-left) - env(safe-area-inset-right))!important;
+  box-sizing:border-box;overflow-y:auto!important;overscroll-behavior-y:contain;touch-action:pan-y;
+  scroll-padding-block:10px;-webkit-overflow-scrolling:touch;
+}
+/* Las tarjetas conservan el arte oficial en el fondo aunque el contenido deba deslizarse. */
+html.dfc39-electric body #appView #dfc39-app #dfc39-lobby #dominoLobbyModes > [data-dfc39-official][data-art=flashcoin]{
+  background-image:linear-gradient(180deg,#07132dc9,transparent 37%,#070e23bc),var(--dfc39-art)!important;
+  background-size:100% 100%,594.26% auto!important;background-position:center,32.17% 12.06%!important;background-repeat:no-repeat!important;
+}
+html.dfc39-electric body #appView #dfc39-app #dfc39-lobby #dominoLobbyModes > [data-dfc39-official][data-art=table],
+html.dfc39-electric body #dfc-z37-screen .dfc-z37-points-carousel > .dfc39-points-room[data-art=points] {
+  background-image:linear-gradient(180deg,#07132da8,transparent 45%,#070e23bb),url('./images2/z37/pool.webp')!important;
+  background-size:100% 100%,cover!important;background-position:center!important;background-repeat:no-repeat!important;
+}
+/* El fondo está en la tarjeta, no en una capa negativa que pueda quedar tapada. */
+html.dfc39-electric body #appView #dfc39-app #dfc39-lobby #dominoLobbyModes > [data-dfc39-official] > .dfc39-room-art,
+html.dfc39-electric body #dfc-z37-screen .dfc39-points-room > .dfc39-room-art {visibility:hidden!important}
+html.dfc39-electric body #appView #dfc39-app #dfc39-lobby #dominoLobbyModes > [data-dfc39-official]::before,
+html.dfc39-electric body #dfc-z37-screen .dfc39-points-room::before{background:none!important}
+@media(max-height:480px){
+  html.dfc39-electric body #dfc39-app .dfc39-content:has(#dfc39-lobby:not([hidden])){height:auto!important;min-height:100%!important}
+  html.dfc39-electric body #dfc39-app #dfc39-lobby:not([hidden]){flex:1 0 auto!important}
+  html.dfc39-electric body #dfc39-app #dfc39-lobby .dfc39-lobby-layout{flex:1 0 auto!important}
+  html.dfc39-electric body #dfc39-app #dfc39-lobby .dfc39-lobby-center{flex:1 0 auto!important}
+  html.dfc39-electric body #dfc39-app #dfc39-lobby #dominoLobbyModes{touch-action:pan-x pan-y!important}
+  html.dfc39-electric body #appView #dfc39-app #dfc39-lobby #dominoLobbyModes > [data-dfc39-official] {
+    overflow-y:auto!important;touch-action:pan-x pan-y!important;scrollbar-width:thin;
+    overscroll-behavior-y:contain;align-content:start!important;
+  }
+  html.dfc39-electric body #dfc-z37-screen[data-mode=points] #dfc-z37-content {justify-content:safe center!important}
+}
+
+html.dfc39-electric body #dfc39-app #dfc39-home .dfc39-shortcut-rail #groupBtn {font-size:clamp(9px,1.6vmin,13px)!important;overflow-wrap:normal!important;word-break:normal!important}

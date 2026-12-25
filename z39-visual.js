@@ -3,6 +3,16 @@
   'use strict';
   const $ = id => document.getElementById(id);
   const root = document.documentElement;
+  // Medida del área visible para paneles, sin alterar la geometría del tablero.
+  function dfc39VisibleViewport(){
+    const v=window.visualViewport;
+    const h=Math.round(v?.height||window.innerHeight),w=Math.round(v?.width||window.innerWidth);
+    if(h>0)root.style.setProperty('--dfc-visible-height',h+'px');
+    if(w>0)root.style.setProperty('--dfc-visible-width',w+'px');
+  }
+  dfc39VisibleViewport();
+  window.addEventListener('resize',dfc39VisibleViewport,{passive:true});
+  window.visualViewport?.addEventListener('resize',dfc39VisibleViewport,{passive:true});
   // La selección pertenece al carril, nunca a los clones ni al catálogo anterior.
   const focusedRails=new WeakMap();
   window.dfc39FocusRail=function(rail, preferred){

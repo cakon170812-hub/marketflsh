@@ -1965,6 +1965,12 @@ function installOrbitEntryInfo(d){
   .dfc-orbit-info-actions{display:flex;flex-wrap:wrap;gap:.4rem;justify-content:center;margin:.6rem 0}
   .dfc-orbit-info-actions button{min-height:44px;max-width:100%;white-space:normal;border-radius:999px}
   .dfc-orbit-info-actions [data-cancel-registration],.dfc-orbit-info-actions [data-confirm-cancellation]{color:#ffe4e9;border-color:#cc8498}
+  dialog.dfc-orbit-info[open]{--diameter:min(calc(var(--ow,100vw) - 16px),calc(var(--oh,100vh) - 16px),31rem);inset:auto;left:var(--ox,50vw);top:var(--oy,50vh);margin:0;transform:translate(-50%,-50%)}
+  @media(orientation:landscape),(max-height:440px){
+   dialog.dfc-orbit-info[open]{width:min(540px,calc(var(--ow,100vw) - 24px));height:auto;max-height:calc(var(--oh,100vh) - 24px);border-radius:20px;background:#171b39;border:1px solid #aa89df;overflow:auto;overscroll-behavior:contain;touch-action:pan-y}
+   .dfc-orbit-info-art{border:0;border-radius:20px}
+   .dfc-orbit-info-content{position:relative;inset:auto;padding:12px;overflow:visible}
+  }
  `;
  d.root.append(theme);
  dialog.innerHTML='<div class="dfc-orbit-info-art" aria-hidden="true"><div class="astro"></div></div>'+
@@ -2047,7 +2053,7 @@ function startOrbit(){
  time{font:900 min(12vw,6vh) system-ui;text-shadow:0 2px 6px black}
  #cost{font-size:21px;color:#ffd064}p{margin:6px;white-space:pre-line;font-size:14px;overflow-wrap:anywhere}
  .mini{inset:auto;padding:0;border:0;width:76px;height:76px;overflow:hidden;border-radius:50%;box-shadow:none;background:#040919dd}
- .mini>:not(#orb),.mini #name{display:none}.mini #orb{width:100%;touch-action:none;cursor:pointer}.mini time{font-size:15px}
+ .mini>:not(.orbit-body),.mini #name{display:none}.mini #orb{width:100%;touch-action:none;cursor:pointer}.mini time{font-size:15px}
  .preview{position:relative;isolation:isolate;width:120px;height:120px;margin:auto}
  section:not(.mini),dialog{border:2px solid transparent;background:linear-gradient(#201438,#061629 65%) padding-box,linear-gradient(125deg,#bb77ff,#ffda7d,#9348ec) border-box;overscroll-behavior:contain;touch-action:pan-y;overflow-x:hidden}
  section:not(.mini){padding:0 8px 8px;box-shadow:0 0 14px #ac64ff88,0 0 0 200vmax #020918b8}
@@ -2064,11 +2070,43 @@ function startOrbit(){
  .mini{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
  .mini #orb{cursor:grab;height:100%}
  @media(max-height:500px){.preview{width:74px;height:74px}form h2{font-size:19px}#cost{font-size:17px}}
- </style><section hidden data-tournament-entry><header><button id="close" aria-label="Cerrar">×</button>
+
+ /* R6: la esfera usa el rectángulo visual real, no el alto supuesto del documento. */
+ section[data-tournament-entry]:not(.mini){
+  inset:auto;left:calc(var(--ox,50vw) + (env(safe-area-inset-left) - env(safe-area-inset-right))/2);top:calc(var(--oy,50vh) + (env(safe-area-inset-top) - env(safe-area-inset-bottom))/2);transform:translate(-50%,-50%);margin:0;
+  width:min(440px,calc(var(--ow,100vw) - 16px - env(safe-area-inset-left) - env(safe-area-inset-right)));max-width:none;
+  height:auto;max-height:calc(var(--oh,100vh) - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  display:flex;flex-direction:column;overflow:hidden;min-height:0;gap:4px;
+ }
+ section[data-tournament-entry]:not(.mini) header{position:relative;flex:0 0 auto;min-height:44px;display:grid;place-items:center}
+ section[data-tournament-entry] #close{margin:0;min-width:40px;min-height:40px;padding:0;top:2px}
+ .orbit-body{flex:1 1 auto;min-height:0;min-width:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;touch-action:pan-y;padding:4px;scrollbar-width:thin;-webkit-overflow-scrolling:touch}
+ .orbit-copy{min-width:0;overflow-wrap:anywhere;text-align:center}
+ .orbit-copy p:empty{display:none}
+ section[data-tournament-entry]:not(.mini) #orb{width:min(100%,calc(var(--oh,100vh)*.37),310px);max-height:none;height:auto;aspect-ratio:1;flex:none;overflow:hidden}
+ section[data-tournament-entry]:not(.mini) #name{width:85%;max-width:none;font-size:clamp(12px,2.6vmin,20px);line-height:1.12;overflow-wrap:anywhere}
+ section[data-tournament-entry]:not(.mini) time{font-size:clamp(18px,5vmin,30px)}
+ .orbit-footer{flex:0 0 auto;min-width:0;padding:3px 0 0;border-top:1px solid #ad78cc66}
+ .orbit-footer #cta{width:min(100%,350px);min-height:44px;margin:2px auto;padding:7px 12px;font-size:clamp(13px,3.4vmin,18px)}
+ .orbit-footer nav{display:flex;flex-wrap:wrap;justify-content:center;gap:4px}
+ .orbit-footer nav button{margin:0;min-height:40px;padding:5px 10px;font-size:clamp(12px,3vmin,16px)}
+ section.mini .orbit-body{width:100%;height:100%;padding:0;overflow:hidden;display:block;touch-action:none}
+ section.mini .orbit-copy,section.mini .orbit-footer{display:none}
+ section.mini .orbit-body #orb{width:100%;height:100%}
+ section[data-tournament-entry][data-wide]:not(.mini){width:min(650px,calc(var(--ow,100vw) - 16px - env(safe-area-inset-left) - env(safe-area-inset-right)))}
+ section[data-tournament-entry][data-wide]:not(.mini) .orbit-body{display:grid;grid-template-columns:minmax(0,42%) minmax(0,1fr);align-items:center;gap:12px}
+ section[data-tournament-entry][data-wide]:not(.mini) #orb{width:min(100%,calc(var(--oh,100vh)*.53),250px)}
+ section[data-tournament-entry][data-wide]:not(.mini) .orbit-footer{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px}
+ section[data-tournament-entry][data-wide]:not(.mini) .orbit-footer #cta{width:auto;min-width:130px;margin:0}
+ section[data-tournament-entry][data-wide]:not(.mini) .orbit-copy{align-self:safe center}
+ section[data-tournament-entry][data-tiny]:not(.mini){overflow-y:auto;touch-action:pan-y}
+ section[data-tournament-entry][data-tiny]:not(.mini) .orbit-body{flex:none;overflow:visible}
+ section[data-tournament-entry][data-tiny]:not(.mini) .orbit-footer{flex:none}
+  </style><section hidden data-tournament-entry><header><button id="close" aria-label="Cerrar">×</button>
  <h2>DOMINÓ<small>FLASH COIN</small></h2></header>
- <div id="orb" tabindex="0" role="button"><div class="astro"></div><div id="name"></div><time></time></div>
- <div id="cost"></div><p id="rules"></p><p role="status"></p><button id="cta"></button>
- <nav><button id="prev">‹</button><button id="skip">Omitir</button><button id="all">Omitir todos</button><button id="next">›</button></nav></section>
+ <div class="orbit-body"><div id="orb" tabindex="0" role="button"><div class="astro"></div><div id="name"></div><time></time></div>
+ <div class="orbit-copy"><div id="cost"></div><p id="rules"></p><p role="status"></p></div></div>
+ <div class="orbit-footer"><button id="cta"></button><nav><button id="prev">‹</button><button id="skip">Omitir</button><button id="all">Omitir todos</button><button id="next">›</button></nav></div></section>
  <dialog><form><div class="fields"><h2>Diseño de la esfera</h2><select id="event"></select><br><label><input type="checkbox" id="enabled">Activar aviso</label><br>
  <label>Minutos antes<input type="number" min="1" max="10080" required id="minutes"></label>
  <select id="theme"></select><div class="preview"><div class="astro"></div></div>
@@ -2077,7 +2115,12 @@ function startOrbit(){
  const get=s=>root.querySelector(s),card=get('section'),orb=get('#orb'),cta=get('#cta'),msg=get('[role=status]'),dlg=get('dialog'),event=get('#event'),theme=get('#theme'),result=get('#result');
  root.addEventListener('touchmove',e=>e.stopPropagation(),{passive:true});
  function fitEditor(){
-  const v=window.visualViewport,h=v?.height||innerHeight;
+  const v=window.visualViewport,h=v?.height||innerHeight,w=v?.width||innerWidth;
+  host.style.setProperty('--oh',h+'px');host.style.setProperty('--ow',w+'px');
+  host.style.setProperty('--ox',((v?.offsetLeft||0)+w/2)+'px');
+  host.style.setProperty('--oy',((v?.offsetTop||0)+h/2)+'px');
+  card.toggleAttribute('data-wide',w>h&&w>=500);
+  card.toggleAttribute('data-tiny',h<215);
   dlg.style.setProperty('--oh',h+'px');
   dlg.style.setProperty('--ot',((v?.offsetTop||0)+h/2)+'px');
   const f=root.activeElement;
@@ -2210,7 +2253,7 @@ function applyReminder(t){
  function activateOrb(){
   if(busy)return;
   tone(440,880);
-  if(compact){mini.delete(current);render();card.scrollTop=0}entryInfo.open(active());
+  if(compact){mini.delete(current);render();card.scrollTop=0;get(".orbit-body").scrollTop=0}entryInfo.open(active());
  }
  orb.onkeydown=e=>{
   if(['Enter',' ','Spacebar'].includes(e.key)){e.preventDefault();if(!e.repeat)activateOrb();}
