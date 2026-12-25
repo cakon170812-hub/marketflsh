@@ -749,13 +749,13 @@ function show(table,template=null){
   };
  }
  async function renderTournamentBots(host){
-  const data=await rpc('dfc_web_admin_tournament_bot_catalog_candidate').catch(error=>{host.textContent='Bots de torneo: '+error.message;return null;});
+  const data=await rpc('dfc_web_admin_tournament_bot_catalog_gallery').catch(error=>{host.textContent='Bots de torneo: '+error.message;return null;});
   if(!data||!host.isConnected)return;
   const profiles=data.profiles||[],events=data.tournaments||[];
   host.innerHTML='<h3>Bots de torneo</h3><p>Identidades dedicadas disponibles: <strong data-available></strong></p><p data-bot-status role="status"></p>';
   host.querySelector('[data-available]').textContent=String(data.available_identities??0);
   const status=host.querySelector('[data-bot-status]');
-  const provisionForm=wrap('<h4 style="width:100%">Identidades exclusivas de torneo</h4>'+field('bot_provision_count','Identidades nuevas','number','1','min="1" max="10" step="1" required')+'<button type="button" data-provision>Preparar identidades</button><p style="width:100%">Lotes de hasta 10. No inscribe bots, no cobra fondos y no reutiliza cuentas de otras mesas.</p>');
+  const provisionForm=wrap('<h4 style="width:100%">Identidades exclusivas de torneo</h4>'+field('bot_provision_count','Identidades nuevas','number','1','min="1" max="10" step="1" required')+'<button type="button" data-provision>Preparar identidades</button><p style="width:100%">Lotes de hasta 10. Estas identidades están disponibles para asignar después; no crean perfiles, no inscriben bots ni mueven fondos.</p>');
   host.append(provisionForm);
   const qty=provisionForm.querySelector('[name="bot_provision_count"]'),prepare=provisionForm.querySelector('[data-provision]');
   prepare.onclick=async()=>{
@@ -782,27 +782,97 @@ function show(table,template=null){
    }catch(error){status.textContent=error.message;}
    finally{prepare.disabled=false;qty.disabled=false;}
   };
-  const profileForm=wrap('<h4 style="width:100%">Crear o editar perfil</h4>'+sel('profile','Perfil',[['','Nuevo bot'],...profiles.map(p=>[p.id,p.name])])+field('bot_name','Nombre','text','','maxlength="100" required')+field('bot_avatar','URL HTTPS de la foto','url')+field('bot_skill','Dificultad','number','75','min="0" max="100" required')+'<label><input name="bot_active" type="checkbox" checked> Perfil habilitado</label><button type="button" data-save-profile>Guardar perfil</button>');
+  const profileForm=wrap('<h4 style="width:100%">Crear o editar perfil</h4>'+sel('profile','Perfil',[['','Nuevo bot'],...profiles.map(p=>[p.id,p.name])])+field('bot_name','Nombre','text','','maxlength="100" required')+'<div style="width:100%;display:flex;align-items:center;gap:12px;flex-wrap:wrap"><img data-bot-photo-preview alt="Foto del bot" width="72" height="72" style="width:72px;height:72px;object-fit:cover;border-radius:50%;border:2px solid #d5b56e;background:#122634" hidden><div style="flex:1;min-width:145px"><input name="bot_avatar" type="hidden"><input name="bot_avatar_file" type="file" accept="image/*" hidden><button type="button" data-bot-photo-pick>📷 Elegir foto de la galería</button><p data-bot-photo-status role="status" style="margin:5px 0;overflow-wrap:anywhere">Sin foto elegida.</p></div></div>'+field('bot_skill','Dificultad','number','75','min="0" max="100" required')+'<label><input name="bot_active" type="checkbox" checked> Perfil habilitado</label><button type="button" data-save-profile>Guardar perfil</button><button type="button" data-archive-profile disabled>Eliminar perfil de la lista</button>');
   host.append(profileForm);
   const input=(root,name)=>root.querySelector('[name="'+name+'"]');
   const profile=input(profileForm,'profile');
+  const photoInput=input(profileForm,'bot_avatar_file'),photoUrl=input(profileForm,'bot_avatar'),photoPreview=profileForm.querySelector('[data-bot-photo-preview]'),photoPick=profileForm.querySelector('[data-bot-photo-pick]'),photoStatus=profileForm.querySelector('[data-bot-photo-status]'),saveProfile=profileForm.querySelector('[data-save-profile]');
+  let photoBlob=null,photoEpoch=0,photoBusy=false,photoPreparing=false;
+  const paintPhoto=url=>{photoPreview.hidden=!url;if(url)photoPreview.src=url;else photoPreview.removeAttribute('src');};
+  function resetPhoto(url=''){
+   photoEpoch++;photoBlob=null;photoPreparing=false;photoInput.value='';photoUrl.value=url;paintPhoto(url);
+   photoStatus.textContent=url?'Foto actual · puedes cambiarla.':'Sin foto elegida.';
+   saveProfile.disabled=false;profileForm.querySelector('[data-archive-profile]').disabled=!profile.value;
+  }
   profile.onchange=()=>{
    const p=profiles.find(x=>x.id===profile.value);
-   input(profileForm,'bot_name').value=p?.name||'';input(profileForm,'bot_avatar').value=p?.avatar||'';input(profileForm,'bot_skill').value=p?.difficulty??75;input(profileForm,'bot_active').checked=p?.enabled??true;
+   input(profileForm,'bot_name').value=p?.name||'';input(profileForm,'bot_skill').value=p?.difficulty??75;input(profileForm,'bot_active').checked=p?.enabled??true;resetPhoto(p?.avatar||'');
   };
-  async function action(button,call){
+  photoPick.onclick=()=>{if(!photoBusy)photoInput.click();};
+  async function prepareBotPhoto(file){
+   if(!file||(!String(file.type).startsWith('image/')&&!/\.(jpe?g|png|webp|heic|heif)$/i.test(file.name||'')))throw Error('Elige una foto de la galería.');
+   if(file.size>20*1024*1024)throw Error('La foto supera 20 MB. Elige una más pequeña.');
+   const objectUrl=URL.createObjectURL(file);
+   try{
+    const pic=new Image();
+    await new Promise((resolve,reject)=>{pic.onload=resolve;pic.onerror=()=>reject(Error('No se pudo abrir la foto. Prueba con JPG, PNG o WebP.'));pic.src=objectUrl;});
+    const size=Math.max(pic.naturalWidth,pic.naturalHeight);if(!size)throw Error('Imagen inválida.');
+    const ratio=Math.min(1,640/size),canvas=document.createElement('canvas');
+    canvas.width=Math.max(1,Math.round(pic.naturalWidth*ratio));canvas.height=Math.max(1,Math.round(pic.naturalHeight*ratio));
+    const ctx=canvas.getContext('2d');if(!ctx)throw Error('No se pudo preparar la foto.');
+    ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(pic,0,0,canvas.width,canvas.height);
+    const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.86));if(!blob||blob.size>5*1024*1024)throw Error('No se pudo comprimir la foto.');
+    const preview=await new Promise((resolve,reject)=>{const read=new FileReader();read.onload=()=>resolve(read.result);read.onerror=reject;read.readAsDataURL(blob);});
+    return {blob,preview};
+   }finally{URL.revokeObjectURL(objectUrl);}
+  }
+  photoInput.onchange=async()=>{
+   const file=photoInput.files?.[0];if(!file||photoBusy)return;
+   const epoch=++photoEpoch;photoPreparing=true;saveProfile.disabled=true;photoStatus.textContent='Preparando foto…';
+   try{
+    const prepared=await prepareBotPhoto(file);if(epoch!==photoEpoch||!profileForm.isConnected)return;
+    photoBlob=prepared.blob;paintPhoto(prepared.preview);photoStatus.textContent='Foto seleccionada. Se publicará al guardar el perfil.';
+   }catch(error){if(epoch===photoEpoch)photoStatus.textContent=error.message||'No se pudo preparar la foto.';}
+   finally{if(epoch===photoEpoch){photoPreparing=false;saveProfile.disabled=false;photoInput.value='';}}
+  };
+  async function uploadedPhoto(){
+   if(!photoBlob)return photoUrl.value||null;
+   const client=db(),session=(await client?.auth?.getSession())?.data?.session;
+   if(!session?.user?.id||!client.storage?.from)throw Error('Inicia sesión como Administrador Líder para guardar fotos.');
+   const key='tournament/'+crypto.randomUUID()+'.jpg',bucket=client.storage.from('mf-bot-avatars');
+   const {error}=await bucket.upload(key,photoBlob,{contentType:'image/jpeg',cacheControl:'3600',upsert:false});if(error)throw error;
+   const {data}=bucket.getPublicUrl(key),url=data?.publicUrl;
+   if(!url||!url.startsWith('https://'))throw Error('No se obtuvo el enlace HTTPS de la foto.');
+   const current=(await client.auth.getSession())?.data?.session;
+   if(current?.user?.id!==session.user.id)throw Error('Cambió la sesión. Vuelve a abrir el panel.');
+   photoUrl.value=url;photoBlob=null;paintPhoto(url);photoStatus.textContent='Foto preparada; guardando perfil…';return url;
+  }
+  async function action(button,call,after){
    if(button.disabled)return;button.disabled=true;status.textContent='Guardando…';
-   try{await call();await renderTournamentBots(host);if(host.isConnected)host.querySelector('[data-bot-status]').textContent='Guardado y verificado.';}
+   try{const result=await call();await renderTournamentBots(host);if(host.isConnected){host.querySelector('[data-bot-status]').textContent='Guardado y verificado.';if(after)after(result);}}
    catch(error){status.textContent=error.message;button.disabled=false;}
   }
-  profileForm.querySelector('[data-save-profile]').onclick=ev=>action(ev.currentTarget,()=>rpc('dfc_web_admin_tournament_bot_profile_candidate',{p_id:profile.value||null,p_name:input(profileForm,'bot_name').value,p_avatar:input(profileForm,'bot_avatar').value||null,p_difficulty:Number(input(profileForm,'bot_skill').value),p_enabled:input(profileForm,'bot_active').checked}));
+  saveProfile.onclick=ev=>{
+   if(photoPreparing||photoBusy)return;
+   const name=input(profileForm,'bot_name').value.trim(),difficulty=Number(input(profileForm,'bot_skill').value);
+   if(!name||name.length>100||!Number.isInteger(difficulty)||difficulty<0||difficulty>100){status.textContent='Completa el nombre y la dificultad (0 a 100).';return;}
+   const id=profile.value||null,enabled=input(profileForm,'bot_active').checked;
+   photoBusy=true;profile.disabled=true;photoPick.disabled=true;photoInput.disabled=true;
+   void action(ev.currentTarget,async()=>{try{
+    const avatar=await uploadedPhoto();
+    return await rpc('dfc_web_admin_tournament_bot_profile_candidate',{p_id:id,p_name:name,p_avatar:avatar,p_difficulty:difficulty,p_enabled:enabled});
+   }finally{photoBusy=false;profile.disabled=false;photoPick.disabled=false;photoInput.disabled=false;}},saved=>{
+    const current=host.querySelector('select[name=profile]');
+    if(current&&saved!=null){current.value=String(saved);current.dispatchEvent(new Event('change'));}
+    const notice=host.querySelector('[data-bot-status]');if(notice)notice.textContent='Perfil guardado: '+name+'.';
+   });
+  };
+  profileForm.querySelector('[data-archive-profile]').onclick=ev=>{
+   if(photoPreparing||photoBusy||!profile.value)return;
+   const selected=profiles.find(p=>p.id===profile.value);
+   if(!selected||!confirm('¿Eliminar '+selected.name+' de la lista de perfiles? Se conservarán sus identidades e historial.'))return;
+   void action(ev.currentTarget,()=>rpc('dfc_web_admin_tournament_bot_archive',{p_id:selected.id}),()=>{
+    const notice=host.querySelector('[data-bot-status]');if(notice)notice.textContent='Perfil eliminado de la lista; historial conservado.';
+   });
+  };
   const panel=wrap('<h4 style="width:100%">Asignación por torneo</h4>'+sel('event','Torneo',[['','Selecciona un torneo'],...events.map(t=>[t.id,t.name])])+'<div data-event-detail style="width:100%"></div>');
   host.append(panel);
   const picker=input(panel,'event'),detail=panel.querySelector('[data-event-detail]');
   picker.onchange=()=>{
    detail.replaceChildren();const t=events.find(x=>x.id===picker.value);if(!t)return;
    const stats=e('p',{},'Cupos: '+t.registered+' / '+(t.max_players??'Sin definir')+' · Bots inscritos: '+(t.bots||[]).length);detail.append(stats);
-   const currencies=t.entry_mode==='either'?[['fc','Flash Coin'],['diamonds','Diamantes']]:[[t.entry_mode,t.entry_mode==='both'?'Flash Coin + diamantes':t.entry_mode==='free'?'Gratis':t.entry_mode]];
+   const currencyLabels={fc:'Flash Coin',diamonds:'Diamantes',both:'Flash Coin + diamantes',free:'Gratis'};
+   const currencies=t.entry_mode==='either'?[['fc','Flash Coin'],['diamonds','Diamantes']]:[[t.entry_mode,currencyLabels[t.entry_mode]||'Sin definir']];
    const config=wrap(field('max_bots','Cantidad máxima de bots','number',t.max_bots??0,'min="0" step="1"')+sel('bot_currency','Moneda de inscripción',currencies)+'<button type="button" data-save-plan>Guardar cupos de bots</button>');
    detail.append(config);input(config,'bot_currency').value=t.currency||currencies[0][0];
    const save=config.querySelector('[data-save-plan]');save.disabled=!t.editable;
