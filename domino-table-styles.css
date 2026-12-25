@@ -740,3 +740,85 @@ body.domino-spectating #dominoTablePanel #dominoVoiceBtn { display: none; }
 #dominoTablePanel #dominoStage[data-table-room][data-gallery-room] #dominoSeats .domino-seat.s3 {
   top:max(46px,calc(var(--room-y) + var(--room-height) * .12))!important;
 }
+
+/* The table scene, not the physical screen, defines the play area. */
+#dominoTablePanel #dominoStage[data-table-room][data-gallery-room] #dominoBoard {
+  left:50%!important;
+  top:calc(var(--dfc-scene-y,0px) + var(--dfc-scene-height,100cqh) * .44)!important;
+  width:calc(var(--dfc-scene-width,100cqw) * .54)!important;
+  height:calc(var(--dfc-scene-height,100cqh) * .25)!important;
+}
+#dominoTablePanel #dominoStage[data-table-room][data-gallery-room] #dominoCenterStatus {
+  top:calc(var(--dfc-scene-y,0px) + var(--dfc-scene-height,100cqh) * .44)!important;
+}
+#dominoTablePanel #dominoStage[data-table-room][data-gallery-room] #dominoSeats .domino-seat.s3 {
+  top:max(44px,calc(var(--dfc-scene-y,0px) + var(--dfc-scene-height,100cqh) * .075))!important;
+}
+#dominoTablePanel #dominoStage[data-table-room][data-gallery-room] #dominoSeats :is(.domino-seat.s2,.domino-seat.s4) {
+  top:calc(var(--dfc-scene-y,0px) + var(--dfc-scene-height,100cqh) * .38)!important;
+}
+#dominoTablePanel #dominoStage[data-table-room][data-gallery-room] #dominoSeats .domino-seat.s4 {
+  left:calc(var(--dfc-scene-x,0px) + var(--dfc-scene-width,100cqw) * .025)!important;
+}
+#dominoTablePanel #dominoStage[data-table-room][data-gallery-room] #dominoSeats .domino-seat.s2 {
+  right:calc(var(--dfc-scene-x,0px) + var(--dfc-scene-width,100cqw) * .025)!important;
+}
+#dominoTablePanel #dominoStage[data-table-room][data-gallery-room] #dominoSeats .domino-seat.s1 {
+  top:calc(var(--dfc-scene-y,0px) + var(--dfc-scene-height,100cqh) * .80)!important;
+}
+#dominoTablePanel #dominoStage[data-table-room][data-gallery-room] #dominoSeats .domino-seat.s1:is(.mine,.dfc-z161-self){
+  left:max(9px,calc(var(--dfc-scene-x,0px) + var(--dfc-scene-width,100cqw) * .025))!important;
+  bottom:auto!important;top:calc(var(--dfc-scene-y,0px) + var(--dfc-scene-height,100cqh) * .80)!important;
+}
+#dominoTablePanel #dominoStage[data-table-room][data-gallery-room] .domino-inside-pot {
+  left:max(9px,calc(var(--dfc-scene-x,0px) + var(--dfc-scene-width,100cqw) * .025))!important;
+  top:calc(var(--dfc-scene-y,0px) + var(--dfc-scene-height,100cqh) * .65)!important;
+  bottom:auto!important;transform:none!important;
+}
+/* The same base dimensions and ivory finish as the horizontal board pieces.
+   The hand stays upright and usable while the board group scales for long chains. */
+#dominoTablePanel #dominoStage[data-table-room] #dominoHand {
+  --dfc-points-hand-height:var(--domino-board-tile-w,48px)!important;
+  --dfc-points-hand-gap:clamp(2px,.48cqw,8px)!important;
+  width:min(95%,calc(7 * var(--domino-board-tile-h,28px) + 6 * var(--dfc-points-hand-gap)))!important;
+  height:var(--domino-board-tile-w,48px)!important;
+  align-items:center!important;
+}
+#dominoTablePanel #dominoStage[data-table-room] #dominoHand .domino-piece.hand-piece {
+  width:var(--domino-board-tile-h,28px)!important;
+  height:var(--domino-board-tile-w,48px)!important;
+  max-width:var(--domino-board-tile-h,28px)!important;
+  min-width:var(--domino-board-tile-h,28px)!important;
+  max-height:var(--domino-board-tile-w,48px)!important;
+  rotate:none!important;
+  background:linear-gradient(155deg,#fffdf3,#f3e7cd 58%,#e3cda7)!important;border-color:#bba47d!important;
+}
+/* Narrow portrait: put the side profile text under its avatar, not outside the screen. */
+@media(orientation:portrait){
+  #dominoTablePanel #dominoStage[data-table-room][data-gallery-room] #dominoSeats :is(.domino-seat.s2,.domino-seat.s4){
+    box-sizing:border-box!important;width:68px!important;max-width:68px!important;
+    display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:flex-start!important;
+    gap:1px!important;overflow:visible!important;top:calc(var(--dfc-scene-y,0px) + var(--dfc-scene-height,100cqh) * .34)!important;
+  }
+  #dominoTablePanel #dominoStage[data-table-room][data-gallery-room] #dominoSeats .domino-seat.s4 {left:4px!important;right:auto!important}
+  #dominoTablePanel #dominoStage[data-table-room][data-gallery-room] #dominoSeats .domino-seat.s2 {right:4px!important;left:auto!important}
+  #dominoTablePanel #dominoStage[data-table-room][data-gallery-room] #dominoSeats :is(.domino-seat.s2,.domino-seat.s4) :is(.domino-avatar-wrap,.domino-seat-heading,.dfc-profile-currency-row){
+    position:static!important;transform:none!important;max-width:100%!important;margin:0!important;align-self:center!important;
+  }
+  #dominoTablePanel #dominoStage[data-table-room][data-gallery-room] #dominoSeats :is(.domino-seat.s2,.domino-seat.s4) .domino-seat-name{
+    max-width:66px!important;overflow:hidden!important;text-overflow:ellipsis!important;font-size:9px!important;
+  }
+  #dominoTablePanel #dominoStage[data-table-room][data-gallery-room] #dominoSeats :is(.domino-seat.s2,.domino-seat.s4) .seat-bal {
+    position:static!important;max-width:66px!important;font-size:9px!important;white-space:nowrap!important;
+  }
+  #dominoTablePanel #dominoStage[data-table-room][data-gallery-room] #dominoHand {
+    top:calc(var(--dfc-scene-y,0px) + var(--dfc-scene-height,100cqh) + 28px)!important;
+    transform:translateX(-50%)!important;
+  }
+}
+@media(orientation:portrait){
+  #dominoTablePanel #dominoStage[data-table-room][data-gallery-room] .domino-inside-pot {
+    top:calc(var(--dfc-scene-y,0px) + var(--dfc-scene-height,100cqh) + 8px)!important;
+    left:4px!important;width:min(96px,24vw)!important;
+  }
+}

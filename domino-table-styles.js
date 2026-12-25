@@ -124,8 +124,9 @@
     if(w<=0||h<=0){stage.removeAttribute('data-gallery-room');return;}
     const sw=Math.min(w,h*a),sh=sw/a;
     if(!(sw>1&&sh>1)){stage.removeAttribute('data-gallery-room');return;}
-    const set=(name,value)=>{if(scene.style.getPropertyValue(name)!==value)scene.style.setProperty(name,value);};
+    const set=(name,value)=>{if(scene.style.getPropertyValue(name)!==value)scene.style.setProperty(name,value);if(stage.style.getPropertyValue(name)!==value)stage.style.setProperty(name,value);};
     set('--dfc-scene-width',sw+'px');set('--dfc-scene-height',sh+'px');
+    set('--dfc-scene-x',(w-sw)/2+'px');set('--dfc-scene-y',(h-sh)/2+'px');
     stage.setAttribute('data-gallery-room','');
   }
   const artworkByStyle = new Map();

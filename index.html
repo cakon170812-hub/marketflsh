@@ -6575,9 +6575,12 @@ function dominoScheduleAutoPass(){
 }
 function dominoHandleMoveEffects(st){
   const mv=st?.last_move;
-  if(!dominoMoveEffectsPrimed){dominoMoveEffectsPrimed=true;dominoLastMoveId=mv?.id??null;return {animate:false}}
-  if(!mv?.id||String(mv.id)===String(dominoLastMoveId))return {animate:false};
-  dominoLastMoveId=mv.id;
+  const moveKey=mv?.id?(String(typeof dominoCurrentTableId!=='undefined'?dominoCurrentTableId:'')+':'+String(mv.id)):'';
+  const seen=window.dfcMoveEffectsSeen||(window.dfcMoveEffectsSeen=new Set());
+  const remember=()=>{if(moveKey){seen.add(moveKey);if(seen.size>300)seen.delete(seen.values().next().value);}};
+  if(!dominoMoveEffectsPrimed){dominoMoveEffectsPrimed=true;dominoLastMoveId=mv?.id??null;remember();return {animate:false}}
+  if(!mv?.id||String(mv.id)===String(dominoLastMoveId)||seen.has(moveKey))return {animate:false};
+  dominoLastMoveId=mv.id;remember();
   const action=String(mv.action||'');
   if(action.includes('PASS')){playDominoPassSound();window.dfc012qSpeakPass?.(mv,st);
     const uid=String(st?.me||''),recipient=String(mv.recipient_user_id||st?.hand?.last_play_user_id||'');
@@ -8382,7 +8385,18 @@ async function saveDominoAdminCard(card){const id=Number(card.dataset.dominoAdmi
   };
 
   let lastBalances=new Map();
-  let lastPassCreditMoveId=null;
+  let lastPassCreditMoveId=null,lastPassCreditTableId=null;
+  // Dedupe shared by both FC visual routes only; no wallet action.
+  window.dfcClaimFcPassVisual=window.dfcClaimFcPassVisual||(()=>{
+    const seen=new Set();
+    return (table,move)=>{
+      if(!table||!/^\d+$/.test(String(move||'')))return true;
+      const key=String(table)+':fc-pass:'+String(move);
+      if(seen.has(key))return false;seen.add(key);
+      if(seen.size>300)seen.delete(seen.values().next().value);
+      return true;
+    };
+  })();
   let lastVictorySeen=null;
 
   function isMyVictory(st){
@@ -8424,6 +8438,8 @@ async function saveDominoAdminCard(card){const id=Number(card.dataset.dominoAdmi
       const action=String(mv?.action||'').toUpperCase();
       const amount=Number(mv?.amount||0);
       const recipient=mv?.recipient_user_id||(String(mv?.hand_id??st?.hand?.id)===String(st?.hand?.id)?st?.hand?.last_play_user_id:null);
+      const currentPassTable=String(dominoCurrentTableId||'');
+      if(lastPassCreditTableId!==currentPassTable){lastPassCreditTableId=currentPassTable;lastPassCreditMoveId=mv?.id??null;}
       if(mv?.id&&String(mv.id)!==String(lastPassCreditMoveId)&&action.includes('PASS')){
         const age=Date.now()-new Date(mv.created_at||0).getTime();
         lastPassCreditMoveId=mv.id;
@@ -8438,7 +8454,7 @@ async function saveDominoAdminCard(card){const id=Number(card.dataset.dominoAdmi
             setTimeout(()=>target.classList.remove('domino-credit-pulse'),550);
             playProfileCreditSound();
           }
-          if(target){
+          if(target&&to?.width&&to?.height&&window.dfcClaimFcPassVisual(tableId,mv.id)){
             if(from?.width&&from?.height&&to.width&&to.height&&
                !window.matchMedia('(prefers-reduced-motion: reduce)').matches){
               const coin=document.createElement('span');
@@ -12247,22 +12263,30 @@ function mixing(st,id,begin){
  let step=0;
  function animate(){
    if(phase!=='mix'||current!==id)return;
-   window.dfc012jSound?.('shuffle');
+   // Si la confirmación tarda, conserva la mezcla visual sin repetir sonido.
+   if(Date.now()<begin+7000)window.dfc012jSound?.('shuffle');
    for(const [i,t] of tiles.entries()){
      t.style.left=(21+Math.random()*58)+'%';
      t.style.top=(19+Math.random()*60)+'%';
      t.style.transform='rotate('+((i*61+step*78)%520-260)+'deg)';
    }
    step++;
-   title.textContent='BARAJANDO FICHAS · '+Math.max(0,Math.ceil((begin+7000-Date.now())/1000))+' S';
+   const remaining=Math.max(0,Math.ceil((begin+7000-Date.now())/1000));
+   title.textContent=remaining?'BARAJANDO FICHAS · '+remaining+' S':'BARAJANDO FICHAS · CONFIRMANDO';
  }
  animate();loop=setInterval(animate,550);
- schedule(()=>{
+ let attempts=0;
+ async function requestDeal(){
+   if(current!==id||phase!=='mix'||document.hidden)return;
+   if(allocating){schedule(requestDeal,1000);return;}
+   if(attempts>=5)return; // La lectura periódica y el motor siguen siendo el respaldo.
+   attempts++;repairAt=Date.now();
+   await allocate(id);
    if(current!==id||phase!=='mix')return;
-   waitingLabel('PREPARANDO EL REPARTO');
-   // El refresco periódico llama al servidor; este intento adicional acelera la recuperación.
-   allocate(id).then(()=>loadDominoState(false,true).catch(()=>{}));
- },Math.max(0,begin+7000-Date.now()));
+   if(typeof loadDominoState==='function')await loadDominoState(false,true).catch(()=>{});
+   if(current===id&&phase==='mix')schedule(requestDeal,1800);
+ }
+ schedule(requestDeal,Math.max(0,begin+7000-Date.now()));
 }
 function dealing(st,id,end){
  if(current!==id||phase==='deal')return;
@@ -12311,12 +12335,12 @@ function onState(st){
  if(status==='shuffling'){
    lock(true);
    if(!assigned){
-     if(now<begin+7000){if(phase!=='mix')mixing(st,id,begin)}
-     else{
-       waitingLabel(window.dfc012hLastIssue?'REPARTO EN REINTENTO':'PREPARANDO EL REPARTO');
-       if(!allocating&&now-repairAt>1800){repairAt=now;allocate(id).then(()=>{
-         if(current===id&&typeof loadDominoState==='function')loadDominoState(false,true).catch(()=>{});
-       })}
+     // No pantalla intermedia: la mezcla continúa hasta que las fichas reales estén listas.
+     if(phase!=='mix')mixing(st,id,begin);
+     else if(now>=begin+7000&&!document.hidden&&!allocating&&now-repairAt>6500){
+       repairAt=now;allocate(id).then(()=>{
+         if(current===id&&phase==='mix'&&typeof loadDominoState==='function')loadDominoState(false,true).catch(()=>{});
+       });
      }
      return;
    }
@@ -16835,8 +16859,12 @@ body.domino-spectating #dominoTablePanel #dominoSpectatorNext{display:flex!impor
     };
     if(Number(p.flashcoin_amount)>0){
       const fcTarget=id=>seatNode(id)?.querySelector('.seat-bal');
-      flyBetween(fcTarget(sender),fcTarget(recipient),'coin',6);
-      setTimeout(showGem,2500);
+      const from=fcTarget(sender),to=fcTarget(recipient);
+      const id=/^z15-pass:(\d+):table:sender$/.exec(key)?.[1];
+      if(from?.getBoundingClientRect().width&&to?.getBoundingClientRect().width&&
+         (!id||!window.dfcClaimFcPassVisual||window.dfcClaimFcPassVisual(tid,id))){
+        flyBetween(from,to,'coin',6);setTimeout(showGem,2500);
+      }else showGem();
     }else showGem();
   }
   if(seen.size>150){const a=[...seen];seen=new Set(a.slice(-80))}
@@ -22032,8 +22060,8 @@ html body #dfcLabGiftOverlay008 .dfc-z32-card-date{
   }
 }
 </style>
-<link rel="stylesheet" href="./domino-table-styles.css?v=dfc-visual-mesa-20261225-r8">
-<script src="./domino-table-styles.js?v=dfc-visual-mesa-20261225-r8" defer></script>
+<link rel="stylesheet" href="./domino-table-styles.css?v=dfc-visual-centro-20261225-r9">
+<script src="./domino-table-styles.js?v=dfc-visual-centro-20261225-r9" defer></script>
 <style id="dfc-admin-skins">
 @layer dfcAdminDesign {
 html[data-dfc-skin="ocean"]{--da-scene:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%201600%20900%22%20preserveAspectRatio%3D%22none%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22sea%22%20x2%3D%221%22%20y2%3D%220%22%3E%3Cstop%20stop-color%3D%22%23009bd1%22%20stop-opacity%3D%22.35%22%2F%3E%3Cstop%20offset%3D%22.46%22%20stop-color%3D%22%23002d57%22%20stop-opacity%3D%22.14%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%2300b6e9%22%20stop-opacity%3D%22.36%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Cg%20fill%3D%22url(%23sea)%22%3E%3Cpath%20d%3D%22M0%200H1600V107C1300%20140%201210%2038%20897%2075S305%20171%200%2062Z%22%2F%3E%3Cpath%20d%3D%22M0%200H1600V52C1240%20-22%201080%20116%20714%2089S305%2015%200%2094Z%22%2F%3E%3Cpath%20opacity%3D%22.55%22%20d%3D%22M0%20810Q305%20922%20717%20855T1600%20842V900H0Z%22%2F%3E%3C%2Fg%3E%3Cpath%20fill%3D%22none%22%20stroke%3D%22%2315cbef%22%20opacity%3D%22.18%22%20stroke-width%3D%222%22%20d%3D%22M0%2095C330%2010%20517%2060%20747%2081S1190%200%201600%2065%22%2F%3E%3C%2Fsvg%3E") center/100% 100% no-repeat,radial-gradient(ellipse at 10% 34%,#00406a85,transparent 55%),linear-gradient(115deg,#002441,#001427 60%,#00233c);--da-card:linear-gradient(145deg,#065079cc,#022846eb 50%,#001c33ed)}
