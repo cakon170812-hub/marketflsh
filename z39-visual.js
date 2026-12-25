@@ -11,43 +11,78 @@
     const key=el=>el?.dataset.dfc39FocusKey||el?.dataset.tableId||'';
     let state=focusedRails.get(rail);
     if(!state){
-      state={nodes:[],key:'',frame:0};
-      const select=()=>{
-        if(!rail.clientWidth)return;
-        const box=rail.getBoundingClientRect(),center=box.left+box.width/2;
-        const list=cards();
-        const active=list.reduce((best,el)=>{
-          const distance=node=>{const r=node.getBoundingClientRect();return Math.abs(r.left+r.width/2-center)};
-          return !best||distance(el)<distance(best)?el:best;
-        },null);
-        for(const el of list){el.toggleAttribute('data-dfc39-focused',el===active);if(el===active)el.setAttribute('aria-current','true');else el.removeAttribute('aria-current')}
-        if(active)state.key=key(active);
+      state={nodes:[],key:'',pendingKey:'',moving:false,settleTimer:0,layoutFrame:0,width:rail.clientWidth};
+      const delta=el=>{
+        const a=rail.getBoundingClientRect(),b=el.getBoundingClientRect();
+        return b.left+b.width/2-a.left-a.width/2;
+      };
+      const nearest=()=>rail.clientWidth?cards().reduce((best,el)=>!best||Math.abs(delta(el))<Math.abs(delta(best))?el:best,null):null;
+      const select=active=>{
+        if(!active)return;
+        for(const el of cards()){
+          el.toggleAttribute('data-dfc39-focused',el===active);
+          if(el===active)el.setAttribute('aria-current','true');else el.removeAttribute('aria-current');
+        }
+        state.key=key(active);
+      };
+      const settle=()=>{
+        clearTimeout(state.settleTimer);state.settleTimer=0;
+        state.moving=false;state.pendingKey='';
+        rail.removeAttribute('data-dfc39-moving');
+        if(rail.isConnected)select(nearest());
+      };
+      const postpone=()=>{
+        state.moving=true;
+        if(!rail.hasAttribute('data-dfc39-moving'))rail.setAttribute('data-dfc39-moving','');
+        clearTimeout(state.settleTimer);
+        state.settleTimer=setTimeout(settle,160);
       };
       const center=(el,behavior='auto')=>{
         if(!el||!rail.clientWidth)return;
-        const a=rail.getBoundingClientRect(),b=el.getBoundingClientRect();
-        rail.scrollTo({left:rail.scrollLeft+b.left+b.width/2-a.left-a.width/2,behavior});
+        const distance=delta(el);
+        if(Math.abs(distance)<1.5){if(!state.moving){state.pendingKey='';select(el)}return;}
+        if(behavior==='smooth')postpone();
+        rail.scrollTo({left:rail.scrollLeft+distance,behavior});
       };
-      state.select=select;state.center=center;
+      const schedule=target=>{
+        if(state.layoutFrame)cancelAnimationFrame(state.layoutFrame);
+        state.layoutFrame=requestAnimationFrame(()=>{
+          state.layoutFrame=0;
+          if(rail.isConnected&&!state.moving&&cards().includes(target)){
+            center(target);select(target);
+          }
+        });
+      };
+      state.select=select;state.schedule=schedule;
       state.step=dir=>{
-        const list=cards();select();
-        const i=list.findIndex(el=>key(el)===state.key);
-        center(list[Math.max(0,Math.min(list.length-1,i+dir))],matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth');
+        const list=cards();if(!list.length)return;
+        const current=list.find(el=>key(el)===(state.pendingKey||state.key))||nearest()||list[0];
+        const i=list.indexOf(current),next=list[Math.max(0,Math.min(list.length-1,i+dir))];
+        if(!next||next===current)return;
+        state.pendingKey=key(next);
+        center(next,matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth');
       };
-      rail.addEventListener('scroll',()=>{if(state.frame)return;state.frame=requestAnimationFrame(()=>{state.frame=0;select()})},{passive:true});
+      rail.addEventListener('scroll',postpone,{passive:true});
+      rail.addEventListener('scrollend',settle,{passive:true});
+      for(const event of ['pointerdown','touchstart','wheel'])rail.addEventListener(event,()=>{state.pendingKey='';},{passive:true});
+      if(typeof ResizeObserver==='function'){
+        new ResizeObserver(()=>{
+          const width=rail.clientWidth;
+          if(width===state.width)return;state.width=width;
+          if(width&&!state.moving)state.schedule(cards().find(el=>key(el)===state.key)||nearest());
+        }).observe(rail);
+      }
       focusedRails.set(rail,state);
     }
     const list=cards(),changed=list.length!==state.nodes.length||list.some((el,i)=>el!==state.nodes[i]);
     if(changed||preferred!==undefined){
       state.nodes=list;
-      const wanted=preferred===undefined?state.key:preferred;
-      const target=list.find(el=>key(el)===wanted)||list[0];
-      if(target){
-        list.forEach(el=>el.toggleAttribute('data-dfc39-focused',el===target));
-        state.key=key(target);
-        requestAnimationFrame(()=>{if(state.nodes===list&&rail.isConnected){state.center(target);state.select()}});
+      if(!state.moving||preferred!==undefined){
+        const wanted=preferred===undefined?state.key:preferred;
+        const target=list.find(el=>key(el)===wanted)||list[0];
+        if(target){state.select(target);state.schedule(target);}
       }
-    }else if(!state.frame){state.frame=requestAnimationFrame(()=>{state.frame=0;state.select()})}
+    }
     return state;
   };
   const entry = document.currentScript;
