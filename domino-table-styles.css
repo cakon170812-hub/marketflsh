@@ -726,3 +726,17 @@ body.domino-spectating #dominoTablePanel #dominoVoiceBtn { display: none; }
 @media (prefers-reduced-motion: reduce) {
   #dominoVoiceCard[data-playing] span:first-child { animation: none; }
 }
+
+/* Focus gallery: never leave a blurred preview covering an unavailable sharp scene. */
+#dominoTablePanel.overlay #dominoStage.domino-stage[data-table-room][data-gallery-room]::before {
+  background:radial-gradient(ellipse at center,#172b44,#111a26 76%)!important;
+  filter:none!important;transform:none!important;
+}
+#dominoTablePanel #dominoStage[data-gallery-room] > .dfc-table-scene {
+  width:var(--dfc-scene-width,100%)!important;
+  height:var(--dfc-scene-height,100%)!important;
+  aspect-ratio:auto!important;filter:none!important;
+}
+#dominoTablePanel #dominoStage[data-table-room][data-gallery-room] #dominoSeats .domino-seat.s3 {
+  top:max(46px,calc(var(--room-y) + var(--room-height) * .12))!important;
+}

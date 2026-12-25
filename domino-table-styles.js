@@ -113,9 +113,21 @@
       scene.replaceChildren(...patches);
     }
     stage.toggleAttribute('data-table-room', true);
-    stage.toggleAttribute('data-gallery-room', key !== original);
+    if(key===original){stage.removeAttribute('data-gallery-room');return;}
+    fitGallery(artwork);
   }
 
+  // Explicit stage pixels: do not depend on container units/aspect-ratio during Safari rotation.
+  function fitGallery(artwork){
+    if(!stage||!artwork?.naturalWidth||!artwork?.naturalHeight)return;
+    const w=stage.clientWidth,h=stage.clientHeight,a=artwork.naturalWidth/artwork.naturalHeight;
+    if(w<=0||h<=0){stage.removeAttribute('data-gallery-room');return;}
+    const sw=Math.min(w,h*a),sh=sw/a;
+    if(!(sw>1&&sh>1)){stage.removeAttribute('data-gallery-room');return;}
+    const set=(name,value)=>{if(scene.style.getPropertyValue(name)!==value)scene.style.setProperty(name,value);};
+    set('--dfc-scene-width',sw+'px');set('--dfc-scene-height',sh+'px');
+    stage.setAttribute('data-gallery-room','');
+  }
   const artworkByStyle = new Map();
   const artworkRetryAfter = new Map();
   function paintStyle(key) {
@@ -133,7 +145,7 @@
     }
     let artwork = artworkByStyle.get(style);
     if (artwork) {
-      if (changed && artwork.complete && artwork.naturalWidth) renderScene(style, artwork);
+      if (artwork.complete && artwork.naturalWidth && (changed || (style!==original&&!stage.hasAttribute('data-gallery-room')))) renderScene(style, artwork);
       return;
     }
     if (Date.now() < (artworkRetryAfter.get(style) || 0)) return;
@@ -157,6 +169,17 @@
     if (artwork.complete && artwork.naturalWidth) renderScene(style, artwork);
   }
 
+  let galleryFrame=0;
+  function queueGallery(){
+    cancelAnimationFrame(galleryFrame);
+    galleryFrame=requestAnimationFrame(()=>{
+      const key=stage?.dataset.tableStyle,artwork=artworkByStyle.get(key);
+      if(key&&key!==original&&artwork?.complete&&artwork.naturalWidth)fitGallery(artwork);
+    });
+  }
+  if(stage&&typeof ResizeObserver==='function')new ResizeObserver(queueGallery).observe(stage);
+  window.addEventListener('resize',queueGallery,{passive:true});
+  window.visualViewport?.addEventListener('resize',queueGallery,{passive:true});
   window.dfcTableStyles = {paint:paintStyle};
   paintStyle(original);
 

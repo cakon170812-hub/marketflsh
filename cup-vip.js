@@ -32,7 +32,7 @@ const style=el('style');style.textContent=`
 #dfc-cup-table-counter.dfc-cup-increase{animation:dfcCupScorePulse .65s ease-out}
 @keyframes dfcCupScorePulse{50%{color:white;box-shadow:0 0 12px #ffd86b;transform:scale(1.06)}}@media(prefers-reduced-motion:reduce){#dfc-cup-table-counter.dfc-cup-increase{animation:none}}
 .dfc-cup-overlay{position:fixed;inset:0;z-index:2147483650;background:#070d20da;display:grid;place-items:center;padding:12px;overflow:auto;color:#fff}
-.dfc-cup-panel{width:min(100%,420px);max-height:calc(100dvh - 24px);overflow:auto;box-sizing:border-box;background:radial-gradient(ellipse at 50% 20%,#213f76,#10172d 70%);border:2px solid #dca641;border-radius:24px;padding:18px;box-shadow:0 8px 28px #0009;text-align:center;font:15px system-ui}
+.dfc-cup-panel{width:min(100%,420px);min-height:0;max-height:calc(var(--dfc-visible-height,100dvh) - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;touch-action:pan-y;-webkit-overflow-scrolling:touch;scroll-padding-block:12px;box-sizing:border-box;background:radial-gradient(ellipse at 50% 20%,#213f76,#10172d 70%);border:2px solid #dca641;border-radius:24px;padding:18px;box-shadow:0 8px 28px #0009;text-align:center;font:15px system-ui}
 .dfc-cup-panel h2{color:#ffdb79;margin:8px 0}.dfc-cup-panel svg{display:block;width:min(100%,280px);margin:auto}.dfc-cup-panel strong{display:block;font-size:22px;color:#fff1b7}
 .dfc-cup-btn{border:1px solid #e9bf55;background:linear-gradient(155deg,#ffe8a2,#b97914);color:#221707;padding:10px 14px;border-radius:12px;font-weight:800;margin:5px;cursor:pointer}
 .dfc-cup-btn:disabled{opacity:.55;cursor:default}.dfc-cup-close{display:block;margin-left:auto;border:0;background:#bd323c;color:white;border-radius:50%;width:34px;height:34px;font-weight:bold}.dfc-cup-reward{padding:10px;margin-top:8px;background:#1c3858;border:1px solid #567797;border-radius:12px}
@@ -129,6 +129,7 @@ function trophy(progress,full,target){
 function close(){viewToken++;overlay?.remove();overlay=panel=null;lastFocus?.focus();lastFocus=null;}
 async function open(){
  if(overlay)return;lastFocus=document.activeElement;overlay=el('div',null,'dfc-cup-overlay');panel=el('section',null,'dfc-cup-panel');
+ panel.addEventListener('touchmove',event=>event.stopPropagation(),{passive:true});
  panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');panel.setAttribute('aria-label','Copa Flash Coin VIP');
  overlay.append(panel);document.body.append(overlay);await refresh();
 }
@@ -260,10 +261,10 @@ function homeTrophy(){
  const suffix=String(++cupArtSerial);icon.innerHTML=icon.innerHTML.replace(/dfcHomeCup(Gold|Glass|Water|Bowl)/g,(_,part)=>'dfcHomeCup'+part+suffix);
  return icon;
 }
+function cupFraction(snapshot){const goal=Number(snapshot?.target),progress=Number(snapshot?.progress);return snapshot&&snapshot.target==null?1:goal>0&&Number.isFinite(progress)?Math.max(0,Math.min(1,progress/goal)):0;}
 function syncHomeTrophy(button,snapshot){
  const icon=button.querySelector('.dfc-cup-glass');if(!icon)return;
- const target=Number(snapshot?.target),progress=Number(snapshot?.progress);
- const fraction=snapshot&&snapshot.target==null?1:target>0&&Number.isFinite(progress)?Math.max(0,Math.min(1,progress/target)):0;
+ const fraction=cupFraction(snapshot);
  const value=String(fraction);
  if(icon.style.getPropertyValue('--dfc-cup-fill')!==value)icon.style.setProperty('--dfc-cup-fill',value);
 }
@@ -329,9 +330,9 @@ function attach(){
   if(controls&&meter.parentElement!==controls)controls.append(meter);
   const ready=tableActive()&&!!cupSnapshot&&cupSnapshot.enabled!==false&&!!cupUid;
   meter.hidden=!ready;
-  if(ready){const label=fmt(pointsBalance(cupSnapshot))+' pts';syncHomeTrophy(meter,cupSnapshot);put(meter.querySelector('.dfc-cup-home-name'),'Copa VIP '+cupSnapshot.vip);put(meter.querySelector('.dfc-cup-home-total'),label);put(meter.querySelector('.dfc-cup-home-progress'),(cupSnapshot.target==null?'Máximo · '+fmt(cupSnapshot.progress):fmt(cupSnapshot.progress)+' / '+fmt(cupSnapshot.target)));
+  if(ready){const label=fmt(pointsBalance(cupSnapshot))+' pts';syncHomeTrophy(meter,cupSnapshot);put(meter.querySelector('.dfc-cup-home-name'),'Copa VIP '+cupSnapshot.vip);put(meter.querySelector('.dfc-cup-home-total'),label);put(meter.querySelector('.dfc-cup-home-progress'),(cupSnapshot.target==null?'Máximo · '+fmt(cupSnapshot.progress):fmt(cupSnapshot.progress)+' / '+fmt(cupSnapshot.target)+' · '+fmt(Math.round(cupFraction(cupSnapshot)*1000)/10)+'%'));
    meter.title='Copa VIP '+cupSnapshot.vip+' · '+(cupSnapshot.target==null?'Máximo · '+fmt(cupSnapshot.progress):fmt(cupSnapshot.progress)+' / '+fmt(cupSnapshot.target))+' hacia la próxima copa';
-   meter.setAttribute('aria-label',label+' disponibles en la copa; abrir progreso');
+   meter.setAttribute('aria-label',label+' disponibles en la copa; progreso '+fmt(Math.round(cupFraction(cupSnapshot)*1000)/10)+' por ciento; abrir progreso');
   }
  }
 }
@@ -456,10 +457,10 @@ async function syncScore(force=false){
    const {data,error}=await c.rpc('dfc_cup_score_status');
    if(epoch!==scoreEpoch||cupUid!==uid)return;
    if(error||!data){cupSnapshot=null;attach();return;}
-   const changed=lastTotal!==null&&Number(data.total_points)>lastTotal;
+   const changed=lastTotal!==null&&Number(data.total_points)!==lastTotal;
    if(data.available_points==null&&cupSnapshot?.available_points!=null)data.available_points=cupSnapshot.available_points;
    if(epoch!==scoreEpoch||cupUid!==uid)return;
-   if(changed&&tableActive()&&wasTable)await animatePoints(Number(data.total_points)-lastTotal,epoch);
+   if(changed&&Number(data.total_points)>lastTotal&&tableActive()&&wasTable)await animatePoints(Number(data.total_points)-lastTotal,epoch);
    if(epoch!==scoreEpoch||cupUid!==uid)return;
    cupSnapshot=data;lastTotal=Number(data.total_points)||0;attach();
    if(changed){const meter=document.getElementById('dfc-cup-table-counter');if(meter&&!meter.hidden){meter.classList.remove('dfc-cup-increase');void meter.offsetWidth;meter.classList.add('dfc-cup-increase');}}

@@ -2317,3 +2317,46 @@ html.dfc39-electric body dialog.dfc39-notice-detail[open] > .dfc-reward-package 
     min-height:min(340px,max(180px,calc(var(--dfc-visible-height,100dvh) - 200px)))!important;
   }
 }
+
+/* Aumento visual sin cambiar la base del carrusel: la selección se mantiene estable. */
+html.dfc39-electric body #dfc39-app #dfc39-home .dfc39-carousel {
+  padding-block:7px!important;
+}
+html.dfc39-electric body #dfc39-app #dfc39-home .dfc39-carousel > .dfc39-slide {
+  scale:.92!important;transform-origin:center!important;
+  opacity:.88;transition:opacity .18s ease,scale .18s ease,box-shadow .18s ease,border-color .18s ease;
+}
+html.dfc39-electric body #dfc39-app #dfc39-home .dfc39-carousel > .dfc39-slide[data-dfc39-home-focused] {
+  scale:1!important;opacity:1!important;z-index:2;
+  border-color:#ffe69b!important;box-shadow:inset 0 0 0 2px #ffe6acaa,0 0 12px #54d9ffbb!important;
+}
+html.dfc39-electric body #dfc39-app #dfc39-lobby #dominoLobbyModes,
+html.dfc39-electric body #dfc-z37-screen .dfc-z37-points-carousel {padding-block:11px!important;}
+html.dfc39-electric body #dfc39-app #dfc39-lobby #dominoLobbyModes > [data-dfc39-official].dfc39-room-card,
+html.dfc39-electric body #dfc-z37-screen .dfc-z37-points-carousel > .dfc39-points-room {
+  scale:.92!important;transform-origin:center!important;
+  transition:opacity .16s ease,scale .16s ease,border-color .16s ease,box-shadow .16s ease!important;
+}
+html.dfc39-electric body #dfc39-app #dfc39-lobby #dominoLobbyModes > [data-dfc39-official][data-dfc39-focused].dfc39-room-card,
+html.dfc39-electric body #dfc-z37-screen .dfc-z37-points-carousel > .dfc39-points-room[data-dfc39-focused] {
+  scale:1!important;opacity:1!important;z-index:2!important;
+  border-color:#ffe69b!important;box-shadow:inset 0 0 0 2px #ffe6acaa,0 0 12px #54d9ffbb!important;
+}
+html.dfc39-electric body #dfc-z37-screen .dfc-z37-tournament-card {
+  border-color:#ffe69b!important;box-shadow:inset 0 0 0 1px #ffe6acaa,0 0 10px #54d9ff88!important;
+}
+@media(prefers-reduced-motion:reduce){
+  html.dfc39-electric body #dfc39-app #dfc39-home .dfc39-carousel > .dfc39-slide,
+  html.dfc39-electric body #dfc39-app #dfc39-lobby #dominoLobbyModes > [data-dfc39-official],
+  html.dfc39-electric body #dfc-z37-screen .dfc-z37-points-carousel > .dfc39-points-room {transition:none!important}
+}
+
+html.dfc39-electric body #dfc39-app #dfc39-home .dfc39-carousel::before,
+html.dfc39-electric body #dfc39-app #dfc39-home .dfc39-carousel::after {
+  content:""!important;display:block!important;
+  flex:0 0 max(0px,calc((100% - var(--dfc39-slide-width)) / 2 - var(--dfc39-slide-gap)))!important;
+  pointer-events:none;
+}
+html.dfc39-electric body #dfc39-app #dfc39-home .dfc39-carousel > .dfc39-slide {
+  scroll-snap-align:center!important;
+}

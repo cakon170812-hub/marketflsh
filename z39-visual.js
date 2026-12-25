@@ -1450,9 +1450,11 @@ html.dfc39-electric body #dfc39-coin-notices button[data-dfc39-personality="conf
     function select(index) {
       active = index;
       selectors.forEach((dot, n) => dot.setAttribute('aria-current', String(n === index)));
+      slides.forEach((slide,n)=>{slide.toggleAttribute('data-dfc39-home-focused',n===index);if(n===index)slide.setAttribute('aria-current','true');else slide.removeAttribute('aria-current');});
     }
     function scrollToSlide(index) {
-      const distance = slides[index].getBoundingClientRect().left - rail.getBoundingClientRect().left;
+      const r=rail.getBoundingClientRect(),c=slides[index].getBoundingClientRect();
+      const distance=(c.left+c.width/2-r.left-r.width/2)/(r.width/Math.max(1,rail.clientWidth)||1);
       const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       rail.scrollTo({ left: rail.scrollLeft + distance, behavior: smooth ? 'smooth' : 'auto' });
       select(index);
@@ -1476,8 +1478,8 @@ html.dfc39-electric body #dfc39-coin-notices button[data-dfc39-personality="conf
     });
     select(0);
     rail.addEventListener('scroll', () => {
-      const edge = rail.getBoundingClientRect().left;
-      const distances = slides.map(slide => Math.abs(slide.getBoundingClientRect().left - edge));
+      const r=rail.getBoundingClientRect(),center=r.left+r.width/2;
+      const distances = slides.map(slide => {const c=slide.getBoundingClientRect();return Math.abs(c.left+c.width/2-center);});
       select(distances.indexOf(Math.min(...distances)));
     }, { passive: true });
     const play = button('▶ Jugar', () => openMode(modes[active][0]), 'dfc39-primary dfc39-play');
@@ -1922,7 +1924,7 @@ html.dfc39-electric body .dfc39-notice-detail .dfc-reward-flash[data-dfc39-opene
 })();
 
 /* Copa VIP feature branch: load independent module after home renderer. */
-(()=>{if(document.getElementById('dfc-cup-module'))return;const script=document.createElement('script');script.id='dfc-cup-module';script.src='./cup-vip.js?v=dfc-torneos-vip-20261224-candidate1';document.head.append(script);})();
+(()=>{if(document.getElementById('dfc-cup-module'))return;const script=document.createElement('script');script.id='dfc-cup-module';script.src='./cup-vip.js?v=dfc-visual-mesa-20261225-r8';document.head.append(script);})();
 
 // Inicio fijo y descarga web Android. La OTA nativa sigue en native-bridge.
 (function(){
