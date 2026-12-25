@@ -170,7 +170,7 @@
        '<p style="width:100%">'+(table?.enabled?'🟢 Mesa habilitada':'⚪ Mesa deshabilitada')+' · Usa el interruptor para cambiar la visibilidad.</p>'+
        '<label style="width:100%;display:flex;gap:8px;align-items:center"><input type="checkbox" role="switch" name="allow_short_start" value="1" '+(table?.allow_short_start?'checked':'')+'> Permitir inicio con 2 jugadores</label>'+
        '<label style="width:100%;display:flex;gap:8px;align-items:center"><input type="checkbox" name="bots_allowed" value="1" '+(table?.bots_allowed?'checked':'')+'> Permitir un bot asignado</label>'+
-       '<div style="width:100%"><button type="submit">Guardar cambios</button><p data-status aria-live="polite"></p></div>';
+       '<label style="width:100%;display:flex;gap:8px;align-items:center"><input type="checkbox" name="seat_cup_enabled" value="1"> Copa de puntos en los perfiles</label><small data-cup-status style="width:100%">Configura la meta en Metas VIP por mesa.</small><div style="width:100%"><button type="submit">Guardar cambios</button><p data-status aria-live="polite"></p></div>';
      form.elements.players.value=String(table?.players??2);
       const scoreSwitch=form.elements.scoring_unido;
       const syncScoring=()=>{
@@ -196,10 +196,26 @@
      pot_mode.addEventListener('change',syncPot);
      syncPot();
      formHost.replaceChildren(form);
-     saveHandler(form,'dfc_z37_admin_save_points',x=>({...x,scoring_mode:x.scoring_unido==='1'?'unido':'individual',pass_fee_fc:x.pass_mode==='paid'?Number(x.pass_fee_fc):0,enabled:false,allow_short_start:x.allow_short_start==='1',bots_allowed:x.bots_allowed==='1',...(table?{id:table.id}:{}),players:Number(x.players),
+     const cupField=form.elements.seat_cup_enabled,cupStatus=form.querySelector('[data-cup-status]'),submit=form.querySelector('button[type=submit]');
+     if(table){
+       cupField.disabled=submit.disabled=true;
+       void rpc('dfc_web_admin_seat_cup_status_candidate',{p_kind:'points',p_key:String(table.id)}).then(state=>{
+         if(!state)throw Error('Mesa no compatible');if(!form.isConnected)return;
+         cupField.checked=state.enabled===true;cupField.disabled=submit.disabled=false;
+         cupStatus.textContent=state.ready?'Puntos y meta configurados.':'Configura los puntos y la meta en Metas VIP por mesa; la copa espera.';
+       }).catch(err=>{cupStatus.textContent='No se pudo consultar la Copa: '+err.message;});
+     }
+     saveHandler(form,'dfc_web_save_points_seat_cup_candidate',x=>{const payload={...x,seat_cup_enabled:x.seat_cup_enabled==='1',scoring_mode:x.scoring_unido==='1'?'unido':'individual',pass_fee_fc:x.pass_mode==='paid'?Number(x.pass_fee_fc):0,enabled:false,allow_short_start:x.allow_short_start==='1',bots_allowed:x.bots_allowed==='1',...(table?{id:table.id}:{}),players:Number(x.players),
        target_points:Number(x.target_points),entry_fc:Number(x.entry_fc||0),entry_diamonds:Number(x.entry_diamonds||0),
        diamond_admin_pct:Number(x.diamond_admin_pct),admin_pct:Number(x.admin_pct),
-       min_pass_balance_fc:Number(x.min_pass_balance_fc)}),async (id,status)=>{
+       min_pass_balance_fc:Number(x.min_pass_balance_fc)};
+       if(!table){const key=JSON.stringify(payload);
+         // Same payload after a lost response must retry the same server request.
+         if(form.dataset.seatCupRequestKey!==key||!form.dataset.seatCupRequestId){form.dataset.seatCupRequestKey=key;form.dataset.seatCupRequestId=crypto.randomUUID();}
+         payload.seat_cup_request_id=form.dataset.seatCupRequestId;
+       }
+       return payload;
+       },async (id,status)=>{
        status.textContent='Cambios guardados.';
        notice.textContent='Reglas guardadas sin cambiar la visibilidad.';
        await loadTables(id);

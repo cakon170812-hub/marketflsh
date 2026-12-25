@@ -822,3 +822,21 @@ body.domino-spectating #dominoTablePanel #dominoVoiceBtn { display: none; }
     left:4px!important;width:min(96px,24vw)!important;
   }
 }
+
+/* Larger usable hand: same model, +12% where seven tiles fit; no rack clipping on small screens. */
+#dominoTablePanel #dominoStage[data-table-room] #dominoHand {
+ --dfc-points-hand-gap:var(--dfc-hand-gap,2px)!important;
+ width:min(95%,calc(7 * var(--dfc-hand-short,var(--domino-board-tile-h,28px)) + 6 * var(--dfc-points-hand-gap)))!important;
+ height:var(--dfc-hand-long,var(--domino-board-tile-w,48px))!important;
+}
+#dominoTablePanel #dominoStage[data-table-room] #dominoHand .domino-piece.hand-piece {
+ flex:0 0 var(--dfc-hand-short,var(--domino-board-tile-h,28px))!important;
+ width:var(--dfc-hand-short,var(--domino-board-tile-h,28px))!important;
+ min-width:var(--dfc-hand-short,var(--domino-board-tile-h,28px))!important;
+ max-width:var(--dfc-hand-short,var(--domino-board-tile-h,28px))!important;
+ height:var(--dfc-hand-long,var(--domino-board-tile-w,48px))!important;
+ min-height:var(--dfc-hand-long,var(--domino-board-tile-w,48px))!important;
+ max-height:var(--dfc-hand-long,var(--domino-board-tile-w,48px))!important;
+}
+/* No single out-of-bounds frame while a brand new path is being measured. */
+#dominoTablePanel #dominoStage[data-dfc-felt-fit]:is([data-table-room],[data-gallery-room]) :is(#dominoBoard,#dfcClosingBoard) .domino-board-path:not([data-dfc-fitted]) {visibility:hidden!important;}

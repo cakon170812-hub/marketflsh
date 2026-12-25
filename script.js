@@ -229,6 +229,7 @@ window.dfcLeaveConfirmedTable=async function(expectedTable){
   if(!client?.rpc)return;
   const saveRules={
     dfc_z407_admin_create_domino_config:data=>Number(data)>0,
+    dfc_web_create_domino_seat_cup_candidate:data=>Number(data)>0,
     dfc_z37_admin_create_domino_config:data=>Number(data)>0,
     rf_domino_012v_save_table:data=>data?.ok===true,
     rf_domino_admin_save_config_v11:data=>Number(data?.id)>0,
@@ -847,6 +848,7 @@ window.dfcLeaveConfirmedTable=async function(expectedTable){
   }
   function syncBoardLayout(snapshot){
     if(!snapshot.id)return;
+    if(window.dfcFitBoardPath && snapshot.isConnected){window.dfcFitBoardPath(snapshot);return;}
     const layout=getComputedStyle(board);
     for(const property of [
       'left','right','top','bottom','width','height','transform',
@@ -1978,6 +1980,14 @@ const dfcRewardPackage=(()=>{
    function paint(){const t=chosen(),enabled=!!(cfg.active&&t.visible);badge.textContent=enabled?(t.pinned?'🟢 Habilitada · Protegida':'🟢 Habilitada'):'⚪ Deshabilitada';toggle.setAttribute('role','switch');toggle.setAttribute('aria-label','Mesa visible para usuarios');toggle.setAttribute('aria-checked',String(!!enabled));toggle.classList.add('dfc-public-switch');toggle.textContent=enabled?'Visible para usuarios':'Oculta para usuarios';toggle.style.background=enabled?'#087653':'#465368';toggle.disabled=adminBusy||(!enabled&&t.legacy_points)||!!(enabled&&(t.occupied||t.playing));del.disabled=adminBusy||rows.some(t=>t.occupied||t.playing);select.disabled=adminBusy;toggle.title=t.legacy_points&&!enabled?'Crea una mesa nueva en Por puntos para usar las reglas actuales.':toggle.disabled?'Espera a que se desocupe la mesa.':'';del.title=del.disabled?'Hay jugadores en esta configuración.':'';}
    select.onchange=paint;paint();wrap.append(select,badge,toggle,del);
    const note=document.createElement('small');note.textContent='Guardar edita las reglas. Habilitar afecta solo el ID seleccionado. Eliminar retira esta configuración y todas sus mesas físicas vacías; conserva el historial.';wrap.append(note);
+   const cupLabel=document.createElement('label');cupLabel.style.cssText='display:flex;gap:5px;align-items:center';
+   const cup=document.createElement('input');cup.type='checkbox';cup.disabled=true;cupLabel.append(cup,document.createTextNode('Copa de puntos en los perfiles'));
+   const cupSave=document.createElement('button');cupSave.type='button';cupSave.textContent='Guardar Copa de puntos';cupSave.disabled=true;
+   const cupNote=document.createElement('small');cupNote.setAttribute('role','status');cupNote.textContent='Consultando Copa…';
+   wrap.append(cupLabel,cupSave,cupNote);
+   function showCup(state){if(!state)throw Error('Mesa no compatible');cup.checked=state.enabled===true;cup.disabled=cupSave.disabled=false;cupNote.textContent=state.ready?'Puntos y meta configurados en Metas VIP por mesa.':'Configura primero los puntos y la meta en Metas VIP por mesa; la copa espera.';}
+   void adminRpc('dfc_web_admin_seat_cup_status_candidate',{p_kind:'normal',p_key:String(id)}).then(showCup).catch(e=>cupNote.textContent='No se pudo consultar la Copa: '+e.message);
+   cupSave.onclick=async()=>{if(cupSave.disabled)return;cup.disabled=cupSave.disabled=true;try{showCup(await adminRpc('dfc_web_admin_seat_cup_set_candidate',{p_kind:'normal',p_key:String(id),p_enabled:cup.checked}));cupNote.textContent='Copa guardada. '+cupNote.textContent;}catch(err){cupNote.textContent='No se confirmó el cambio: '+err.message;cup.disabled=cupSave.disabled=false;}};
    async function act(action,tid){
     if(adminBusy)return;
     if(action==='archive'&&!confirm('¿Eliminar esta configuración guardada y sus '+rows.length+' mesas físicas? Se conserva todo el historial.'))return;
@@ -2030,7 +2040,7 @@ const dfcRewardPackage=(()=>{
    const form=document.createElement('form');
    form.className='dfc-z36-create';
    form.hidden=true;
-   form.innerHTML='<h4>Crear mesa</h4><label>Nombre <input class="field" name="name" maxlength="80" required></label><label>Entrada mínima (FC) <input class="field" name="minEntry" type="number" min="0.001" max="999999999.999" step="0.001" required></label><button type="submit">Guardar mesa desactivada</button><p role="status"></p>';
+   form.innerHTML='<h4>Crear mesa</h4><label>Nombre <input class="field" name="name" maxlength="80" required></label><label>Entrada mínima (FC) <input class="field" name="minEntry" type="number" min="0.001" max="999999999.999" step="0.001" required></label><label><input type="checkbox" name="seatCup"> Copa de puntos en los perfiles</label><small>Configura sus puntos y meta en Metas VIP por mesa. Si todavía no están definidos, la copa espera.</small><button type="submit">Guardar mesa desactivada</button><p role="status"></p>';
    root.querySelector('.dfc-z36-rooms').after(form);
    form.addEventListener('submit',async event=>{
     event.preventDefault();
@@ -2044,9 +2054,10 @@ const dfcRewardPackage=(()=>{
     submit.disabled=true;status.textContent='Guardando…';
     let id;
     try{
-     const requestKey=JSON.stringify([name,mode,minEntry]);
+     const cupEnabled=form.elements.namedItem('seatCup').checked;
+     const requestKey=JSON.stringify([name,mode,minEntry,cupEnabled]);
      if(form.dataset.requestKey!==requestKey||!form.dataset.requestId){form.dataset.requestKey=requestKey;form.dataset.requestId=crypto.randomUUID();}
-     const {data,error}=await sb.rpc('dfc_z407_admin_create_domino_config',{p_name:name,p_mode:mode,p_min_entry:minEntry,p_request_id:form.dataset.requestId});
+     const {data,error}=await sb.rpc('dfc_web_create_domino_seat_cup_candidate',{p_name:name,p_mode:mode,p_min_entry:minEntry,p_request_id:form.dataset.requestId,p_enabled:cupEnabled});
      if(error)throw error;
      id=data;
      form.reset();delete form.dataset.requestId;delete form.dataset.requestKey;
@@ -2202,7 +2213,7 @@ const dfcRewardPackage=(()=>{
        if(previous?.open)previous.close();
        void window.dfcZ37Admin.open('tournaments');
      },true);
-     admin.src='./z37-admin.js?v=dfc-bot-galeria-20261225';admin.onload=()=>window.dfcZ36UnifiedEditor?.refresh();admin.defer=true;admin.dataset.dfcZ37Admin='true';document.head.append(admin);
+     admin.src='./z37-admin.js?v=dfc-seat-chain-20261225-r10';admin.onload=()=>window.dfcZ36UnifiedEditor?.refresh();admin.defer=true;admin.dataset.dfcZ37Admin='true';document.head.append(admin);
    }
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot,{once:true});else boot();

@@ -8,6 +8,21 @@ const fmt=n=>Number(n||0).toLocaleString('es-DO',{maximumFractionDigits:3});
 const el=(tag,txt,cls)=>{const e=document.createElement(tag);if(txt!=null)e.textContent=txt;if(cls)e.className=cls;return e;};
 const btn=(txt,fn)=>{const e=el('button',txt,'dfc-cup-btn');e.type='button';e.onclick=fn;return e;};
 const style=el('style');style.textContent=`
+#dominoSeats .domino-seat-heading .dfc-seat-cup{display:inline-flex!important;align-items:center;gap:1px;flex:0 0 auto;min-width:0;color:#fff3bd;font-size:clamp(8px,1.8vmin,11px);font-weight:900;line-height:1;white-space:nowrap;text-shadow:0 1px 3px #000;pointer-events:none}
+#dominoTablePanel #dominoStage #dominoSeats .domino-seat .domino-seat-heading:has(.dfc-seat-cup){display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;align-items:center!important;justify-content:flex-start!important;gap:2px!important}
+#dominoTablePanel #dominoStage #dominoSeats .domino-seat .domino-seat-heading:has(.dfc-seat-cup) .domino-seat-name{width:auto!important;max-width:100%!important;min-width:0!important;flex:1 1 auto!important;overflow:hidden!important;text-overflow:ellipsis!important;white-space:nowrap!important;order:0!important}
+#dominoSeats .domino-seat-heading .dfc-seat-cup{order:3!important}
+@media(orientation:landscape){#dominoTablePanel #dominoStage[data-table-room][data-gallery-room] #dominoSeats .domino-seat.s1:has(.dfc-seat-cup):is(.mine,.dfc-z161-self,.domino-seat){top:calc(var(--dfc-scene-y,0px) + var(--dfc-scene-height,100cqh) * .80 - 17px)!important}}
+@media(orientation:landscape) and (max-height:340px){#dominoTablePanel #dominoStage[data-table-room][data-gallery-room] #dominoSeats .domino-seat.s3:has(.dfc-seat-cup){top:max(36px,calc(var(--dfc-scene-y,0px) + var(--dfc-scene-height,100cqh) * .075))!important}}
+@media(orientation:landscape){#dominoTablePanel #dominoStage #dominoSeats :is(.domino-seat.s1,.domino-seat.s2,.domino-seat.s3,.domino-seat.s4) .domino-seat-heading:has(.dfc-seat-cup){flex-wrap:wrap!important}#dominoTablePanel #dominoStage #dominoSeats :is(.domino-seat.s1,.domino-seat.s2,.domino-seat.s3,.domino-seat.s4) .domino-seat-heading:has(.dfc-seat-cup) .domino-seat-name{flex-basis:100%!important}}
+@media(orientation:portrait){#dominoTablePanel #dominoStage #dominoSeats :is(.domino-seat.s2,.domino-seat.s4) .domino-seat-heading:has(.dfc-seat-cup){flex-wrap:wrap!important;justify-content:center!important}#dominoTablePanel #dominoStage #dominoSeats :is(.domino-seat.s2,.domino-seat.s4) .domino-seat-heading:has(.dfc-seat-cup) .domino-seat-name{flex-basis:100%!important;text-align:center!important}}
+#dominoSeats .dfc-seat-cup .dfc-cup-glass{display:inline-block;width:23px;height:28px;flex:0 0 23px}
+@media(orientation:landscape) and (max-width:600px){#dominoTablePanel #dominoStage[data-table-room][data-gallery-room] #dominoSeats .domino-seat.s2:has(.dfc-seat-cup){right:calc(var(--dfc-scene-x,0px) + var(--dfc-scene-width,100cqw) * .025 + 15px)!important}}
+#dominoSeats .dfc-seat-cup.negative{color:#ff9da7}
+#dominoSeats .dfc-seat-cup .dfc-seat-cup-copy{display:grid!important;min-width:0;gap:0;line-height:1!important;text-align:left!important}
+#dominoSeats .dfc-seat-cup .dfc-seat-cup-amount,#dominoSeats .dfc-seat-cup .dfc-seat-cup-percent{font-size:inherit!important;font-variant-numeric:tabular-nums;line-height:1!important}
+#dominoSeats .dfc-seat-cup .dfc-seat-cup-percent{color:#a6e8ff;font-size:8px!important}
+@media(max-width:400px),(max-height:375px){#dominoSeats .dfc-seat-cup{gap:0;font-size:8px}#dominoSeats .dfc-seat-cup .dfc-cup-glass{width:20px;height:24px;flex-basis:20px}}
 #dfc-cup-entry{margin:8px auto;display:flex;align-items:center;justify-content:center;gap:10px;width:min(100%,340px);box-sizing:border-box;color:#fff3bd;background:linear-gradient(125deg,#754609,#bd8a26,#50300a);border:1px solid #ffcf55;border-radius:14px;padding:9px 12px;font-weight:800;text-align:left}
 #dfc-cup-entry[hidden],#dfc-cup-table-counter[hidden]{display:none!important}
 #dfc-cup-entry .dfc-cup-home-copy{display:grid;flex:1;min-width:0;gap:3px}
@@ -32,7 +47,7 @@ const style=el('style');style.textContent=`
 #dfc-cup-table-counter.dfc-cup-increase{animation:dfcCupScorePulse .65s ease-out}
 @keyframes dfcCupScorePulse{50%{color:white;box-shadow:0 0 12px #ffd86b;transform:scale(1.06)}}@media(prefers-reduced-motion:reduce){#dfc-cup-table-counter.dfc-cup-increase{animation:none}}
 .dfc-cup-overlay{position:fixed;inset:0;z-index:2147483650;background:#070d20da;display:grid;place-items:center;padding:12px;overflow:auto;color:#fff}
-.dfc-cup-panel{width:min(100%,420px);min-height:0;max-height:calc(var(--dfc-visible-height,100dvh) - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;touch-action:pan-y;-webkit-overflow-scrolling:touch;scroll-padding-block:12px;box-sizing:border-box;background:radial-gradient(ellipse at 50% 20%,#213f76,#10172d 70%);border:2px solid #dca641;border-radius:24px;padding:18px;box-shadow:0 8px 28px #0009;text-align:center;font:15px system-ui}
+.dfc-cup-panel{width:min(100%,420px);max-height:calc(100dvh - 24px);overflow:auto;box-sizing:border-box;background:radial-gradient(ellipse at 50% 20%,#213f76,#10172d 70%);border:2px solid #dca641;border-radius:24px;padding:18px;box-shadow:0 8px 28px #0009;text-align:center;font:15px system-ui}
 .dfc-cup-panel h2{color:#ffdb79;margin:8px 0}.dfc-cup-panel svg{display:block;width:min(100%,280px);margin:auto}.dfc-cup-panel strong{display:block;font-size:22px;color:#fff1b7}
 .dfc-cup-btn{border:1px solid #e9bf55;background:linear-gradient(155deg,#ffe8a2,#b97914);color:#221707;padding:10px 14px;border-radius:12px;font-weight:800;margin:5px;cursor:pointer}
 .dfc-cup-btn:disabled{opacity:.55;cursor:default}.dfc-cup-close{display:block;margin-left:auto;border:0;background:#bd323c;color:white;border-radius:50%;width:34px;height:34px;font-weight:bold}.dfc-cup-reward{padding:10px;margin-top:8px;background:#1c3858;border:1px solid #567797;border-radius:12px}
@@ -129,7 +144,6 @@ function trophy(progress,full,target){
 function close(){viewToken++;overlay?.remove();overlay=panel=null;lastFocus?.focus();lastFocus=null;}
 async function open(){
  if(overlay)return;lastFocus=document.activeElement;overlay=el('div',null,'dfc-cup-overlay');panel=el('section',null,'dfc-cup-panel');
- panel.addEventListener('touchmove',event=>event.stopPropagation(),{passive:true});
  panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');panel.setAttribute('aria-label','Copa Flash Coin VIP');
  overlay.append(panel);document.body.append(overlay);await refresh();
 }
@@ -261,10 +275,28 @@ function homeTrophy(){
  const suffix=String(++cupArtSerial);icon.innerHTML=icon.innerHTML.replace(/dfcHomeCup(Gold|Glass|Water|Bowl)/g,(_,part)=>'dfcHomeCup'+part+suffix);
  return icon;
 }
-function cupFraction(snapshot){const goal=Number(snapshot?.target),progress=Number(snapshot?.progress);return snapshot&&snapshot.target==null?1:goal>0&&Number.isFinite(progress)?Math.max(0,Math.min(1,progress/goal)):0;}
+function renderSeatCups(st){
+ const values=new Map(Array.isArray(st?.seat_cups)?st.seat_cups.map(x=>[String(x.user_id),x]):[]);
+ for(const node of document.querySelectorAll('#dominoSeats .domino-seat')){
+  const val=values.get(node.dataset.seatUser),old=node.querySelector('.dfc-seat-cup');
+  if(!val||node.classList.contains('empty')||!/^[-]?\d+$/.test(String(val.points))||!/^\d+$/.test(String(val.target))||BigInt(val.target)<=0n){old?.remove();continue;}
+  let cup=old;if(!cup){cup=el('span',null,'dfc-seat-cup');const copy=el('span',null,'dfc-seat-cup-copy');copy.append(el('span',null,'dfc-seat-cup-amount'),el('span',null,'dfc-seat-cup-percent'));cup.append(homeTrophy(),copy);node.querySelector('.domino-seat-heading')?.append(cup);}
+  const points=BigInt(val.points),target=BigInt(val.target);
+  const fraction=points<=0n?0:points>=target?1:Number(points*10000n/target)/10000;
+  const icon=cup.querySelector('.dfc-cup-glass');icon.style.setProperty('--dfc-cup-fill',String(fraction));
+  cup.classList.toggle('negative',points<0n);
+  const amount=(points>0n?'+':'')+points.toLocaleString('es-DO')+' pts';
+  const compact=(points>99999n||points<-99999n)?((points>0n?'+':'')+new Intl.NumberFormat('es-DO',{notation:'compact',maximumFractionDigits:1}).format(points)+' pts'):amount;
+  put(cup.querySelector('.dfc-seat-cup-amount'),compact);
+  put(cup.querySelector('.dfc-seat-cup-percent'),Math.round(fraction*100)+'%');
+  const text='Copa de puntos de esta mesa: '+amount+' / '+target.toLocaleString('es-DO')+' · '+Math.round(fraction*100)+'%';
+  cup.setAttribute('aria-label',text);cup.title=text;
+ }
+}
 function syncHomeTrophy(button,snapshot){
  const icon=button.querySelector('.dfc-cup-glass');if(!icon)return;
- const fraction=cupFraction(snapshot);
+ const target=Number(snapshot?.target),progress=Number(snapshot?.progress);
+ const fraction=snapshot&&snapshot.target==null?1:target>0&&Number.isFinite(progress)?Math.max(0,Math.min(1,progress/target)):0;
  const value=String(fraction);
  if(icon.style.getPropertyValue('--dfc-cup-fill')!==value)icon.style.setProperty('--dfc-cup-fill',value);
 }
@@ -330,9 +362,9 @@ function attach(){
   if(controls&&meter.parentElement!==controls)controls.append(meter);
   const ready=tableActive()&&!!cupSnapshot&&cupSnapshot.enabled!==false&&!!cupUid;
   meter.hidden=!ready;
-  if(ready){const label=fmt(pointsBalance(cupSnapshot))+' pts';syncHomeTrophy(meter,cupSnapshot);put(meter.querySelector('.dfc-cup-home-name'),'Copa VIP '+cupSnapshot.vip);put(meter.querySelector('.dfc-cup-home-total'),label);put(meter.querySelector('.dfc-cup-home-progress'),(cupSnapshot.target==null?'Máximo · '+fmt(cupSnapshot.progress):fmt(cupSnapshot.progress)+' / '+fmt(cupSnapshot.target)+' · '+fmt(Math.round(cupFraction(cupSnapshot)*1000)/10)+'%'));
+  if(ready){const label=fmt(pointsBalance(cupSnapshot))+' pts';syncHomeTrophy(meter,cupSnapshot);put(meter.querySelector('.dfc-cup-home-name'),'Copa VIP '+cupSnapshot.vip);put(meter.querySelector('.dfc-cup-home-total'),label);put(meter.querySelector('.dfc-cup-home-progress'),(cupSnapshot.target==null?'Máximo · '+fmt(cupSnapshot.progress):fmt(cupSnapshot.progress)+' / '+fmt(cupSnapshot.target)));
    meter.title='Copa VIP '+cupSnapshot.vip+' · '+(cupSnapshot.target==null?'Máximo · '+fmt(cupSnapshot.progress):fmt(cupSnapshot.progress)+' / '+fmt(cupSnapshot.target))+' hacia la próxima copa';
-   meter.setAttribute('aria-label',label+' disponibles en la copa; progreso '+fmt(Math.round(cupFraction(cupSnapshot)*1000)/10)+' por ciento; abrir progreso');
+   meter.setAttribute('aria-label',label+' disponibles en la copa; abrir progreso');
   }
  }
 }
@@ -457,17 +489,19 @@ async function syncScore(force=false){
    const {data,error}=await c.rpc('dfc_cup_score_status');
    if(epoch!==scoreEpoch||cupUid!==uid)return;
    if(error||!data){cupSnapshot=null;attach();return;}
-   const changed=lastTotal!==null&&Number(data.total_points)!==lastTotal;
+   const changed=lastTotal!==null&&Number(data.total_points)>lastTotal;
    if(data.available_points==null&&cupSnapshot?.available_points!=null)data.available_points=cupSnapshot.available_points;
    if(epoch!==scoreEpoch||cupUid!==uid)return;
-   if(changed&&Number(data.total_points)>lastTotal&&tableActive()&&wasTable)await animatePoints(Number(data.total_points)-lastTotal,epoch);
+   if(changed&&tableActive()&&wasTable)await animatePoints(Number(data.total_points)-lastTotal,epoch);
    if(epoch!==scoreEpoch||cupUid!==uid)return;
    cupSnapshot=data;lastTotal=Number(data.total_points)||0;attach();
    if(changed){const meter=document.getElementById('dfc-cup-table-counter');if(meter&&!meter.hidden){meter.classList.remove('dfc-cup-increase');void meter.offsetWidth;meter.classList.add('dfc-cup-increase');}}
  }catch(error){cupSnapshot=null;attach();}
  finally{scoreBusy=false;scoreNext=Date.now()+(tableActive()?3000:12000);}
 }
-window.dfcCupVIP=Object.freeze({open,renderAdmin,refreshScore:()=>syncScore(true)});
+window.dfcCupVIP=Object.freeze({open,renderAdmin,refreshScore:()=>syncScore(true),renderSeatCups});
+// Module may arrive after an authenticated table snapshot; hydrate its current cups once.
+try{if(typeof dominoState!=='undefined'&&dominoState)renderSeatCups(dominoState);}catch(error){console.warn('[DFC Copa mesa]',error);}
 attach();const observer=new MutationObserver(attach);observer.observe(document.body,{childList:true,subtree:true});
 setInterval(()=>{const inTable=tableActive();if(inTable!==wasTable){wasTable=inTable;scoreNext=0;}attach();void syncScore();void pollCopaVisuals();},1000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)void syncScore(true);});

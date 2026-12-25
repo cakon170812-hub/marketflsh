@@ -1,0 +1,113 @@
+/* Fit played dominoes to the real felt in the current artwork. Presentation only. */
+(()=>{'use strict';
+const stage=document.getElementById('dominoStage'), live=document.getElementById('dominoBoard'), hand=document.getElementById('dominoHand');
+if(!stage||!live||!hand)return;
+stage.setAttribute('data-dfc-felt-fit','');
+let frame=0;
+const mainArtwork=new Image(),fallbackArtwork=new Image();
+for(const img of [mainArtwork,fallbackArtwork]){img.addEventListener('load',schedule,{once:true});img.addEventListener('error',schedule,{once:true});}
+mainArtwork.src='./images2/mesa-azul-salon-puntos.webp';fallbackArtwork.src='./images2/mesa-azul-salon.webp';
+const css=(el,k,v)=>{if(el.style.getPropertyValue(k)!==v||el.style.getPropertyPriority(k)!=='important')el.style.setProperty(k,v,'important');};
+// Safe, padded inscribed rectangles of the actual unmasked felt, measured on each artwork.
+const bounds={
+ 'clasica-1':[.19,.27,.81,.65],'clasica-2':[.19,.25,.81,.66], 'clasica-3':[.21,.25,.79,.65], 'clasica-4':[.21,.25,.79,.64],
+ 'clasica-5':[.23,.29,.77,.65], 'clasica-6':[.23,.27,.77,.65], 'clasica-7':[.24,.28,.76,.64], 'clasica-8':[.24,.28,.76,.64],
+ 'moderna-1':[.18,.25,.82,.64], 'moderna-2':[.18,.25,.82,.64], 'moderna-3':[.18,.26,.82,.65], 'moderna-4':[.18,.27,.82,.64],
+ 'moderna-5':[.23,.27,.77,.64], 'moderna-6':[.19,.26,.81,.64]};
+function felt(){
+ const sw=stage.clientWidth,sh=stage.clientHeight;if(!(sw>1&&sh>1))return null;
+ let x=0,y=0,w=sw,h=sh,edge;
+ if(stage.hasAttribute('data-gallery-room')&&bounds[stage.dataset.tableStyle]){
+   const scene=stage.querySelector('.dfc-table-scene');
+   if(scene?.offsetWidth&&scene?.offsetHeight){w=scene.offsetWidth;h=scene.offsetHeight;x=(sw-w)/2;y=(sh-h)/2;const art=bounds[stage.dataset.tableStyle];edge=[Math.max(.20,art[0]),art[1],Math.min(.80,art[2]),art[3]];}
+ }
+ if(!edge){
+   // Actual background of the original and image-loading fallback: 1774x887,
+   // background-size:cover, background-position:center 30%. Not the viewport image box.
+   if(mainArtwork.complete&&mainArtwork.naturalWidth){
+     const a=mainArtwork.naturalWidth/mainArtwork.naturalHeight;w=Math.max(sw,sh*a);h=w/a;x=(sw-w)/2;y=(sh-h)*.30;edge=[.19,.22,.81,.59];
+   }else if(fallbackArtwork.complete&&fallbackArtwork.naturalWidth){
+     const a=fallbackArtwork.naturalWidth/fallbackArtwork.naturalHeight;w=Math.max(sw,sh*a);h=w/a;x=(sw-w)/2;y=(sh-h)/2;edge=[.25,.25,.75,.53];
+   }else edge=[.24,.27,.76,.53];
+ }
+ const p=Math.min(8,Math.max(3,Math.min(w,h)*.018));
+ let left=Math.max(0,x+w*edge[0])+p,right=Math.min(sw,x+w*edge[2])-p,top=Math.max(0,y+h*edge[1])+p,bottom=Math.min(sh,y+h*edge[3])-p;
+ // Reserve actual profile/cup footprints, not static percentages. The safe felt is
+ // still the outer bound; four visible cup readouts cannot cover even a 28-tile chain.
+ const sr=stage.getBoundingClientRect(),sx=sr.width/sw,sy=sr.height/sh;
+ if(sx>0&&sy>0){
+   const profiles=[...stage.querySelectorAll('#dominoSeats :is(.domino-avatar,.dfc-seat-cup)')];
+   for(const el of profiles){
+     const c=getComputedStyle(el),r=el.getBoundingClientRect(),seat=el.closest('.domino-seat');
+     if(!seat||c.display==='none'||c.visibility==='hidden'||!r.width||!r.height)continue;
+     const a={left:(r.left-sr.left)/sx,right:(r.right-sr.left)/sx,top:(r.top-sr.top)/sy,bottom:(r.bottom-sr.top)/sy};
+     const gap=4;
+     if(a.right<=left||a.left>=right||a.bottom<=top||a.top>=bottom)continue;
+     if(seat.classList.contains('s3'))top=Math.max(top,a.bottom+gap);
+     else if(seat.classList.contains('s1'))bottom=Math.min(bottom,a.top-gap);
+     else if(seat.classList.contains('s4'))left=Math.max(left,a.right+gap);
+     else if(seat.classList.contains('s2'))right=Math.min(right,a.left-gap);
+   }
+ }
+ if(!(right>left&&bottom>top))return null;
+ return {left,top,right,bottom,width:right-left,height:bottom-top};
+}
+function fit(root=live){
+ const safe=felt();if(!safe||!root?.isConnected)return;
+ const path=root.querySelector('.domino-board-path');
+ css(root,'left',`${(safe.left+safe.right)/2}px`);css(root,'top',`${(safe.top+safe.bottom)/2}px`);
+ css(root,'right','auto');css(root,'bottom','auto');css(root,'width',`${safe.width}px`);css(root,'height',`${safe.height}px`);
+ css(root,'min-width','0');css(root,'max-width','none');css(root,'min-height','0');css(root,'max-height','none');css(root,'transform','translate(-50%,-50%)');
+ if(!path)return;
+ const items=[...path.querySelectorAll('.board-piece')];if(!items.length)return;
+ // Measure actual tile extents, not just the nominal path's CSS width/height.
+ let left=Infinity,top=Infinity,right=-Infinity,bottom=-Infinity;
+ for(const tile of items){const xx=tile.offsetLeft,yy=tile.offsetTop;left=Math.min(left,xx);top=Math.min(top,yy);right=Math.max(right,xx+tile.offsetWidth);bottom=Math.max(bottom,yy+tile.offsetHeight);}
+ if(!(right>left&&bottom>top))return;
+ const width=right-left,height=bottom-top,scale=Math.min(1,safe.width/(width+8),safe.height/(height+8));
+ const pathWidth=path.offsetWidth,pathHeight=path.offsetHeight;
+ css(path,'position','absolute');css(path,'left',`calc(50% + ${(pathWidth/2-(left+right)/2)*scale}px)`);css(path,'top',`calc(50% + ${(pathHeight/2-(top+bottom)/2)*scale}px)`);
+ css(path,'translate','-50% -50%');css(path,'scale','1');css(path,'rotate','none');css(path,'transform-origin','center center');css(path,'transform',`scale(${scale})`);
+ path.setAttribute('data-dfc-fitted','');
+}
+function fitHand(){
+ if(typeof dominoDragState!=='undefined'&&dominoDragState?.active)return;
+ const sw=stage.clientWidth,sh=stage.clientHeight;if(!(sw>1&&sh>1))return;
+ const vals=getComputedStyle(hand),w=Number.parseFloat(vals.getPropertyValue('--domino-board-tile-h'))||28,h=Number.parseFloat(vals.getPropertyValue('--domino-board-tile-w'))||48;
+ const gap=Math.max(2,Math.min(8,sw*.0048));
+ const limit=Math.min(1.12,(sw*.76-6*gap)/(7*w),sh*.19/h);
+ if(!(limit>0))return;
+ const sr=stage.getBoundingClientRect(),sx=sr.width/sw,sy=sr.height/sh;
+ if(!(sx>0&&sy>0))return;
+ const rect=e=>{const r=e.getBoundingClientRect();return {left:(r.left-sr.left)/sx,right:(r.right-sr.left)/sx,top:(r.top-sr.top)/sy,bottom:(r.bottom-sr.top)/sy};};
+ const visible=e=>{const c=getComputedStyle(e),r=e.getBoundingClientRect();return c.display!=='none'&&c.visibility!=='hidden'&&r.width>0&&r.height>0;};
+ const obstacles=[...stage.querySelectorAll(':is(#dominoChatBtn,#dominoEmojiBtn,#dfcLuxMesasBtn,.domino-live-top-controls,#dominoSeats .domino-avatar,#dominoSeats .dfc-seat-cup,.domino-inside-pot)')].filter(visible).map(rect);
+ const safe=felt();if(safe)obstacles.push(safe);
+ const reserve=3;
+ for(let scale=limit;scale>=Math.min(.55,limit);scale*=.90){
+   css(hand,'--dfc-hand-short',`${w*scale}px`);css(hand,'--dfc-hand-long',`${h*scale}px`);css(hand,'--dfc-hand-gap',`${gap}px`);
+   css(hand,'translate','none');
+   const pieces=[...hand.querySelectorAll('.hand-piece')];if(!pieces.length)return;
+   const boxes=pieces.map(rect),r={left:Math.min(...boxes.map(b=>b.left)),right:Math.max(...boxes.map(b=>b.right)),top:Math.min(...boxes.map(b=>b.top)),bottom:Math.max(...boxes.map(b=>b.bottom))};
+   const relevant=obstacles.filter(o=>r.left<o.right+reserve&&r.right>o.left-reserve);
+   const candidates=[0,...relevant.flatMap(o=>[o.top-r.bottom-reserve,o.bottom-r.top+reserve])].sort((a,b)=>Math.abs(a)-Math.abs(b));
+   const shift=candidates.find(d=>r.top+d>=reserve&&r.bottom+d<=sh-reserve&&!relevant.some(o=>r.top+d<o.bottom+reserve&&r.bottom+d>o.top-reserve));
+   if(shift!==undefined&&r.left>=0&&r.right<=sw){css(hand,'translate',`0px ${shift}px`);return;}
+ }
+}
+function run(){frame=0;fit(live);fit(stage.querySelector('#dfcClosingBoard'));fitHand();}
+function schedule(){if(!frame)frame=requestAnimationFrame(run);}
+// Synchronous entry point for the closing/saved snapshot, which can have a different length than live.
+window.dfcFitBoardPath=fit;
+window.dfcBoardFeltBounds=felt;
+window.dfcScheduleBoardFit=schedule;
+const watch=new MutationObserver(records=>{if(records.some(r=>r.type==='attributes'||r.target===live||r.target===hand||r.target.closest?.('#dominoSeats')||r.target.id==='dfcClosingBoard'||[...r.addedNodes].some(n=>n.nodeType===1&&n.id==='dfcClosingBoard')))schedule();});
+watch.observe(stage,{childList:true,attributes:true,attributeFilter:['data-gallery-room','data-table-style'],subtree:false});
+watch.observe(live,{childList:true});
+watch.observe(hand,{childList:true});
+const seats=stage.querySelector('#dominoSeats');if(seats)watch.observe(seats,{childList:true,subtree:true});
+if(typeof ResizeObserver!=='undefined')new ResizeObserver(schedule).observe(stage);
+stage.addEventListener('pointerup',schedule,{passive:true});stage.addEventListener('pointercancel',schedule,{passive:true});
+window.addEventListener('resize',schedule,{passive:true});window.addEventListener('orientationchange',schedule,{passive:true});window.visualViewport?.addEventListener('resize',schedule,{passive:true});
+schedule();
+})();
