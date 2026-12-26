@@ -657,7 +657,7 @@ function show(table,template=null){
   const notice=e('p',{'aria-live':'polite'},'Consultando mesas...');
   const picker=e('select',{'aria-label':'Modalidad y mesa','style':'max-width:100%;padding:10px;color:white;background:#173753'});
   const form=e('form',{style:formStyle});
-  host.append(notice,picker,form);picker.disabled=true;
+  const localSettings=e('section',{style:'display:grid;gap:10px;margin-top:16px'});host.append(notice,picker,form,localSettings);picker.disabled=true;
   let catalog=[],selected=null,saving=false,dirty=false,rows=[];
   const labels={normal:'Por gane / Pintintín',points:'Por puntos',tournament:'Torneo'};
   const key=x=>x.kind+':'+x.id;
@@ -669,10 +669,32 @@ function show(table,template=null){
    for(const t of catalog)picker.append(e('option',{value:key(t)},(labels[t.kind]||t.kind)+' · '+t.name));
    picker.disabled=false;picker.value=prefer||'';draw(catalog.find(t=>key(t)===picker.value));notice.textContent='';
   }
+
+  async function drawLocalSettings(t){
+   const section=e('div',{style:'display:grid;gap:10px;border:1px solid #d7ae60;border-radius:12px;padding:12px'});localSettings.replaceChildren(section);
+   const noticeLocal=e('p',{'aria-live':'polite'},'Consultando configuración…');section.append(e('h3',{},'Copas de mesa y retiro de puntos'),noticeLocal);
+   try{
+    const cfg=await rpc('dfc_web_admin_local_cup_read',{p_kind:t.kind,p_key:String(t.id)});if(!section.isConnected)return;
+    const check=e('input',{type:'checkbox'});check.checked=!!cfg.enabled;
+    const custom=e('input',{type:'checkbox'});custom.checked=!!cfg.custom_enabled;
+    const minimum=e('input',{type:'text',inputmode:'numeric',placeholder:'Mínimo de retiro'});minimum.value=cfg.minimum_points??'';
+    const packages=e('input',{type:'text',placeholder:'Ej. 250, 500, 1000'});packages.value=(cfg.packages||[]).join(', ');
+    function label(name,input){const l=e('label',{style:'display:flex;flex-wrap:wrap;gap:8px;align-items:center'},name);l.append(input);return l;}
+    const saveLocal=e('button',{type:'button'},'Guardar retiros de mesa');
+    section.append(label('Activar copa persistente',check),label('Mínimo de puntos',minimum),label('Importes de paquetes (separados por coma)',packages),label('Permitir cantidad personalizada',custom),saveLocal);
+    noticeLocal.textContent='Guarda primero las metas VIP. Se aplica desde la próxima mano; no modifica los saldos anteriores.';
+    saveLocal.onclick=async()=>{
+     const min=minimum.value.trim(),packs=packages.value.split(',').map(x=>x.trim()).filter(Boolean);
+     if(!/^[1-9][0-9]{0,12}$/.test(min)||Number(min)>1e12||packs.length>30||packs.some(p=>!/^[1-9][0-9]{0,12}$/.test(p)||Number(p)>1e12||Number(p)<Number(min))||(!custom.checked&&!packs.length)){noticeLocal.textContent='Revisa el mínimo y los paquetes.';return;}
+     saveLocal.disabled=true;try{const r=await rpc('dfc_web_admin_local_cup_save',{p_kind:t.kind,p_key:String(t.id),p_enabled:check.checked,p_min:min,p_custom:custom.checked,p_packages:[...new Set(packs)]});if(!r?.ok)throw Error('Sin confirmación');noticeLocal.textContent='Configuración guardada.';}catch(err){noticeLocal.textContent=err.message;}finally{saveLocal.disabled=false;}
+    };
+   }catch(err){noticeLocal.textContent='No disponible: '+err.message;}
+  }
   function draw(t){
    if(t?.revision_editable)t={...t,editable:true};
-   selected=t;dirty=false;rows=[];form.replaceChildren();
+   selected=t;dirty=false;rows=[];form.replaceChildren();localSettings.replaceChildren();
    if(!t)return;
+   if(t.kind==='normal'||t.kind==='points')void drawLocalSettings(t);
    const pass=e('input',{name:'vip_pass',type:'text',inputmode:'numeric',required:'',style:'padding:10px;background:#132d49;color:white;border:1px solid #8194a9'});
    pass.value=t.points_per_pass??'';
    const pLabel=e('label',{style:'width:100%;display:grid;gap:6px'},'Puntos por cada pase');pLabel.append(pass);
