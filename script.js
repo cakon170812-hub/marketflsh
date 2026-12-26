@@ -2130,7 +2130,14 @@ const dfcRewardPackage=(()=>{
  }
  function boot(){
   mount();neutralize();
-  const observer=new MutationObserver(records=>{if(!document.getElementById('dfcZ36UnifiedEditor'))mount();neutralize();if(records.some(r=>[...r.addedNodes].some(n=>n.nodeType===1&&(n.matches?.('[data-domino-admin]')||n.querySelector?.('[data-domino-admin]')))))window.dfcZ36UnifiedEditor?.refresh()});
+  const adminScope='#mfAdmin16_domino,#dominoAdminConfigs,#dominoLobbyModes,#dfc-z20-admin-modal,#dfc-z20-mode,#dfcTournamentAdminBtn,#dfcZ36UnifiedEditor,[data-domino-admin]';
+  const observer=new MutationObserver(records=>{
+   const relevant=records.some(r=>r.target.closest?.(adminScope)||[...r.addedNodes,...r.removedNodes].some(n=>n.nodeType===1&&(n.matches?.(adminScope)||n.querySelector?.(adminScope))));
+   if(!relevant)return;
+   if(!document.getElementById('dfcZ36UnifiedEditor'))mount();
+   neutralize();
+   if(records.some(r=>[...r.addedNodes].some(n=>n.nodeType===1&&(n.matches?.('[data-domino-admin]')||n.querySelector?.('[data-domino-admin]')))))window.dfcZ36UnifiedEditor?.refresh();
+  });
   observer.observe(document.body,{childList:true,subtree:true});
   document.addEventListener('click',e=>{
    const el=e.target.closest?.('button');
@@ -2183,7 +2190,8 @@ const dfcRewardPackage=(()=>{
  function boot(){
   update();
   const observer=new MutationObserver(records=>{
-   if(records.some(r=>r.addedNodes.length&&[...r.addedNodes].some(n=>n.nodeType===1&&!n.matches?.('[data-dfc-z36-future]'))))update();
+   const host=document.getElementById('dominoLobbyModes');
+   if(records.some(r=>(r.target===host||host?.contains(r.target))&&[...r.addedNodes].some(n=>n.nodeType===1&&!n.matches?.('[data-dfc-z36-future]'))||[...r.addedNodes].some(n=>n.nodeType===1&&(n.matches?.('#dominoLobbyModes,#dfc39-app')||n.querySelector?.('#dominoLobbyModes,#dfc39-app')))))update();
   });
   observer.observe(document.body,{childList:true,subtree:true});
  }
@@ -3369,8 +3377,9 @@ const dfcRewardPackage=(()=>{
    plus.onclick=()=>change(step);
    return {minus,value,plus};
  }
+ function updateFundingText(node,value){if(node.textContent!==value)node.textContent=value;}
  function drawFundingStrip(strip,amount,min,max,locked){
-   strip.value.textContent=fc(amount);
+   updateFundingText(strip.value,fc(amount));
    strip.minus.disabled=locked||amount<=min;
    strip.plus.disabled=locked||amount>=max;
  }
@@ -3389,7 +3398,7 @@ const dfcRewardPackage=(()=>{
      playPanelSound('replay');
    }
    replay.hidden=false;
-   replayTitle.textContent=needsFunding?'Nuevo aporte':'Revancha';
+   updateFundingText(replayTitle,needsFunding?'Nuevo aporte':'Revancha');
    replay.setAttribute('aria-label',replayTitle.textContent);
    const seconds=Math.max(0,Math.ceil((deadline-now)/1000));
    const confirmed=replayState.replay_confirmed||confirmedMatch===replayState.match_id;
@@ -3407,19 +3416,19 @@ const dfcRewardPackage=(()=>{
    replayGrid.hidden=!canConfirm;
    replayFunding.hidden=!needsFunding;
    extraAmount.parentElement.hidden=!needsFunding;
-   replayTable.textContent=terms?terms.players+' jugadores · Meta de '+terms.target_points+' puntos':'';
+   updateFundingText(replayTable,terms?terms.players+' jugadores · Meta de '+terms.target_points+' puntos':'');
    replayTerms.hidden=!canConfirm;
    if(canConfirm){
-     entryAmount.textContent=fc(entry);
-     extraAmount.textContent=fc(replayExtra);
-     totalAmount.textContent=fc(entry+replayExtra);
-     diamondAmount.textContent=format.format(terms.entry_diamonds)+' diamantes';
-     replayShortage.textContent=minimum>0?'Te faltan '+fc(minimum)+' de saldo de mesa':'Puedes agregar más';
-     replayWallet.textContent=funding?'Saldo personal disponible · '+fc(wallet):'Comprobando el saldo de mesa…';
+     updateFundingText(entryAmount,fc(entry));
+     updateFundingText(extraAmount,fc(replayExtra));
+     updateFundingText(totalAmount,fc(entry+replayExtra));
+     updateFundingText(diamondAmount,format.format(terms.entry_diamonds)+' diamantes');
+     updateFundingText(replayShortage,minimum>0?'Te faltan '+fc(minimum)+' de saldo de mesa':'Puedes agregar más');
+     updateFundingText(replayWallet,funding?'Saldo personal disponible · '+fc(wallet):'Comprobando el saldo de mesa…');
      drawFundingStrip(replayStrip,replayExtra,minimum,maximum,locked);
      const passFee=Number(terms.pass_fee_fc)||0;
      const passPrice=passFee>0?money.format(passFee)+' FlashCoin por pase':'Pase normal';
-     replayTerms.textContent=(terms.scoring_mode==='individual'?'Individual':'Unido')+' · '+passPrice+' · Comisión '+format.format(terms.admin_pct)+' % FC / '+format.format(terms.diamond_admin_pct)+' % diamantes';
+     updateFundingText(replayTerms,(terms.scoring_mode==='individual'?'Individual':'Unido')+' · '+passPrice+' · Comisión '+format.format(terms.admin_pct)+' % FC / '+format.format(terms.diamond_admin_pct)+' % diamantes');
    }
    replayProgress.hidden=needsFunding||manualChoice;
    replayProgress.value=Math.max(0,Math.min(10,(deadline-now)/1000));
@@ -3490,13 +3499,13 @@ const dfcRewardPackage=(()=>{
    const max=Math.max(0,Math.min(10000000,units(funding.wallet_fc)));
    if(!topupBusy&&!topupUncertain)topupExtra=Math.max(0,Math.min(max,topupExtra));
    const currentBalance=units(funding.table_balance);
-   tableBalance.textContent=fc(currentBalance);
-   personalBalance.textContent=fc(units(funding.wallet_fc));
+   updateFundingText(tableBalance,fc(currentBalance));
+   updateFundingText(personalBalance,fc(units(funding.wallet_fc)));
    const preview=fc(currentBalance+topupExtra);
    if(projectedBalance.textContent!==preview)projectedBalance.textContent=preview;
    drawFundingStrip(topupStrip,topupExtra,0,max,topupBusy||topupUncertain);
    topupConfirm.disabled=topupBusy||!topupExtra||(!topupUncertain&&topupExtra>max);
-   topupConfirm.textContent=topupUncertain?'Verificar recarga':'Agregar FlashCoin';
+   updateFundingText(topupConfirm,topupUncertain?'Verificar recarga':'Agregar FlashCoin');
    topupClose.disabled=topupBusy;
  }
  function resetFunding(){
@@ -4529,11 +4538,13 @@ const dfcRewardPackage=(()=>{
      ball.setAttribute('aria-hidden','true');ball.style.left=cx+'px';ball.style.top=cy+'px';document.body.append(ball);
      await Promise.race([ball.animate([{transform:'translate(-50%,-50%) scale(.45)',opacity:0},{transform:'translate(-50%,-50%) scale(1.17)',opacity:1,offset:.65},{transform:'translate(-50%,-50%) scale(1)',opacity:1}],{duration:530,fill:'forwards'}).finished.catch(()=>{}),sleepPoints(650)]);
      if(!isValid())return;ball.remove();sound(950,.15);
-     const count=Math.min(total,200);let landed=0;
+     // Keep the total exact; group coins to bound DOM/compositor work on mobile.
+     const count=Math.min(total,32);let landed=0;
+     const target=getTarget();if(!isValid()||!target?.getClientRects().length)return;
+     const r=target.getBoundingClientRect(),dx=r.left+r.width/2-cx,dy=r.top+r.height/2-cy;
      await Promise.all(Array.from({length:count},async(_,index)=>{
        const batch=Math.floor(total*(index+1)/count)-Math.floor(total*index/count);
-       const target=getTarget();if(!isValid()||!target?.getClientRects().length)return;
-       const r=target.getBoundingClientRect(),dx=r.left+r.width/2-cx,dy=r.top+r.height/2-cy;
+       if(!isValid())return;
        const angle=index*2.39996,spread=Math.min(rect.width,rect.height)*(.12+(index%5)*.025);
        const coin=document.createElement('span');coin.className='dfc-point-coin';coin.textContent=batch;coin.setAttribute('aria-hidden','true');
        coin.style.left=(cx-12)+'px';coin.style.top=(cy-12)+'px';document.body.append(coin);coins.add(coin);
@@ -4791,15 +4802,16 @@ const dfcRewardPackage=(()=>{
   const stage = document.getElementById('dominoStage');
   if (!stage) return;
   let pendingHand = '';
-  let completedHand = '';
+  let completedHand = '', lastAttemptKey='', nextAttemptAt=0;
   function scheduleTurnCheck() {
+    if(document.hidden)return;
     const hand = dominoState?.hand;
     const tableId = dominoCurrentTableId;
     const phase = stage.querySelector('#dfc012c-scene .phase-title');
     if (!tableId || !hand?.id || !hand.me_in_hand || hand.status !== 'shuffling' ||
         (completedHand !== String(hand.id) && phase?.textContent !== 'INICIANDO LA PARTIDA')) return;
     const key = String(tableId) + ':' + String(hand.id);
-    if (pendingHand === key) return;
+    if (pendingHand === key || (lastAttemptKey===key&&Date.now()<nextAttemptAt)) return;
     pendingHand = key;
     const startsAt = Date.parse(hand.play_starts_at);
     const wait = Number.isFinite(startsAt) ? Math.max(0, startsAt - mfDominoNow()) : 0;
@@ -4818,7 +4830,7 @@ const dfcRewardPackage=(()=>{
         if (sameHand() && !document.hidden && attempt < 3) {
           setTimeout(() => void check(attempt + 1), 400);
         } else if (pendingHand === key) {
-          pendingHand = '';
+          pendingHand = '';lastAttemptKey=key;nextAttemptAt=Date.now()+1800;
         }
       }
     }
