@@ -502,9 +502,33 @@ async function syncScore(force=false){
 window.dfcCupVIP=Object.freeze({open,renderAdmin,refreshScore:()=>syncScore(true),renderSeatCups});
 // Module may arrive after an authenticated table snapshot; hydrate its current cups once.
 try{if(typeof dominoState!=='undefined'&&dominoState)renderSeatCups(dominoState);}catch(error){console.warn('[DFC Copa mesa]',error);}
-attach();const observer=new MutationObserver(attach);observer.observe(document.body,{childList:true,subtree:true});
-setInterval(()=>{const inTable=tableActive();if(inTable!==wasTable){wasTable=inTable;scoreNext=0;}attach();void syncScore();void pollCopaVisuals();},1000);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)void syncScore(true);});
+// Keep visual maintenance separate from scoring and receipt acknowledgement.
+const cupAnchorSelector='#dfc39-home,#dfc39-app .dfc39-header,#dominoStage .domino-live-top-controls,#dfc-z9-open,#dfc-z9-total,#dfc-z9-gem-liquid,#balanceTop';
+const cupOwnSelector='#dfc-cup-header-strip,#dfc-cup-table-counter';
+let attachFrame=0;
+function scheduleAttach(){
+ if(document.hidden||attachFrame)return;
+ attachFrame=requestAnimationFrame(()=>{attachFrame=0;if(!document.hidden)attach();});
+}
+function relevantCupMutation(r){
+ const target=r.target.nodeType===1?r.target:r.target.parentElement;
+ if(target?.closest(cupOwnSelector))return false;
+ if(target?.matches(cupAnchorSelector)||target?.closest('#dfc39-app .dfc39-header,#dominoStage .domino-live-top-controls,#dfc-z9-open,#dfc-z9-total,#dfc-z9-gem-liquid,#balanceTop'))return true;
+ return [...r.addedNodes,...r.removedNodes].some(n=>n.nodeType===1&&(n.matches(cupAnchorSelector)||n.querySelector(cupAnchorSelector)));
+}
+function cupVisualTick(){
+ if(document.hidden)return;
+ const inTable=tableActive();if(inTable!==wasTable){wasTable=inTable;scoreNext=0;}
+ scheduleAttach();void syncScore();void pollCopaVisuals();
+}
+attach();
+const observer=new MutationObserver(records=>{if(!document.hidden&&records.some(relevantCupMutation))scheduleAttach();});
+observer.observe(document.body,{childList:true,subtree:true});
+setInterval(cupVisualTick,1000);
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden){if(attachFrame){cancelAnimationFrame(attachFrame);attachFrame=0;}return;}
+ scheduleAttach();void syncScore(true);void pollCopaVisuals();
+});
 document.addEventListener('dfc:giftStateChanged',()=>{shopNext=0;void syncScore(true);});
 document.addEventListener('dfc:copa-receipt-state',()=>{copaVisualNext=0;void pollCopaVisuals(true);});
 document.addEventListener('keydown',event=>{if(event.key==='Escape'&&overlay)close();});
