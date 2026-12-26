@@ -1651,6 +1651,8 @@ dialog.dfc-rule-amount[open]{position:fixed;inset:0;margin:auto;width:min(94vw,4
       button.disabled=true;
       try{
         const tableId=Number(button.dataset.z37Watch);
+        const config=uniqueTables.find(item=>String(item.id)===button.closest('.dfc39-points-room')?.dataset.dfc39FocusKey);
+        if(config)pointVisualTerms={tableId,terms:config.terms,name:config.name};
         if(!await window.enterDominoSpectatorTable?.(tableId))throw Error('No se pudo abrir la mesa.');
         syncSpectator({can_join:false},tableId);
         if(state.screen===screen)cleanup();
@@ -1745,6 +1747,24 @@ dialog.dfc-rule-amount[open]{position:fixed;inset:0;margin:auto;width:min(94vw,4
      resumeAfter=Date.now()+5000;
    }finally{resumingSeat=false;}
  }
+ let pointVisualTerms=null;
+ function syncPointsVisualInfo(panel,data,tableId,watching){
+   const details=$('#dfcZ16TableInfo',panel);if(!details)return;
+   let display=$('#dfcPointsVisualTerms',details);
+   if(!watching){if(display)display.hidden=true;return;}
+   const currentTerms=data?.entry_terms||data?.spectator_terms;
+   if(currentTerms&&currentTerms.entry_fc!=null&&currentTerms.entry_diamonds!=null)pointVisualTerms={tableId:Number(tableId),terms:currentTerms,name:data.table_name};
+   const matching=pointVisualTerms?.tableId===Number(tableId)?pointVisualTerms:null;
+   if(!display){display=document.createElement('div');display.id='dfcPointsVisualTerms';display.className='dfc-z16-table-rates';details.append(display);}
+   display.hidden=false;
+   const terms=matching?.terms;
+   const label=terms?.scoring_mode==='individual'?'Por puntos individual':terms?.scoring_mode==='unido'?'Por puntos unidos':'Por puntos';
+   const values=[['Identificación','Mesa #'+tableId],['Modalidad',label]];
+   if(matching?.name)values.push(['Mesa',matching.name]);
+   if(terms){values.push(['Aporte de partida',terms.entry_fc+' FC + '+terms.entry_diamonds+' diamantes']);if(terms.target_points!=null)values.push(['Meta',terms.target_points+' puntos']);if(terms.pass_fee_fc!=null)values.push(['Por pase',terms.pass_fee_fc+' FC']);if(terms.admin_pct!=null)values.push(['Comisión FC',terms.admin_pct+' %']);if(terms.diamond_admin_pct!=null)values.push(['Comisión diamantes',terms.diamond_admin_pct+' %']);}
+   else values.push(['Tarifas','Consultando condiciones de esta mesa…']);
+   const markup=values.map(([key,value])=>'<span>'+esc(key)+'<b>'+esc(value)+'</b></span>').join('');if(display.innerHTML!==markup)display.innerHTML=markup;
+ }
  function syncSpectator(data,tableId){
    const panel=$('#dominoTablePanel');
    if(!panel)return;
@@ -1755,6 +1775,7 @@ dialog.dfc-rule-amount[open]{position:fixed;inset:0;margin:auto;width:min(94vw,4
    pointsViewerId=isWatchingTable(tableId)&&(data||Number(pointsViewerId)===Number(tableId))?Number(tableId):0;
    const watching=Boolean(pointsViewerId);
    panel.toggleAttribute('data-dfc-points-viewer',watching);
+   syncPointsVisualInfo(panel,data,tableId,watching);
    if(!watching||!data?.config_id){
      if(host)host.hidden=true;
      return;
