@@ -137,7 +137,7 @@ begin
  from dfc_private.local_cup_accounts a join dfc_private.local_cup_settings s using(kind,scope_key) where a.user_id=u;
  return out;
 end $$;
-create function public.dfc_web_local_cup_catalog() returns jsonb language sql security definer set search_path='' as $ select dfc_private.local_cup_catalog() $$;
+create function public.dfc_web_local_cup_catalog() returns jsonb language sql security definer set search_path='' as $$ select dfc_private.local_cup_catalog() $$;
 
 create function dfc_private.local_cup_withdraw(p_kind text,p_key text,p_points bigint,p_custom boolean,p_request uuid) returns jsonb language plpgsql security definer set search_path='' as $$
 declare u uuid:=auth.uid(); a dfc_private.local_cup_accounts%rowtype; s dfc_private.local_cup_settings%rowtype; r dfc_private.local_cup_withdrawals%rowtype; prev bigint; after_points bigint;
@@ -162,7 +162,7 @@ begin
  if not dfc_private.refresh_personal_copa_path_candidate(u,NULL,prev,after_points) then perform dfc_private.cup_sync_legacy_cycles_candidate(u,after_points); end if;
  return jsonb_build_object('ok',true,'points',p_points::text,'request',p_request);
 end $$;
-create function public.dfc_web_local_cup_withdraw(p_kind text,p_key text,p_points bigint,p_custom boolean,p_request uuid) returns jsonb language sql security definer set search_path='' as $ select dfc_private.local_cup_withdraw(p_kind,p_key,p_points,p_custom,p_request) $$;
+create function public.dfc_web_local_cup_withdraw(p_kind text,p_key text,p_points bigint,p_custom boolean,p_request uuid) returns jsonb language sql security definer set search_path='' as $$ select dfc_private.local_cup_withdraw(p_kind,p_key,p_points,p_custom,p_request) $$;
 
 create function dfc_private.local_cup_admin(p_kind text,p_key text,p_enabled boolean,p_min bigint,p_custom boolean,p_packages bigint[]) returns jsonb language plpgsql security definer set search_path='' as $$
 begin
@@ -175,7 +175,7 @@ begin
  on conflict(kind,scope_key) do update set enabled=excluded.enabled,minimum_points=excluded.minimum_points,custom_enabled=excluded.custom_enabled,packages=excluded.packages;
  return jsonb_build_object('ok',true);
 end $$;
-create function public.dfc_web_admin_local_cup_save(p_kind text,p_key text,p_enabled boolean,p_min bigint,p_custom boolean,p_packages bigint[]) returns jsonb language sql security definer set search_path='' as $ select dfc_private.local_cup_admin(p_kind,p_key,p_enabled,p_min,p_custom,p_packages) $$;
+create function public.dfc_web_admin_local_cup_save(p_kind text,p_key text,p_enabled boolean,p_min bigint,p_custom boolean,p_packages bigint[]) returns jsonb language sql security definer set search_path='' as $$ select dfc_private.local_cup_admin(p_kind,p_key,p_enabled,p_min,p_custom,p_packages) $$;
 create function dfc_private.local_cup_admin_read(p_kind text,p_key text) returns jsonb language plpgsql security definer set search_path='' as $$
 declare s dfc_private.local_cup_settings%rowtype;
 begin
@@ -184,7 +184,7 @@ begin
  if not found then return jsonb_build_object('enabled',false,'minimum_points',null,'custom_enabled',true,'packages','[]'::jsonb); end if;
  return to_jsonb(s);
 end $$;
-create function public.dfc_web_admin_local_cup_read(p_kind text,p_key text) returns jsonb language sql security definer set search_path='' as $ select dfc_private.local_cup_admin_read(p_kind,p_key) $$;
+create function public.dfc_web_admin_local_cup_read(p_kind text,p_key text) returns jsonb language sql security definer set search_path='' as $$ select dfc_private.local_cup_admin_read(p_kind,p_key) $$;
 
 create function dfc_private.local_cup_reward_issue(p_kind text,p_key text,p_level integer) returns jsonb language plpgsql security definer set search_path='' as $$
 declare u uuid:=auth.uid(); r dfc_private.local_cup_rewards%rowtype; card uuid; after_balance numeric; ref text;
@@ -206,7 +206,7 @@ begin
  update dfc_private.local_cup_rewards set issued_at=clock_timestamp(),chest_id=card where user_id=u and kind=p_kind and scope_key=p_key and level=p_level;
  return jsonb_build_object('ok',true,'id',card);
 end $$;
-create function public.dfc_web_local_cup_reward(p_kind text,p_key text,p_level integer) returns jsonb language sql security definer set search_path='' as $ select dfc_private.local_cup_reward_issue(p_kind,p_key,p_level) $$;
+create function public.dfc_web_local_cup_reward(p_kind text,p_key text,p_level integer) returns jsonb language sql security definer set search_path='' as $$ select dfc_private.local_cup_reward_issue(p_kind,p_key,p_level) $$;
 CREATE OR REPLACE FUNCTION public.dfc_z37_diamond_prizes_pending()
  RETURNS TABLE(prize_id uuid, created_on date, amount numeric, origin text)
  LANGUAGE sql
