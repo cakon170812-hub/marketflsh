@@ -2402,3 +2402,6 @@ html.dfc39-electric body .dfc39-notice-detail .dfc-reward-package{
 @media(orientation:portrait){
   html.dfc39-electric body #dominoTablePanel #dominoStage #dominoSeats :is(.domino-seat.s2,.domino-seat.s4) .domino-seat-name{max-width:66px!important}
 }
+
+html.dfc39-electric body #dominoTablePanel[data-dfc-points-viewer] #dfcZ16TableRates{display:none!important}
+#dfcPointsVisualTerms[hidden]{display:none!important}
