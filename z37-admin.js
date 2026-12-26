@@ -657,7 +657,7 @@ function show(table,template=null){
   const notice=e('p',{'aria-live':'polite'},'Consultando mesas...');
   const picker=e('select',{'aria-label':'Modalidad y mesa','style':'max-width:100%;padding:10px;color:white;background:#173753'});
   const form=e('form',{style:formStyle});
-  host.append(notice,picker,form);picker.disabled=true;
+  const localSettings=e('section',{style:'display:grid;gap:10px;margin-top:16px'});host.append(notice,picker,form,localSettings);picker.disabled=true;
   let catalog=[],selected=null,saving=false,dirty=false,rows=[];
   const labels={normal:'Por gane / Pintintín',points:'Por puntos',tournament:'Torneo'};
   const key=x=>x.kind+':'+x.id;
@@ -669,10 +669,32 @@ function show(table,template=null){
    for(const t of catalog)picker.append(e('option',{value:key(t)},(labels[t.kind]||t.kind)+' · '+t.name));
    picker.disabled=false;picker.value=prefer||'';draw(catalog.find(t=>key(t)===picker.value));notice.textContent='';
   }
+
+  async function drawLocalSettings(t){
+   const section=e('div',{style:'display:grid;gap:10px;border:1px solid #d7ae60;border-radius:12px;padding:12px'});localSettings.replaceChildren(section);
+   const noticeLocal=e('p',{'aria-live':'polite'},'Consultando configuración…');section.append(e('h3',{},'Copas de mesa y retiro de puntos'),noticeLocal);
+   try{
+    const cfg=await rpc('dfc_web_admin_local_cup_read',{p_kind:t.kind,p_key:String(t.id)});if(!section.isConnected)return;
+    const check=e('input',{type:'checkbox'});check.checked=!!cfg.enabled;
+    const custom=e('input',{type:'checkbox'});custom.checked=!!cfg.custom_enabled;
+    const minimum=e('input',{type:'text',inputmode:'numeric',placeholder:'Mínimo de retiro'});minimum.value=cfg.minimum_points??'';
+    const packages=e('input',{type:'text',placeholder:'Ej. 250, 500, 1000'});packages.value=(cfg.packages||[]).join(', ');
+    function label(name,input){const l=e('label',{style:'display:flex;flex-wrap:wrap;gap:8px;align-items:center'},name);l.append(input);return l;}
+    const saveLocal=e('button',{type:'button'},'Guardar retiros de mesa');
+    section.append(label('Activar copa persistente',check),label('Mínimo de puntos',minimum),label('Importes de paquetes (separados por coma)',packages),label('Permitir cantidad personalizada',custom),saveLocal);
+    noticeLocal.textContent='Guarda primero las metas VIP. Se aplica desde la próxima mano; no modifica los saldos anteriores.';
+    saveLocal.onclick=async()=>{
+     const min=minimum.value.trim(),packs=packages.value.split(',').map(x=>x.trim()).filter(Boolean);
+     if(!/^[1-9][0-9]{0,12}$/.test(min)||Number(min)>1e12||packs.length>30||packs.some(p=>!/^[1-9][0-9]{0,12}$/.test(p)||Number(p)>1e12||Number(p)<Number(min))||(!custom.checked&&!packs.length)){noticeLocal.textContent='Revisa el mínimo y los paquetes.';return;}
+     saveLocal.disabled=true;try{const r=await rpc('dfc_web_admin_local_cup_save',{p_kind:t.kind,p_key:String(t.id),p_enabled:check.checked,p_min:min,p_custom:custom.checked,p_packages:[...new Set(packs)]});if(!r?.ok)throw Error('Sin confirmación');noticeLocal.textContent='Configuración guardada.';}catch(err){noticeLocal.textContent=err.message;}finally{saveLocal.disabled=false;}
+    };
+   }catch(err){noticeLocal.textContent='No disponible: '+err.message;}
+  }
   function draw(t){
    if(t?.revision_editable)t={...t,editable:true};
-   selected=t;dirty=false;rows=[];form.replaceChildren();
+   selected=t;dirty=false;rows=[];form.replaceChildren();localSettings.replaceChildren();
    if(!t)return;
+   if(t.kind==='normal'||t.kind==='points')void drawLocalSettings(t);
    const pass=e('input',{name:'vip_pass',type:'text',inputmode:'numeric',required:'',style:'padding:10px;background:#132d49;color:white;border:1px solid #8194a9'});
    pass.value=t.points_per_pass??'';
    const pLabel=e('label',{style:'width:100%;display:grid;gap:6px'},'Puntos por cada pase');pLabel.append(pass);
@@ -765,8 +787,9 @@ function show(table,template=null){
   };
  }
  async function renderTournamentBots(host){
+  const selectedEvent=host.querySelector('select[name=event]')?.value||'';
   const data=await rpc('dfc_web_admin_tournament_bot_catalog_gallery').catch(error=>{host.textContent='Bots de torneo: '+error.message;return null;});
-  if(!data||!host.isConnected)return;
+  if(!data||!host.isConnected)return false;
   const profiles=data.profiles||[],events=data.tournaments||[];
   host.innerHTML='<h3>Bots de torneo</h3><p>Identidades dedicadas disponibles: <strong data-available></strong></p><p data-bot-status role="status"></p>';
   host.querySelector('[data-available]').textContent=String(data.available_identities??0);
@@ -855,7 +878,7 @@ function show(table,template=null){
   }
   async function action(button,call,after){
    if(button.disabled)return;button.disabled=true;status.textContent='Guardando…';
-   try{const result=await call();await renderTournamentBots(host);if(host.isConnected){host.querySelector('[data-bot-status]').textContent='Guardado y verificado.';if(after)after(result);}}
+   try{const result=await call();const refreshed=await renderTournamentBots(host);if(host.isConnected&&refreshed){const n=host.querySelector('[data-bot-status]');if(n)n.textContent='Guardado y verificado.';if(after)after(result);}else if(host.isConnected){host.append(e('p',{role:'status'},'El servidor confirmó la acción. Vuelve a abrir Bots de torneo para consultar el estado.'));}}
    catch(error){status.textContent=error.message;button.disabled=false;}
   }
   saveProfile.onclick=ev=>{
@@ -892,14 +915,23 @@ function show(table,template=null){
    const config=wrap(field('max_bots','Cantidad máxima de bots','number',t.max_bots??0,'min="0" step="1"')+sel('bot_currency','Moneda de inscripción',currencies)+'<button type="button" data-save-plan>Guardar cupos de bots</button>');
    detail.append(config);input(config,'bot_currency').value=t.currency||currencies[0][0];
    const save=config.querySelector('[data-save-plan]');save.disabled=!t.editable;
-   save.onclick=ev=>action(ev.currentTarget,()=>rpc('dfc_web_admin_tournament_bot_plan_candidate',{p_event:t.id,p_max:Number(input(config,'max_bots').value),p_currency:input(config,'bot_currency').value}));
+   save.onclick=ev=>action(ev.currentTarget,()=>{const n=Number(input(config,'max_bots').value);if(!Number.isInteger(n)||n<0||t.max_players==null||n>Number(t.max_players))throw Error('Define primero el cupo total y una cantidad de bots válida.');return rpc('dfc_web_admin_tournament_bot_plan_candidate',{p_event:t.id,p_max:n,p_currency:input(config,'bot_currency').value});});
    const assign=wrap(sel('bot_to_add','Bot',[['','Seleccionar'],...profiles.filter(p=>p.enabled&&!(t.bots||[]).some(i=>i.profile===p.id)).map(p=>[p.id,p.name])])+'<label><input name="allow_rebuy" type="checkbox"> Permitir recompra a este bot</label>'+field('rebuy_limit','Máximo de recompras','number','0','min="0" step="1"')+'<button type="button" data-enroll>Inscribir bot</button>');
    detail.append(assign);
    const allow=input(assign,'allow_rebuy'),limit=input(assign,'rebuy_limit');limit.max=String(t.rebuy_max??0);limit.disabled=true;
    allow.onchange=()=>{limit.disabled=!allow.checked;limit.value=allow.checked?String(Math.min(1,t.rebuy_max??0)):'0';};
    const add=assign.querySelector('[data-enroll]');
    add.disabled=!t.editable||t.state!=='open'||!t.ready||!t.currency||!data.available_identities||(t.bots||[]).length>=Number(t.max_bots||0)||t.registered>=Number(t.max_players||0);
-   if(!t.ready)detail.append(e('p',{},'Este torneo todavía no tiene activada la nueva configuración.'));else if(!data.available_identities)detail.append(e('p',{},'No hay identidades dedicadas disponibles. No se reutilizarán las cuentas de mesas normales.'));
+   const reasons=[];
+   if(!t.editable||t.state!=='open')reasons.push('La inscripción debe estar abierta y sin revisión pendiente.');
+   if(!t.ready)reasons.push('Activa la nueva configuración del torneo.');
+   if(!t.max_players)reasons.push('Define el cupo total en Administración → Torneos.');
+   if(!t.currency||!(Number(t.max_bots)>0))reasons.push('Guarda la cantidad máxima de bots y su moneda de inscripción.');
+   if(!data.available_identities)reasons.push('No quedan identidades dedicadas; prepara nuevas identidades.');
+   if(t.max_bots!=null&&(t.bots||[]).length>=Number(t.max_bots)&&Number(t.max_bots)>0)reasons.push('Se alcanzó el máximo de bots configurado.');
+   if(t.max_players&&t.registered>=Number(t.max_players))reasons.push('El torneo está lleno.');
+   if(!profiles.some(p=>p.enabled&&!(t.bots||[]).some(i=>i.profile===p.id)))reasons.push('Crea o habilita otro perfil de bot.');
+   if(reasons.length){add.disabled=true;const why=e('ul',{'aria-label':'Requisitos de inscripción'});for(const reason of reasons)why.append(e('li',{},reason));detail.append(why);}
    let request=null;
    add.onclick=ev=>action(ev.currentTarget,()=>{
     if(!input(assign,'bot_to_add').value)throw Error('Selecciona un bot.');
@@ -913,6 +945,8 @@ function show(table,template=null){
     let receipt=null;remove.onclick=ev=>{if(!confirm('¿Retirar este bot y devolver su aporte a la cartera administrativa?'))return;receipt??=crypto.randomUUID();void action(ev.currentTarget,()=>rpc('dfc_web_admin_tournament_bot_withdraw_candidate',{p_event:t.id,p_profile:bot.profile,p_request:receipt}));};
    }
   };
+  if(selectedEvent&&events.some(t=>t.id===selectedEvent)){picker.value=selectedEvent;picker.onchange();}
+  return true;
  }
  async function render(tab){
   if(!view)return;const host=view.querySelector('#z37-admin-body');host.innerHTML='<p>Consultando...</p>';
