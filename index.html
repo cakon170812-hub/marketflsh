@@ -32,8 +32,8 @@
 <script></script>
 <script src="./tournament-identity.js?v=40.34"></script>
 <!-- Z40.3: solicitar la visual definitiva en paralelo. -->
-<link id="dfc-z40-visual-style" rel="stylesheet" href="./z39-visual.css?v=dfc-visual-mesa-20261225-r8">
-<link rel="preload" as="script" href="./z39-visual.js?v=dfc-seat-chain-20261225-r10">
+<link id="dfc-z40-visual-style" rel="stylesheet" href="./z39-visual.css?v=dfc-visual-20261226-r11">
+<link rel="preload" as="script" href="./z39-visual.js?v=dfc-visual-20261226-r11">
 <link rel="preload" as="image" href="./images2/z39/visual-electrica.jpeg">
 <style id="dfc-z40-visual-gate-style">
 html.dfc-z40-visual-pending,html.dfc-z40-visual-pending body{background:#080e22!important;background-image:none!important}
@@ -17184,8 +17184,8 @@ body.domino-spectating #dominoTablePanel #dominoSpectatorNext{display:flex!impor
 <script id="dfc-z27-html-ready-signal">document.dispatchEvent(new Event("dfc-z27-html-ready"));</script>
 <link rel="stylesheet" href="./style.css?v=0.12Z.31">
 <script src="./table-pots.js?v=dfc-torneos-vip-20261224-candidate1" defer></script>
-<script src="./script.js?v=dfc-seat-chain-20261225-r10" defer></script>
-<script id="dfc-z40-visual-script" src="./z39-visual.js?v=dfc-seat-chain-20261225-r10" defer></script>
+<script src="./script.js?v=dfc-visual-20261226-r11" defer></script>
+<script id="dfc-z40-visual-script" src="./z39-visual.js?v=dfc-visual-20261226-r11" defer></script>
 <script src="./native-bridge.js?v=0.12Z.41-pantalla" type="module"></script>
 <style id="dfc-z27-shared-home-lobby-wallpaper">
 #appView.bg.dfc09-view,
@@ -21170,6 +21170,7 @@ window.dfcZ32GiftDates = (() => {
  if(!visible)return;
  const getSB=()=>window.dfcSupabase||window.sb;
  let busy=false,previousPosition='',listRequest=0,mutation=0;
+ const isExpiredGift=gift=>!!gift.expires_at&&Number.isFinite(Date.parse(gift.expires_at))&&Date.parse(gift.expires_at)<=Date.now();
  let badge=$('dfcLabGiftCount020');
  if(!badge){badge=document.createElement('span');badge.id='dfcLabGiftCount020';badge.className='dfc-lab-gift-count020';badge.hidden=true;visible.appendChild(badge);}
  function setCount(count){
@@ -21188,7 +21189,7 @@ window.dfcZ32GiftDates = (() => {
  async function update(){
    if(busy)return;
    const version=mutation;
-   try{const gifts=await pending();if(!busy&&version===mutation)setCount(gifts.length);}catch(_){}
+   try{const gifts=await pending();if(!busy&&version===mutation)setCount(gifts.filter(gift=>!isExpiredGift(gift)).length);}catch(_){}
  }
  function showCards(message,gifts=[]){
    window.dfcLabEnsureGift008?.();
@@ -21208,7 +21209,7 @@ window.dfcZ32GiftDates = (() => {
      amount.textContent=formatAmount(gift.amount)+' FC';
      const {issued,expires}=window.dfcZ32GiftDates.render(gift);
      card.append(issued,amount,expires);
-     card.setAttribute('aria-label','Canjear cofre Flash Coin de '+amount.textContent+'. Emisión: '+issued.textContent+'. Vencimiento: '+expires.textContent);
+     card.setAttribute('aria-label',(isExpiredGift(gift)?'Cofre vencido, consultar o descartar: ':'Canjear cofre Flash Coin de ')+amount.textContent+'. Emisión: '+issued.textContent+'. Vencimiento: '+expires.textContent);
      card.addEventListener('click',()=>redeemCard(gift));
      user.appendChild(card);
    }
@@ -21223,8 +21224,9 @@ window.dfcZ32GiftDates = (() => {
    try{
      const gifts=await pending();
      if(request!==listRequest||$('dfcLabGiftOverlay008').hidden)return;
-     setCount(gifts.length);
-     showCards(gifts.length?'Elige el cofre que quieres canjear.':'No tienes cofres Flash Coin disponibles.',gifts);
+     setCount(gifts.filter(gift=>!isExpiredGift(gift)).length);
+     const active=gifts.filter(gift=>!isExpiredGift(gift)).length;
+      showCards(active?'Elige el cofre que quieres canjear.':gifts.length?'No tienes cofres vigentes. Los vencidos quedan para revisión.':'No tienes cofres Flash Coin disponibles.',gifts);
    }catch(error){
      if(request===listRequest&&!$('dfcLabGiftOverlay008').hidden)
        showCards('No se pudieron consultar tus cofres. '+error.message);
@@ -21284,7 +21286,7 @@ window.dfcZ32GiftDates = (() => {
    if(!overlay.hidden)status.textContent=message;
    try{
      const gifts=await pending();
-     setCount(gifts.length);
+     setCount(gifts.filter(gift=>!isExpiredGift(gift)).length);
      if(!overlay.hidden)showCards(message,gifts);
    }catch(_){
      if(!overlay.hidden)showCards(message+' Vuelve a abrir el listado para actualizar tus tarjetas.');
