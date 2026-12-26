@@ -2200,7 +2200,7 @@ const dfcRewardPackage=(()=>{
  function boot(){
    if(document.querySelector('script[data-dfc-z37-ui]'))return;
    const s=document.createElement('script');
-   s.src='./z37-ui.js?v=dfc-visual-adaptable-20261224-r6';s.defer=true;s.dataset.dfcZ37Ui='true';
+   s.src='./z37-ui.js?v=dfc-visual-20261226-r11';s.defer=true;s.dataset.dfcZ37Ui='true';
    s.onerror=()=>console.warn('[DFC Z37] modulo visual no disponible');
    document.head.append(s);
    if(!document.querySelector('script[data-dfc-z37-admin]')){
