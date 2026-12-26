@@ -87,8 +87,9 @@ function fitHand(){
  for(let scale=limit;scale>=Math.min(.55,limit);scale*=.90){
    css(hand,'--dfc-hand-short',`${w*scale}px`);css(hand,'--dfc-hand-long',`${h*scale}px`);css(hand,'--dfc-hand-gap',`${gap}px`);
    css(hand,'translate','none');
-   const pieces=[...hand.querySelectorAll('.hand-piece')];if(!pieces.length)return;
-   const boxes=pieces.map(rect),r={left:Math.min(...boxes.map(b=>b.left)),right:Math.max(...boxes.map(b=>b.right)),top:Math.min(...boxes.map(b=>b.top)),bottom:Math.max(...boxes.map(b=>b.bottom))};
+   // Measure the reserved seven-tile rack, not the remaining/animated tiles.
+   // This keeps the fitting envelope identical after each move and turn refresh.
+   const r=rect(hand);if(!(r.right>r.left&&r.bottom>r.top))return;
    const relevant=obstacles.filter(o=>r.left<o.right+reserve&&r.right>o.left-reserve);
    const candidates=[0,...relevant.flatMap(o=>[o.top-r.bottom-reserve,o.bottom-r.top+reserve])].sort((a,b)=>Math.abs(a)-Math.abs(b));
    const shift=candidates.find(d=>r.top+d>=reserve&&r.bottom+d<=sh-reserve&&!relevant.some(o=>r.top+d<o.bottom+reserve&&r.bottom+d>o.top-reserve));
