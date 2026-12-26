@@ -2,12 +2,14 @@
 (()=>{'use strict';
 if(window.dfcCupVIP)return;
 const db=()=>[window.sb,window.dfcSupabase,window.supabaseClient,window.rfSupabase].find(x=>x?.rpc&&x?.auth?.getSession);
-const rpc=async(name,args={})=>{const c=db();if(!c)throw Error('Sin conexión');const {data,error}=await c.rpc(name,args);if(error)throw Error(error.message);return data;};
+const rpc=async(name,args={})=>{const c=db();if(!c)throw Error('Sin conexión');const {data,error}=await c.rpc(name,args);if(error)throw Object.assign(Error(error.message),{code:error.code});return data;};
 const rewardLabel=(amount,currency)=>fmt(amount)+(currency==='fc'?' Flash Coin':currency==='fc_chest'?' Flash Coin en cofre':' diamantes');
 const fmt=n=>Number(n||0).toLocaleString('es-DO',{maximumFractionDigits:3});
 const el=(tag,txt,cls)=>{const e=document.createElement(tag);if(txt!=null)e.textContent=txt;if(cls)e.className=cls;return e;};
 const btn=(txt,fn)=>{const e=el('button',txt,'dfc-cup-btn');e.type='button';e.onclick=fn;return e;};
 const style=el('style');style.textContent=`
+.dfc-local-cup-catalog{display:grid;gap:12px;margin:16px 0}.dfc-local-cup-card{display:grid;gap:9px;background:radial-gradient(ellipse at 20% 0%,#80571e55,transparent 65%),linear-gradient(145deg,#172941,#101724);border:1px solid #d7a64a;border-radius:18px;padding:12px;color:#fff5da}.dfc-local-cup-head{display:grid;grid-template-columns:100px minmax(0,1fr);align-items:center;gap:10px}.dfc-local-cup-head svg{width:100%;height:auto}.dfc-local-cup-head p{margin:4px 0}.dfc-local-cup-custom{display:flex;gap:8px}.dfc-local-cup-custom input{min-width:0;flex:1;color:white;background:#12253a;border:1px solid #ae976b;border-radius:10px;padding:10px}.dfc-local-cup-card button{min-height:42px}.dfc-local-cup-card button:disabled{opacity:.55}
+
 #dominoSeats .domino-seat-heading .dfc-seat-cup{display:inline-flex!important;align-items:center;gap:1px;flex:0 0 auto;min-width:0;color:#fff3bd;font-size:clamp(8px,1.8vmin,11px);font-weight:900;line-height:1;white-space:nowrap;text-shadow:0 1px 3px #000;pointer-events:none}
 #dominoTablePanel #dominoStage #dominoSeats .domino-seat .domino-seat-heading:has(.dfc-seat-cup){display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;align-items:center!important;justify-content:flex-start!important;gap:2px!important}
 #dominoTablePanel #dominoStage #dominoSeats .domino-seat .domino-seat-heading:has(.dfc-seat-cup) .domino-seat-name{width:auto!important;max-width:100%!important;min-width:0!important;flex:1 1 auto!important;overflow:hidden!important;text-overflow:ellipsis!important;white-space:nowrap!important;order:0!important}
@@ -147,6 +149,57 @@ async function open(){
  panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');panel.setAttribute('aria-label','Copa Flash Coin VIP');
  overlay.append(panel);document.body.append(overlay);await refresh();
 }
+
+async function renderLocalCupCatalog(host,owner,token){
+ const active=()=>panel===owner&&token===viewToken&&host.isConnected;
+ const integer=v=>BigInt(String(v??0));
+ const f=v=>integer(v).toLocaleString('es-DO');
+ const title=el('h2','🏆 Retirar puntos de mesa');host.replaceChildren(title,el('p','Consultando copas...'));
+ try{
+  const data=await rpc('dfc_web_local_cup_catalog');if(!active())return;
+  host.replaceChildren(title,el('p','Completa VIP 1 y transfiere puntos a tu Copa principal.'));
+  if(!Array.isArray(data)||!data.length){host.append(el('p','Todavía no tienes puntos en una mesa habilitada.'));return;}
+  for(const t of data){
+   const card=el('article',null,'dfc-local-cup-card'),art=trophy(t.progress,false,t.target);
+   const head=el('div',null,'dfc-local-cup-head'),summary=el('div');
+   head.append(art,summary);summary.append(el('h3',t.name),el('strong','VIP '+f(t.vip)),el('p',f(t.points)+' puntos acumulados'),el('p',f(t.available)+' disponibles para retirar'));
+   const notice=el('p');notice.setAttribute('role','status');card.append(head,notice);
+   let pending=false;
+   const enabled=integer(t.vip)>=1n;
+   const storageKey='dfc-cup-withdraw:'+String(cupUid)+':'+t.kind+':'+t.key;
+   let retry=null;try{retry=JSON.parse(sessionStorage.getItem(storageKey)||'null');}catch{}
+   const buttons=[];
+   async function withdraw(q,custom){
+    if(pending||!active())return;
+    const amount=String(q).trim();
+    if(!/^[1-9][0-9]{0,17}$/.test(amount)){notice.textContent='Introduce una cantidad entera válida.';return;}
+    if(retry&&(retry.amount!==amount||retry.custom!==custom)){notice.textContent='Primero reintenta el retiro pendiente.';return;}
+    if(!retry&&(!enabled||integer(amount)<integer(t.minimum)||integer(amount)>integer(t.available))){notice.textContent='Completa VIP 1 y verifica el saldo y el mínimo.';return;}
+    if(!retry&&!window.confirm('¿Transferir '+f(amount)+' puntos de '+t.name+' a tu Copa principal?'))return;
+    if(!retry){if(!globalThis.crypto?.randomUUID){notice.textContent='El dispositivo no permite confirmar este retiro de forma segura.';return;}retry={id:crypto.randomUUID(),amount,custom};try{sessionStorage.setItem(storageKey,JSON.stringify(retry));}catch{}}
+    pending=true;buttons.forEach(b=>b.disabled=true);notice.textContent='Confirmando retiro…';
+    try{
+     const r=await rpc('dfc_web_local_cup_withdraw',{p_kind:t.kind,p_key:t.key,p_points:amount,p_custom:custom,p_request:retry.id});
+     if(!r?.ok)throw Error('El servidor no confirmó el retiro');
+     retry=null;try{sessionStorage.removeItem(storageKey);}catch{}
+     if(active()){notice.textContent='¡'+f(r.points)+' puntos acreditados!';try{await showCopaReceiptSphere({net_points:r.points,tournament_name:t.name},scoreEpoch,cupUid,owner);}catch{}}
+     if(active())await refresh();
+     document.dispatchEvent(new CustomEvent('dfc:giftStateChanged'));
+    }catch(err){if(active()){const rejected=typeof err.code==='string'&&/^[0-9A-Z]{5}$/.test(err.code);if(rejected){retry=null;try{sessionStorage.removeItem(storageKey);}catch{}card.querySelector('[data-local-retry]')?.remove();notice.textContent=err.message;}else{notice.textContent='No se pudo confirmar: '+err.message+' · Reintenta el mismo retiro.';if(!card.querySelector('[data-local-retry]')){const b=btn('Reintentar '+f(amount)+' puntos',()=>withdraw(amount,custom));b.dataset.localRetry='';card.append(b);}}}}
+    finally{pending=false;buttons.forEach(b=>b.disabled=b.dataset.canWithdraw!=='yes');}
+   }
+   if(retry){const r=retry,b=btn('Reintentar '+f(r.amount)+' puntos',()=>withdraw(r.amount,r.custom));b.dataset.localRetry='';card.append(b);}
+   for(const q of t.packages||[]){const b=btn('Retirar '+f(q)+' puntos',()=>withdraw(String(q),false));b.disabled=!enabled||integer(q)>integer(t.available);b.dataset.canWithdraw=b.disabled?'no':'yes';buttons.push(b);card.append(b);}
+   if(t.custom){
+    const row=el('div',null,'dfc-local-cup-custom'),input=el('input');input.type='text';input.inputMode='numeric';input.placeholder='Cantidad de puntos';input.setAttribute('aria-label','Cantidad de puntos a retirar');const b=btn('Retirar',()=>withdraw(input.value,true));b.disabled=!enabled||integer(t.available)<integer(t.minimum);b.dataset.canWithdraw=b.disabled?'no':'yes';buttons.push(b);row.append(input,b);card.append(el('small','Mínimo: '+f(t.minimum)+' puntos'),row);
+   }
+   if(!enabled)card.append(el('small','Retiro desbloqueado al completar VIP 1.'));
+   for(const r of t.rewards||[]){const b=btn('🎁 Reclamar cofre VIP '+r.level+' · '+rewardLabel(r.amount,r.currency),async()=>{b.disabled=true;try{await rpc('dfc_web_local_cup_reward',{p_kind:t.kind,p_key:t.key,p_level:r.level});document.dispatchEvent(new CustomEvent('dfc:giftStateChanged'));if(active())await refresh();}catch(e){notice.textContent=e.message;b.disabled=false;}});card.append(b);}
+   host.append(card);
+  }
+ }catch(err){if(active())host.replaceChildren(title,el('p','Retiro de mesa no disponible: '+err.message));}
+}
+
 async function refresh(){
  if(!panel)return;
  const current=panel,token=++viewToken;
@@ -161,6 +214,10 @@ async function refresh(){
   if(Number(data.total_points)<0)current.append(el('strong','Saldo negativo: '+fmt(data.total_points)+' puntos','dfc-cup-points-balance'));
   if(data.available_points!=null)current.append(el('strong',fmt(data.available_points)+' puntos disponibles','dfc-cup-points-balance'));
   current.append(shop);
+  const local=el('section',null,'dfc-local-cup-catalog');
+  current.append(local);
+  void renderLocalCupCatalog(local,current,token);
+
   async function claim(name,args,button){
    if(busy||panel!==current)return;busy=true;button.disabled=true;
    try{const r=await rpc(name,args);if(panel===current){await refresh();const notice=panel?.querySelector('[aria-live]');if(notice)notice.textContent=r.currency==='fc_chest'?'¡Cofre disponible en Cofre Flash Coin!':'¡Recibiste '+rewardLabel(r.amount,r.currency)+'!';}document.dispatchEvent(new CustomEvent('dfc:giftStateChanged'));}
@@ -282,13 +339,13 @@ function renderSeatCups(st){
   if(!val||node.classList.contains('empty')||!/^[-]?\d+$/.test(String(val.points))||!/^\d+$/.test(String(val.target))||BigInt(val.target)<=0n){old?.remove();continue;}
   let cup=old;if(!cup){cup=el('span',null,'dfc-seat-cup');const copy=el('span',null,'dfc-seat-cup-copy');copy.append(el('span',null,'dfc-seat-cup-amount'),el('span',null,'dfc-seat-cup-percent'));cup.append(homeTrophy(),copy);node.querySelector('.domino-seat-heading')?.append(cup);}
   const points=BigInt(val.points),target=BigInt(val.target);
-  const fraction=points<=0n?0:points>=target?1:Number(points*10000n/target)/10000;
+  const progress=val.progress==null?points:BigInt(val.progress);const fraction=progress<=0n?0:progress>=target?1:Number(progress*10000n/target)/10000;
   const icon=cup.querySelector('.dfc-cup-glass');icon.style.setProperty('--dfc-cup-fill',String(fraction));
   cup.classList.toggle('negative',points<0n);
   const amount=(points>0n?'+':'')+points.toLocaleString('es-DO')+' pts';
   const compact=(points>99999n||points<-99999n)?((points>0n?'+':'')+new Intl.NumberFormat('es-DO',{notation:'compact',maximumFractionDigits:1}).format(points)+' pts'):amount;
   put(cup.querySelector('.dfc-seat-cup-amount'),compact);
-  put(cup.querySelector('.dfc-seat-cup-percent'),Math.round(fraction*100)+'%');
+  put(cup.querySelector('.dfc-seat-cup-percent'),(val.vip==null?'':'VIP '+val.vip+' · ')+Math.round(fraction*100)+'%');
   const text='Copa de puntos de esta mesa: '+amount+' / '+target.toLocaleString('es-DO')+' · '+Math.round(fraction*100)+'%';
   cup.setAttribute('aria-label',text);cup.title=text;
  }
@@ -398,13 +455,13 @@ const copaVisualStyle=el('style');copaVisualStyle.textContent=`
 .dfc-copa-settlement-orb small{font-size:12px;font-weight:700;text-shadow:0 1px 2px #000}
 .dfc-copa-settlement-particle{position:fixed;z-index:2147483647;pointer-events:none;text-shadow:0 0 7px currentColor;font-size:19px;font-weight:900}
 `;document.head.append(copaVisualStyle);
-async function showCopaReceiptSphere(receipt,epoch,uid){
+async function showCopaReceiptSphere(receipt,epoch,uid,localPanel=null){
  if(!/^-?[1-9][0-9]*$/.test(String(receipt.net_points)))return false;
  const amount=BigInt(receipt.net_points),negative=amount<0n,magnitude=negative?-amount:amount;
- const sign=negative?'-':'+',good=()=>epoch===scoreEpoch&&cupUid===uid&&copaHomeVisible();
+ const sign=negative?'-':'+',good=()=>epoch===scoreEpoch&&cupUid===uid&&(localPanel?panel===localPanel&&!document.hidden&&!tableActive():copaHomeVisible());
  if(!good())return false;
  const orb=el('div',null,'dfc-copa-settlement-orb');orb.dataset.sign=negative?'negative':'positive';orb.setAttribute('role','status');
- const heading=el('small',negative?'DESCUENTO DE COPA':'PUNTOS GANADOS'),counter=el('strong',sign+'0 pts'),name=el('small',String(receipt.tournament_name||'Torneo').slice(0,100));
+ const heading=el('small',negative?'DESCUENTO DE COPA':localPanel?'PUNTOS RETIRADOS':'PUNTOS GANADOS'),counter=el('strong',sign+'0 pts'),name=el('small',String(receipt.tournament_name||'Torneo').slice(0,100));
  orb.append(heading,counter,name);document.body.append(orb);
  const particles=new Set(),reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
  const color=negative?'#ff777e':'#a4ffb8';
