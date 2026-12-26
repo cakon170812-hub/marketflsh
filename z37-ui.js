@@ -91,10 +91,12 @@
    .dfc-z37-tournament-body .dfc-z37-guaranteed-prize span{display:none}
    .dfc-z37-tournament-body :is([data-entry-time],.dfc-z37-signup-status){margin:0;font-size:12px;line-height:1.2}
  }
- .dfc-z37-tournament-body :is(.dfc-z37-title,.dfc-z37-tournament-desc,.dfc-z37-note,.dfc-z37-signup-status:not(:empty)){display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
- @media(max-height:460px){.dfc-z37-tournament-body .dfc-z37-tournament-desc{display:none!important}.dfc-z37-tournament-body :is(.dfc-z37-title,.dfc-z37-note){-webkit-line-clamp:1}}
+ .dfc-z37-tournament-body :is(.dfc-z37-tournament-desc,.dfc-z37-note,.dfc-z37-signup-status:not(:empty)){display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+ @media(max-height:460px){.dfc-z37-tournament-body .dfc-z37-tournament-desc{display:none!important}.dfc-z37-tournament-body .dfc-z37-note{-webkit-line-clamp:1}}
  #dfc-z37-screen .dfc-z37-tournament-info{position:fixed;inset:0;width:min(92%,550px);max-height:85dvh;margin:auto;padding:14px;border:1px solid #9cc4ee;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y}
  .dfc-z37-tournament-info::backdrop{background:#03091bb5}
+ .dfc-z37-tournament-body .dfc-z37-title{word-break:normal;overflow-wrap:break-word;white-space:normal;min-width:0;font-size:clamp(18px,3.8vmin,32px)}
+ #dfc-z37-screen[data-mode=tournament] .dfc-z37-tournament-card{min-height:0;max-height:100%;overflow-y:auto;overscroll-behavior:contain}
  .dfc-z37-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:40px}
  #dfc-z37-screen .dfc-z37-btn{min-height:44px;background:linear-gradient(155deg,#4b315d,#22182e 65%);color:#fff4dc;border:1px solid #e7b97794;border-radius:12px;padding:8px 15px;font-weight:750;box-shadow:inset 0 1px #ffdfa12c,0 4px 14px #0e061b7d}
  #dfc-z37-screen .dfc-z37-btn:disabled{opacity:.62;cursor:not-allowed}
@@ -851,7 +853,7 @@ dialog.dfc-rule-amount[open]{position:fixed;inset:0;margin:auto;width:min(94vw,4
   ].join('');
   v.innerHTML='<header class="dfc-rules-hero"><img alt="" width="72" height="72"><div><small>REGLAS Y PREMIOS</small><h3>'+esc(t.name)+'</h3></div></header>'+
     '<div class="dfc-rules-body">'+(t.description?'<p>'+esc(t.description)+'</p>':'')+'<div class="dfc-rules-topics">'+topics+'</div>'+
-    '<button type="button" class="dfc-z37-btn" data-info-close>Cerrar información</button></div>';
+    '<button type="button" class="dfc-z37-btn" data-info-close>Salir</button></div>';
   const hero=v.querySelector('.dfc-rules-hero img');hero.addEventListener('error',()=>hero.remove());hero.src=tournamentCover;
   const close=v.querySelector('[data-info-close]');
   if(t.my_registered&&t.state==='open'&&!t.preview){
@@ -923,14 +925,20 @@ dialog.dfc-rule-amount[open]{position:fixed;inset:0;margin:auto;width:min(94vw,4
     const back=root.querySelector('button');
     back.onclick=()=>orb.close();
     if(content){
-      const table=content.cloneNode(true);table.hidden=false;table.removeAttribute('data-tournament-prize');
-      root.querySelector('.dfc-native-content').append(table);
-      table.addEventListener('click',e=>{
-        const b=e.target.closest('[data-prize-position]');
-        if(!b||!table.contains(b))return;
-        const label='Premio · '+b.dataset.prizePosition+'.º puesto',value=b.textContent;
-        orb.close();showAmount(label,value,'#ffe4a3','🏆',focus);
-      });
+      const openList=document.createElement('button');openList.type='button';openList.textContent='Ver premios por puesto';openList.style.cssText='background:#ffdf8b;color:#24162f;border:1px solid #fff3c6;border-radius:12px;padding:8px;min-height:44px;font:800 clamp(12px,2.8vmin,16px) system-ui;cursor:pointer';
+      root.querySelector('.dfc-native-content').append(openList);
+      openList.onclick=()=>{
+        const list=document.createElement('dialog');list.className='dfc-z37-prize-list-dialog';
+        list.setAttribute('aria-label','Premios por puesto');
+        list.style.cssText='box-sizing:border-box;width:min(94vw,620px);max-height:86dvh;overflow:auto;overscroll-behavior:contain;padding:14px;border:1px solid #f5d488;border-radius:18px;background:#17213d;color:white';
+        const closeList=document.createElement('button');closeList.type='button';closeList.textContent='× Salir';closeList.className='dfc-z37-btn';closeList.style.cssText='position:sticky;top:0;float:right;background:#a5324c;color:white;z-index:2';
+        const table=content.cloneNode(true);table.hidden=false;table.removeAttribute('data-tournament-prize');
+        const positions=table.querySelector('ol');
+        if(positions){positions.style.cssText='display:grid;gap:8px;margin:12px 0;padding:0 0 0 32px;max-height:none;overflow:visible';positions.querySelectorAll('button').forEach(b=>{const span=document.createElement('span');span.textContent=b.textContent;span.style.cssText='display:block;padding:10px 12px;border:1px solid #cfad67;border-radius:10px;color:#ffe29b;background:#243052;font-weight:800';b.replaceWith(span);});}
+        list.append(closeList,table);closeList.onclick=()=>list.close();
+        list.addEventListener('close',()=>{list.remove();if(orb.open)openList.focus();},{once:true});
+        screen.append(list);list.showModal();
+      };
     }
     orb.addEventListener('close',()=>{orb.remove();if(v.open&&focus?.isConnected)focus.focus()},{once:true});
     screen.append(orb);orb.showModal();
