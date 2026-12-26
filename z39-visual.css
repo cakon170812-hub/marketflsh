@@ -2360,3 +2360,45 @@ html.dfc39-electric body #dfc39-app #dfc39-home .dfc39-carousel::after {
 html.dfc39-electric body #dfc39-app #dfc39-home .dfc39-carousel > .dfc39-slide {
   scroll-snap-align:center!important;
 }
+
+/* R11: visual aprobada; sin cambios de reglas ni de saldos. */
+html.dfc39-electric body #dfc-z37-screen[data-mode="points"]{
+  background-image:linear-gradient(180deg,rgba(0,9,28,.62),rgba(0,6,21,.78)),var(--dfc-z26-official-wallpaper)!important;
+  background-size:cover!important;background-position:center!important;background-repeat:no-repeat!important;
+}
+html.dfc39-electric body #dfc-z37-screen .dfc-z37-points-carousel > .dfc39-points-room{
+  aspect-ratio:auto!important;height:auto!important;max-height:none!important;min-height:0!important;
+  overflow:visible!important;align-content:start!important;overflow-wrap:break-word!important;
+}
+html.dfc39-electric body #dfc-z37-screen .dfc39-points-room > p:has([data-copy-table-id]){
+  display:flex!important;flex-wrap:wrap;align-items:center;gap:5px;white-space:normal!important;
+}
+html.dfc39-electric body #dfc-z37-screen .dfc39-points-room [data-copy-table-id]{
+  min-height:36px!important;max-width:100%;margin:0!important;white-space:normal!important;
+}
+html.dfc39-electric body.domino-spectating #dominoTablePanel.active:not([data-dfc-points-viewer]) > #mf110SpectatorSit,
+html.dfc39-electric body.domino-spectating #dominoTablePanel.active[data-dfc-points-viewer] > #dfcPointsSpectatorJoin:not([hidden]){
+  left:50%!important;right:auto!important;top:auto!important;bottom:max(12px,env(safe-area-inset-bottom))!important;
+  transform:translateX(-50%)!important;max-width:min(48vw,260px)!important;min-width:0!important;align-items:center!important;
+}
+html.dfc39-electric body.domino-spectating #dominoTablePanel.active[data-dfc-points-viewer] #dfcPointsSpectatorJoin > button{
+  min-width:min(150px,43vw)!important;max-width:100%!important;
+}
+html.dfc39-electric body #dominoTablePanel #dominoStage #dfc-cup-table-counter[hidden]{display:none!important}
+html.dfc39-electric body #dominoTablePanel #dominoStage #dominoSeats :is(.domino-seat.s2,.domino-seat.s4) .domino-seat-name{
+  max-width:min(112px,18vw)!important;white-space:normal!important;overflow-wrap:anywhere!important;word-break:normal!important;text-overflow:clip!important;overflow:visible!important;
+}
+html.dfc39-electric body.domino-spectating #dominoTablePanel #dominoStage[data-table-room] .dfc-real-rack[data-rack="1"]{
+  top:calc(var(--room-y) + var(--room-height) * .69)!important;
+}
+html.dfc39-electric body.domino-spectating #dominoTablePanel #dominoStage[data-table-room][data-gallery-room] .dfc-real-rack[data-rack="1"]{
+  top:calc(var(--dfc-scene-y,0px) + var(--dfc-scene-height,100cqh) * .69)!important;
+}
+html.dfc39-electric body #dfcLabGiftOverlay008 #dfcLabGiftUser008 > button.dfc-z31-gift-choice:is(.dfc-reward-flash,.dfc-reward-diamonds),
+html.dfc39-electric body :is(#dfcZ32GiftFullScreen,#dfcDiamondFlashcardPanel) button.dfc-reward-package,
+html.dfc39-electric body .dfc39-notice-detail .dfc-reward-package{
+  background-color:transparent!important;border-color:transparent!important;box-shadow:none!important;
+}
+@media(orientation:portrait){
+  html.dfc39-electric body #dominoTablePanel #dominoStage #dominoSeats :is(.domino-seat.s2,.domino-seat.s4) .domino-seat-name{max-width:66px!important}
+}
