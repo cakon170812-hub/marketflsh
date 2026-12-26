@@ -2405,3 +2405,6 @@ html.dfc39-electric body .dfc39-notice-detail .dfc-reward-package{
 
 html.dfc39-electric body #dominoTablePanel[data-dfc-points-viewer] #dfcZ16TableRates{display:none!important}
 #dfcPointsVisualTerms[hidden]{display:none!important}
+
+/* Contraste de foco en los controles de las mesas por puntos. */
+html.dfc39-electric body #dfc-z37-screen .dfc39-points-room [data-copy-table-id]:focus-visible{outline:2px solid #ffe69b!important;outline-offset:2px}
