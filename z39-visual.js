@@ -1790,8 +1790,8 @@ html.dfc39-electric body :is(#dfcZ32GiftFullScreen,#dfcDiamondFlashcardPanel) bu
 html.dfc39-electric body .dfc39-notice-detail .dfc-reward-package {
  position:relative!important;display:grid!important;grid-template-columns:minmax(0,1fr)!important;grid-template-rows:auto auto!important;
  width:100%!important;max-width:390px!important;aspect-ratio:auto!important;height:auto!important;overflow:visible!important;padding:0!important;min-height:0!important;
- container-type:inline-size;isolation:isolate;background:var(--dfc-reward-back,#010d3e) var(--dfc-reward-art,var(--dfc-flash-package)) center top/100% auto no-repeat!important;
- border:1px solid var(--dfc-reward-edge,#d1a458);border-radius:13px;
+ container-type:inline-size;isolation:isolate;background:transparent var(--dfc-reward-art,var(--dfc-flash-package)) center top/100% auto no-repeat!important;
+ border:0!important;box-shadow:none!important;border-radius:13px;
 }
 html.dfc39-electric body .dfc39-notice-detail .dfc-reward-package::before{content:'';grid-area:1/1;display:block;width:100%;aspect-ratio:3/2;}
 html.dfc39-electric body #dfcLabGiftOverlay008 #dfcLabGiftUser008 > button.dfc-z31-gift-choice.dfc-reward-flash .dfc-reward-label,
