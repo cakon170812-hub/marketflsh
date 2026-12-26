@@ -776,6 +776,7 @@
     for(const i of [0,1])if(sources[i].status==='fulfilled'&&sources[i].value.length>=100)sources[i].value.partial=true;
     return sources;
   }
+  function expiredNoticeCard(card){return ['flash','diamond'].includes(card.kind)&&!!card.expires_at&&Number.isFinite(Date.parse(card.expires_at))&&Date.parse(card.expires_at)<=Date.now();}
   function collectNoticeCards(sources){
     const unique=new Map();
     sources.forEach((source,i)=>{
@@ -821,7 +822,7 @@
       const sources=await readNoticeSources(db);
       const after=await db.auth.getSession();
       if(request!==badgeRequest||after?.data?.session?.user?.id!==uid)return;
-      if(sources.every(s=>s.status==='fulfilled'))paintNoticeCount(collectNoticeCards(sources).length,sources.some(s=>s.value.partial));
+      if(sources.every(s=>s.status==='fulfilled'))paintNoticeCount(collectNoticeCards(sources).filter(card=>!expiredNoticeCard(card)).length,sources.some(s=>s.value.partial));
       void reconcileExternalNotices(db,uid,sources,startedAt);
     }catch(_){}
   }
@@ -846,7 +847,7 @@
         coinNoticeList.replaceChildren(); coinNoticeOwner=null; throw Error('La sesión ha cambiado.');
       }
       const cards=collectNoticeCards(sources);
-      if(sources.every(s=>s.status==='fulfilled'))paintNoticeCount(cards.length,sources.some(s=>s.value.partial));
+      if(sources.every(s=>s.status==='fulfilled'))paintNoticeCount(cards.filter(card=>!expiredNoticeCard(card)).length,sources.some(s=>s.value.partial));
       const fragment=document.createDocumentFragment();
       let targetDetail=null;
       const amount = new Intl.NumberFormat('es-DO',{minimumFractionDigits:2,maximumFractionDigits:3});
@@ -874,7 +875,7 @@
         date.textContent=(card.kind==='transfer'?'Recibido: ':'Emisión: ')+coinNoticeDate(card.created_at);
         const expires=document.createElement('small');
         expires.style.display='block';
-        expires.textContent=card.expires_at===null?'Sin vencimiento':'Caducidad: '+coinNoticeDate(card.expires_at);
+        expires.textContent=expiredNoticeCard(card)?'Vencido · Solo consulta · '+coinNoticeDate(card.expires_at):card.expires_at===null?'Sin vencimiento':'Caducidad: '+coinNoticeDate(card.expires_at);
         copy.append(label,value,date);
         if(card.kind!=='transfer') copy.append(expires);
         const access=document.createElement('button');
@@ -893,7 +894,8 @@
         incomingReward=null;openCoinNoticeDetail(targetDetail.card,targetDetail.access);
       }
       const incomplete=sources.some(s=>s.status==='rejected'||s.value?.partial);
-      coinNoticeStatus.textContent=(cards.length?cards.length+' '+(cards.length===1?'aviso disponible':'avisos disponibles'):incomplete?'Sin resultados confirmados.':'No tienes avisos pendientes.')+(incomplete?' · Consulta parcial; vuelve a abrir para reintentar.':'');
+      const activeCount=cards.filter(card=>!expiredNoticeCard(card)).length;
+      coinNoticeStatus.textContent=(activeCount?activeCount+' '+(activeCount===1?'aviso disponible':'avisos disponibles'):incomplete?'Sin resultados confirmados.':'No tienes avisos pendientes.')+(cards.length>activeCount?' · '+(cards.length-activeCount)+' vencidos (solo consulta)':'')+(incomplete?' · Consulta parcial; vuelve a abrir para reintentar.':'');
       if(incomingReward?.owner===uid&&!targetDetail&&!incomplete){
         incomingReward=null;coinNoticeStatus.textContent='Este importe ya no está pendiente. Consulta tus cofres o historial.';
       }
