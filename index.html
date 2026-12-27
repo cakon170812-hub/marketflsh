@@ -2678,6 +2678,7 @@ button[data-bot18-money="retirar"],
 .dfc-z9-modal.open{display:flex}
 .dfc-z9-sheet{width:min(94vw,540px);max-height:87dvh;overflow:auto;position:relative;border-radius:18px;background:#fff;color:#133e69;padding:20px;box-shadow:0 18px 60px #001a3e9c;font-family:system-ui,sans-serif}
 .dfc-z9-sheet h2{font-size:21px;margin:0 0 8px;color:#115794}
+.dfc-z9-sheet input,.dfc-z9-sheet select,.dfc-z9-sheet textarea{font-size:16px!important;scroll-margin-block:12px}.dfc-z9-sheet{overscroll-behavior-y:contain;touch-action:pan-y}
 .dfc-z9-bal{font-weight:800;font-size:20px;color:#0d78c8}
 .dfc-z9-close{float:right;border:0;border-radius:10px;background:#e7f3ff;padding:8px 13px;color:#124c7a;font-size:19px;cursor:pointer}
 .dfc-z9-tabs{display:flex;flex-wrap:wrap;gap:7px;margin:10px 0}
@@ -7542,10 +7543,7 @@ async function saveDominoAdminCard(card){const id=Number(card.dataset.dominoAdmi
       else if(el.webkitRequestFullscreen)el.webkitRequestFullscreen();
     }catch(e){/* iPhone Safari normal no permite quitar su barra desde JS. */}
   }
-  document.addEventListener('pointerup',e=>{
-    if(e.target.closest('input,textarea,select'))return;
-    requestImmersiveOnce();
-  },{capture:false,passive:true,once:true});
+  // No solicitar pantalla completa al primer toque: evita transiciones negras al abrir formularios o el teclado. El modo instalado conserva su vista inmersiva.
 
   if('serviceWorker' in navigator && location.protocol==='https:'){
     navigator.serviceWorker.register('./sw.js?v=0.12Z.41',{scope:'./',updateViaCache:'none'}).catch(e=>console.warn('PWA SW:',e));
@@ -7553,7 +7551,7 @@ async function saveDominoAdminCard(card){const id=Number(card.dataset.dominoAdmi
 
   // Impide arrastrar la página completa; los paneles internos conservan su propio scroll.
   document.addEventListener('touchmove',e=>{
-    const scrollable=e.target.closest('.panel,.dfc-cup-panel,.dfc-seat-recovery-panel,.domino-mini-chat-list,.domino-chat-list,.wallet-history,.admin-user-list,#dfcZ31GiftsModal .dfc-z31-body');
+    const scrollable=e.target.closest('.panel,.dfc-cup-panel,.dfc-seat-recovery-panel,.domino-mini-chat-list,.domino-chat-list,.wallet-history,.admin-user-list,#dfcZ31GiftsModal .dfc-z31-body,.dfc-z9-sheet,#dfcDiamondFlashcardPanel,#dfc-z37-admin-panel');
     // La portada PWA debe poder desplazarse verticalmente con el dedo.
     // Se conserva el bloqueo de arrastre fuera de la portada (mesa horizontal).
     const inScrollableHome=!!e.target.closest('#appView,#authView,#leaderPanel,#leaderGatePanel,#adminWalletPanel,#dfcAdminModerationPanel');
@@ -9150,7 +9148,7 @@ body.domino-spectating .domino-seat.mine{box-shadow:none!important}
 (function(){
   let activeField=null,liftTarget=null,raf=0;
   function editable(el){
-    if(!el||!el.matches||el.closest('.dfc-admin-viewport'))return false;
+    if(!el||!el.matches||el.closest('.dfc-admin-viewport,.dfc-z9-sheet,#dfcDiamondFlashcardPanel,#dfc-z37-admin-panel'))return false;
     if(el.matches('textarea,select'))return true;
     if(!el.matches('input'))return false;
     return !['button','submit','reset','checkbox','radio','range','file','color','hidden'].includes(String(el.type||'text').toLowerCase());
@@ -14063,7 +14061,7 @@ let lastHumanStatus='';setInterval(()=>{return;/* Voz humana desactivada 0.12Z.1
   if(typeof me==='undefined'||!me?.id)return;
   loading=true;
   try{lastStatus=await rpc('dfc_z9_status');lastStatusAt=Date.now();drawJar();
-    if(E('dfc-z9-modal')?.classList.contains('open'))drawPanel();
+    if(E('dfc-z9-modal')?.classList.contains('open'))drawPanel(true);
   }catch(e){console.warn('Tarro de diamantes:',e?.message)}finally{loading=false}
  }
  function drawJar(){if(!lastStatus)return;ensureUI();const s=lastStatus,balance=Number(s.balance)||0,target=Math.max(1,Number(s.target)||5000);
@@ -14080,11 +14078,13 @@ let lastHumanStatus='';setInterval(()=>{return;/* Voz humana desactivada 0.12Z.1
     floating.textContent='💎 '+pending+' tarjeta'+(pending===1?'':'s')+' pendiente'+(pending===1?'':'s');
     floating.hidden=!pending||inDomino()||E('appView')?.classList.contains('hidden');
   }
-  const admin=E('dfc-z9-admin-tab');if(admin)admin.hidden=!s.is_leader;
+  const admin=E('dfc-z9-admin-tab');if(admin)admin.hidden=!s.is_leader||!!document.getElementById('z37-bot-wallet-entry'); // BOTS centraliza la operación; conserva acceso antiguo hasta cargar el nuevo panel.
  }
  async function openPanel(tab){ensureUI();view=tab||'history';E('dfc-z9-modal').classList.add('open');drawPanel();await refresh(true)}
  function button(label,fn,cls=''){const b=document.createElement('button');b.type='button';b.textContent=label;b.className='dfc-z9-action '+cls;b.onclick=fn;return b}
- function drawPanel(){const box=E('dfc-z9-content'),s=lastStatus;if(!box)return;box.replaceChildren();
+ function drawPanel(preserve=false){const box=E('dfc-z9-content'),s=lastStatus;if(!box)return;
+   if(preserve&&box.dataset.view===view&&['send','admin'].includes(view)&&box.querySelector('form')){const bal=E('dfc-z9-modal-bal');if(s&&bal)bal.textContent='Saldo: '+fmt(s.balance)+' 💎';const intro=box.querySelector('.dfc-z9-muted');if(view==='admin'&&s&&intro)intro.textContent='Envío autorizado desde el fondo de diamantes de bots: '+fmt(s.bots_vault)+' 💎';return;}
+   box.dataset.view=view;box.replaceChildren();
   E('dfc-z9-modal-bal').textContent=s?'Saldo: '+fmt(s.balance)+' 💎':'Consultando diamantes…';
   if(!s){box.textContent='Conectando a Supabase…';return}
   if(view==='history'){
@@ -14105,7 +14105,7 @@ let lastHumanStatus='';setInterval(()=>{return;/* Voz humana desactivada 0.12Z.1
       '<label>Cantidad de diamantes<input name="amount" type="number" min="0.001" step="0.001" max="2500" required placeholder="0.800"></label><button class="dfc-z9-action" type="submit">Confirmar transferencia</button>';
     form.onsubmit=async e=>{e.preventDefault();if(inFlight)return;
       const id=form.elements.recipient.value.trim();const n=Number(form.elements.amount.value);
-      if(!/^\d{6}$/.test(id)||!(n>0)||(!admin&&(Number(s.balance)||0)<n)){feedback('ID o saldo de diamantes insuficiente',true);return}
+      if(!/^\d{6}$/.test(id)||!(n>0)||(!admin&&(Number(lastStatus?.balance)||0)<n)){feedback('ID o saldo de diamantes insuficiente',true);return}
       inFlight=true;form.querySelector('button').disabled=true;feedback('Verificando ID en Supabase…');
       try{const recipient=await rpc('dfc_z9_lookup_user',{p_public_id:id});
         if(recipient.is_self)throw Error('No puedes enviarte diamantes a ti mismo');
@@ -17224,7 +17224,7 @@ body.domino-spectating #dominoTablePanel #dominoSpectatorNext{display:flex!impor
 <script id="dfc-z27-html-ready-signal">document.dispatchEvent(new Event("dfc-z27-html-ready"));</script>
 <link rel="stylesheet" href="./style.css?v=0.12Z.31">
 <script src="./table-pots.js?v=dfc-torneos-vip-20261224-candidate1" defer></script>
-<script src="./script.js?v=dfc-integracion-r18" defer></script>
+<script src="./script.js?v=dfc-integracion-r19" defer></script>
 <script id="dfc-z40-visual-script" src="./z39-visual.js?v=dfc-integracion-20261227-r15" defer></script>
 <script src="./native-bridge.js?v=0.12Z.41-pantalla" type="module"></script>
 <style id="dfc-z27-shared-home-lobby-wallpaper">
