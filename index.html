@@ -32,8 +32,8 @@
 <script></script>
 <script src="./tournament-identity.js?v=40.34"></script>
 <!-- Z40.3: solicitar la visual definitiva en paralelo. -->
-<link id="dfc-z40-visual-style" rel="stylesheet" href="./z39-visual.css?v=dfc-integracion-20261226-r12-1">
-<link rel="preload" as="script" href="./z39-visual.js?v=dfc-integracion-20261226-r12-1">
+<link id="dfc-z40-visual-style" rel="stylesheet" href="./z39-visual.css?v=dfc-integracion-20261226-r13">
+<link rel="preload" as="script" href="./z39-visual.js?v=dfc-integracion-20261226-r13">
 <link rel="preload" as="image" href="./images2/z39/visual-electrica.jpeg">
 <style id="dfc-z40-visual-gate-style">
 html.dfc-z40-visual-pending,html.dfc-z40-visual-pending body{background:#080e22!important;background-image:none!important}
@@ -7537,7 +7537,7 @@ async function saveDominoAdminCard(card){const id=Number(card.dataset.dominoAdmi
 
   // Impide arrastrar la página completa; los paneles internos conservan su propio scroll.
   document.addEventListener('touchmove',e=>{
-    const scrollable=e.target.closest('.panel,.domino-mini-chat-list,.domino-chat-list,.wallet-history,.admin-user-list,#dfcZ31GiftsModal .dfc-z31-body');
+    const scrollable=e.target.closest('.panel,.dfc-cup-panel,.dfc-seat-recovery-panel,.domino-mini-chat-list,.domino-chat-list,.wallet-history,.admin-user-list,#dfcZ31GiftsModal .dfc-z31-body');
     // La portada PWA debe poder desplazarse verticalmente con el dedo.
     // Se conserva el bloqueo de arrastre fuera de la portada (mesa horizontal).
     const inScrollableHome=!!e.target.closest('#appView,#authView,#leaderPanel,#leaderGatePanel,#adminWalletPanel,#dfcAdminModerationPanel');
@@ -14972,21 +14972,46 @@ html body #leaderPanel #dfcAdminIllustration > button{
   async function enableAuto(reason){
     if(working||auto||!tableId||!hasSeat||!$('dominoTablePanel')?.classList.contains('active'))return false;
     // No se envía saldo ni se juega desde el navegador: solo se marca el asiento.
+    const requestedTable=tableId;
     working=true;
     try{
-      await call('dfc_z11_set_auto_mode',{p_table_id:tableId,p_enabled:true});
+      await call('dfc_z11_set_auto_mode',{p_table_id:requestedTable,p_enabled:true});
+      if(tableId!==requestedTable)return false;
       auto=true;save();update();return true;
     }catch(e){console.warn('Dominó: no se pudo activar el modo automático ('+reason+')',e);return false}
     finally{working=false;update()}
   }
+  function recoveryNotice(missing){
+    document.querySelector('#dfc-seat-recovery-notice')?.remove();
+    const dialog=document.createElement('dialog');
+    dialog.id='dfc-seat-recovery-notice';dialog.className='dfc-seat-recovery-panel';
+    dialog.setAttribute('aria-labelledby','dfc-seat-recovery-title');
+    dialog.style.cssText='max-width:min(88vw,420px);max-height:85dvh;overflow:auto;padding:24px;box-sizing:border-box;border:1px solid #58caff;border-radius:20px;background:linear-gradient(145deg,#132c4c,#071326);color:#fff;box-shadow:0 0 28px #24aaff66;font-family:system-ui;text-align:center;z-index:2147483647';
+    const title=document.createElement('h2');title.id='dfc-seat-recovery-title';title.textContent=missing?'Asiento no disponible':'Recuperar control';title.style.cssText='font-size:20px;color:#9feaff;margin:0 0 12px';
+    const body=document.createElement('p');body.textContent=missing?'El servidor indica que este asiento ya no está activo. Puedes continuar como espectador si la mesa sigue disponible.':'No se pudo confirmar el control de tu asiento. Comprueba la conexión y vuelve a intentarlo.';
+    const button=document.createElement('button');button.type='button';button.textContent='Entendido';button.style.cssText='border:1px solid #75dfff;border-radius:12px;background:linear-gradient(#1b79be,#104b8c);color:white;padding:12px 24px;font-weight:700;cursor:pointer';
+    button.onclick=()=>{if(dialog.open&&dialog.close)dialog.close();dialog.remove();};
+    dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+    dialog.append(title,body,button);document.body.append(dialog);
+    try{dialog.showModal();}catch(_){dialog.setAttribute('open','');dialog.style.position='fixed';dialog.style.inset='0';dialog.style.margin='auto';}
+  }
   async function takeControl(){
     if(working||!auto||!tableId||!hasSeat)return;
+    const requestedTable=tableId;
     working=true;control.disabled=true;
     try{
-      await call('dfc_z11_set_auto_mode',{p_table_id:tableId,p_enabled:false});
+      await call('dfc_z11_set_auto_mode',{p_table_id:requestedTable,p_enabled:false});
+      if(tableId!==requestedTable)return;
       auto=false;save();update();
       if(typeof loadDominoState==='function')await loadDominoState(true,true);
-    }catch(e){alert('No fue posible recuperar el control: '+(e.message||e))}
+    }catch(e){
+      if(tableId!==requestedTable)return;
+      const missing=/no tienes un asiento activo/i.test(String(e?.message||e));
+      if(typeof loadDominoState==='function')try{await loadDominoState(true,true);}catch(_){}
+      if(tableId!==requestedTable)return;
+      if(missing||!hasSeat){hasSeat=false;auto=false;save();update();}
+      recoveryNotice(missing||!hasSeat);
+    }
     finally{working=false;update()}
   }
   control.addEventListener('click',takeControl);
@@ -15002,9 +15027,8 @@ html body #leaderPanel #dfcAdminIllustration > button{
       if(next!==tableId){tableId=next;auto=!!readSaved();}
       const uid=String(st?.me||'');
       const mySeat=uid&&Array.isArray(st?.seats)?st.seats.find(s=>String(s.user_id)===uid):null;
-      // Un asiento en salida programada puede seguir siendo controlado por el automático
-      // hasta finalizar la mano. La ausencia de asiento sí cancela el botón.
-      hasSeat=!!(mySeat&&['active','leave_after_hand'].includes(String(mySeat.state)));
+      // La RPC de recuperación exige un asiento activo; no mostrar un control obsoleto.
+      hasSeat=!!(mySeat&&String(mySeat.state)==='active');
       handId=st?.hand?.id||null;
       // Respetar una señal explícita del servidor cuando esté presente; no confundir
       // un dato faltante con false ni inventar el modo automático desde la interfaz.
@@ -17184,8 +17208,8 @@ body.domino-spectating #dominoTablePanel #dominoSpectatorNext{display:flex!impor
 <script id="dfc-z27-html-ready-signal">document.dispatchEvent(new Event("dfc-z27-html-ready"));</script>
 <link rel="stylesheet" href="./style.css?v=0.12Z.31">
 <script src="./table-pots.js?v=dfc-torneos-vip-20261224-candidate1" defer></script>
-<script src="./script.js?v=dfc-integracion-20261226-r12-1" defer></script>
-<script id="dfc-z40-visual-script" src="./z39-visual.js?v=dfc-integracion-20261226-r12-1" defer></script>
+<script src="./script.js?v=dfc-integracion-20261226-r13" defer></script>
+<script id="dfc-z40-visual-script" src="./z39-visual.js?v=dfc-integracion-20261226-r13" defer></script>
 <script src="./native-bridge.js?v=0.12Z.41-pantalla" type="module"></script>
 <style id="dfc-z27-shared-home-lobby-wallpaper">
 #appView.bg.dfc09-view,
