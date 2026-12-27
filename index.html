@@ -5814,7 +5814,7 @@ async function dominoReleaseWakeLock(){ /* Exiting the table leaves the app visi
 function dominoSetSyncState(text,state='warn'){
   if(state==='ok'&&!dfcLive){text=navigator.onLine===false?'Sin conexión · esperando internet':'Sincronizando · respaldo activo';state='warn';}
   const el=$('dominoSyncState');if(!el)return;
-  el.textContent=text;el.className='domino-sync-state '+state;
+  if(el.textContent!==text)el.textContent=text;const cls='domino-sync-state '+state;if(el.className!==cls)el.className=cls;
 }
 async function dominoHeartbeat(force=false){
   if(!dominoCurrentTableId||dominoHeartbeatBusy||document.hidden||navigator.onLine===false)return;
@@ -5958,22 +5958,25 @@ async function dominoStartRealtime(retry=false){
     const channel=sb.channel('domino-table-'+tid+'-'+token);
     dominoRealtimeChannel=channel;
     let watchdog=setTimeout(()=>{if(current()&&!dfcLive)recover()},12000);
+    // R17: keep exactly one trailing read after a burst, including events
+    // arriving during a slow read. Queue belongs to this subscription/epoch.
+    let dirty=false,reading=false;
+    function scheduleRead(){
+      if(!current()||document.hidden||reading||dfcZ21RealtimeDebounce)return;
+      dfcZ21RealtimeDebounce=setTimeout(async()=>{
+        dfcZ21RealtimeDebounce=null;
+        if(!current()||document.hidden||!dirty)return;
+        dirty=false;reading=true;
+        try{window.dfc012qRequestPoints?.();await loadDominoState(false,true);}
+        catch(e){if(current())dominoSetSyncState('Reconectando…','warn');}
+        finally{reading=false;if(dirty&&current())scheduleRead();}
+      },120);
+    }
     channel
     .on('postgres_changes',{event:'INSERT',schema:'public',table:'rf_domino_events',filter:`table_id=eq.${tid}`},()=>{
       if(document.hidden||!current())return;
       dfcZ21LastEventAt=Date.now();
-      // Los avisos de una jugada llegan agrupados: una lectura por ráfaga.
-      if(dfcZ21RealtimeDebounce)return;
-      dfcZ21RealtimeDebounce=setTimeout(async()=>{
-        dfcZ21RealtimeDebounce=null;
-        if(dominoRealtimeBusy||!current())return;
-        dominoRealtimeBusy=true;
-        try{
-          window.dfc012qRequestPoints?.();
-          await loadDominoState(false,true); // no ejecutar motor de turno por cada evento
-        }catch(e){if(current())dominoSetSyncState('Reconectando…','warn');}
-        finally{dominoRealtimeBusy=false;}
-      },450);
+      dirty=true;scheduleRead();
     })
     .subscribe(status=>{
       if(!current())return;
@@ -6810,21 +6813,31 @@ function dominoUpdateLiveControls(){
 
 
 let dominoTurnRingFrame=0;
-let dominoPreviousTurn=null;
+let dominoPreviousTurn=null,dominoRingSeat=null,dominoRingDeadline=0,dominoRingTotal=0;
+function dfcR17Text(el,value){if(el&&el.textContent!==value)el.textContent=value;}
+function dfcR17Attr(el,name,value){if(el&&el.getAttribute(name)!==value)el.setAttribute(name,value);}
+function dfcR17Class(el,name,on){if(el&&el.classList.contains(name)!==!!on)el.classList.toggle(name,!!on);}
+function dfcR17Angle(el,value){if(el&&el.style.getPropertyValue('--turn-angle')!==value)el.style.setProperty('--turn-angle',value);}
 function dominoTurnRingUpdate(seat,deadline,totalMs){
-  cancelAnimationFrame(dominoTurnRingFrame);
-  if(!seat)return;
-  const draw=()=>{
+  if(seat&&seat===dominoRingSeat&&deadline===dominoRingDeadline&&totalMs===dominoRingTotal&&dominoTurnRingFrame)return;
+  cancelAnimationFrame(dominoTurnRingFrame);dominoTurnRingFrame=0;
+  dominoRingSeat=seat;dominoRingDeadline=deadline;dominoRingTotal=totalMs;
+  if(!seat||!Number.isFinite(deadline))return;
+  let lastPaint=-Infinity;
+  const draw=(stamp)=>{
+    dominoTurnRingFrame=0;
     if(!seat.isConnected||!seat.classList.contains('turn'))return;
     const remaining=Math.max(0,deadline-mfDominoNow());
-    const angle=Math.min(90,remaining/totalMs*90);
-    seat.style.setProperty('--turn-angle',angle.toFixed(2)+'deg');
-    const label=seat.querySelector('.domino-turn-seconds');
-    const seconds=String(Math.ceil(remaining/1000));
-    if(label&&label.textContent!==seconds)label.textContent=seconds;
+    // Conic gradients need a paint, so limit to ~30Hz while keeping server time exact.
+    if(stamp-lastPaint>=32||remaining===0){
+      lastPaint=stamp;
+      dfcR17Angle(seat,Math.min(90,remaining/totalMs*90).toFixed(2)+'deg');
+      dfcR17Text(seat.querySelector('.domino-turn-seconds'),String(Math.ceil(remaining/1000)));
+      dfcR17Class(seat,'urgent',remaining<=5000);
+    }
     if(remaining>0)dominoTurnRingFrame=requestAnimationFrame(draw);
   };
-  draw();
+  draw(performance.now());
 }
 
 function dominoRenderSeatsStable(st){
@@ -6853,13 +6866,15 @@ function dominoRenderSeatsStable(st){
     const balEl=node.querySelector('.seat-bal');
     const msgBtn=node.querySelector('.domino-see-message');
     if(!seat){
-      node.className=`domino-seat s${visualSeat} empty`;
-      node.removeAttribute('data-seat-user');node.removeAttribute('data-real-seat');
-      node.style.setProperty('--turn-angle','0deg');
+      dfcR17Class(node,'domino-seat',true);dfcR17Class(node,'s'+visualSeat,true);
+      for(const name of ['turn','urgent','mine'])dfcR17Class(node,name,false);
+      dfcR17Class(node,'empty',true);
+      if(node.hasAttribute('data-seat-user'))node.removeAttribute('data-seat-user');if(node.hasAttribute('data-real-seat'))node.removeAttribute('data-real-seat');
+      dfcR17Angle(node,'0deg');
       if(node.dataset.avatarKey!=='empty'){avatar.innerHTML='+';node.dataset.avatarKey='empty'}
-      nameEl.textContent='Asiento libre';infoEl.textContent='El próximo jugador se sentará aquí';balEl.textContent='';
-      if(tileCountEl){tileCountEl.hidden=true;tileCountEl.textContent='';}
-      secEl.textContent='';secEl.classList.add('hidden');msgBtn.classList.add('hidden');
+      dfcR17Text(nameEl,'Asiento libre');dfcR17Text(infoEl,'El próximo jugador se sentará aquí');dfcR17Text(balEl,'');
+      if(tileCountEl){if(!tileCountEl.hidden)tileCountEl.hidden=true;if(tileCountEl.childNodes.length)tileCountEl.replaceChildren();delete tileCountEl.dataset.dfcR17Count;}
+      dfcR17Text(secEl,'');dfcR17Class(secEl,'hidden',true);dfcR17Class(msgBtn,'hidden',true);
       continue;
     }
     const turn=h?.status==='playing'&&Number.isFinite(deadline)&&String(h.turn_user_id)===String(seat.user_id);
@@ -6867,43 +6882,46 @@ function dominoRenderSeatsStable(st){
     const seatDetail=h&&Number(seat.tile_count||0)===0?'Próxima mano':`${seat.tile_count||0} fichas`;
     const turnSec=turn?Math.max(0,Math.ceil((deadline-mfDominoNow())/1000)):null;
     const urgent=turn&&turnSec!==null&&turnSec<=5;
-    node.className=`domino-seat s${visualSeat}${turn?' turn':''}${urgent?' urgent':''}${mine?' mine':''}`;
-    node.dataset.seatUser=String(seat.user_id);node.dataset.realSeat=String(Number(seat.seat_no)||'');
+    dfcR17Class(node,'domino-seat',true);dfcR17Class(node,'s'+visualSeat,true);dfcR17Class(node,'empty',false);
+    dfcR17Class(node,'turn',turn);dfcR17Class(node,'urgent',urgent);dfcR17Class(node,'mine',mine);
+    dfcR17Attr(node,'data-seat-user',String(seat.user_id));dfcR17Attr(node,'data-real-seat',String(Number(seat.seat_no)||''));
     if(turn)activeTurnSeat=node;
-    else node.style.setProperty('--turn-angle','0deg');
+    else dfcR17Angle(node,'0deg');
     const avatarKey=[seat.user_id,String(seat.avatar_url||''),name].join('|');
     if(node.dataset.avatarKey!==avatarKey){
       avatar.innerHTML=dominoAvatarHTML(seat,name,mine);
       node.dataset.avatarKey=avatarKey;
     }
-    nameEl.textContent=name+(mine?' · TÚ':'');
-    infoEl.textContent=`ID ${seat.public_id||'———'} · ${seatDetail}`;
+    dfcR17Text(nameEl,name+(mine?' · TÚ':''));
+    dfcR17Text(infoEl,`ID ${seat.public_id||'———'} · ${seatDetail}`);
     // 0.02 · Solo mostramos CUÁNTAS fichas quedan; jamás el contenido de las manos ajenas.
     // El número se recibe de la mesa y se refresca con cada actualización del estado.
     if(tileCountEl){
       const rawCount=seat.tile_count;
       const hasCount=!!h && rawCount!==null && rawCount!==undefined && rawCount!=='' && Number.isFinite(Number(rawCount));
       const remaining=hasCount?Math.max(0,Math.trunc(Number(rawCount))):null;
-      tileCountEl.hidden=!hasCount;
+      if(tileCountEl.hidden===hasCount)tileCountEl.hidden=!hasCount;
       // Dorso de las mismas fichas negras/doradas de la mesa, jamás sus valores.
       // Cada ficha visual corresponde a una ficha restante. El reparto no se altera.
-      if(hasCount){
-        tileCountEl.innerHTML=remaining===0
-          ? '<span class="domino-back-none">0 fichas</span>'
-          : '<span class="domino-seat-back-row" aria-hidden="true">'
-            +Array.from({length:Math.min(remaining,28)},()=>'<span class="domino-piece domino-seat-back-tile"><span class="domino-back-stripe"></span></span>').join('')
-            +'</span>';
-      } else {
-        tileCountEl.replaceChildren();
+      const countKey=hasCount?String(remaining):'none';
+      if(tileCountEl.dataset.dfcR17Count!==countKey||(hasCount&&!tileCountEl.firstChild)){
+        if(hasCount){
+          tileCountEl.innerHTML=remaining===0
+            ? '<span class="domino-back-none">0 fichas</span>'
+            : '<span class="domino-seat-back-row" aria-hidden="true">'
+              +Array.from({length:Math.min(remaining,28)},()=>'<span class="domino-piece domino-seat-back-tile"><span class="domino-back-stripe"></span></span>').join('')
+              +'</span>';
+        }else if(tileCountEl.childNodes.length)tileCountEl.replaceChildren();
+        tileCountEl.dataset.dfcR17Count=countKey;
       }
-      tileCountEl.setAttribute('role','img');
-      tileCountEl.setAttribute('aria-label',hasCount?`${name}: ${remaining} ${remaining===1?'ficha restante':'fichas restantes'}`:'');
-      tileCountEl.title=hasCount?`${remaining} ${remaining===1?'ficha restante':'fichas restantes'}`:'';
+      dfcR17Attr(tileCountEl,'role','img');
+      dfcR17Attr(tileCountEl,'aria-label',hasCount?`${name}: ${remaining} ${remaining===1?'ficha restante':'fichas restantes'}`:'');
+      dfcR17Attr(tileCountEl,'title',hasCount?`${remaining} ${remaining===1?'ficha restante':'fichas restantes'}`:'');
     }
-    balEl.textContent=mfCash(seat.table_balance);
-    if(turnSec!==null){secEl.textContent=String(turnSec);secEl.classList.remove('hidden')}else{secEl.textContent='';secEl.classList.add('hidden')}
+    dfcR17Text(balEl,mfCash(seat.table_balance));
+    dfcR17Text(secEl,turnSec!==null?String(turnSec):'');dfcR17Class(secEl,'hidden',turnSec===null);
     const hasMessages=dominoUserMessageCache.has(String(seat.user_id));
-    msgBtn.dataset.messageUser=String(seat.user_id);msgBtn.dataset.messageName=name;msgBtn.classList.toggle('hidden',!hasMessages);
+    dfcR17Attr(msgBtn,'data-message-user',String(seat.user_id));dfcR17Attr(msgBtn,'data-message-name',name);dfcR17Class(msgBtn,'hidden',!hasMessages);
   }
   dominoTurnRingUpdate(activeTurnSeat,deadline,turnTotalMs);
   const turn=activeTurnSeat?{table:dominoCurrentTableId,hand:h.id,player:h.turn_user_id}:null;
@@ -7075,10 +7093,7 @@ async function loadDominoState(force,skipTick=false){
   // Evita que decenas de eventos de red creen una cola de renders mientras Supabase tarda.
   // Las jugadas confirmadas y la recuperación forzada conservan su actualización pendiente.
   if(mfDominoStateLoading){
-    if(force || Date.now()-dfcZ12LastQueuedRefresh>1100){
-      mfDominoStateRefreshQueued=true;
-      dfcZ12LastQueuedRefresh=Date.now();
-    }
+    mfDominoStateRefreshQueued=true;
     return;
   }
   mfDominoStateLoading=true;
@@ -7164,7 +7179,8 @@ async function loadDominoState(force,skipTick=false){
     mfDominoStateLoading=false;
     if(mfDominoStateRefreshQueued){
       mfDominoStateRefreshQueued=false;
-      if(dominoCurrentTableId)setTimeout(()=>loadDominoState(false,true).catch(()=>{}),850);
+      const table=dominoCurrentTableId,epoch=dfcChannelEpoch;
+      if(table)setTimeout(()=>{if(table===dominoCurrentTableId&&epoch===dfcChannelEpoch)loadDominoState(false,true).catch(()=>{});},120);
     }
   }
 }
@@ -21709,7 +21725,11 @@ function syncSecondary(){
 // Escribir solo cambios reales: el observador también recibe nuestras escrituras.
 let secondaryFrame=0;
 function scheduleSecondary(){if(secondaryFrame)return;secondaryFrame=requestAnimationFrame(()=>{secondaryFrame=0;syncSecondary();});}
-function init(){make();syncSecondary();new MutationObserver(scheduleSecondary).observe(document.body,{subtree:true,attributes:true,attributeFilter:['class','hidden','style','aria-hidden']});
+function init(){make();syncSecondary();new MutationObserver(records=>{
+ // Table movement (including the painted turn clock) cannot open or close a
+ // top-level admin dialog. Observe true dialog/visibility changes, not every frame.
+ if(records.some(({target})=>!target.closest?.('#dominoStage')||target.matches?.('.overlay,.modal,[role="dialog"]')))scheduleSecondary();
+}).observe(document.body,{subtree:true,attributes:true,attributeFilter:['class','hidden','style','aria-hidden']});
 document.addEventListener('click',scheduleSecondary,true);setInterval(scheduleSecondary,1200);}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();
