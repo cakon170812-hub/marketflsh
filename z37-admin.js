@@ -4,7 +4,8 @@
 (()=>{'use strict';if(window.dfcZ37Admin)return;
  const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const db=()=>[window.sb,window.dfcSupabase,window.supabaseClient,window.rfSupabase].find(x=>x&&x.rpc&&x.auth?.getSession);
- let view=null,verification=null;
+ let view=null,verification=null,activeTab='',tabEpoch=0,preferredVip='';
+ let lastAdminCheck=0;
  async function rpc(name,args={}){const c=db();if(!c)throw Error('Supabase no conectado');const {data,error}=await c.rpc(name,args);if(error)throw Error(error.message||'Error de servidor');return data;}
  function e(tag,props={},text=''){const x=document.createElement(tag);Object.entries(props).forEach(([a,v])=>x.setAttribute(a,v));if(text)x.textContent=text;return x;}
  async function verify(){
@@ -20,9 +21,11 @@
    b.hidden=true;b.addEventListener('click',()=>open('tournaments'));
    (parent.querySelector('.mf-admin-grid')||parent).append(b);
   }
-  if(parent.closest('#leaderPanel.active'))verify().then(ok=>{b.hidden=!ok});
+  if(!parent.closest('#leaderPanel.active')){lastAdminCheck=0;return;}
+  if(Date.now()-lastAdminCheck<30000)return;
+  lastAdminCheck=Date.now();verify().then(ok=>{if(b.isConnected&&b.hidden===ok)b.hidden=!ok;});
  }
- function close(){view?.remove();view=null;const b=document.getElementById('dfc-z37-admin-entry');if(b)b.hidden=false;}
+ function close(){tabEpoch++;activeTab='';preferredVip='';view?.remove();view=null;const b=document.getElementById('dfc-z37-admin-entry');if(b)b.hidden=false;}
  async function open(section){
   if(!document.querySelector('#leaderPanel.active,#mfAdmin16_domino.active'))return;
   if(!await verify()){window.alert('No se pudo confirmar el acceso a la administración Z37.');return;}
@@ -36,7 +39,8 @@
   view.querySelector('header').append(orbit);
   const tabs=view.querySelector('#z37-admin-tabs');
   function selectTab(id){
-   for(const button of tabs.children)button.setAttribute('aria-pressed',String(button.dataset.tab===id));
+   if(activeTab===id&&!preferredVip)return;
+   for(const button of tabs.children){const pressed=String(button.dataset.tab===id);if(button.getAttribute('aria-pressed')!==pressed)button.setAttribute('aria-pressed',pressed);}
    return render(id);
   }
   [['points','⚄ Mesas'],['tournaments','🏆 Torneos'],['updates','↻ Actualizaciones'],['funds','💰 Premios y fondos'],['cup','🏆 Copa VIP'],['vip-rules','Metas VIP por mesa'],['diamond-pass','Pases por diamantes'],['tournament-bots','Bots de torneo'],['cards','🎁 Tarjetas'],['status','▤ Supervisión']].forEach(([id,name])=>{
@@ -94,7 +98,9 @@
    return {sync,rebuild};
  }
  function formValues(f){return Object.fromEntries(new FormData(f).entries())}
- const actionFeedback=(kind,message)=>window.dfcTableAdminFeedback?.(kind,message);
+ const actionFeedback=(kind,message)=>{if(!view?.isConnected)window.dfcTableAdminFeedback?.(kind,message);};
+ function goVip(eventId){preferredVip='tournament:'+eventId;view?.querySelector('[data-tab="vip-rules"]')?.click();}
+ function preserveScroll(host){const container=host.closest('#dfc-z37-admin-panel');const top=container?.scrollTop||0;return ()=>{if(container?.isConnected)container.scrollTop=top;};}
  function saveHandler(f,rpcName,map,onSaved){
    let saving=false;
    f.addEventListener('submit',async ev=>{
@@ -109,7 +115,7 @@
       if(!id)throw Error('El servidor no confirmó el cambio');
       confirmed=true;
       actionFeedback('saved',rpcName==='dfc_web_admin_save_tournament_copa'?'Torneo guardado.':'Mesa guardada.');
-      if(onSaved)await onSaved(id,status,payload);else status.textContent='Borrador guardado correctamente.';
+      const restore=preserveScroll(f);if(onSaved)await onSaved(id,status,payload);else status.textContent='Borrador guardado correctamente.';restore();
     }catch(err){
       status.textContent=(confirmed?'Guardado. No se pudo actualizar el listado: ':'No se guardó: ')+err.message;
       if(!confirmed)actionFeedback('error',status.textContent);
@@ -560,12 +566,14 @@ function show(table,template=null){
    const publishNote=e('p',{'aria-live':'polite'},'');
    const status=f.querySelector('[data-status]');
    f.append(publish,publishNote);
-   let changed=false, opening=false, copaReady=false, copaTouched=false;
+   let changed=false, opening=false, copaReady=false, copaVipReady=false, copaTouched=false;
+   if(table){const configure=e('button',{type:'button'},'Configurar metas VIP de este torneo');configure.onclick=()=>goVip(table.id);f.append(configure);}
    const copaFields=['copa_points_per_pass','copa_goal_points','copa_goal_diamonds'];
    for(const name of copaFields)f.elements.namedItem(name).addEventListener('input',()=>{copaTouched=true;});
    if(table)void(async()=>{
      try{
-       const c=await rpc('dfc_web_admin_tournament_copa_read',{p_tournament:table.id});
+       const [c,vips]=await Promise.all([rpc('dfc_web_admin_tournament_copa_read',{p_tournament:table.id}),rpc('dfc_web_admin_vip_catalog_candidate')]);
+       const vip=Array.isArray(vips)?vips.find(x=>x.kind==='tournament'&&x.id===table.id):null;copaVipReady=!!vip?.config_id&&Array.isArray(vip.levels)&&vip.levels.length>0;
        if(!f.isConnected)return;
        copaReady=Boolean(c&&c.points_per_pass>0&&c.cup_goal>0&&c.diamond_goal>0);
        if(copaReady&&!copaTouched){
@@ -578,6 +586,8 @@ function show(table,template=null){
      if(!table||changed)return 'Guarda la configuración antes de abrir las inscripciones.';
      if(!Number.isSafeInteger(Number(table.max_players))||Number(table.max_players)<Number(table.min_players))return 'Configura y guarda la cantidad máxima de participantes.';
      if(!copaReady)return 'Guarda los puntos por pase y ambas metas antes de abrir las inscripciones.';
+     if(!copaVipReady)return 'Configura y guarda los niveles VIP antes de abrir las inscripciones.';
+     if(table.state==='open')return 'Las inscripciones ya están abiertas. Para cambiar las reglas, utiliza Metas VIP de este torneo.';
      if(Math.min(Date.parse(table.registration_closes_at),Date.parse(table.starts_at))<=Date.now())
        return 'Las fechas guardadas ya pasaron. Actualiza el cierre y el inicio y vuelve a guardar.';
      const prize=Number(table.guaranteed_fc)||0;
@@ -652,7 +662,7 @@ function show(table,template=null){
    }
    await refresh();
  }
- async function renderVipRules(host){
+ async function renderVipRules(host,preferred){
   host.replaceChildren(e('h3',{},'Metas VIP por mesa'));
   const notice=e('p',{'aria-live':'polite'},'Consultando mesas...');
   const picker=e('select',{'aria-label':'Modalidad y mesa','style':'max-width:100%;padding:10px;color:white;background:#173753'});
@@ -748,7 +758,7 @@ function show(table,template=null){
    if(dirty&&!window.confirm('¿Descartar los cambios sin guardar?')){picker.value=selected?key(selected):'';return;}
    draw(catalog.find(t=>key(t)===next));notice.textContent='';
   };
-  try{await load();}catch(error){notice.textContent='No se pudo consultar la configuración VIP: '+error.message;}
+  try{await load(preferred);}catch(error){notice.textContent='No se pudo consultar la configuración VIP: '+error.message;}
  }
  async function renderDiamondPassRules(host){
   host.innerHTML='<h3>Pases por diamantes</h3><p>Configura cada mesa o torneo por separado. El cambio aplica desde la próxima mano; no modifica los puntos de Copa ni los Flash Coin.</p><label for="z37-diamond-scope">Mesa o torneo</label><select id="z37-diamond-scope" disabled></select><label style="display:flex;gap:10px;align-items:center;margin:14px 0"><input type="checkbox" role="switch" id="z37-diamond-enabled" disabled> Pagar pases con diamantes</label><p id="z37-diamond-current"></p><button type="button" id="z37-diamond-save" disabled>Guardar configuración</button><p id="z37-diamond-notice" role="status"></p>';
@@ -788,7 +798,9 @@ function show(table,template=null){
  }
  async function renderTournamentBots(host){
   const selectedEvent=host.querySelector('select[name=event]')?.value||'';
-  const data=await rpc('dfc_web_admin_tournament_bot_catalog_gallery').catch(error=>{host.textContent='Bots de torneo: '+error.message;return null;});
+  const selectedProfile=host.querySelector('select[name=profile]')?.value||'';
+  const restore=preserveScroll(host);
+  const data=await rpc('dfc_web_admin_tournament_bot_catalog_gallery').catch(error=>{const notice=host.querySelector('[data-bot-status]');if(notice)notice.textContent='No se pudo actualizar: '+error.message;else host.textContent='Bots de torneo: '+error.message;return null;});
   if(!data||!host.isConnected)return false;
   const profiles=data.profiles||[],events=data.tournaments||[];
   host.innerHTML='<h3>Bots de torneo</h3><p>Identidades dedicadas disponibles: <strong data-available></strong></p><p data-bot-status role="status"></p>';
@@ -910,6 +922,8 @@ function show(table,template=null){
   picker.onchange=()=>{
    detail.replaceChildren();const t=events.find(x=>x.id===picker.value);if(!t)return;
    const stats=e('p',{},'Cupos: '+t.registered+' / '+(t.max_players??'Sin definir')+' · Bots inscritos: '+(t.bots||[]).length);detail.append(stats);
+   const balances=data.bot_funds||{};const fmt=v=>v==null?'Sin verificar':Number(v).toLocaleString('es-DO',{maximumFractionDigits:3});
+   const funds=e('p',{},'Cartera de bots: '+fmt(balances.fc)+' FC · '+fmt(balances.diamonds)+' diamantes');detail.append(funds);
    const currencyLabels={fc:'Flash Coin',diamonds:'Diamantes',both:'Flash Coin + diamantes',free:'Gratis'};
    const currencies=t.entry_mode==='either'?[['fc','Flash Coin'],['diamonds','Diamantes']]:[[t.entry_mode,currencyLabels[t.entry_mode]||'Sin definir']];
    const config=wrap(field('max_bots','Cantidad máxima de bots','number',t.max_bots??0,'min="0" step="1"')+sel('bot_currency','Moneda de inscripción',currencies)+'<button type="button" data-save-plan>Guardar cupos de bots</button>');
@@ -924,10 +938,12 @@ function show(table,template=null){
    add.disabled=!t.editable||t.state!=='open'||!t.ready||!t.currency||!data.available_identities||(t.bots||[]).length>=Number(t.max_bots||0)||t.registered>=Number(t.max_players||0);
    const reasons=[];
    if(!t.editable||t.state!=='open')reasons.push('La inscripción debe estar abierta y sin revisión pendiente.');
-   if(!t.ready)reasons.push('Activa la nueva configuración del torneo.');
+   if(!t.ready){reasons.push('Configura las metas VIP del torneo; si ya está abierto, usa el procedimiento de confirmación de condiciones.');const vip=e('button',{type:'button'},'Configurar metas VIP del torneo');vip.onclick=()=>goVip(t.id);detail.append(vip);}
    if(!t.max_players)reasons.push('Define el cupo total en Administración → Torneos.');
    if(!t.currency||!(Number(t.max_bots)>0))reasons.push('Guarda la cantidad máxima de bots y su moneda de inscripción.');
    if(!data.available_identities)reasons.push('No quedan identidades dedicadas; prepara nuevas identidades.');
+   if(['fc','both'].includes(t.currency)&&(balances.fc==null||Number(balances.fc)<Number(t.entry_fc)))reasons.push('Cartera Flash Coin de bots insuficiente o no verificada.');
+   if(['diamonds','both'].includes(t.currency)&&(balances.diamonds==null||Number(balances.diamonds)<Number(t.entry_diamonds)))reasons.push('Cartera de diamantes de bots insuficiente o no verificada.');
    if(t.max_bots!=null&&(t.bots||[]).length>=Number(t.max_bots)&&Number(t.max_bots)>0)reasons.push('Se alcanzó el máximo de bots configurado.');
    if(t.max_players&&t.registered>=Number(t.max_players))reasons.push('El torneo está lleno.');
    if(!profiles.some(p=>p.enabled&&!(t.bots||[]).some(i=>i.profile===p.id)))reasons.push('Crea o habilita otro perfil de bot.');
@@ -946,10 +962,15 @@ function show(table,template=null){
    }
   };
   if(selectedEvent&&events.some(t=>t.id===selectedEvent)){picker.value=selectedEvent;picker.onchange();}
-  return true;
+  if(selectedProfile&&profiles.some(p=>p.id===selectedProfile)){profile.value=selectedProfile;profile.onchange();}
+  restore();return true;
  }
  async function render(tab){
-  if(!view)return;const host=view.querySelector('#z37-admin-body');host.innerHTML='<p>Consultando...</p>';
+  if(!view)return;const owner=view,ticket=++tabEpoch;activeTab=tab;
+  const previous=owner.querySelector('#z37-admin-body');const host=e('div',{id:'z37-admin-body'});
+  previous.replaceWith(host);owner.scrollTop=0;const preferred=preferredVip;preferredVip='';
+  // Each tab has its own node so delayed responses cannot overwrite another tab.
+  host.setAttribute('aria-busy','true');
   if(tab==='tournaments'){
    await renderTournaments(host);
   }else if(tab==='points'){
@@ -969,7 +990,7 @@ function show(table,template=null){
   }else if(tab==='diamond-pass'){
    await renderDiamondPassRules(host);
   }else if(tab==='vip-rules'){
-   await renderVipRules(host);
+   await renderVipRules(host,preferred);
   }else if(tab==='cup'){
    if(window.dfcCupVIP?.renderAdmin)await window.dfcCupVIP.renderAdmin(host);
    else host.textContent='Copa VIP todavía no está disponible. Vuelve a abrir el panel.';
@@ -981,8 +1002,9 @@ function show(table,template=null){
      host.innerHTML='<h3>Borradores de torneos: '+(t?.length||0)+'</h3><ul>'+t.map(x=>'<li>'+esc(x.name)+' — '+esc(x.state)+'</li>').join('')+'</ul><h3>Mesas por puntos: '+(p?.length||0)+'</h3><ul>'+p.map(x=>'<li>'+esc(x.name)+' — '+(x.enabled?'Activa':'Desactivada')+'</li>').join('')+'</ul>'}
    catch(err){host.textContent='No fue posible consultar: '+err.message}
   }
+  if(ticket===tabEpoch&&host.isConnected)host.removeAttribute('aria-busy');
  }
- function boot(){setup();setInterval(setup,7000)}
+ function boot(){setup();setInterval(setup,10000)}
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot,{once:true});else boot();
  window.dfcZ37Admin=Object.freeze({open});
 })();
