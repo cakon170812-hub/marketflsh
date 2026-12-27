@@ -12,7 +12,16 @@
   if(!verification)verification=rpc('dfc_z37_is_admin').then(result=>result===true).catch(()=>false).finally(()=>{verification=null});
   return verification;
  }
+ function setupBotHub(){
+  const panel=document.getElementById('mfBots17Panel'),nav=panel?.querySelector('.mf192-nav');
+  if(!nav||nav.querySelector('#z37-bot-tournament-entry'))return;
+  for(const [id,label,tab] of [['z37-bot-tournament-entry','🏆 Bots de torneo ›','tournament-bots'],['z37-bot-wallet-entry','💎 Carteras y envíos ›','bot-wallets']]){
+   const btn=e('button',{type:'button',id,class:'mf192-navbtn'},label);btn.onclick=()=>open(tab);nav.prepend(btn);
+  }
+  const entry=panel.querySelector('#mfPointsBotRecharge');if(entry){entry.textContent='💎 Recargar diamantes BOTS';entry.addEventListener('click',event=>{event.stopImmediatePropagation();void open('bot-wallets');},true);}
+ }
  function setup(){
+  setupBotHub();
   const parent=document.querySelector('#leaderPanel > .panel');
   if(!parent)return;
   let b=document.getElementById('dfc-z37-admin-entry');
@@ -27,7 +36,7 @@
  }
  function close(){tabEpoch++;activeTab='';preferredVip='';view?.remove();view=null;const b=document.getElementById('dfc-z37-admin-entry');if(b)b.hidden=false;}
  async function open(section){
-  if(!document.querySelector('#leaderPanel.active,#mfAdmin16_domino.active'))return;
+  if(!document.querySelector('#leaderPanel.active,#mfAdmin16_domino.active,#mfBots17Panel.active'))return;
   if(!await verify()){window.alert('No se pudo confirmar el acceso a la administración Z37.');return;}
   close();view=e('div',{id:'dfc-z37-admin-panel',style:'position:fixed;inset:0;background:#09192f;color:#fff;z-index:2147483651;overflow-x:hidden;overflow-y:auto;overscroll-behavior-y:contain;touch-action:pan-y;padding:clamp(12px,3vw,24px);font:14px system-ui'});
   view.addEventListener('touchmove',event=>event.stopPropagation(),{passive:true});
@@ -43,13 +52,13 @@
    for(const button of tabs.children){const pressed=String(button.dataset.tab===id);if(button.getAttribute('aria-pressed')!==pressed)button.setAttribute('aria-pressed',pressed);}
    return render(id);
   }
-  [['points','⚄ Mesas'],['tournaments','🏆 Torneos'],['updates','↻ Actualizaciones'],['funds','💰 Premios y fondos'],['cup','🏆 Copa VIP'],['vip-rules','Metas VIP por mesa'],['diamond-pass','Pases por diamantes'],['tournament-bots','Bots de torneo'],['cards','🎁 Tarjetas'],['status','▤ Supervisión']].forEach(([id,name])=>{
+  [['points','⚄ Mesas'],['tournaments','🏆 Torneos'],['updates','↻ Actualizaciones'],['funds','💰 Premios y fondos'],['cup','🏆 Copa VIP'],['vip-rules','Metas VIP por mesa'],['diamond-pass','Pases por diamantes'],['tournament-bots','Bots de torneo'],['bot-wallets','Carteras BOTS'],['cards','🎁 Tarjetas'],['status','▤ Supervisión']].forEach(([id,name])=>{
    const button=e('button',{type:'button','data-tab':id,'aria-pressed':'false'},name);
    button.style.cssText='background:#1e486d;color:white;border:1px solid #81a1c5;border-radius:10px;padding:9px 12px';
    button.onclick=()=>selectTab(id);
    tabs.append(button);
   });
-  selectTab(section==='points'?'points':'tournaments');
+  selectTab(['points','tournament-bots','bot-wallets'].includes(section)?section:'tournaments');
  }
  function field(k,label,type='number',val='',other=''){
   return '<label style="display:flex;flex-direction:column;gap:4px;min-width:145px;flex:1 1 160px">'+esc(label)+'<input name="'+esc(k)+'" type="'+type+'" value="'+esc(val)+'" '+other+' style="padding:10px;border-radius:8px;color:#fff;background:#132d49;border:1px solid #8194a9"></label>'
@@ -566,14 +575,14 @@ function show(table,template=null){
    const publishNote=e('p',{'aria-live':'polite'},'');
    const status=f.querySelector('[data-status]');
    f.append(publish,publishNote);
-   let changed=false, opening=false, copaReady=false, copaVipReady=false, copaTouched=false;
+   let changed=false, opening=false, copaReady=false, copaVipReady=false, copaTouched=false, savedVipPass=null, savedBasePass=null;
    if(table){const configure=e('button',{type:'button'},'Configurar metas VIP de este torneo');configure.onclick=()=>goVip(table.id);f.append(configure);}
    const copaFields=['copa_points_per_pass','copa_goal_points','copa_goal_diamonds'];
    for(const name of copaFields)f.elements.namedItem(name).addEventListener('input',()=>{copaTouched=true;});
    if(table)void(async()=>{
      try{
        const [c,vips]=await Promise.all([rpc('dfc_web_admin_tournament_copa_read',{p_tournament:table.id}),rpc('dfc_web_admin_vip_catalog_candidate')]);
-       const vip=Array.isArray(vips)?vips.find(x=>x.kind==='tournament'&&x.id===table.id):null;copaVipReady=!!vip?.config_id&&Array.isArray(vip.levels)&&vip.levels.length>0;
+       const vip=Array.isArray(vips)?vips.find(x=>x.kind==='tournament'&&x.id===table.id):null;copaVipReady=!!vip?.config_id&&Array.isArray(vip.levels)&&vip.levels.length>0;savedVipPass=vip?.points_per_pass??null;savedBasePass=c?.points_per_pass??null;
        if(!f.isConnected)return;
        copaReady=Boolean(c&&c.points_per_pass>0&&c.cup_goal>0&&c.diamond_goal>0);
        if(copaReady&&!copaTouched){
@@ -587,6 +596,7 @@ function show(table,template=null){
      if(!Number.isSafeInteger(Number(table.max_players))||Number(table.max_players)<Number(table.min_players))return 'Configura y guarda la cantidad máxima de participantes.';
      if(!copaReady)return 'Guarda los puntos por pase y ambas metas antes de abrir las inscripciones.';
      if(!copaVipReady)return 'Configura y guarda los niveles VIP antes de abrir las inscripciones.';
+      if(savedVipPass!=null&&Number(savedVipPass)>0&&savedBasePass!=null&&Number(savedVipPass)!==Number(savedBasePass))return 'Los puntos por pase no coinciden: torneo '+savedBasePass+' / metas VIP '+savedVipPass+'. Corrige uno de los dos y guarda antes de abrir.';
      if(table.state==='open')return 'Las inscripciones ya están abiertas. Para cambiar las reglas, utiliza Metas VIP de este torneo.';
      if(Math.min(Date.parse(table.registration_closes_at),Date.parse(table.starts_at))<=Date.now())
        return 'Las fechas guardadas ya pasaron. Actualiza el cierre y el inicio y vuelve a guardar.';
@@ -712,7 +722,8 @@ function show(table,template=null){
    const count=e('p',{'aria-live':'polite',style:'width:100%;font-weight:700'});
    const add=e('button',{type:'button'},'Agregar nivel VIP');const remove=e('button',{type:'button'},'Quitar último nivel');
    const save=e('button',{type:'submit'},'Guardar metas VIP');
-   form.append(pLabel,count,list,add,remove,save);
+   const readiness=e('p',{role:'status',style:'width:100%;color:#ffde9a'},t.kind==='tournament'?(t.config_id?'Metas guardadas. La activación se realiza en Torneos → Abrir inscripciones (o confirmación de inscritos).':'Aún no hay metas guardadas para este torneo.'):'');
+    form.append(pLabel,count,list,add,remove,save,readiness);
    let deadline=null,capacity=null;
    if(t.revision_editable){const capLabel=e('label',{style:'width:100%;display:grid;gap:6px'},'Cantidad máxima de participantes');capacity=e('input',{type:'number',name:'max_players',min:String(t.minimum_capacity??2),max:'1000000',step:'1',required:''});capacity.value=t.max_players??'';capLabel.append(capacity);form.insertBefore(capLabel,save);const label=e('label',{style:'width:100%;display:grid;gap:6px'},'Plazo para que los inscritos confirmen');deadline=e('input',{type:'datetime-local',required:''});label.append(deadline);form.insertBefore(label,save);save.textContent='Enviar cambios a los inscritos';form.append(e('p',{style:'width:100%;color:#ffce9a'},'Los cambios no se activan hasta resolver las confirmaciones. Quien no confirme recibirá su devolución.'));}
    function sync(){count.textContent='Cantidad de niveles VIP: '+rows.length;remove.disabled=!t.editable||rows.length<=1;}
@@ -748,7 +759,14 @@ function show(table,template=null){
      if(capacity&&(!Number.isInteger(Number(capacity.value))||Number(capacity.value)<Number(capacity.min)||Number(capacity.value)>1000000))throw Error('Define el cupo máximo de participantes.');
      const id=deadline?await rpc('dfc_web_stage_tournament_vip_candidate',{p_event:t.id,p_pass:p,p_levels:levels,p_confirm_until:new Date(deadline.value).toISOString(),p_capacity:Number(capacity.value)}):await rpc('dfc_web_admin_vip_save_candidate',{p_kind:t.kind,p_id:t.id,p_pass:p,p_levels:levels});
      if(id==null)throw Error('El servidor no confirmó la nueva versión');
-     dirty=false;await load(key(t));notice.textContent=deadline?'Revisión de Copa enviada. Las condiciones se aplicarán al resolver las confirmaciones.':'Metas VIP guardadas. Las copas en curso conservan su meta anterior.';
+     dirty=false;
+     if(deadline){await load(key(t));notice.textContent='Revisión de Copa enviada. Las condiciones se aplicarán al resolver las confirmaciones.';}
+     else {
+      const data=await rpc('dfc_web_admin_vip_catalog_candidate');const current=Array.isArray(data)?data.find(x=>key(x)===key(t)):null;
+      if(!current?.config_id||String(current.config_id)!==String(id))throw Error('Guardado recibido, pero la versión no coincide. Consulta nuevamente antes de repetir.');
+      catalog=data;selected=t;Object.assign(t,current);readiness.textContent=t.kind==='tournament'?'✔ Metas guardadas y verificadas. Abre las inscripciones desde Torneos para activarlas.':'✔ Metas guardadas y verificadas. Las copas en curso conservan su meta anterior.';
+      notice.textContent='Metas VIP guardadas correctamente.';
+     }
     }catch(error){notice.textContent='No se pudo confirmar la configuración: '+error.message;}
     finally{saving=false;picker.disabled=false;save.disabled=add.disabled=!t.editable;sync();}
    };
@@ -795,6 +813,66 @@ function show(table,template=null){
    }catch(error){notice.textContent='No se pudo verificar el cambio: '+error.message;}
    finally{saving=false;picker.disabled=false;sync();}
   };
+ }
+ let botWalletBusy=false;
+ async function renderBotWallets(host){
+  const root=e('section',{style:'display:grid;gap:12px;max-width:740px;margin:auto'});host.append(root);
+  root.append(e('h3',{},'Carteras administrativas de BOTS'));
+  const status=e('p',{role:'status','aria-live':'polite'},'Consultando saldos…');
+  const balances=e('div',{style:'display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:10px'});
+  const fmt=n=>n==null?'Sin verificar':Number(n).toLocaleString('es-DO',{maximumFractionDigits:3});
+  const tiles={};
+  for(const [key,label] of [['fc','Flash Coin'],['diamonds','Diamantes BOTS'],['points','Puntos de Copa']]){
+   const tile=e('div',{style:'padding:12px;border:1px solid #d7ae60;border-radius:12px'});
+   tiles[key]=e('strong',{},'—');tile.append(e('p',{},label),tiles[key]);balances.append(tile);
+  }
+  root.append(balances,status);const general=e('p',{},'');root.append(general);
+  const refresh=e('button',{type:'button'},'Actualizar saldos');
+  const go=e('button',{type:'button'},'Flash Coin: recargar, retirar y enviar');
+  go.onclick=()=>{close();const b=document.getElementById('dfc-admin-bots');if(!document.getElementById('mfBots17Panel')?.classList.contains('active'))b?.click();else document.getElementById('mf18Amount')?.focus();};
+  root.append(refresh,go);
+  const recharge=e('form',{style:formStyle});recharge.innerHTML='<h4 style="width:100%">Recargar diamantes BOTS desde tu saldo personal</h4>'+field('amount','Cantidad','number','','min="0.001" step="0.001" max="1000000" required')+'<button type="submit">Recargar cartera BOTS</button><p role="status" style="width:100%"></p>';root.append(recharge);
+  const rechargeButton=recharge.querySelector('button'),rechargeNote=recharge.querySelector('[role="status"]');
+  let refillRequest=null;
+  recharge.onsubmit=async event=>{
+   event.preventDefault();if(botWalletBusy)return;
+   const amount=Number(recharge.elements.amount.value);
+   if(!Number.isFinite(amount)||amount<=0||amount>1000000||Math.abs(amount*1000-Math.round(amount*1000))>1e-7){rechargeNote.textContent='Cantidad inválida.';return;}
+   if(refillRequest&&refillRequest.amount!==amount){rechargeNote.textContent='Hay una recarga sin confirmar. Reintenta con el importe anterior antes de cambiarlo.';return;}
+   if(!confirm('¿Recargar '+fmt(amount)+' diamantes BOTS desde tu saldo personal?'))return;
+   refillRequest??={amount,id:crypto.randomUUID()};botWalletBusy=true;rechargeButton.disabled=true;refresh.disabled=true;
+   try{const data=await rpc('dfc_web_admin_bot_diamond_recharge_r19',{p_amount:amount,p_request:refillRequest.id});if(!data?.ok)throw Error('Sin confirmación');refillRequest=null;recharge.reset();rechargeNote.textContent='Recarga confirmada por Supabase.';await loadBalances();}
+   catch(error){rechargeNote.textContent='No se confirmó: '+error.message+'; reintenta con el mismo importe.';}
+   finally{botWalletBusy=false;rechargeButton.disabled=false;refresh.disabled=false;send.disabled=available==null||available<=0;}
+  };
+  const f=e('form',{style:formStyle});f.innerHTML='<h4 style="width:100%">Enviar diamantes desde BOTS</h4>'+field('recipient','ID público del destinatario','text','','inputmode="numeric" maxlength="6" pattern="[0-9]{6}" required')+field('amount','Cantidad','number','','min="0.001" step="0.001" max="2500" required')+'<button type="submit">Verificar y enviar</button><p role="status" style="width:100%"></p>';
+  root.append(f);const send=f.querySelector('button'),note=f.querySelector('[role="status"]');let available=null;
+  async function loadBalances(){
+   refresh.disabled=true;send.disabled=true;
+   try{
+    const data=await rpc('dfc_web_admin_tournament_bot_catalog_gallery');if(!host.isConnected)return;
+    const funds=data?.bot_funds||{};available=funds.diamonds==null?null:Number(funds.diamonds);
+    for(const key of ['fc','diamonds','points'])tiles[key].textContent=key==='points'&&funds[key]==null?'Pendiente':fmt(funds[key]);
+    general.textContent=funds.points_diamonds_shared===true?'Todas las modalidades de bots utilizan la misma cartera de diamantes.':'Las mesas por puntos todavía pueden utilizar el fondo general de diamantes.';
+    status.textContent=available!=null&&available<0?'La cartera de diamantes BOTS está en negativo; no permite nuevos envíos.':'Saldos consultados directamente en Supabase.';
+   }catch(error){available=null;status.textContent='No se pudieron verificar los saldos: '+error.message;}
+   finally{if(host.isConnected){refresh.disabled=botWalletBusy;send.disabled=botWalletBusy||available==null||available<=0;}}
+  }
+  refresh.onclick=()=>void loadBalances();
+  f.onsubmit=async event=>{
+   event.preventDefault();if(botWalletBusy||send.disabled)return;
+   const id=f.elements.recipient.value.trim(),amount=Number(f.elements.amount.value);
+   if(!/^\\d{6}$/.test(id)||!Number.isFinite(amount)||amount<=0||amount>available||Math.abs(amount*1000-Math.round(amount*1000))>1e-7){note.textContent='Revisa el ID, importe y saldo disponible.';return;}
+   botWalletBusy=true;send.disabled=refresh.disabled=true;note.textContent='Verificando destinatario…';
+   try{
+    const recipient=await rpc('dfc_z9_lookup_user',{p_public_id:id});if(!recipient||recipient.is_self)throw Error('Destinatario no permitido');
+    if(!confirm('¿Enviar '+fmt(amount)+' diamantes a '+recipient.name+' ('+id+') desde la cartera BOTS?')){note.textContent='Envío cancelado.';return;}
+    await rpc('dfc_z9_admin_send_bot_diamonds',{p_public_id:id,p_amount:amount});
+    note.textContent='Transferencia confirmada por Supabase.';f.reset();await loadBalances();
+   }catch(error){note.textContent='Movimiento no confirmado: '+error.message+'; consulta el historial antes de reintentar.';}
+   finally{botWalletBusy=false;if(host.isConnected){refresh.disabled=false;send.disabled=available==null||available<=0;}}
+  };
+  await loadBalances();
  }
  async function renderTournamentBots(host){
   const selectedEvent=host.querySelector('select[name=event]')?.value||'';
@@ -934,9 +1012,10 @@ function show(table,template=null){
    detail.append(assign);
    const allow=input(assign,'allow_rebuy'),limit=input(assign,'rebuy_limit');limit.max=String(t.rebuy_max??0);limit.disabled=true;
    allow.onchange=()=>{limit.disabled=!allow.checked;limit.value=allow.checked?String(Math.min(1,t.rebuy_max??0)):'0';};
-   const add=assign.querySelector('[data-enroll]');
+   const add=assign.querySelector('[data-enroll]');const botSelect=input(assign,'bot_to_add');
    add.disabled=!t.editable||t.state!=='open'||!t.ready||!t.currency||!data.available_identities||(t.bots||[]).length>=Number(t.max_bots||0)||t.registered>=Number(t.max_players||0);
    const reasons=[];
+   if(t.state==='draft')reasons.push('El torneo está en borrador: abre inscripciones desde Torneos después de verificar metas, fechas y fondo.');
    if(!t.editable||t.state!=='open')reasons.push('La inscripción debe estar abierta y sin revisión pendiente.');
    if(!t.ready){reasons.push('Configura las metas VIP del torneo; si ya está abierto, usa el procedimiento de confirmación de condiciones.');const vip=e('button',{type:'button'},'Configurar metas VIP del torneo');vip.onclick=()=>goVip(t.id);detail.append(vip);}
    if(!t.max_players)reasons.push('Define el cupo total en Administración → Torneos.');
@@ -948,6 +1027,7 @@ function show(table,template=null){
    if(t.max_players&&t.registered>=Number(t.max_players))reasons.push('El torneo está lleno.');
    if(!profiles.some(p=>p.enabled&&!(t.bots||[]).some(i=>i.profile===p.id)))reasons.push('Crea o habilita otro perfil de bot.');
    if(reasons.length){add.disabled=true;const why=e('ul',{'aria-label':'Requisitos de inscripción'});for(const reason of reasons)why.append(e('li',{},reason));detail.append(why);}
+   const eligible=!add.disabled;const syncEnroll=()=>{add.disabled=!eligible||!botSelect.value;};botSelect.addEventListener('change',syncEnroll);syncEnroll();
    let request=null;
    add.onclick=ev=>action(ev.currentTarget,()=>{
     if(!input(assign,'bot_to_add').value)throw Error('Selecciona un bot.');
@@ -985,7 +1065,9 @@ function show(table,template=null){
   }else if(tab==='updates'){
    host.innerHTML='<h3>Actualización Web y Android</h3><p>Consulta la versión disponible para Android y revisa la nueva versión web antes de publicarla. El panel indica si ya está disponible o si falta verificar la conexión con GitHub.</p><p>El icono instalado de la APK requiere reconstruir el proyecto nativo y firmarlo con el certificado original; las OTA web no modifican iconos nativos.</p><button type="button" id="z37-back-to-admin">Abrir publicación Android</button>';
    host.querySelector('#z37-back-to-admin').onclick=()=>{close();document.getElementById('dfcOTAAdminLaunch')?.click();};
-  }else if(tab==='tournament-bots'){
+  }else if(tab==='bot-wallets'){
+    await renderBotWallets(host);
+   }else if(tab==='tournament-bots'){
    await renderTournamentBots(host);
   }else if(tab==='diamond-pass'){
    await renderDiamondPassRules(host);
