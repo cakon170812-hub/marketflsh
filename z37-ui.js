@@ -266,6 +266,8 @@
    }else{
      const visibleId=state.items[state.slide]?.id;
      state.items=items.map(t=>({...t,clockOffset:Date.parse(t.server_now)-Date.now()}));
+     const confirmed=state.items.find(t=>t.entry_confirmed_at&&!t.entry_missed&&!t.entry_eliminated_at&&!t.entry_engine_table_id&&['open','locked','running'].includes(t.state));
+     if(confirmed)startEntryCountdown(confirmed,accountId());
      const currentIndex=items.findIndex(t=>t.id===visibleId);
      if(currentIndex>=0)state.slide=currentIndex;
      if(state.infoOpen){
@@ -529,6 +531,7 @@
      await dominoHeartbeat(true);
      await dominoStartRealtime();
      await loadDominoState(true);
+     finishEntryCountdown(account,t.id);
      return true;
    }catch(error){
      if(state.screen===screen){
@@ -616,6 +619,7 @@
      if(data?.status!=='confirmed')throw Error('El servidor no confirmó la entrada');
      t.entry_confirmed_at=data.confirmed_at;
      rememberTournamentEntry(accountId(),true);
+     startEntryCountdown(t,entryAccount);
      if(state.screen===screen){
        const current=state.items.find(item=>item.id===t.id);
        if(current){current.entry_confirmed_at=t.entry_confirmed_at;current.entry_other_table=t.entry_other_table;}
@@ -1872,15 +1876,88 @@ dialog.dfc-rule-amount[open]{position:fixed;inset:0;margin:auto;width:min(94vw,4
    typeof dominoCurrentTableId!=='undefined'&&!!dominoCurrentTableId;
  function rememberTournamentEntry(account,pending){if(!account)return;try{if(pending)localStorage.setItem('dfc-tournament-pending:'+account,'1');else localStorage.removeItem('dfc-tournament-pending:'+account)}catch(_){}}
  function hasPendingTournamentEntry(account){try{return localStorage.getItem('dfc-tournament-pending:'+account)==='1'}catch(_){return false}}
- let lastAwayInvitationPoll=0;
+ let lastAwayInvitationPoll=0,entryClock=null,entryClockHost=null,entryClockTimer=null,entryClockRetry=null;
+function entrySeconds(c,mono=performance.now()){return Math.max(0,Math.ceil((c.deadline-c.serverBase-(mono-c.monoBase))/1000));}
+function clearEntryCountdown(account,id){
+ if(!entryClock||(account&&entryClock.account!==account)||(id&&entryClock.id!==id))return;
+ clearInterval(entryClockTimer);clearTimeout(entryClockRetry);entryClockTimer=entryClockRetry=null;
+ entryClockHost?.remove();entryClockHost=null;entryClock=null;
+}
+function makeEntryClock(){
+ const host=document.createElement('div');host.id='dfc-entry-countdown-r18';host.style.cssText='position:fixed;inset:0;z-index:2147483647;pointer-events:none';
+ const root=host.attachShadow({mode:'open'});root.innerHTML=`<link rel="stylesheet" href="./orbita-art.css"><style>
+ :host{color:#fff;font:700 16px system-ui}*{box-sizing:border-box}
+ .wrap{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:7px;text-align:center;pointer-events:none}
+ .ball{position:relative;isolation:isolate;display:grid;align-content:center;justify-items:center;gap:6px;width:min(220px,65vw,50dvh);aspect-ratio:1;border:2px solid #ffe3a4;border-radius:50%;overflow:hidden;background:radial-gradient(circle at 30% 20%,#54659c,#100b2d 55%,#050d20);box-shadow:0 0 24px #c086ff99,inset 0 0 25px #ffda8155;text-shadow:0 2px 7px #000;padding:12px}
+ .astro{position:absolute;inset:0;border-radius:50%;mix-blend-mode:screen;z-index:-1;opacity:.83}
+ .ball:after{content:"";position:absolute;inset:3%;border-radius:50%;background:conic-gradient(#ffdf86 var(--arc,360deg),#ffffff20 0);mask:radial-gradient(closest-side,transparent 94%,#000 96%);-webkit-mask:radial-gradient(closest-side,transparent 94%,#000 96%)}
+ .label{font-size:clamp(10px,2.5vmin,16px);color:#ffe8ad}time{font-size:clamp(24px,7vmin,48px);font-variant-numeric:tabular-nums;line-height:1}
+ .name{font-size:clamp(10px,2.5vmin,15px);max-width:95%;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
+ .status{max-width:min(86vw,340px);border-radius:16px;padding:7px 12px;background:#0d1637e8;color:#fff4d8;box-shadow:0 2px 10px #0007;font-size:13px}
+ .compact{inset:max(5px,env(safe-area-inset-top)) 0 auto;gap:3px}.compact .ball{width:78px;padding:5px;gap:2px}.compact .label{font-size:8px}.compact time{font-size:19px}.compact .name{display:none}.compact .status{font-size:10px;padding:3px 6px;max-width:70vw}
+ .ball.burst{animation:dfcEntryBurst .34s ease-out both}.waiting .ball{display:none}
+ @keyframes dfcEntryBurst{0%{transform:scale(1);opacity:1}50%{transform:scale(1.12);box-shadow:0 0 55px #ffdc83}100%{transform:scale(1.4);opacity:0}}
+ @media(prefers-reduced-motion:reduce){.ball.burst{animation:none;opacity:0}}
+ </style><div class="wrap"><div class="ball" aria-label="Cuenta regresiva para entrar a la mesa"><div class="astro"></div><span class="label">ENTRADA CONFIRMADA</span><time>00:00</time><span class="name"></span></div><div class="status" role="status">Esperando inicio</div></div>`;
+ document.body.append(host);return host;
+}
+function burstEntryCountdown(c){
+ if(c.burst)return;c.burst=true;
+ const key='dfc-entry-burst:'+c.account+':'+c.id,root=entryClockHost?.shadowRoot;let seen=false;
+ try{seen=sessionStorage.getItem(key)==='1';sessionStorage.setItem(key,'1')}catch(_){}
+ if(!seen&&c.wasPositive&&root&&!document.hidden){
+  root.querySelector('.ball').classList.add('burst');
+  try{if(typeof playOscTone==='function'&&typeof webAudioRunning==='function'&&webAudioRunning()&&(typeof dominoSoundIsEnabled!=='function'||dominoSoundIsEnabled())){playOscTone(260,.14,.055,'triangle',110,0,'domino');playOscTone(850,.18,.035,'sine',1550,.04,'domino')}}catch(_){}
+  setTimeout(()=>root.querySelector('.wrap')?.classList.add('waiting'),340);
+ }else root?.querySelector('.wrap')?.classList.add('waiting');
+}
+function finishEntryCountdown(account,id){
+ const c=entryClock;if(!c||c.account!==account||c.id!==id)return;
+ burstEntryCountdown(c);clearTimeout(entryClockRetry);clearInterval(entryClockTimer);entryClockRetry=entryClockTimer=null;
+ const host=entryClockHost;entryClockHost=null;entryClock=null;setTimeout(()=>host?.remove(),360);
+}
+function scheduleEntryPoll(delay){
+ if(entryClockRetry!==null||!entryClock||entryClock.account!==accountId()||document.hidden||navigator.onLine===false)return;
+ entryClockRetry=setTimeout(()=>{entryClockRetry=null;if(!entryClock||entryClock.account!==accountId()||document.hidden)return;
+  void pollTournamentInvitation(true).finally(()=>{if(entryClock&&entrySeconds(entryClock)===0)scheduleEntryPoll(tableOpen()?5000:2000)});
+ },delay);
+}
+function tickEntryCountdown(){
+ const c=entryClock;if(!c)return;if(c.account!==accountId()){clearEntryCountdown();return;}
+ if(document.hidden){if(entryClockHost)entryClockHost.hidden=true;return;}
+ if(!entryClockHost)entryClockHost=makeEntryClock();
+ if(entryClockHost.hidden)entryClockHost.hidden=false;
+ const root=entryClockHost.shadowRoot,wrap=root.querySelector('.wrap'),ball=root.querySelector('.ball'),compact=!!$('#dominoTablePanel')?.classList.contains('active');
+ if(wrap.classList.contains('compact')!==compact)wrap.classList.toggle('compact',compact);
+ const n=entrySeconds(c),pad=v=>String(v).padStart(2,'0');if(n>0)c.wasPositive=true;
+ if(c.lastSecond!==n){c.lastSecond=n;root.querySelector('time').textContent=pad(Math.floor(n/60))+':'+pad(n%60);ball.style.setProperty('--arc',Math.min(360,360*n/c.total)+'deg')}
+ const message=n>0?(compact?'El torneo comenzará. Continúa tu partida.':'Preparando el inicio del torneo'):(compact?'Esperando que finalice tu partida…':'Preparando tu mesa asignada…');
+ const status=root.querySelector('.status');if(status.textContent!==message)status.textContent=message;
+ if(n===0){burstEntryCountdown(c);scheduleEntryPoll(c.pollStarted?(tableOpen()?5000:2000):0);c.pollStarted=true}
+}
+function startEntryCountdown(t,account){
+ if(!t?.entry_confirmed_at||!account||account!==accountId()||t.entry_missed||t.entry_eliminated_at||t.entry_engine_table_id||!['open','locked','running'].includes(t.state))return;
+ const deadline=Date.parse(t.entry_deadline),offset=Number(t.clockOffset);if(!Number.isFinite(deadline)||!Number.isFinite(offset))return;
+ rememberTournamentEntry(account,true);
+ if(entryClock&&entryClock.account===account&&entryClock.id!==t.id&&entryClock.deadline<=deadline)return;
+ if(entryClock&&(entryClock.id!==t.id||entryClock.account!==account))clearEntryCountdown();
+ const base=Date.now()+offset,mono=performance.now();
+ if(!entryClock)entryClock={account,id:t.id,deadline,serverBase:base,monoBase:mono,total:Math.max(1,Number(t.entry_minutes)*60||Math.ceil((deadline-Date.parse(t.starts_at))/1000)||60),lastSecond:null,createdAt:Date.now(),wasPositive:false,burst:false};
+ else if(!entryClock.burst){entryClock.deadline=deadline;entryClock.serverBase=base;entryClock.monoBase=mono}
+ if(!entryClockHost&&!document.hidden)entryClockHost=makeEntryClock();
+ if(entryClockHost){const root=entryClockHost.shadowRoot,name=root.querySelector('.name'),art=root.querySelector('.astro'),design=({'Nebulosa':0,'Órbita':50,'Eclipse':100}[t.orbit_design??t.config?.design]??50)+'%';if(name.textContent!==t.name)name.textContent=t.name||'Torneo Flash Coin';if(art.style.getPropertyValue('--art')!==design)art.style.setProperty('--art',design)}
+ if(!entryClockTimer)entryClockTimer=setInterval(tickEntryCountdown,250);tickEntryCountdown();
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&entryClock){tickEntryCountdown();void pollTournamentInvitation(true)}});
+window.addEventListener('online',()=>{if(entryClock)void pollTournamentInvitation(true)});
  async function followTournamentSeat(t,account){
    const id=Number(t?.entry_engine_table_id);
    if(!id||openingTournamentTable||account!==accountId()||document.hidden)return;
-   if(tableOpen()&&Number(dominoCurrentTableId)===id){rememberTournamentEntry(account,false);return;}
+   if(tableOpen()&&Number(dominoCurrentTableId)===id){rememberTournamentEntry(account,false);finishEntryCountdown(account,t.id);return;}
    openingTournamentTable=true;
    try{
-     const {error}=await rpc('rf_domino_resume_v11',{p_table_id:id});
-     if(error)throw error;
+     const {data,error}=await rpc('rf_domino_resume_v11',{p_table_id:id});
+     if(error||data===false)throw error||Error('El asiento reservado todavía no está disponible');
      if(account!==accountId()||document.hidden)return;
      dominoStopPolling();
      await dominoStopRealtime();
@@ -1891,7 +1968,7 @@ dialog.dfc-rule-amount[open]{position:fixed;inset:0;margin:auto;width:min(94vw,4
      show('dominoTablePanel');cleanup();
      dominoAcquireWakeLock().catch(()=>{});dominoForceLandscape().catch(()=>{});
      dominoStartPolling();await dominoHeartbeat(true);await dominoStartRealtime();await loadDominoState(true);
-     rememberTournamentEntry(account,false);
+     rememberTournamentEntry(account,false);finishEntryCountdown(account,t.id);
    }finally{openingTournamentTable=false;}
  }
  const accountId=()=>typeof me!=='undefined'&&me?.id?String(me.id):'';
@@ -1923,33 +2000,36 @@ dialog.dfc-rule-amount[open]{position:fixed;inset:0;margin:auto;width:min(94vw,4
          return;
        }
        if(!accept||data?.status!=='confirmed')throw Error('El servidor no confirmó la decisión');
-       if(accountId()===account){rememberTournamentEntry(account,true);invitationDone.add(key);removeInvitation();}
+       if(accountId()===account){rememberTournamentEntry(account,true);invitationDone.add(key);t.entry_confirmed_at=data.confirmed_at;startEntryCountdown(t,account);removeInvitation();}
      }catch(error){status.textContent=error?.message||'No se pudo completar la decisión. Inténtalo de nuevo.'}
      finally{invitationBusy=false;yes.disabled=no.disabled=false}
    }
    yes.onclick=()=>void answer(true);no.onclick=()=>void answer(false);
  }
- async function pollTournamentInvitation(){
-   const account=accountId();
-   if(invitationAccount!==account){invitationAccount=account;invitationDone.clear();lastAwayInvitationPoll=0;removeInvitation()}
+ async function pollTournamentInvitation(force=false){
+   const account=accountId(),changed=invitationAccount!==account;
+   if(changed){invitationAccount=account;invitationDone.clear();lastAwayInvitationPoll=0;removeInvitation();if(entryClock?.account!==account)clearEntryCountdown()}
    if(invitationBusy||invitationPolling)return;
    if(!account||document.hidden){removeInvitation();return}
    if(!tableOpen()){
      removeInvitation();
-     if(!hasPendingTournamentEntry(account)||Date.now()-lastAwayInvitationPoll<15000)return;
+     const pending=hasPendingTournamentEntry(account)||entryClock?.account===account;
+     if(!force&&!changed&&(!pending||Date.now()-lastAwayInvitationPoll<(entryClock?5000:15000)))return;
      lastAwayInvitationPoll=Date.now();
    }
    invitationPolling=true;
+   const started=Date.now();
    try{
      const {data,error}=await rpc('dfc_z40_tournament_invitation_status');
      if(error||!data||account!==accountId())return;
-     if(data.pending)rememberTournamentEntry(account,true);
+     const clockOffset=Date.parse(data.server_now)-(started+Date.now())/2;
+     if(data.pending){rememberTournamentEntry(account,true);startEntryCountdown({...data.pending,clockOffset},account);}
      if(data.active){
        window.dfcTablePots?.syncCatalog([data.active],account);
        if(hasPendingTournamentEntry(account)||tableOpen())await followTournamentSeat(data.active,account);
-     }else if(!data.pending)rememberTournamentEntry(account,false);
+     }else if(!data.pending&&(!entryClock||entryClock.createdAt<=started)){rememberTournamentEntry(account,false);clearEntryCountdown(account);}
      if(!tableOpen())return;
-     const t=data.invitation&&!invitationDone.has(account+':'+data.invitation.id)?data.invitation:null;
+     const t=data.invitation&&!invitationDone.has(account+':'+data.invitation.id)?{...data.invitation,clockOffset}:null;
      if(t&&!orbitHandles(t.id))showInvitation(t,account);else removeInvitation();
    }catch(error){console.warn('[DFC torneo] No se pudo consultar la invitación',error)}
    finally{invitationPolling=false}
@@ -2208,9 +2288,10 @@ function startOrbit(){
   }
  }
  function render(){
-  card.hidden=!rows.length||owner!==accountId();if(card.hidden)return;
-  const full=rows.filter(t=>!mini.has(t.id));compact=!full.length;
-  const list=compact?rows:full;
+  const unconfirmed=rows.filter(t=>!t.entry_confirmed_at);
+  card.hidden=!unconfirmed.length||owner!==accountId();if(card.hidden)return;
+  const full=unconfirmed.filter(t=>!mini.has(t.id));compact=!full.length;
+  const list=compact?unconfirmed:full;
   const t=list.find(x=>x.id===current)||list[0];current=t.id;
   card.classList.toggle('mini',compact);card.style.left=card.style.top='';if(compact)position();
   host.dataset.dfcTournamentOrbit=t.id;art(card,t.config.design);get('#name').textContent=t.name;orb.ariaLabel=t.name;
@@ -2246,7 +2327,7 @@ function applyReminder(t){
   if(s>0&&s<=5&&previous!==t.id+s){tone(850,500,.09);previous=t.id+s}
  }
  function slide(n){
-  if(busy)return;const list=rows.filter(t=>compact||!mini.has(t.id));
+  if(busy)return;const list=rows.filter(t=>!t.entry_confirmed_at&&(compact||!mini.has(t.id)));
   if(list.length){current=list[(list.findIndex(t=>t.id===current)+n+list.length)%list.length].id;render()}
  }
  get('#prev').onclick=()=>slide(-1);get('#next').onclick=()=>slide(1);
@@ -2316,7 +2397,7 @@ function applyReminder(t){
     }
     if(tableOpen()&&Number(dominoCurrentTableId)===Number(fresh.entry_engine_table_id)){mini.add(t.id);t.message='';return;}
     if(fresh.entry_confirmed_at){
-     rememberTournamentEntry(clickAccount,true);
+     rememberTournamentEntry(clickAccount,true);startEntryCountdown({...fresh,clockOffset:Date.parse(fresh.server_now)-Date.now()},clickAccount);
      t.message=fresh.entry_other_table||tableOpen()?'Entrada confirmada. Termina tu partida actual; tu plaza está reservada.':'Entrada confirmada. Tu plaza está reservada; espera tu mesa.';
      return;
     }
@@ -2344,7 +2425,8 @@ function applyReminder(t){
     clock=Date.parse(t.server_now||c.server_now)-Date.now();
     const prev=old.find(x=>x.id===t.id);
     const next={...t,config:c,noticeKey:prev?.noticeKey,activeMinutes:prev?.activeMinutes,clockOffset:clock,recharge:prev?.recharge&&!t.my_registered,message:prev?.message};
-    rows.push(next);applyReminder(next);
+    if(next.entry_confirmed_at){startEntryCountdown(next,id);continue;}
+     rows.push(next);applyReminder(next);
    }
    render();
   }catch(e){if(active()&&seconds(active())===0)card.hidden=true}finally{polling=false}
@@ -2362,11 +2444,11 @@ function applyReminder(t){
   entryInfo.tick();
   if(owner!==accountId()){owner=accountId();rows=[];dlg.close?.();event.replaceChildren?.();settings=[];mini.clear();zero.clear();render();void sync()}
   if(document.hidden||busy)return;
-  let changed=false;for(const t of rows)if(applyReminder(t))changed=true;
+  let changed=false;for(const t of rows)if(!t.entry_confirmed_at&&applyReminder(t))changed=true;
   if(changed)render();
-  const due=rows.filter(t=>!seconds(t)&&!zero.has(t.id));
+  const due=rows.filter(t=>!t.entry_confirmed_at&&!seconds(t)&&!zero.has(t.id));
   if(due.length){for(const t of due){zero.add(t.id);mini.delete(t.id)}current=due[0].id;tone(350,1200,.65);render();void sync()}
-  if(active())updateTime(active());
+  if(active()&&!active().entry_confirmed_at)updateTime(active());
  }
  tick();setInterval(tick,500);setInterval(sync,15000);document.addEventListener('visibilitychange',sync);
  addEventListener('resize',()=>{if(compact)position()});
