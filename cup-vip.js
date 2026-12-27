@@ -158,15 +158,15 @@ async function renderLocalCupCatalog(host,owner,token){
  const title=el('h2','🏆 Retirar puntos de mesa');host.replaceChildren(title,el('p','Consultando copas...'));
  try{
   const data=await rpc('dfc_web_local_cup_catalog');if(!active())return;
-  host.replaceChildren(title,el('p','Completa VIP 1 y transfiere puntos a tu Copa principal.'));
+  host.replaceChildren(title,el('p','Al completar VIP 1 puedes retirar puntos a tu Copa principal. El VIP refleja el saldo actual.'));
   if(!Array.isArray(data)||!data.length){host.append(el('p','Administración aún no ha habilitado paquetes de retiro para las mesas. Los paquetes aparecerán aquí al configurarlos.'));return;}
   for(const t of data){
    const card=el('article',null,'dfc-local-cup-card'),art=trophy(t.progress,false,t.target);
    const head=el('div',null,'dfc-local-cup-head'),summary=el('div');
-   head.append(art,summary);summary.append(el('h3',t.name),el('strong','VIP '+f(t.vip)),el('p',f(t.points)+' puntos acumulados'),el('p',f(t.available)+' disponibles para retirar'));
+   head.append(art,summary);summary.append(el('h3',t.name),el('strong','VIP '+f(t.vip)),el('p','Saldo de mesa: '+f(t.available)+' pts'),el('p',integer(t.available)<0n?'Deuda: '+f(-integer(t.available))+' puntos · se liquida al abandonar':f(t.available)+' disponibles para retirar'));
    const notice=el('p');notice.setAttribute('role','status');card.append(head,notice);
    let pending=false;
-   const enabled=integer(t.vip)>=1n;
+   const enabled=typeof t.withdraw_unlocked==='boolean'?t.withdraw_unlocked:integer(t.vip)>=1n;
    const storageKey='dfc-cup-withdraw:'+String(cupUid)+':'+t.kind+':'+t.key;
    let retry=null;try{retry=JSON.parse(sessionStorage.getItem(storageKey)||'null');}catch{}
    const buttons=[];
@@ -194,7 +194,7 @@ async function renderLocalCupCatalog(host,owner,token){
    if(t.custom){
     const row=el('div',null,'dfc-local-cup-custom'),input=el('input');input.type='text';input.inputMode='numeric';input.placeholder='Cantidad de puntos';input.setAttribute('aria-label','Cantidad de puntos a retirar');const b=btn('Retirar',()=>withdraw(input.value,true));b.disabled=!enabled||integer(t.available)<integer(t.minimum);b.dataset.canWithdraw=b.disabled?'no':'yes';buttons.push(b);row.append(input,b);card.append(el('small','Mínimo: '+f(t.minimum)+' puntos'),row);
    }
-   if(!enabled)card.append(el('small','Retiro desbloqueado al completar VIP 1.'));
+   if(!enabled)card.append(el('small','Completa VIP 1 para desbloquear retiros.'));
    for(const r of t.rewards||[]){const b=btn('🎁 Reclamar cofre VIP '+r.level+' · '+rewardLabel(r.amount,r.currency),async()=>{b.disabled=true;try{await rpc('dfc_web_local_cup_reward',{p_kind:t.kind,p_key:t.key,p_level:r.level});document.dispatchEvent(new CustomEvent('dfc:giftStateChanged'));if(active())await refresh();}catch(e){notice.textContent=e.message;b.disabled=false;}});card.append(b);}
    host.append(card);
   }
@@ -351,7 +351,7 @@ function renderSeatCups(st){
   const compact=(points>99999n||points<-99999n)?((points>0n?'+':'')+new Intl.NumberFormat('es-DO',{notation:'compact',maximumFractionDigits:1}).format(points)+' pts'):amount;
   put(cup.querySelector('.dfc-seat-cup-amount'),compact);
   put(cup.querySelector('.dfc-seat-cup-percent'),(val.vip==null?'':'VIP '+val.vip+' · ')+Math.round(fraction*100)+'%');
-  const text='Copa de puntos de esta mesa: '+amount+' acumulados · '+(val.vip==null?'':'VIP '+val.vip+' · ')+progress.toLocaleString('es-DO')+' / '+target.toLocaleString('es-DO')+' · '+Math.round(fraction*100)+'%';
+  const text='Copa de puntos de esta mesa: '+amount+' de saldo actual · '+(val.vip==null?'':'VIP '+val.vip+' · ')+progress.toLocaleString('es-DO')+' / '+target.toLocaleString('es-DO')+' · '+Math.round(fraction*100)+'%';
   attr(cup,'aria-label',text);attr(cup,'title',text);
  }
 }
