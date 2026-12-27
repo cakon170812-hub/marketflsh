@@ -7,8 +7,8 @@
   function dfc39VisibleViewport(){
     const v=window.visualViewport;
     const h=Math.round(v?.height||window.innerHeight),w=Math.round(v?.width||window.innerWidth);
-    if(h>0)root.style.setProperty('--dfc-visible-height',h+'px');
-    if(w>0)root.style.setProperty('--dfc-visible-width',w+'px');
+    if(h>0&&root.style.getPropertyValue('--dfc-visible-height')!==h+'px')root.style.setProperty('--dfc-visible-height',h+'px');
+    if(w>0&&root.style.getPropertyValue('--dfc-visible-width')!==w+'px')root.style.setProperty('--dfc-visible-width',w+'px');
   }
   dfc39VisibleViewport();
   window.addEventListener('resize',dfc39VisibleViewport,{passive:true});
@@ -1926,7 +1926,7 @@ html.dfc39-electric body .dfc39-notice-detail .dfc-reward-flash[data-dfc39-opene
 })();
 
 /* Copa VIP feature branch: load independent module after home renderer. */
-(()=>{if(document.getElementById('dfc-cup-module'))return;const script=document.createElement('script');script.id='dfc-cup-module';script.src='./cup-vip.js?v=dfc-integracion-r12';document.head.append(script);})();
+(()=>{if(document.getElementById('dfc-cup-module'))return;const script=document.createElement('script');script.id='dfc-cup-module';script.src='./cup-vip.js?v=dfc-integracion-r13';document.head.append(script);})();
 
 // Inicio fijo y descarga web Android. La OTA nativa sigue en native-bridge.
 (function(){
