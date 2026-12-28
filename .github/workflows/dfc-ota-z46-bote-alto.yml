@@ -1,0 +1,228 @@
+name: Web y Android OTA Z46 - bote alto
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/dfc-ota-z46-bote-alto.yml']
+permissions:
+  contents: write
+  pages: write
+concurrency:
+  group: dfc-android-ota-release
+  cancel-in-progress: false
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      VER: 0.12Z.46
+      PIN: 937d385b1a2307a6b0254d234dc282777a4ba566
+      PUBLIC: https://cakon170812-hub.github.io/marketflsh
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - name: Subir y compactar únicamente el panel de botes
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = "$PIN"
+          cat > "$RUNNER_TEMP/patch46.json" <<'PATCH'
+          {"table-pots.js":[[" #dominoTablePanel #dominoStage[data-dfc-unified-pots][data-table-room] .domino-inside-pot[data-dfc-unified-pot]{\n  left:clamp(9px,4.4cqw,66px)!important;right:auto!important;top:clamp(43px,19%,104px)!important;bottom:auto!important;transform:none!important\n }\n @media(orientation:portrait){\n  #dominoTablePanel #dominoStage[data-dfc-unified-pots][data-table-room] .domino-inside-pot[data-dfc-unified-pot]{top:clamp(48px,18%,110px)!important;bottom:auto!important;transform:none!important}\n }"," #dominoTablePanel #dominoStage[data-dfc-unified-pots][data-table-room] .domino-inside-pot[data-dfc-unified-pot]{\n  position:absolute!important;left:clamp(8px,3.5cqw,52px)!important;right:auto!important;top:var(--dfc-pot-top,clamp(30px,9%,48px))!important;bottom:auto!important;transform:none!important\n }\n /* The left seat must remain unobstructed even with both tournament pots visible. */\n @media(orientation:landscape){\n  #dominoTablePanel #dominoStage[data-dfc-unified-pots][data-table-room] .domino-inside-pot[data-dfc-unified-pot][data-dfc-pot-tournament]{width:clamp(145px,23cqw,205px)!important;padding:3px 5px!important}\n  #dominoTablePanel #dominoStage[data-dfc-unified-pots] .domino-inside-pot[data-dfc-pot-tournament]>#dfcUnifiedPots{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:2px 5px!important;align-items:start}\n  #dfcUnifiedPots> .dfc-pot-title:first-child{grid-column:1/-1}\n  #dfcUnifiedPots> .dfc-pot-hand:not([hidden]){grid-column:1;grid-row:2/5;gap:2px;border-bottom:0;padding:0 4px 0 0;border-right:1px solid #4b6f88}\n  #dfcUnifiedPots> .dfc-pot-prizes:not([hidden]){grid-column:2;grid-row:2}\n  [data-dfc-pot-tournament] #dfcUnifiedPots> .dfc-pot-fc{grid-column:2;grid-row:3}\n  [data-dfc-pot-tournament] #dfcUnifiedPots> .dfc-pot-diamonds{grid-column:2;grid-row:4}\n  [data-dfc-pot-tournament] #dfcUnifiedPots .dfc-pot-row b{font-size:clamp(9px,2.05vmin,13px)!important;line-height:1.06!important}\n }\n @media(orientation:portrait){\n  #dominoTablePanel #dominoStage[data-dfc-unified-pots][data-table-room] .domino-inside-pot[data-dfc-unified-pot]{left:5px!important;width:clamp(80px,26vw,115px)!important;top:var(--dfc-pot-top,clamp(36px,8%,55px))!important;bottom:auto!important;transform:none!important}\n }"],["let context='',state=null,points=null,pointHint=false,pool=null,poolAt=0,account='',table=0,view=null;","let context='',state=null,points=null,pointHint=false,pool=null,poolAt=0,account='',table=0,view=null;\n // Layout is measured on resize or a changed seat node, never in the move/drag loop.\n let potStage=null,potBase=null,potSeat=null,potObserver=null,potLayoutFrame=0,potLayoutMode='';\n function schedulePotLayout(){\n  if(potLayoutFrame||!potStage||!potBase)return;\n  potLayoutFrame=root.requestAnimationFrame(()=>{\n   potLayoutFrame=0;\n   if(!potStage?.isConnected||!potBase?.isConnected||!byId('dominoTablePanel')?.classList.contains('active')||!potBase.offsetHeight)return;\n   const s=potStage.getBoundingClientRect(),scale=s.height/(potStage.offsetHeight||s.height)||1;\n   const portrait=root.matchMedia?.('(orientation: portrait)').matches;\n   const height=potStage.offsetHeight||s.height;\n   const preferred=portrait?Math.max(36,Math.min(55,height*.08)):Math.max(30,Math.min(48,height*.09));\n   let top=preferred;\n   if(potSeat?.isConnected){const seat=potSeat.getBoundingClientRect();if(seat.width&&seat.height)top=Math.max(4,Math.min(preferred,(seat.top-s.top)/scale-potBase.offsetHeight-8));}\n   const value=Math.round(top)+'px';\n   if(potBase.style.getPropertyValue('--dfc-pot-top')!==value)potBase.style.setProperty('--dfc-pot-top',value);\n  });\n }\n function observePotLayout(stage,base){\n  const seat=stage.querySelector('#dominoSeats .domino-seat.s4');\n  const mode=String(stage.getAttribute('data-table-room'))+':'+stage.hasAttribute('data-gallery-room');\n  if(stage===potStage&&base===potBase&&seat===potSeat&&mode===potLayoutMode)return;potLayoutMode=mode;\n  potObserver?.disconnect();potStage=stage;potBase=base;potSeat=seat;\n  if(typeof root.ResizeObserver==='function'){\n   potObserver=new root.ResizeObserver(schedulePotLayout);potObserver.observe(stage);potObserver.observe(base);if(seat)potObserver.observe(seat);\n  }\n  schedulePotLayout();\n }\n root.addEventListener('resize',schedulePotLayout,{passive:true});"],["const handLabel=make('small','dfc-pot-title','Bote de la mano'),handValue=make('b','dfc-pot-hand-value','—'),handFee=make('small','dfc-pot-hand-fee',''),prizeLabel=make('small','dfc-pot-title','Premios acumulados');\n   hand.append(handLabel,handValue,handFee,prizeLabel);box.append(hand);","const handLabel=make('small','dfc-pot-title','Bote de la mano'),handValue=make('b','dfc-pot-hand-value','—'),handFee=make('small','dfc-pot-hand-fee',''),prizeLabel=make('small','dfc-pot-title dfc-pot-prizes','Premios acumulados');prizeLabel.hidden=true;\n   hand.append(handLabel,handValue,handFee);box.append(hand,prizeLabel);"],["base.append(box);view={root:box,title,fc,diamonds,personal,hand,handValue,handFee};","base.append(box);view={root:box,title,fc,diamonds,personal,hand,handValue,handFee,prizeLabel,base};"],["stage.setAttribute('data-dfc-unified-pots','');base.setAttribute('data-dfc-unified-pot','');\n  return view;","stage.setAttribute('data-dfc-unified-pots','');base.setAttribute('data-dfc-unified-pot','');observePotLayout(stage,base);\n  return view;"],["v.hand.hidden=result.kind!=='tournament';","const tournament=result.kind==='tournament';v.hand.hidden=!tournament;v.prizeLabel.hidden=!tournament;if(v.base.hasAttribute('data-dfc-pot-tournament')!==tournament){v.base.toggleAttribute('data-dfc-pot-tournament',tournament);schedulePotLayout();}"],["if(panel){new MutationObserver(()=>{if(!panel.classList.contains('active'))reset();}).observe(panel,{attributes:true,attributeFilter:['class']});}","if(panel){new MutationObserver(()=>{if(!panel.classList.contains('active'))reset();else schedulePotLayout();}).observe(panel,{attributes:true,attributeFilter:['class']});}"]],"index.html":[["data-web-revision=\"0.12Z.45\"","data-web-revision=\"0.12Z.46\""],["./table-pots.js?v=dfc-z45-mesa-fluida","./table-pots.js?v=dfc-z46-bote-alto"]],"sw.js":[["0.12Z.41-r29-mesa-fluida","0.12Z.41-r30-bote-alto"]]}
+          PATCH
+          python3 - "$RUNNER_TEMP/patch46.json" <<'PY'
+          import json,sys
+          from pathlib import Path
+          for n,changes in json.loads(Path(sys.argv[1]).read_text()).items():
+            p=Path(n)
+            data=p.read_text()
+            for a,b in changes:
+              assert data.count(a)==1,(n,a[:80],data.count(a))
+              data=data.replace(a,b)
+            p.write_text(data)
+          PY
+          cat > review/20261228-z46-pot-layout.cjs <<'TEST'
+          const {chromium}=require('playwright'),assert=require('node:assert/strict');
+          (async()=>{const browser=await chromium.launch({headless:true,args:['--no-sandbox'],...(process.env.DFC_CHROME?{executablePath:process.env.DFC_CHROME}:{})});try{
+          const page=await browser.newPage({viewport:{width:844,height:390},reducedMotion:'reduce'});const errors=[];page.on('pageerror',e=>errors.push(e.message));await page.route('**/*',r=>r.abort());
+          await page.setContent('<style>body{margin:0}#dominoStage{position:relative;width:100vw;height:100vh;container-type:inline-size}.domino-inside-pot{position:absolute;top:19%;left:4%}.domino-seat{position:absolute;width:86px;height:60px;background:#234;color:white}.s4{left:8px;top:35%}.s3{left:45%;top:7%}.s2{right:8px;top:35%}.s1{left:8px;top:80%}#dominoSeats{position:absolute;inset:0}</style><div id="dominoTablePanel" class="active"><div id="dominoStage" data-table-room="test"><div class="domino-inside-pot"></div><div id="dominoSeats"><div class="domino-seat s4" data-seat-user="left">IZQUIERDA</div><div class="domino-seat s3" data-seat-user="top">ARRIBA</div><div class="domino-seat s2" data-seat-user="right">DERECHA</div><div class="domino-seat s1" data-seat-user="me">YO</div></div></div></div>');
+          await page.addScriptTag({path:'tournament-identity.js'});await page.addScriptTag({path:'table-pots.js'});
+          await page.evaluate(()=>{window.sample={me:'me',seats:[{user_id:'left'},{user_id:'top'},{user_id:'right'},{user_id:'me'}],tournament_visual:{id:'T',prize_pool:{total_fc:12.345,total_diamonds:1234567},confirmed_hand_pot:{hand_id:1,fee:20,amount:80,charged_count:4,charged_players:['left','top','right','me']}},hand:{id:1,status:'playing'}};dfcTablePots.syncState(sample,51,'me');});
+          for(const [width,height] of [[844,390],[640,320],[568,300],[390,844]]){
+           await page.setViewportSize({width,height});await page.waitForTimeout(170);
+           const bounds=await page.evaluate(()=>{const p=document.querySelector('.domino-inside-pot').getBoundingClientRect(),s=document.querySelector('.s4').getBoundingClientRect(),t=document.querySelector('.s3').getBoundingClientRect();return {potTop:p.top,potBottom:p.bottom,potRight:p.right,seatTop:s.top,topSeatLeft:t.left,topSeatBottom:t.bottom};});
+           assert(bounds.potBottom<=bounds.seatTop-5,JSON.stringify({width,height,...bounds}));assert(bounds.potTop<height*.19,JSON.stringify(bounds));assert(bounds.potRight<=bounds.topSeatLeft||bounds.potTop>=bounds.topSeatBottom,JSON.stringify(bounds));
+           assert.equal(await page.locator('#dfcUnifiedPots .dfc-pot-prizes').isVisible(),true);assert.match(await page.locator('.dfc-pot-diamonds b').textContent(),/diamantes/);console.log(width+'x'+height,'bote:',bounds.potTop,bounds.potBottom,'perfil:',bounds.seatTop);
+          }
+          await page.evaluate(()=>dfcTablePots.syncState({me:'me',hand:{id:2,status:'playing',pot:1.2,pot_diamonds:10}},51,'me'));await page.waitForTimeout(170);
+          assert.equal(await page.locator('#dfcUnifiedPots .dfc-pot-hand').isVisible(),false);assert.equal(await page.locator('#dfcUnifiedPots .dfc-pot-prizes').isVisible(),false);
+          assert.match(await page.locator('.dfc-pot-fc b').textContent(),/1.20 FC/);assert.deepEqual(errors,[]);console.log('PASS: cuatro tamaños, perfil izquierdo y superior libres, bote normal y de torneo.');
+          }finally{await browser.close()}})().catch(e=>{console.error(e);process.exitCode=1});
+          
+          TEST
+          node --check table-pots.js
+      - name: Preparar copia de la web R30, conservando el puente nativo firmado
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = "$PIN"
+          t="$RUNNER_TEMP/dfc-z46"
+          mkdir -p "$t"
+          python3 - "$t" <<'PY'
+          import json, hashlib, sys, zipfile, re, subprocess
+          from pathlib import Path, PurePosixPath
+          t=Path(sys.argv[1])
+          root=Path.cwd()
+          manifest=json.loads(Path('android-approved/manifest.json').read_text())
+          start=Path('android-approved/bundles/0.12Z.45.zip')
+          assert manifest['version']=='0.12Z.45'
+          assert hashlib.sha256(start.read_bytes()).hexdigest()==manifest['sha256']=='503d1d6c75c73e5d0ce1a01af6a1ea07396374bc907c7f5077d5856db7055350'
+          with zipfile.ZipFile(start) as z:
+            assert z.testzip() is None
+            old={n:z.read(n) for n in z.namelist()}
+          assert len(old)>=129
+          files=dict(old)
+          required={'script.js','style.css','z39-visual.js','z39-visual.css','z37-ui.js','z37-admin.js','cup-vip.js','table-pots.js','chain-fix.js','tournament-identity.js','orbita-art.css','domino-table-styles.js','domino-table-styles.css','domino-table-chat.js','sw.js','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png','icons/notice-copa.png','icons/notice-orbita.png'}
+          tracked=set(subprocess.check_output(['git','ls-files','-z']).decode().strip('\0').split('\0'))
+          assert required<=tracked,sorted(required-tracked)
+          public_ext={'.png','.jpg','.jpeg','.webp','.gif','.svg','.ico','.avif','.mp3','.wav','.ogg','.m4a','.woff','.woff2','.ttf','.json','.webmanifest','.css','.js'}
+          for n in sorted(tracked):
+            p=PurePosixPath(n)
+            if n=='native-bridge.js' or n=='index.html' or p.suffix.lower() not in public_ext: continue
+            if n in required or n in old or (p.parts[0] in {'images2','icons','sounds','audio','fonts'} and p.suffix.lower() not in {'.json','.js'}):
+              files[n]=Path(n).read_bytes()
+          assert required<=files.keys()
+          assert all(files[n]==Path(n).read_bytes() for n in required)
+          # The old bootstrap and native bridge are known compatible with the signed APK.
+          target='juego-z46-bote.html'
+          assert old['index.html'].count(b'./juego-z45-mesa.html')==2
+          files['index.html']=old['index.html'].replace(b'./juego-z45-mesa.html',b'./'+target.encode())
+          web=Path('index.html').read_text()
+          native=old['juego-z45-mesa.html'].decode()
+          pattern=r'<script\b[^>]*\bsrc=["\'][^"\']*native-bridge\.js[^"\']*["\'][^>]*>\s*</script>'
+          native_tag=re.findall(pattern,native,flags=re.I)
+          assert len(native_tag)==1,native_tag
+          web,count=re.subn(pattern,lambda _:native_tag[0],web,flags=re.I)
+          assert count==1
+          # Do not let a PWA service worker intercept the native updater.
+          marker="if('serviceWorker' in navigator && location.protocol==='https:'){"
+          assert web.count(marker)==1
+          web=web.replace(marker,"if(!window.Capacitor?.isNativePlatform?.() && 'serviceWorker' in navigator && location.protocol==='https:'){")
+          web,count=re.subn(r'<head\b[^>]*>',lambda m:m.group(0)+'<meta name="dfc-report-build" content="Z46 OTA">',web,count=1,flags=re.I)
+          assert count==1
+          files[target]=web.encode()
+          # Explicit HTML assets must all be present.
+          for ref in re.findall(r'(?:src|href)\s*=\s*["\']([^"\']+)["\']',web,flags=re.I):
+            if len(ref)>180 or ref.startswith(('http:','https:','data:','#','${','javascript:','mailto:','tel:')): continue
+            n=ref.split('?')[0].removeprefix('./')
+            if PurePosixPath(n).suffix in public_ext:
+              assert n in files,n
+          assert b'CapacitorUpdater.notifyAppReady()' in files['native-bridge.js']
+          assert b'ASIENTO_O_PARTIDA_ACTIVA' in files['native-bridge.js']
+          assert b'dfc-entry-countdown-r18' in files['z37-ui.js']
+          assert b'0.12Z.41-r30-bote-alto' in files['sw.js']
+          assert b'dfc_z39_confirm_tournament_entry' in files['z37-ui.js']
+          assert files['native-bridge.js']==old['native-bridge.js']
+          output=t/'0.12Z.46.zip'
+          with zipfile.ZipFile(output,'w',compression=zipfile.ZIP_DEFLATED,compresslevel=6) as z:
+            for n,b in sorted(files.items()):
+              p=PurePosixPath(n)
+              assert not p.is_absolute() and '..' not in p.parts and not '\\' in n
+              assert p.suffix not in {'.key','.pem','.keystore','.jks','.apk'} and not p.name.startswith('.env')
+              z.writestr(n,b)
+          assert output.stat().st_size<95_000_000
+          with zipfile.ZipFile(output) as z:
+            assert z.testzip() is None and set(z.namelist())==files.keys()
+            assert all(z.read(n)==Path(n).read_bytes() for n in required)
+          print('Z46: archivos',len(files),'bytes',output.stat().st_size,'sha256',hashlib.sha256(output.read_bytes()).hexdigest())
+          PY
+          cat > "$t/test-ota.cjs" <<'DFCTEST'
+          const assert=require('node:assert/strict'), fs=require('node:fs'), vm=require('node:vm'), cp=require('node:child_process'), crypto=require('node:crypto');
+          const zip='0.12Z.46.zip';
+          const asset=n=>cp.execFileSync('unzip',['-p',zip,n],{maxBuffer:10e6}).toString();
+          const manifest={version:'0.12Z.46',sha256:crypto.createHash('sha256').update(fs.readFileSync(zip)).digest('hex'),url:'https://cakon170812-hub.github.io/marketflsh/android-approved/bundles/0.12Z.46.zip'};
+          const html=asset('index.html');const reached=[];
+          vm.runInNewContext(html.match(/<script>([\s\S]+?)<\/script>/)[1],{document:{readyState:'complete',hidden:false,addEventListener(){}},location:{replace:x=>reached.push(x),search:'',hash:''},setTimeout(fn,n){if(n<10000)fn();}});
+          assert.deepEqual(reached,['./juego-z46-bote.html']);
+          assert.match(asset('juego-z46-bote.html'),/dfc-z46-bote-alto/);
+          let active={id:'builtin'},hasSeat=false,openTable=false,mutation=null,sets=0,downloads=0;
+          const nodes=new Map(),st=new Map(),doc={hidden:false,readyState:'complete',getElementById:id=>nodes.get(id),createElement:()=>({style:{setProperty(){}},addEventListener(){}}),addEventListener(){},documentElement:{classList:{add(){}},appendChild(x){nodes.set(x.id,x)}}};
+          nodes.set('dominoTablePanel',{classList:{contains:n=>n==='active'&&openTable}});
+          const window={addEventListener(){},Capacitor:{isNativePlatform:()=>true,getPlatform:()=>'android',Plugins:{App:{addListener(){}},StatusBar:{setOverlaysWebView:async()=>{},hide:async()=>{}},ScreenOrientation:{lock:async()=>{}},CapacitorUpdater:{notifyAppReady:async()=>{},current:async()=>({bundle:active}),download:async arg=>{downloads++;assert.equal(arg.version,manifest.version);assert.equal(arg.url,manifest.url);assert.equal(arg.checksum,manifest.sha256);return {id:'trial-r7'}},set:async({id})=>{assert.equal(id,'trial-r7');sets++;active={id,version:manifest.version}}}}},dfcSupabase:{auth:{getSession:async()=>({data:{session:{access_token:'synthetic'}}})},rpc:async()=>({data:{my_table:hasSeat?7:null,my_state:hasSeat?'playing':null}})}};
+          vm.runInNewContext(asset('native-bridge.js'),{window,document:doc,console:{warn(){},error(...x){throw Error(x.join(' '))}},setTimeout,clearTimeout,setInterval(){},fetch:async()=>({ok:true,json:async()=>manifest}),URL,AbortController,confirm:()=>true,alert(){},MutationObserver:class{constructor(fn){mutation=fn;}observe(){}},sessionStorage:{getItem:k=>st.get(k),setItem:(k,v)=>st.set(k,v),removeItem:k=>st.delete(k)}});
+          (async()=>{
+           await window.dfcOtaCheck();
+           const btn=nodes.get('dfcOTAUserButton');
+           assert.match(btn.textContent,/Actualizar.*Z.46/);assert.equal(btn.hidden,false);assert.equal(downloads,0);
+           await window.dfcInstallApprovedUpdate(); assert.equal(downloads,1);assert.equal(sets,0);assert.match(btn.textContent,/Activar.*Z.46/);
+           openTable=true; await window.dfcInstallApprovedUpdate();assert.equal(sets,0);
+           openTable=false; hasSeat=true;await window.dfcInstallApprovedUpdate();assert.equal(sets,0);
+           hasSeat=false;await window.dfcInstallApprovedUpdate();assert.equal(sets,1);
+           await window.dfcOtaCheck();assert.equal(btn.hidden,true);
+           console.log('Verificado en simulación: aparece, valida el paquete, no activa con partida o asiento, y se oculta tras Z46.');
+          })().catch(err=>{console.error(err);process.exitCode=1});
+          DFCTEST
+          (cd "$t"; node test-ota.cjs)
+      - name: Verificar lógica del torneo y recursos actuales
+        shell: bash
+        run: |
+          set -euo pipefail
+          for f in script.js z37-ui.js z37-admin.js cup-vip.js table-pots.js z39-visual.js chain-fix.js sw.js; do node --check "$f"; done
+          node review/20261228-long-session.cjs
+          node review/20261228-notification-test.cjs
+          unzip -p Domino-Flash-Coin-Z41-R7.apk assets/public/icons/icon-192.png | cmp - icons/icon-192.png
+          unzip -p Domino-Flash-Coin-Z41-R7.apk assets/public/icons/icon-512.png | cmp - icons/icon-512.png
+      - name: Comprobar solapamiento en cuatro tamaños de Chromium
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm install --no-save --no-package-lock playwright@1.56.1
+          if command -v google-chrome >/dev/null; then
+            DFC_CHROME=$(command -v google-chrome) node review/20261228-z46-pot-layout.cjs
+          else
+            npx playwright install --with-deps chromium
+            node review/20261228-z46-pot-layout.cjs
+          fi
+      - name: Publicar web y paquete Android en un único commit
+        shell: bash
+        run: |
+          set -euo pipefail
+          t="$RUNNER_TEMP/dfc-z46"
+          dst="android-approved/bundles/$VER.zip"
+          test ! -e "$dst"
+          cp "$t/$VER.zip" "$dst"
+          python3 - <<'PY'
+          import json,os,hashlib
+          from pathlib import Path
+          from datetime import datetime,timezone
+          v=os.environ['VER']
+          package=Path('android-approved/bundles')/(v+'.zip')
+          m={"version":v,"sha":os.environ['GITHUB_SHA'],"url":os.environ['PUBLIC']+'/'+package.as_posix(),"sha256":hashlib.sha256(package.read_bytes()).hexdigest(),"type":"capacitor-web-bundle","created_at":datetime.now(timezone.utc).isoformat()}
+          Path('android-approved/manifest.json').write_text(json.dumps(m,indent=2)+'\n')
+          PY
+          git add -- "$dst" android-approved/manifest.json index.html table-pots.js sw.js review/20261228-z46-pot-layout.cjs
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Web y OTA Z46: bote por encima del perfil izquierdo"
+          git push origin HEAD:main
+      - name: Desplegar el canal OTA
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds"
+      - name: Confirmar manifiesto público y descarga íntegra
+        shell: bash
+        run: |
+          set -euo pipefail
+          t="$RUNNER_TEMP/dfc-z46"
+          for i in {1..24}; do
+            q="?verify=$GITHUB_RUN_ID-$i"
+            if curl -fsS --max-time 10 "$PUBLIC/android-approved/manifest.json$q" -o "$t/live-manifest" &&
+               cmp -s android-approved/manifest.json "$t/live-manifest" &&
+               curl -fsS --max-time 15 "$PUBLIC/index.html$q" -o "$t/live-index" &&
+               cmp -s index.html "$t/live-index" &&
+               curl -fsS --max-time 10 "$PUBLIC/table-pots.js$q" -o "$t/live-pots" && cmp -s table-pots.js "$t/live-pots" &&
+               curl -fsS --max-time 10 "$PUBLIC/script.js$q" -o "$t/live-script" && cmp -s script.js "$t/live-script" &&
+               curl -fsS --max-time 35 "$PUBLIC/android-approved/bundles/$VER.zip$q" -o "$t/live-zip" &&
+               cmp -s "android-approved/bundles/$VER.zip" "$t/live-zip"; then
+              exit 0
+            fi
+            sleep 10
+          done
+          exit 1
