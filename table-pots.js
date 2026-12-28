@@ -39,10 +39,24 @@
   box-shadow:0 2px 7px #0008!important;pointer-events:none!important;text-align:center!important;
  }
  #dominoTablePanel #dominoStage[data-dfc-unified-pots][data-table-room] .domino-inside-pot[data-dfc-unified-pot]{
-  left:clamp(9px,4.4cqw,66px)!important;right:auto!important;top:clamp(43px,19%,104px)!important;bottom:auto!important;transform:none!important
+  position:absolute!important;left:clamp(8px,3.5cqw,52px)!important;right:auto!important;top:var(--dfc-pot-top,clamp(30px,9%,48px))!important;bottom:auto!important;transform:none!important
+ }
+ /* The left seat must remain unobstructed even with both tournament pots visible. */
+ @media(orientation:landscape){
+  #dominoTablePanel #dominoStage[data-dfc-unified-pots][data-table-room] .domino-inside-pot[data-dfc-unified-pot][data-dfc-pot-tournament]{width:min(220px,max(185px,34cqw),calc(45cqw - 12px))!important;padding:3px 5px!important}
+  #dominoTablePanel #dominoStage[data-dfc-unified-pots] .domino-inside-pot[data-dfc-pot-tournament]>#dfcUnifiedPots{grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:2px 5px!important;align-items:start}
+  #dfcUnifiedPots> .dfc-pot-title:first-child{grid-column:1/-1}
+  #dfcUnifiedPots> .dfc-pot-hand:not([hidden]){grid-column:1;grid-row:2/5;gap:2px;border-bottom:0;padding:0 4px 0 0;border-right:1px solid #4b6f88}
+  #dfcUnifiedPots> .dfc-pot-prizes:not([hidden]){grid-column:2;grid-row:2}
+  [data-dfc-pot-tournament] #dfcUnifiedPots> .dfc-pot-fc{grid-column:2;grid-row:3}
+  [data-dfc-pot-tournament] #dfcUnifiedPots> .dfc-pot-diamonds{grid-column:2;grid-row:4}
+  #dominoTablePanel #dominoStage .domino-inside-pot[data-dfc-pot-tournament] #dfcUnifiedPots .dfc-pot-row b{font:850 clamp(9px,2.05vmin,13px)/1.06 system-ui!important}
+  #dominoTablePanel #dominoStage .domino-inside-pot[data-dfc-pot-tournament] #dfcUnifiedPots .dfc-pot-title{font:800 clamp(8px,1.65vmin,10px)/1.05 system-ui!important}
+  #dominoTablePanel #dominoStage .domino-inside-pot[data-dfc-pot-tournament] #dfcUnifiedPots .dfc-pot-hand-fee{font:700 clamp(8px,1.7vmin,10px)/1.05 system-ui!important}
+  #dominoTablePanel #dominoStage .domino-inside-pot[data-dfc-pot-tournament] #dfcUnifiedPots .dfc-pot-hand-value{font:850 clamp(10px,2.2vmin,14px)/1.05 system-ui!important}
  }
  @media(orientation:portrait){
-  #dominoTablePanel #dominoStage[data-dfc-unified-pots][data-table-room] .domino-inside-pot[data-dfc-unified-pot]{top:clamp(48px,18%,110px)!important;bottom:auto!important;transform:none!important}
+  #dominoTablePanel #dominoStage[data-dfc-unified-pots][data-table-room] .domino-inside-pot[data-dfc-unified-pot]{left:5px!important;width:clamp(80px,26vw,115px)!important;top:var(--dfc-pot-top,clamp(36px,8%,55px))!important;bottom:auto!important;transform:none!important}
  }
  #dominoTablePanel #dominoStage[data-dfc-unified-pots] .domino-inside-pot[data-dfc-unified-pot]>:not(#dfcUnifiedPots){display:none!important}
  #dominoTablePanel #dominoStage[data-dfc-unified-pots] .domino-inside-pot[data-dfc-unified-pot]>#dfcUnifiedPots{display:grid!important;gap:3px;min-width:0}
@@ -66,6 +80,34 @@
  const make=(tag,cls,text)=>{const n=doc.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n;};
  const put=(el,value)=>{if(el.textContent!==value)el.textContent=value;};
  let context='',state=null,points=null,pointHint=false,pool=null,poolAt=0,account='',table=0,view=null;
+ // Layout is measured on resize or a changed seat node, never in the move/drag loop.
+ let potStage=null,potBase=null,potSeat=null,potObserver=null,potLayoutFrame=0,potLayoutMode='';
+ function schedulePotLayout(){
+  if(potLayoutFrame||!potStage||!potBase)return;
+  potLayoutFrame=root.requestAnimationFrame(()=>{
+   potLayoutFrame=0;
+   if(!potStage?.isConnected||!potBase?.isConnected||!byId('dominoTablePanel')?.classList.contains('active')||!potBase.offsetHeight)return;
+   const s=potStage.getBoundingClientRect(),scale=s.height/(potStage.offsetHeight||s.height)||1;
+   const portrait=root.matchMedia?.('(orientation: portrait)').matches;
+   const height=potStage.offsetHeight||s.height;
+   const preferred=portrait?Math.max(36,Math.min(55,height*.08)):Math.max(30,Math.min(48,height*.09));
+   let top=preferred;
+   if(potSeat?.isConnected){const seat=potSeat.getBoundingClientRect();if(seat.width&&seat.height)top=Math.max(4,Math.min(preferred,(seat.top-s.top)/scale-potBase.offsetHeight-8));}
+   const value=Math.round(top)+'px';
+   if(potBase.style.getPropertyValue('--dfc-pot-top')!==value)potBase.style.setProperty('--dfc-pot-top',value);
+  });
+ }
+ function observePotLayout(stage,base){
+  const seat=stage.querySelector('#dominoSeats .domino-seat.s4');
+  const mode=String(stage.getAttribute('data-table-room'))+':'+stage.hasAttribute('data-gallery-room');
+  if(stage===potStage&&base===potBase&&seat===potSeat&&mode===potLayoutMode)return;potLayoutMode=mode;
+  potObserver?.disconnect();potStage=stage;potBase=base;potSeat=seat;
+  if(typeof root.ResizeObserver==='function'){
+   potObserver=new root.ResizeObserver(schedulePotLayout);potObserver.observe(stage);potObserver.observe(base);if(seat)potObserver.observe(seat);
+  }
+  schedulePotLayout();
+ }
+ root.addEventListener('resize',schedulePotLayout,{passive:true});
  // Z40.45 · El saldo jugable pertenece al asiento, no al bote.
  style.textContent+=`
  #dominoTablePanel #dominoSeats .domino-seat[data-tg41] .domino-seat-heading{
@@ -239,19 +281,19 @@
    const row=(cls,symbol)=>{const r=make('div','dfc-pot-row '+cls),i=make('span',null,symbol),v=make('b',null,'—');i.setAttribute('aria-hidden','true');r.append(i,v);box.append(r);return v;};
    box.append(title);
    const hand=make('div','dfc-pot-hand');hand.hidden=true;
-   const handLabel=make('small','dfc-pot-title','Bote de la mano'),handValue=make('b','dfc-pot-hand-value','—'),handFee=make('small','dfc-pot-hand-fee',''),prizeLabel=make('small','dfc-pot-title','Premios acumulados');
-   hand.append(handLabel,handValue,handFee,prizeLabel);box.append(hand);
+   const handLabel=make('small','dfc-pot-title','Bote de la mano'),handValue=make('b','dfc-pot-hand-value','—'),handFee=make('small','dfc-pot-hand-fee',''),prizeLabel=make('small','dfc-pot-title dfc-pot-prizes','Premios acumulados');prizeLabel.hidden=true;
+   hand.append(handLabel,handValue,handFee);box.append(hand,prizeLabel);
    const fc=row('dfc-pot-fc','⚡'),diamonds=row('dfc-pot-diamonds','💎'),personal=make('small','dfc-pot-personal');personal.hidden=true;box.append(personal);
-   base.append(box);view={root:box,title,fc,diamonds,personal,hand,handValue,handFee};
+   base.append(box);view={root:box,title,fc,diamonds,personal,hand,handValue,handFee,prizeLabel,base};
   }
-  stage.setAttribute('data-dfc-unified-pots','');base.setAttribute('data-dfc-unified-pot','');
+  stage.setAttribute('data-dfc-unified-pots','');base.setAttribute('data-dfc-unified-pot','');observePotLayout(stage,base);
   return view;
  }
  function render(){
   const v=mount();if(!v)return;
   const result=select(state,points,pool,pointHint);
   put(v.title,result.title);
-  v.hand.hidden=result.kind!=='tournament';
+  const tournament=result.kind==='tournament';v.hand.hidden=!tournament;v.prizeLabel.hidden=!tournament;if(v.base.hasAttribute('data-dfc-pot-tournament')!==tournament){v.base.toggleAttribute('data-dfc-pot-tournament',tournament);schedulePotLayout();}
   const h=result.hand;
   if(!h||v.handValue.dataset.flightHand!==h.id){delete v.handValue.dataset.flightHand;put(v.handValue,h?'💎 '+gems.format(h.total):'—');}
   put(v.handFee,h?'Cuota '+gems.format(h.fee)+' × '+h.count:'Esperando aportes');
@@ -289,7 +331,7 @@
  // Do not keep an old tournament snapshot visibly current after prolonged loss of connection.
  root.setInterval(()=>{if(lastFieldAt&&Date.now()-lastFieldAt>30000)showField(null);if(pool&&Date.now()-poolAt>30000){pool=null;poolAt=0;render();}},5000);
  const panel=byId('dominoTablePanel');
- if(panel){new MutationObserver(()=>{if(!panel.classList.contains('active'))reset();}).observe(panel,{attributes:true,attributeFilter:['class']});}
+ if(panel){new MutationObserver(()=>{if(!panel.classList.contains('active'))reset();else schedulePotLayout();}).observe(panel,{attributes:true,attributeFilter:['class']});}
 })(typeof window==='undefined'?null:window);
 
 ;(() => {
