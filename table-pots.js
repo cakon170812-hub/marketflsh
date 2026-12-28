@@ -323,12 +323,12 @@
 ;(()=>{
  if(typeof document==='undefined')return;
  const doc=document,seen=new Set(),active=new Set();
- let context='',waiting=null,ranking=null,rankKey='',stageRef=null;
+ let context='',waiting=null,ranking=null,rankKey='',stageRef=null,flightKey='';
  const now=()=>typeof mfDominoNow==='function'?mfDominoNow():Date.now();
  const fmt=new Intl.NumberFormat('es-DO',{maximumFractionDigits:3});
- const clean=()=>{for(const el of active)el.remove();active.clear();waiting=null;ranking?.remove();ranking=null;const v=doc.querySelector('#dfcUnifiedPots .dfc-pot-hand-value');if(v?.dataset.flightHand){v.textContent=v.dataset.finalTotal;delete v.dataset.flightHand;}};
+ const clean=()=>{for(const el of active)el.remove();active.clear();flightKey='';waiting=null;ranking?.remove();ranking=null;const v=doc.querySelector('#dfcUnifiedPots .dfc-pot-hand-value');if(v?.dataset.flightHand){v.textContent=v.dataset.finalTotal;delete v.dataset.flightHand;}};
  function orb(label,detail,large=false){
-  const host=doc.createElement('div');host.style.cssText='position:fixed;pointer-events:none;z-index:1800;width:'+(large?'clamp(120px,30vmin,210px)':'clamp(48px,13vmin,90px)')+';aspect-ratio:1;left:50%;top:50%;transform:translate(-50%,-50%)';
+  const host=doc.createElement('div');host.dataset.dfcTemporalOrb=large?'wait':'contribution';host.style.cssText='position:fixed;pointer-events:none;z-index:1800;width:'+(large?'clamp(120px,30vmin,210px)':'clamp(48px,13vmin,90px)')+';aspect-ratio:1;left:50%;top:50%;transform:translate(-50%,-50%)';
   const root=host.attachShadow({mode:'open'});
   root.innerHTML='<link rel="stylesheet" href="./orbita-art.css"><style>:host{contain:layout style}.frame{height:100%;border-radius:50%;display:grid;place-items:center;background:conic-gradient(#50edff var(--arc,360deg),#374561 0);box-shadow:0 0 9px #26d3ff66}.inner{width:92%;height:92%;border-radius:50%;display:grid;place-items:center;background:#101439;position:relative}.astro{position:absolute;inset:0;border-radius:50%;opacity:.78;--art:50%}.label{position:relative;text-align:center;color:white;text-shadow:0 1px 3px black;background:#050c28aa;border-radius:7px;padding:3px;max-width:90%;overflow-wrap:anywhere;font:800 clamp(10px,2.5vmin,19px)/1.1 system-ui}.detail{display:block;font-size:.72em;margin-top:3px;color:#c9edff}</style><div class="frame"><div class="inner"><i class="astro"></i><div class="label"><b></b><span class="detail"></span></div></div></div>';
   root.querySelector('b').textContent=label;root.querySelector('.detail').textContent=detail;
@@ -340,11 +340,12 @@
   const ids=p.charged_players,fee=Number(p.fee),total=Number(p.amount),n=Number(p.charged_count);
   if(!Array.isArray(ids)||ids.length!==n||new Set(ids.map(String)).size!==n||n<2||n>4||!Number.isFinite(fee)||fee<=0||Math.abs(fee*n-total)>1e-8)return;
   if(!Array.isArray(s.seats)||!ids.every(id=>s.seats.some(x=>String(x.user_id)===String(id))))return;
-  if(seen.has(k))return;seen.add(k);if(seen.size>300)seen.delete(seen.values().next().value);
-  if(doc.hidden||s.hand.status!=='shuffling'||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  if(seen.has(k))return;
+  const remember=()=>{seen.add(k);if(seen.size>300)seen.delete(seen.values().next().value);};
+  if(doc.hidden||s.hand.status!=='shuffling'||matchMedia('(prefers-reduced-motion: reduce)').matches){remember();return;}
   const value=doc.querySelector('#dfcUnifiedPots .dfc-pot-hand-value'),target=midpoint(value);
   if(!target||!ids.every(id=>midpoint(Array.from(doc.querySelectorAll('#dominoSeats [data-seat-user]')).find(n=>n.dataset.seatUser===String(id)))))return;
-  value.dataset.flightHand=String(p.hand_id);value.dataset.finalTotal='💎 '+fmt.format(total);value.textContent='💎 0';
+  remember();flightKey=k;value.dataset.flightHand=String(p.hand_id);value.dataset.finalTotal='💎 '+fmt.format(total);value.textContent='💎 0';
   let arrived=0;
   for(const [i,id] of ids.entries()){
    const seat=s.seats.find(x=>String(x.user_id)===String(id));
@@ -353,13 +354,13 @@
    const el=orb('💎 '+fmt.format(fee),seat.name||'Jugador');
    el.style.left=source.x+'px';el.style.top=source.y+'px';el.style.opacity='0';
    const dx=target.x-source.x,dy=target.y-source.y;
-   const motion=el.animate([{opacity:0,transform:'translate(-50%,-50%) scale(.6)'},{opacity:1,transform:'translate(-50%,-50%) scale(1)',offset:.22},{opacity:1,transform:'translate(-50%,-50%) scale(1.06)',offset:.5},{opacity:0,transform:'translate(calc(-50% + '+dx+'px),calc(-50% + '+dy+'px)) scale(.25)'}],{duration:850,delay:i*180,fill:'forwards',easing:'ease-in-out'});
-   motion.finished.then(()=>{remove(el);if(value.dataset.flightHand!==String(p.hand_id))return;arrived++;value.textContent='💎 '+fmt.format(Math.min(total,arrived*fee));if(arrived===n)delete value.dataset.flightHand;},()=>{remove(el);if(value.dataset.flightHand===String(p.hand_id)){value.textContent=value.dataset.finalTotal;delete value.dataset.flightHand;}});
+   const motion=el.animate([{opacity:0,transform:'translate(-50%,-50%) scale(.6)'},{opacity:1,transform:'translate(-50%,-50%) scale(1)',offset:.22},{opacity:1,transform:'translate(-50%,-50%) scale(1.06)',offset:.43},{opacity:1,transform:'translate(-50%,-50%) scale(1.22)',filter:'brightness(1.6)',offset:.54},{opacity:0,transform:'translate(calc(-50% + '+dx+'px),calc(-50% + '+dy+'px)) scale(.25)',filter:'brightness(1)'}],{duration:850,delay:i*180,fill:'forwards',easing:'ease-in-out'});
+   motion.finished.then(()=>{remove(el);if(value.dataset.flightHand!==String(p.hand_id))return;arrived++;value.textContent='💎 '+fmt.format(Math.min(total,arrived*fee));if(arrived===n){delete value.dataset.flightHand;flightKey='';}},()=>{remove(el);if(value.dataset.flightHand===String(p.hand_id)){value.textContent=value.dataset.finalTotal;delete value.dataset.flightHand;}});
   }
  }
  function timer(){
   if(!waiting)return;const left=Math.max(0,Math.ceil((waiting.deadline-now())/1000));
-  waiting.el.shadowRoot.querySelector('b').textContent=Math.floor(left/60)+':'+String(left%60).padStart(2,'0');
+  const label=Math.floor(left/60)+':'+String(left%60).padStart(2,'0');const clock=waiting.el.shadowRoot.querySelector('b');if(clock.textContent!==label)clock.textContent=label;
   waiting.el.style.setProperty('--arc',Math.min(360,360*left/30)+'deg');
   if(!left){remove(waiting.el);waiting=null;}
   if(ranking&&now()>=ranking.until){ranking.remove();ranking=null;}
@@ -370,17 +371,18 @@
   if(key!==context||stageRef!==stage){clean();context=key;stageRef=stage;rankKey='';}
   if(!t||!stage||doc.hidden)return;
   const p=t.confirmed_hand_pot;
+  if(flightKey&&(!p||flightKey!==key+':'+p.hand_id)){for(const el of active){if(el.dataset.dfcTemporalOrb==='contribution')remove(el);}flightKey='';}
   if(p&&String(p.hand_id)===String(s.hand?.id)&&!t.is_tiebreak)animateCharges(s,p,key+':'+p.hand_id);
   const pending=t.rebuy_wait,until=Date.parse(pending?.deadline);
   if(Number(pending?.count)>0&&until>now()&&!s.hand){
    if(!waiting){const el=orb('','',true);waiting={el,deadline:until};}
-   waiting.deadline=until;waiting.el.shadowRoot.querySelector('.detail').textContent='Esperando '+pending.count+' recompra(s)';timer();
+   waiting.deadline=until;const detail=waiting.el.shadowRoot.querySelector('.detail'),label='Esperando '+pending.count+' recompra(s)';if(detail.textContent!==label)detail.textContent=label;timer();
   }else if(waiting){remove(waiting.el);waiting=null;}
   const tr=t.round_transition,deadline=Date.parse(tr?.until);
   if(tr?.hand_id&&deadline>now()&&Array.isArray(tr.eliminated)&&tr.eliminated.length&&!s.hand){
    const rk=key+':'+tr.hand_id;
    if(rankKey!==rk){
-    ranking?.remove();rankKey=rk;ranking=doc.createElement('section');ranking.setAttribute('role','status');ranking.style.cssText='position:fixed;z-index:1800;left:50%;top:50%;transform:translate(-50%,-50%);width:min(84vw,360px);max-height:70vh;overflow:auto;background:#201a35;color:white;border:1px solid #9579cd;border-radius:18px;padding:12px;pointer-events:none;text-align:center';
+    ranking?.remove();rankKey=rk;ranking=doc.createElement('section');ranking.setAttribute('role','status');ranking.dataset.dfcTemporalRanking='';ranking.style.cssText='position:fixed;z-index:1800;left:50%;top:50%;transform:translate(-50%,-50%);width:min(84vw,360px);max-height:70vh;overflow:auto;background:#201a35;color:white;border:1px solid #9579cd;border-radius:18px;padding:12px;pointer-events:none;text-align:center';
     const title=doc.createElement('strong');title.textContent='Eliminaciones del torneo';ranking.append(title);
     for(const player of tr.eliminated){const row=doc.createElement('p');row.textContent=(player.name||'Jugador')+(player.level!=null?' · Nivel '+player.level:'')+' · Eliminado';ranking.append(row);}
     ranking.until=deadline;doc.body.append(ranking);setTimeout(()=>{if(rankKey===rk){ranking?.remove();ranking=null;}},Math.max(0,deadline-now()));
