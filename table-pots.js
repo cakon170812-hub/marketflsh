@@ -162,8 +162,9 @@
    if(!chip){chip=make('span','dfc-tg45');name.append(chip);}
    const message=gems.format(value);
    put(chip,'💎 '+message);
-   chip.title='Saldo de torneo · '+message+' diamantes';
-   chip.setAttribute('aria-label',chip.title);
+   const title='Saldo de torneo · '+message+' diamantes';
+   if(chip.title!==title)chip.title=title;
+   if(chip.getAttribute('aria-label')!==title)chip.setAttribute('aria-label',title);
   }
  }
  function schedule(){if(observed&&displayKey&&!frame)frame=root.requestAnimationFrame(paintBalances);}
@@ -181,7 +182,7 @@
  async function drainPasses(){
   if(current||!queue.length||doc.hidden)return;
   const ctrl=current=new AbortController(),signal=ctrl.signal;
-  const delay=ms=>new Promise(resolve=>{const timer=setTimeout(resolve,ms);signal.addEventListener('abort',()=>{clearTimeout(timer);resolve();},{once:true});});
+  const delay=ms=>new Promise(resolve=>{if(signal.aborted){resolve();return;}let timer;const done=()=>{clearTimeout(timer);signal.removeEventListener('abort',done);resolve();};timer=setTimeout(done,ms);signal.addEventListener('abort',done,{once:true});});
   const shift=(x,y,k)=>'translate(-50%,-50%) translate('+x+'px,'+y+'px) scale('+k+')';
   try{
    while(queue.length&&!signal.aborted){

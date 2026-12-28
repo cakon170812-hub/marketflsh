@@ -4939,7 +4939,7 @@ document.addEventListener('dfc:giftRedeemed', event => {
  const search=document.createElement('section');search.id='dfcZ40Search';search.hidden=true;search.setAttribute('role','status');
  search.innerHTML='<h3>BUSCANDO JUGADORES</h3><div class="dfc-z40-orbit" aria-hidden="true"><div class="dfc-z40-tiles"><b><span>⚂</span><span>⚄</span></b><b><span>⚃</span><span>⚁</span></b></div></div><div><b data-count>0/4</b><div data-copy>Esperando jugadores</div></div><div><button type="button" aria-label="Cancelar búsqueda">×</button><small>Cancelar</small></div>';
  stage.append(search);const cancel=search.querySelector('button'),copy=search.querySelector('[data-copy]'),seatCount=search.querySelector('[data-count]');
- let pointState=null,matchBusy=false,nextMatch=0,tableKey='',snap=null,previousSnap=null,fetchBusy=false,nextFetch=0,moveQueue=[],inFlight=false,visualEpoch=0;
+ let pointState=null,matchBusy=false,nextMatch=0,tableKey='',snap=null,previousSnap=null,fetchBusy=false,nextFetch=0,lastFetchAt=0,moveQueue=[],inFlight=false,visualEpoch=0;
  const seen=new Set(),holds=new Map(),resultSeen=new Set();
  const table=()=>panel.classList.contains('active')&&typeof dominoCurrentTableId!=='undefined'?Number(dominoCurrentTableId)||0:0;
  const account=()=>typeof me==='undefined'?'':String(me?.id||'');
@@ -4949,7 +4949,7 @@ document.addEventListener('dfc:giftRedeemed', event => {
  const seat=id=>[...stage.querySelectorAll('#dominoSeats .domino-seat[data-seat-user]')].find(n=>String(n.dataset.seatUser)===String(id));
  const label=id=>seat(id)?.querySelector('.seat-bal');
  function active(){return table()&&!document.hidden}
- function ensureContext(){const k=account()+':'+table();if(k===tableKey)return;tableKey=k;nextFetch=0;visualEpoch++;snap=null;previousSnap=null;pointState=null;moveQueue=[];holds.clear();seen.clear();resultSeen.clear();inFlight=false;document.body.removeAttribute('data-dfc-z40-fc-motion');document.querySelectorAll('.dfc-z40-fc-ball,.dfc-z40-fc-coin').forEach(x=>x.remove());}
+ function ensureContext(){const k=account()+':'+table();if(k===tableKey)return;tableKey=k;nextFetch=0;lastFetchAt=0;visualEpoch++;snap=null;previousSnap=null;pointState=null;moveQueue=[];holds.clear();seen.clear();resultSeen.clear();inFlight=false;document.body.removeAttribute('data-dfc-z40-fc-motion');document.querySelectorAll('.dfc-z40-fc-ball,.dfc-z40-fc-coin').forEach(x=>x.remove());}
  function resultBusy(){
    const closure=pointState?.last_hand||pointState?.visual_hand||snap?.last_result;
    const key=closure?.id==null?'':String(closure.id);
@@ -5031,12 +5031,13 @@ document.addEventListener('dfc:giftRedeemed', event => {
    drawSearch();void drain();
  }
  async function fetchEvents(){
-   ensureContext();if(!active()||!account()||!snap||fetchBusy||Date.now()<nextFetch||!db()?.rpc||dfcIsTournamentState(snap))return;
-   fetchBusy=true;nextFetch=Date.now()+2800;const key=tableKey,id=table();
-   try{const {data,error}=await db().rpc('dfc_z40_fc_visual_events',{p_table_id:id});if(error)throw error;
+   ensureContext();const now=Date.now();if(!active()||!account()||!snap||fetchBusy||now<nextFetch||now-lastFetchAt<1800||!db()?.rpc||dfcIsTournamentState(snap))return;
+   fetchBusy=true;lastFetchAt=now;nextFetch=now+5000;const key=tableKey,id=table();
+   let timer;const controller=new AbortController();
+   try{const rpc=db().rpc('dfc_z40_fc_visual_events',{p_table_id:id});const {data,error}=await Promise.race([typeof rpc.abortSignal==='function'?rpc.abortSignal(controller.signal):rpc,new Promise(resolve=>{timer=setTimeout(()=>{resolve({error:{message:'Importes visuales pendientes'}});controller.abort();},6500)})]);if(error)throw error;
      if(key!==tableKey||id!==table())return;for(const e of data||[])enqueue(e);
      if(!data?.length)nextFetch=Math.max(nextFetch,Date.now()+5000);
-   }catch(error){nextFetch=Date.now()+4000;console.warn('[Z40 visual FC]',error?.message||error);}finally{fetchBusy=false;}
+   }catch(error){if(key===tableKey)nextFetch=Date.now()+6500;console.warn('[Z40 visual FC]',error?.message||error);}finally{clearTimeout(timer);fetchBusy=false;}
  }
  function position(el){const r=el?.getBoundingClientRect();return r?.width&&r?.height?{x:r.left+r.width/2,y:r.top+r.height/2}:null;}
  async function animate(e,token){
@@ -5089,7 +5090,8 @@ document.addEventListener('dfc:giftRedeemed', event => {
  }
  const prior=window.renderDominoState;
  if(typeof prior==='function')window.renderDominoState=function(st){ensureContext();previousSnap=snap;snap=st;const mv=st?.last_move;
-   if(mv?.id!==previousSnap?.last_move?.id||st?.hand?.id!==previousSnap?.hand?.id||st?.last_result?.id!==previousSnap?.last_result?.id)nextFetch=0;const pass=!dfcIsTournamentState(st)&&mv?.id&&['PASS','AUTO_PASS','BOT_PASS'].includes(String(mv.action).toUpperCase())&&Number(mv.amount)>0&&mv.recipient_user_id;
+   // Ordinary PLAY events already carry the board, and do not need the expensive payment-history query.
+   if(st?.hand?.id!==previousSnap?.hand?.id||st?.last_result?.id!==previousSnap?.last_result?.id||(mv?.id!==previousSnap?.last_move?.id&&/PASS/i.test(String(mv?.action||''))&&!mv?.recipient_user_id))nextFetch=0;const pass=!dfcIsTournamentState(st)&&mv?.id&&['PASS','AUTO_PASS','BOT_PASS'].includes(String(mv.action).toUpperCase())&&Number(mv.amount)>0&&mv.recipient_user_id;
    if(pass&&Date.now()-Date.parse(mv.created_at)<6500&&!seen.has('pass:'+mv.id))document.body.setAttribute('data-dfc-z40-fc-motion','');
    const r=prior.apply(this,arguments);applyHolds();drawSearch();
    if(table())window.dfcTablePots?.syncState(st,table(),account(),window.dfc012rIsPointTable?.(table())===true||panel.hasAttribute('data-dfc-points-mode'));else window.dfcTablePots?.reset();
@@ -5097,7 +5099,7 @@ document.addEventListener('dfc:giftRedeemed', event => {
    if(!inFlight)document.body.removeAttribute('data-dfc-z40-fc-motion');
    void fetchEvents();return r;
  };
- setInterval(()=>{ensureContext();drawSearch();if(active())void fetchEvents();},1000);
+ setInterval(()=>{ensureContext();if(active()){drawSearch();void fetchEvents();}},1500);
 })();
 
 

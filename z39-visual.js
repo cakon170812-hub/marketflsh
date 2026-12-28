@@ -6,6 +6,8 @@
   // Keyboard changes the visible panel, not the scale of the page behind it.
   const textField='input:not([type=hidden],[type=button],[type=submit],[type=reset],[type=checkbox],[type=radio],[type=range],[type=file],[type=color],[type=date],[type=datetime-local],[type=month],[type=week],[type=time]),textarea';
   const autoKeyboard=new WeakSet();
+  // Board/hand tiles and transient particles never contain navigation or keyboard fields.
+  const gameplayOnly=node=>!!node?.closest?.('#dominoBoard,#dominoHand,.dfc-z48-drag-ghost,.dfc-tg45-flight,.dfc-z40-fc-ball,.dfc-z40-fc-coin');
   function configureKeyboard(el){
     if(!el?.matches?.(textField)||el.hasAttribute('inputmode')&&!autoKeyboard.has(el))return;
     autoKeyboard.add(el);
@@ -24,7 +26,7 @@
       el.inputMode=/^(?:\[0-9\]|\\d)(?:\{\d+(?:,\d*)?\}|[+*])$/.test(p)||publicHint||/^(?:recipient|public_?id|recipient_?id|user_?public_?id)$/.test(key)&&el.maxLength===6?'numeric':'text';
     }
   }
-  function configureFields(node){if(node.nodeType!==1)return;if(node.matches(textField))configureKeyboard(node);node.querySelectorAll(textField).forEach(configureKeyboard);}
+  function configureFields(node){if(node.nodeType!==1||gameplayOnly(node))return;if(node.matches(textField))configureKeyboard(node);node.querySelectorAll(textField).forEach(configureKeyboard);}
   configureFields(document.documentElement);
   new MutationObserver(records=>{for(const record of records)for(const node of record.addedNodes)configureFields(node);}).observe(document.body,{childList:true,subtree:true});
   let editUntil=0,viewportFrame=0,keyboardRelease=0;
@@ -1859,7 +1861,7 @@ html.dfc39-electric body #dfc39-coin-notices button[data-dfc39-personality="conf
       if(control.children.length||control.textContent!=='× Salir')control.textContent='× Salir';
     }
     function scan(node){
-      if(node.nodeType!==Node.ELEMENT_NODE)return;
+      if(node.nodeType!==Node.ELEMENT_NODE||gameplayOnly(node))return;
       if(node.matches(controls))mark(node);
       node.querySelectorAll(controls).forEach(mark);
     }
@@ -1867,10 +1869,12 @@ html.dfc39-electric body #dfc39-coin-notices button[data-dfc39-personality="conf
     new MutationObserver(records=>{
       const pending=new Set();
       for(const change of records){
-        const target=(change.target.nodeType===Node.ELEMENT_NODE?change.target:change.target.parentElement)?.closest(controls);
+        const origin=change.target.nodeType===Node.ELEMENT_NODE?change.target:change.target.parentElement;
+        if(gameplayOnly(origin))continue;
+        const target=origin?.closest(controls);
         if(target)pending.add(target);
         if(change.type==='childList')for(const node of change.addedNodes){
-          if(node.nodeType!==1)continue;
+          if(node.nodeType!==1||gameplayOnly(node))continue;
           if(node.matches(controls))pending.add(node);
           node.querySelectorAll(controls).forEach(n=>pending.add(n));
         }
@@ -1993,15 +1997,16 @@ html.dfc39-electric body .dfc39-notice-detail .dfc-reward-flash[data-dfc39-opene
       if(control.getAttribute('data-dfc39-personality')!==match[0])control.setAttribute('data-dfc39-personality',match[0]);
       control.toggleAttribute('data-dfc39-personality-icon',control.tagName!=='INPUT'&&!control.children.length&&match[1].test((visible||'').trim()));
     }
-    function scan(node){if(node.nodeType!==1)return;if(node.matches(selector))mark(node);node.querySelectorAll(selector).forEach(mark);}
+    function scan(node){if(node.nodeType!==1||gameplayOnly(node))return;if(node.matches(selector))mark(node);node.querySelectorAll(selector).forEach(mark);}
     scan(document.body);
     new MutationObserver(records=>{
       const pending=new Set();
       for(const record of records){
         const node=record.target.nodeType===1?record.target:record.target.parentElement;
+        if(gameplayOnly(node))continue;
         const control=node?.closest(selector);if(control)pending.add(control);
         if(record.type==='childList')for(const added of record.addedNodes){
-          if(added.nodeType!==1)continue;
+          if(added.nodeType!==1||gameplayOnly(added))continue;
           if(added.matches(selector))pending.add(added);
           added.querySelectorAll(selector).forEach(n=>pending.add(n));
         }

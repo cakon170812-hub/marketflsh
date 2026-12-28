@@ -27,13 +27,13 @@
 
 <!-- Domino Flash Coin 1.6.1 · REPARACION DE RECARGAS AUTOMATICAS -->
 <!-- Base: HTML 1.0.1_SONIDO. Conserva lo existente y agrega únicamente las funciones aprobadas. -->
-<html class="dfc-z29-boot-pending dfc-z40-visual-pending" data-app-build="0.12Z.41" data-web-revision="0.12Z.51" lang="es">
+<html class="dfc-z29-boot-pending dfc-z40-visual-pending" data-app-build="0.12Z.41" data-web-revision="0.12Z.52" lang="es">
 <head>
 <script></script>
 <script src="./tournament-identity.js?v=40.34"></script>
 <!-- Z40.3: solicitar la visual definitiva en paralelo. -->
 <link id="dfc-z40-visual-style" rel="stylesheet" href="./z39-visual.css?v=dfc-integracion-20261227-r15">
-<link rel="preload" as="script" href="./z39-visual.js?v=dfc-z47-fluidez-general">
+<link rel="preload" as="script" href="./z39-visual.js?v=dfc-z52-fluidez-general">
 <link rel="preload" as="image" href="./images2/z39/visual-electrica.jpeg">
 <style id="dfc-z40-visual-gate-style">
 html.dfc-z40-visual-pending,html.dfc-z40-visual-pending body{background:#080e22!important;background-image:none!important}
@@ -5829,7 +5829,7 @@ async function dominoHeartbeat(force=false){
     if(error)throw error;
     if(data===false){
       const oldTable=Number(dominoCurrentTableId);
-      const lobby=await sb.rpc('rf_domino_get_lobby_v11');
+      const lobby=await dfcZ52SeatLookup();
       if(!current())return;
       if(!lobby.error&&lobby.data?.my_table&&Number(lobby.data.my_table)!==oldTable){
         dominoLobbyData=lobby.data;
@@ -5969,7 +5969,7 @@ async function dominoStartRealtime(retry=false){
         try{window.dfc012qRequestPoints?.();await loadDominoState(false,true);}
         catch(e){if(current())dominoSetSyncState('Reconectando…','warn');}
         finally{reading=false;if(dirty&&current())scheduleRead();}
-      },120);
+      },45);
     }
     channel
     .on('postgres_changes',{event:'INSERT',schema:'public',table:'rf_domino_events',filter:`table_id=eq.${tid}`},()=>{
@@ -6812,7 +6812,7 @@ async function syncDominoTableMessagesOnce(force,tid,epoch){
     dominoTableMessageLastId='';
     dominoTableMessageCheckAt=0;
   }
-  if(!force&&Date.now()-dominoTableMessageCheckAt<2400)return;
+  if(!force&&Date.now()-dominoTableMessageCheckAt<4000)return;
   dominoTableMessageCheckAt=Date.now();
   const {data,error}=await sb.rpc('rf_domino_chat_list_v150',{p_table_id:tid,p_limit:40});
   if(error||!current())return;
@@ -7122,6 +7122,40 @@ function renderDominoState(st){
 let mfDominoStateLoading=false,mfDominoStateRefreshQueued=false;
 let dfcZ12LastQueuedRefresh=0;
 let dfcZ13TimeoutUntil=0,dfcZ13TimeoutCount=0;
+let dfcZ52QueuedState=null,dfcZ52SeatTask=null;
+function dfcZ52QueuedRead(force){
+  const table=dominoCurrentTableId,epoch=dfcChannelEpoch;
+  if(dfcZ52QueuedState&&(dfcZ52QueuedState.table!==table||dfcZ52QueuedState.epoch!==epoch)){
+    dfcZ52QueuedState.resolve();dfcZ52QueuedState=null;
+  }
+  if(!dfcZ52QueuedState){
+    let resolve;const promise=new Promise(r=>resolve=r);
+    dfcZ52QueuedState={table,epoch,force:!!force,promise,resolve};
+  }else if(force)dfcZ52QueuedState.force=true;
+  mfDominoStateRefreshQueued=true;
+  return dfcZ52QueuedState.promise;
+}
+function dfcZ52FlushQueuedRead(){
+  const pending=dfcZ52QueuedState;dfcZ52QueuedState=null;mfDominoStateRefreshQueued=false;
+  if(!pending)return;
+  if(pending.table!==dominoCurrentTableId||pending.epoch!==dfcChannelEpoch){pending.resolve();return;}
+  // As soon as the previous network read finishes, share one trailing read.
+  Promise.resolve().then(()=>pending.table===dominoCurrentTableId&&pending.epoch===dfcChannelEpoch?loadDominoState(pending.force,true):undefined).then(pending.resolve,()=>pending.resolve());
+}
+function dfcZ52SeatLookup(){
+  const key=[dominoCurrentTableId,dfcChannelEpoch,typeof me==='undefined'?'':me?.id].join(':');
+  const now=Date.now();
+  if(dfcZ52SeatTask?.key===key&&(dfcZ52SeatTask.busy||now-dfcZ52SeatTask.at<4500))return dfcZ52SeatTask.promise;
+  const task={key,at:now,busy:true};dfcZ52SeatTask=task;
+  task.promise=(async()=>{
+    let timer;const controller=new AbortController();
+    try{
+      const rpc=sb.rpc('rf_domino_get_lobby_v11');
+      return await Promise.race([typeof rpc.abortSignal==='function'?rpc.abortSignal(controller.signal):rpc,new Promise(resolve=>{timer=setTimeout(()=>{resolve({error:{message:'Consulta de asiento pendiente'}});controller.abort();},5500)})]);
+    }catch(error){return {error};}finally{clearTimeout(timer);task.busy=false;task.at=Date.now();}
+  })();
+  return task.promise;
+}
 async function dfcReadDominoState(tableId, spectator = false){
   const legacy = spectator ? 'rf_domino_012z8_spectate_state' : 'rf_domino_get_state_v160';
   const read=async(name,args)=>{
@@ -7139,10 +7173,7 @@ async function loadDominoState(force,skipTick=false){
   if(!dominoCurrentTableId)return;
   // Evita que decenas de eventos de red creen una cola de renders mientras Supabase tarda.
   // Las jugadas confirmadas y la recuperación forzada conservan su actualización pendiente.
-  if(mfDominoStateLoading){
-    mfDominoStateRefreshQueued=true;
-    return;
-  }
+  if(mfDominoStateLoading)return dfcZ52QueuedRead(force);
   mfDominoStateLoading=true;
   try {
 
@@ -7159,7 +7190,7 @@ async function loadDominoState(force,skipTick=false){
   // Si la compactación movió el asiento, seguir la mesa nueva automáticamente.
   if(stateResult.error){
     try{
-      const lobby=await sb.rpc('rf_domino_get_lobby_v11');
+      const lobby=await dfcZ52SeatLookup();
       if(!current())return;
       const movedTo=Number(lobby.data?.my_table||0);
       if(!lobby.error&&movedTo&&movedTo!==Number(dominoCurrentTableId)){
@@ -7183,7 +7214,7 @@ async function loadDominoState(force,skipTick=false){
      stateResult.data?.me && Array.isArray(stateResult.data?.seats) &&
      !stateResult.data.seats.some(s=>String(s.user_id)===String(stateResult.data.me))){
     try{
-      const lobby=await sb.rpc('rf_domino_get_lobby_v11');
+      const lobby=await dfcZ52SeatLookup();
       if(!current())return;
       const actual=Number(lobby.data?.my_table||0);
       if(!lobby.error && actual && actual!==Number(dominoCurrentTableId)){
@@ -7229,11 +7260,7 @@ async function loadDominoState(force,skipTick=false){
   }
   } finally {
     mfDominoStateLoading=false;
-    if(mfDominoStateRefreshQueued){
-      mfDominoStateRefreshQueued=false;
-      const table=dominoCurrentTableId,epoch=dfcChannelEpoch;
-      if(table)setTimeout(()=>{if(table===dominoCurrentTableId&&epoch===dfcChannelEpoch)loadDominoState(false,true).catch(()=>{});},30);
-    }
+    if(mfDominoStateRefreshQueued)dfcZ52FlushQueuedRead();
   }
 }
 // 0.12Z.11: copia visual sin tocar la mano del servidor ni crear una jugada ficticia.
@@ -17281,9 +17308,9 @@ body.domino-spectating #dominoTablePanel #dominoSpectatorNext{display:flex!impor
 </script>
 <script id="dfc-z27-html-ready-signal">document.dispatchEvent(new Event("dfc-z27-html-ready"));</script>
 <link rel="stylesheet" href="./style.css?v=0.12Z.31">
-<script src="./table-pots.js?v=dfc-z51-pases" defer></script>
-<script src="./script.js?v=dfc-z51-fluidez-general" defer></script>
-<script id="dfc-z40-visual-script" src="./z39-visual.js?v=dfc-z47-fluidez-general" defer></script>
+<script src="./table-pots.js?v=dfc-z52-pases" defer></script>
+<script src="./script.js?v=dfc-z52-fluidez-general" defer></script>
+<script id="dfc-z40-visual-script" src="./z39-visual.js?v=dfc-z52-fluidez-general" defer></script>
 <script src="./native-bridge.js?v=0.12Z.41-pantalla" type="module"></script>
 <style id="dfc-z27-shared-home-lobby-wallpaper">
 #appView.bg.dfc09-view,
@@ -22166,8 +22193,8 @@ html body #dfcLabGiftOverlay008 .dfc-z32-card-date{
   }
 }
 </style>
-<link rel="stylesheet" href="./domino-table-styles.css?v=dfc-z51-android">
-<script src="./domino-table-styles.js?v=dfc-z51-android" defer></script>
+<link rel="stylesheet" href="./domino-table-styles.css?v=dfc-z52-android">
+<script src="./domino-table-styles.js?v=dfc-z52-android" defer></script>
 <script src="./chain-fix.js?v=dfc-seat-chain-20261225-r10" defer></script>
 <style id="dfc-admin-skins">
 @layer dfcAdminDesign {
