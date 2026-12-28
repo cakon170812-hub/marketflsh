@@ -2456,7 +2456,7 @@ const dfcRewardPackage=(()=>{
       return;
     }
     let row = queue.shift();
-    while (row && isBlocked(row)) row = queue.shift();
+    while (row && (isBlocked(row)||Date.now()-row.queuedAt>30000)) row = queue.shift();
     if (!row) return;
     const author = document.createElement('strong');
     author.textContent = String(row.full_name || row.public_id || 'Jugador').slice(0, 40);
@@ -2484,14 +2484,18 @@ const dfcRewardPackage=(()=>{
     if (seen.has(key)) return;
     seen.add(key);
     if (seen.size > 400) seen.delete(seen.values().next().value);
-    queue.push({...row, message});
+    // Bound only floating chat bubbles: the permanent chat history is unaffected.
+    queue.push({...row, message, queuedAt:Date.now()});
+    if(queue.length>16)queue.splice(0,queue.length-16);
     if (timer === null) showNext();
   };
 
   new MutationObserver(() => { if (!isOpen()) reset(); })
     .observe(panel, {attributes:true, attributeFilter:['class']});
-  new MutationObserver(positionCloud).observe(board, {childList:true, subtree:true});
-  window.addEventListener('resize', positionCloud);
+  let cloudFrame=0;
+  const scheduleCloud=()=>{if(!cloud.firstChild||cloudFrame)return;cloudFrame=requestAnimationFrame(()=>{cloudFrame=0;positionCloud();});};
+  new MutationObserver(scheduleCloud).observe(board, {childList:true, subtree:true});
+  window.addEventListener('resize', scheduleCloud);
 })();
 
 
@@ -5015,7 +5019,7 @@ document.addEventListener('dfc:giftRedeemed', event => {
    drawSearch();void drain();
  }
  async function fetchEvents(){
-   ensureContext();if(!active()||!account()||fetchBusy||Date.now()<nextFetch||!db()?.rpc||dfcIsTournamentState(snap))return;
+   ensureContext();if(!active()||!account()||!snap||fetchBusy||Date.now()<nextFetch||!db()?.rpc||dfcIsTournamentState(snap))return;
    fetchBusy=true;nextFetch=Date.now()+2800;const key=tableKey,id=table();
    try{const {data,error}=await db().rpc('dfc_z40_fc_visual_events',{p_table_id:id});if(error)throw error;
      if(key!==tableKey||id!==table())return;for(const e of data||[])enqueue(e);
