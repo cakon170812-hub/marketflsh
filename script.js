@@ -4848,10 +4848,10 @@ const dfcRewardPackage=(()=>{
       } catch (_) {
         // The server worker and regular state refresh remain available.
       } finally {
-        if (sameHand() && !document.hidden && attempt < 3) {
-          setTimeout(() => void check(attempt + 1), 400);
+        if (sameHand() && !document.hidden && attempt < 1) {
+          setTimeout(() => void check(attempt + 1), 1200);
         } else if (pendingHand === key) {
-          pendingHand = '';lastAttemptKey=key;nextAttemptAt=Date.now()+1800;
+          pendingHand = '';lastAttemptKey=key;nextAttemptAt=Date.now()+3000;
         }
       }
     }

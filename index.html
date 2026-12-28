@@ -27,7 +27,7 @@
 
 <!-- Domino Flash Coin 1.6.1 · REPARACION DE RECARGAS AUTOMATICAS -->
 <!-- Base: HTML 1.0.1_SONIDO. Conserva lo existente y agrega únicamente las funciones aprobadas. -->
-<html class="dfc-z29-boot-pending dfc-z40-visual-pending" data-app-build="0.12Z.41" data-web-revision="0.12Z.49" lang="es">
+<html class="dfc-z29-boot-pending dfc-z40-visual-pending" data-app-build="0.12Z.41" data-web-revision="0.12Z.50" lang="es">
 <head>
 <script></script>
 <script src="./tournament-identity.js?v=40.34"></script>
@@ -6680,28 +6680,36 @@ function renderDominoMiniChat(rows){
   if(list.__dfcZ47Markup!==markup){list.innerHTML=markup;list.__dfcZ47Markup=markup;list.scrollTop=list.scrollHeight;}
   dfcR17Text(count,String(Math.min(99,texts.length)));
 }
+let dfcZ50ChatEpoch=0,dfcZ50ChatBusy=false;
 async function loadDominoChat(force=false){
   if(!dominoCurrentTableId||!$('dominoChatList'))return;
-  if(!force&&Date.now()-dominoChatLastLoadAt<700)return;
+  if(!force&&(dfcZ50ChatBusy||Date.now()-dominoChatLastLoadAt<2400))return;
+  const table=Number(dominoCurrentTableId), channel=dfcChannelEpoch, request=++dfcZ50ChatEpoch;
+  const current=()=>request===dfcZ50ChatEpoch&&table===Number(dominoCurrentTableId)&&channel===dfcChannelEpoch;
+  dfcZ50ChatBusy=true;
+  try{
   dominoChatLastLoadAt=Date.now();
-  const {data,error}=await sb.rpc('rf_domino_chat_list_v150',{p_table_id:dominoCurrentTableId,p_limit:40});
+  const {data,error}=await sb.rpc('rf_domino_chat_list_v150',{p_table_id:table,p_limit:40});
+  if(!current())return;
   if(error){
     $('dominoChatList').innerHTML=`<div class="tiny">${esc(errText(error))}</div>`;
     return;
   }
   await dfcReloadBlocked();
+  if(!current())return;
   const rows=dfcZ28ActiveMessages(dfcVisibleMessages(data||[]));
   renderDominoMiniChat(rows);
   rows.forEach(r=>{if(String(r.kind||'text')==='text'&&String(r.message||'').trim())dominoUserMessageCache.set(String(r.user_id),r)});
   dominoUpdateUserMessageButtons();
-  $('dominoChatList').innerHTML=rows.length?rows.map(r=>{
+  const list=$('dominoChatList'),markup=rows.length?rows.map(r=>{
     const mine=String(r.user_id)===String(dominoState?.me);
     return `<div class="domino-chat-line ${mine?'me':''} ${r.kind==='reaction'?'reaction':''}">
       <div><span class="who">${esc(r.full_name||r.public_id||'Jugador')}</span><span class="when">${esc(dominoFormatClock(r.created_at))}</span></div>
       <div class="body">${esc(r.message)}</div>${dfcMessageActions(r)}
     </div>`;
   }).join(''):'<div class="tiny">Todavía no hay mensajes en esta mesa.</div>';
-  $('dominoChatList').scrollTop=$('dominoChatList').scrollHeight;
+  if(list.innerHTML!==markup){list.innerHTML=markup;list.scrollTop=list.scrollHeight;}
+  }finally{if(request===dfcZ50ChatEpoch)dfcZ50ChatBusy=false;}
 }
 async function sendDominoChat(message,kind='text'){
   const text=String(message||'').trim();
@@ -17285,7 +17293,7 @@ body.domino-spectating #dominoTablePanel #dominoSpectatorNext{display:flex!impor
 <script id="dfc-z27-html-ready-signal">document.dispatchEvent(new Event("dfc-z27-html-ready"));</script>
 <link rel="stylesheet" href="./style.css?v=0.12Z.31">
 <script src="./table-pots.js?v=dfc-z46-bote-alto" defer></script>
-<script src="./script.js?v=dfc-z47-fluidez-general" defer></script>
+<script src="./script.js?v=dfc-z50-fluidez-general" defer></script>
 <script id="dfc-z40-visual-script" src="./z39-visual.js?v=dfc-z47-fluidez-general" defer></script>
 <script src="./native-bridge.js?v=0.12Z.41-pantalla" type="module"></script>
 <style id="dfc-z27-shared-home-lobby-wallpaper">
@@ -22169,8 +22177,8 @@ html body #dfcLabGiftOverlay008 .dfc-z32-card-date{
   }
 }
 </style>
-<link rel="stylesheet" href="./domino-table-styles.css?v=dfc-z49-android">
-<script src="./domino-table-styles.js?v=dfc-z49-android" defer></script>
+<link rel="stylesheet" href="./domino-table-styles.css?v=dfc-z50-android">
+<script src="./domino-table-styles.js?v=dfc-z50-android" defer></script>
 <script src="./chain-fix.js?v=dfc-seat-chain-20261225-r10" defer></script>
 <style id="dfc-admin-skins">
 @layer dfcAdminDesign {
