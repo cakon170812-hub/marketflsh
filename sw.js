@@ -21,7 +21,7 @@
 
 'use strict';
 
-const DFC_SW_REVISION = '0.12Z.41-r24-countdown';
+const DFC_SW_REVISION = '0.12Z.41-r25-tournament-rewards';
 const DFC_OFFLINE_CACHE='dfc-offline-practice-z40-4';
 const DFC_OFFLINE_URL=new URL('offline.html',self.registration.scope).href;
 const DFC_OFFLINE_ART=new URL('images2/mesa-azul-marino-dorada.webp',self.registration.scope).href;
@@ -197,7 +197,7 @@ console.info(
 function dfcRewardRoute(data) {
   const key=String(data?.key||''), owner=String(data?.owner||'');
   if(!/^[0-9a-f-]{36}$/i.test(owner))return null;
-  if(!/^(flash|prize|countdown):[0-9a-f-]{36}$/i.test(key)&&!/^daily:\d{4}-\d{2}-\d{2}$/.test(key)&&!/^transfer:\d+$/.test(key))return null;
+  if(!/^(flash|prize|copa|countdown):[0-9a-f-]{36}$/i.test(key)&&!/^daily:\d{4}-\d{2}-\d{2}$/.test(key)&&!/^transfer:\d+$/.test(key))return null;
   return {key,owner};
 }
 self.addEventListener('push',event=>{
@@ -216,7 +216,7 @@ self.addEventListener('push',event=>{
     return;
   }
   // Evitar mostrar valores no verificados en la pantalla bloqueada.
-  const title=route.key.startsWith('transfer:')?'Flash Coin recibido':'Tienes una recompensa';
+  const title=route.key.startsWith('transfer:')?'Flash Coin recibido':route.key.startsWith('copa:')?'Puntos de Copa del torneo':route.key.startsWith('prize:')?'Tienes un cofre de diamantes':route.key.startsWith('flash:')?'Tienes un cofre Flash Coin':'Tienes una recompensa';
   event.waitUntil(self.registration.showNotification('DOMINÓ FLASH COIN',{
     body:title+'. Toca para ver el importe.',tag:'dfc-reward:'+route.owner+':'+route.key,
     data:route,renotify:false
