@@ -31,5 +31,5 @@ jobs:
         run: |
           sudo systemctl start postgresql
           sudo -u postgres createdb dfc_round_test
-          python3 -c "import re,pathlib; s=pathlib.Path('review/20261228-tournament-temporal.sql').read_text(); m=re.search(r'CREATE OR REPLACE FUNCTION dfc_private\\.finish_tournament_table_round.*?\\$function\\$;', s, re.S); assert m; pathlib.Path('/tmp/dfc-finish-round.sql').write_text(m.group(0))"
+          python3 -c "import pathlib; s=pathlib.Path('review/20261228-tournament-temporal.sql').read_text(); start=s.index('CREATE OR REPLACE FUNCTION dfc_private.finish_tournament_table_round'); end=s.index(chr(36)+'function'+chr(36)+';', start); pathlib.Path('/tmp/dfc-finish-round.sql').write_text(s[start:end+len('function')+3])"
           sudo -u postgres psql -X -d dfc_round_test < review/20261228-round-fixture.sql
