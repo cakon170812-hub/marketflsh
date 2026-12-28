@@ -33,13 +33,9 @@ jobs:
           sudo -u postgres createdb dfc_round_test
           python3 -c "import pathlib; s=pathlib.Path('review/20261228-tournament-temporal.sql').read_text(); start=s.index('CREATE OR REPLACE FUNCTION dfc_private.finish_tournament_table_round'); end=s.index(chr(36)+'function'+chr(36)+';', start); pathlib.Path('/tmp/dfc-finish-round.sql').write_text(s[start:end+len('function')+3])"
           sudo -u postgres psql -X -d dfc_round_test < review/20261228-round-fixture.sql
-      - name: Localizar icono oficial del APK existente
+      - name: Notificaciones y autenticidad de iconos
         run: |
-          git ls-files | grep -Ei '(icon|launcher|logo|favicon|\.apk$)' | head -100 || true
-          APK=Domino-Flash-Coin-Z41-R7.apk
-          ls -lh "$APK"
-          AAPT=$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools" -name aapt -type f | sort -V | tail -1)
-          if [ -x "$AAPT" ]; then "$AAPT" dump badging "$APK" | grep -E '^application-icon|^application:' | head -20 || true; fi
-          python3 -c "import zipfile; z=zipfile.ZipFile('$APK'); print(*[n for n in z.namelist() if ('launcher' in n or 'icon' in n) and n.endswith(('.png','.webp','.xml'))][:100],sep=chr(10))"
-          git rev-parse HEAD^{tree}
-          python3 -c "import zipfile,base64; z=zipfile.ZipFile('$APK'); [print('DFC_ICON_'+str(n)+' '+base64.b64encode(z.read('assets/public/icons/icon-'+str(n)+'.png')).decode()) for n in (192,512)]"
+          node review/20261228-notification-test.cjs
+          unzip -p Domino-Flash-Coin-Z41-R7.apk assets/public/icons/icon-192.png | cmp - icons/icon-192.png
+          unzip -p Domino-Flash-Coin-Z41-R7.apk assets/public/icons/icon-512.png | cmp - icons/icon-512.png
+          for image in icons/notice-copa.png icons/notice-orbita.png images2/z39/paquete-flash-coin-c.webp images2/z39/paquete-diamantes-d.webp; do test -s "$image"; done
