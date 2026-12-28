@@ -1,0 +1,25 @@
+name: DFC revision visual (sin producción)
+on:
+  push:
+    branches:
+      - revision-torneo-fluidez-20261228
+permissions:
+  contents: read
+jobs:
+  visual:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Comprobaciones locales
+        run: |
+          for file in table-pots.js script.js z39-visual.js cup-vip.js sw.js; do node --check "$file"; done
+          node review/20261228-long-session.cjs
+      - name: Chromium sin conexión a la base real
+        run: |
+          npm install --no-save --no-package-lock playwright@1.56.1
+          npx playwright install --with-deps chromium
+          node review/20261228-browser-test.cjs
