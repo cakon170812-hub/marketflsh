@@ -1054,7 +1054,7 @@ dialog.dfc-rule-amount[open]{position:fixed;inset:0;margin:auto;width:min(94vw,4
    const deadline=Date.parse(tournament.rebuy_deadline);
    const seconds=Number.isFinite(deadline)
      ?Math.max(0,Math.ceil((deadline-(typeof mfDominoNow==='function'?mfDominoNow():Date.now()))/1000)):null;
-   button.textContent='Recomprar · '+(seconds===null?left:seconds+' s');
+   const label='Recomprar · '+(seconds===null?left:seconds+' s');if(button.textContent!==label)button.textContent=label;
    button.disabled=!tournament.can_rebuy||left<1||seconds===0;
    button.onclick=()=>openTournamentRebuy(tournament,user,button);
  }
@@ -1139,10 +1139,21 @@ dialog.dfc-rule-amount[open]{position:fixed;inset:0;margin:auto;width:min(94vw,4
  }
  function showTournamentResult(onClose,result){
    const pending=result.state==='settlement_pending';
-   const title=pending?'Liquidación pendiente':'Torneo finalizado';
+   const title=pending?'Liquidación pendiente':Number(result.place)===1?'¡Felicidades, campeón!':'Torneo finalizado';
    const place='Puesto final: '+signupFormat.format(result.place)+'.º';
-   const message=place+(Number(result.amount_fc)>0?' · Cofre Flash Coin de '+signupFormat.format(result.amount_fc)+' FC disponible.':'')+(Number(result.amount_diamonds)>0?' · '+signupFormat.format(result.amount_diamonds)+' diamantes acreditados.':'');
-   showTournamentEnd(onClose,title,message);
+   const metrics=[];
+   if(!pending&&Number(result.amount_diamonds)>0)metrics.push(['Premio de diamantes',Number(result.amount_diamonds),'💎','balance']);
+   if(!pending&&Number(result.amount_fc)>0)metrics.push(['Premio Flash Coin',Number(result.amount_fc),'FC','requirement']);
+   const message=place+(pending?' · Espera la confirmación de los premios.':' · Consulta tus premios y sus estados en Inicio.');
+   showTournamentEnd(onClose,title,message,metrics);
+   const panel=$('#dfcTournamentEliminated');
+   if(panel&&!pending){
+     panel.style.cssText='box-sizing:border-box;width:min(92vw,28rem);max-height:86vh;overflow:auto;padding:1rem;border:1px solid #e0bc6f;border-radius:1.35rem;background:radial-gradient(ellipse at top,#382b61,#201a35 72%);color:#f7f1ff;text-align:center';
+     let art=panel.querySelector('[data-winner-art]');
+     if(!art){art=document.createElement('img');art.dataset.winnerArt='';art.src=tournamentCover;art.alt='';art.style.cssText='width:86px;height:86px;object-fit:contain';panel.prepend(art);}
+     const button=$('[data-confirm]',panel);if(button)button.textContent='Finalizar';
+     const back=$('[data-close]',panel);if(back)back.hidden=true;
+   }
  }
  function showTournamentEnd(onClose,title,message,metrics=[]){
    const current=$('#dfcTournamentEliminated');
