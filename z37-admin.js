@@ -123,7 +123,7 @@
       const id=await rpc(rpcName,{p_input:payload});
       if(!id)throw Error('El servidor no confirmó el cambio');
       confirmed=true;
-      actionFeedback('saved',rpcName==='dfc_web_admin_save_tournament_copa'?'Torneo guardado.':'Mesa guardada.');
+      actionFeedback('saved',['dfc_web_admin_save_tournament_copa','dfc_web_admin_save_tournament_template_r23'].includes(rpcName)?'Torneo guardado.':'Mesa guardada.');
       const restore=preserveScroll(f);if(onSaved)await onSaved(id,status,payload);else status.textContent='Borrador guardado correctamente.';restore();
     }catch(err){
       status.textContent=(confirmed?'Guardado. No se pudo actualizar el listado: ':'No se guardó: ')+err.message;
@@ -296,10 +296,49 @@
    const toggle=e('button',{type:'button',hidden:''},'Habilitar torneo');
    toolbar.style.cssText='display:flex;flex-wrap:wrap;gap:8px;margin:12px 0';
    toolbar.append(picker,add,toggle,remove);
-   section.append(toolbar,notice,formHost);
+   const templateBar=e('div',{style:'display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px;border:1px solid #54728e;border-radius:12px;margin-bottom:10px'});
+   const templateSwitch=e('button',{type:'button',role:'switch','aria-checked':'false','aria-label':'Guardar configuración del torneo como plantilla',class:'dfc-public-switch',hidden:''},'Guardar configuración: No');
+   const templatePicker=e('select',{'aria-label':'Plantilla guardada',style:'flex:1;min-width:150px'});
+   const templateUse=e('button',{type:'button',disabled:''},'Usar plantilla');
+   const templateBlank=e('button',{type:'button',hidden:''},'Nuevo sin plantilla');
+   const templateNote=e('p',{role:'status','aria-live':'polite',style:'width:100%;margin:0;font-size:12px'});
+   templateBar.append(templateSwitch,templatePicker,templateUse,templateBlank,templateNote);
+   section.append(toolbar,templateBar,notice,formHost);
    host.replaceChildren(section);
-   let tournaments=[];
+   let tournaments=[],templates=[],shownTable=null,templateEpoch=0,templateBusy=false;
    let removing=false;
+   function drawTemplates(){
+    const value=templatePicker.value;templatePicker.replaceChildren(e('option',{value:''},'Configuraciones guardadas'));
+    for(const item of templates)templatePicker.append(e('option',{value:item.id},item.name));
+    if(templates.some(x=>x.id===value))templatePicker.value=value;
+    templateUse.disabled=templateBusy||!templatePicker.value;templateBlank.hidden=!templates.length;templateBlank.disabled=templateBusy;
+    const enabled=templates.some(x=>x.id===shownTable?.id);
+    templateSwitch.hidden=!shownTable;templateSwitch.disabled=templateBusy;
+    templateSwitch.setAttribute('aria-checked',String(enabled));templateSwitch.textContent='Guardar configuración: '+(enabled?'Sí':'No');
+    templateSwitch.style.background=enabled?'#087653':'#465368';templateSwitch.style.color='white';
+   }
+   async function refreshTemplates(){
+    try{templates=await rpc('dfc_web_admin_tournament_template_r23',{p_action:'list'})||[];if(section.isConnected){drawTemplates();templateNote.textContent='Las plantillas conservan los ajustes guardados, nunca jugadores ni fondos.';}}
+    catch(err){if(section.isConnected){templateNote.textContent='No se pudieron consultar las plantillas: '+err.message;templateUse.disabled=templateSwitch.disabled=true;}}
+   }
+   templatePicker.onchange=drawTemplates;
+   templateSwitch.onclick=async()=>{
+    const target=shownTable;if(!target||templateBusy)return;
+    const enabled=!templates.some(x=>x.id===target.id);
+    templateBusy=true;drawTemplates();
+    try{await rpc('dfc_web_admin_tournament_template_r23',{p_action:'toggle',p_source:target.id,p_enabled:enabled});await refreshTemplates();templateNote.textContent=enabled?'Configuración guardada. Incluye los cambios que guardes después.':'Configuración retirada de las plantillas.';}
+    catch(err){templateNote.textContent=err.message;}
+    finally{templateBusy=false;drawTemplates();}
+   };
+   async function useTemplate(id){
+    if(!id||templateBusy)return;
+    const token=++templateEpoch;templateBusy=true;drawTemplates();templateNote.textContent='Consultando toda la configuración…';
+    try{const data=await rpc('dfc_web_admin_tournament_template_r23',{p_action:'read',p_source:id});if(!section.isConnected||token!==templateEpoch)return;show(null,data);templateNote.textContent='Plantilla cargada. Elige la nueva fecha y hora; el cierre se calcula automáticamente.';}
+    catch(err){if(token===templateEpoch)templateNote.textContent='No se pudo cargar: '+err.message;}
+    finally{templateBusy=false;drawTemplates();}
+   }
+   templateUse.onclick=()=>void useTemplate(templatePicker.value);
+   templateBlank.onclick=()=>{picker.value='';show(null);templateNote.textContent='Nuevo torneo sin plantilla.';};
    function payoutEditor(table){
      const host=e('section',{style:formStyle});
      host.innerHTML='<h3 style="width:100%">Reparto por moneda</h3><p style="width:100%">Premios y Administración deben sumar 100%. Los montos son del bote de esa moneda, antes de comisión. Los cambios en vivo se muestran a los jugadores y se liquidan al finalizar.</p>'+
@@ -368,7 +407,7 @@
  panel.lastChild.onclick=()=>{add('');list.lastChild.firstChild.focus();emit()};
  return {load(values){list.replaceChildren();(values||[]).forEach(add)},read(main){return [...new Set(Array.from(list.querySelectorAll('input'),n=>Number(n.value)))].filter(n=>n!==Number(main)).sort((a,b)=>b-a)}};
 }
-function mountCountdown(f,table){
+function mountCountdown(f,table,initial=null){
  const box=e('fieldset',{style:'width:100%;min-width:0;display:flex;flex-wrap:wrap;gap:10px;border:1px solid #ac88f4;border-radius:14px;padding:12px;background:#131938;color:white'});
  box.innerHTML='<legend style="color:#ffdc77;font-weight:bold">Esfera de cuenta regresiva</legend><label style="width:100%"><input type="checkbox" style="width:auto" data-enable> Activar aviso antes del torneo</label><label>Mostrar la esfera<select data-time>'+[1,5,10,15,30,60].map(v=>'<option value="'+v+'">'+v+(v===1?' minuto antes':' minutos antes')+'</option>').join('')+'<option value="custom">Personalizado</option></select></label><label data-custom>Minutos antes<input type="number" min="1" max="10080" step="1" required></label><label>Diseño<select data-design><option>Nebulosa</option><option>Órbita</option><option>Eclipse</option></select></label><label style="width:100%">Mensaje opcional<input type="text" maxlength="240" style="width:100%"></label><small style="width:100%;color:#9beaff" aria-live="polite"></small>';
  f.elements.entry_minutes.closest('label').before(box);
@@ -386,7 +425,7 @@ function mountCountdown(f,table){
  extra.load(c?.reminders);on.checked=!!c?.enabled;minutes.value=c?.minutes??30;time.value=minutes.value;if(!time.value)time.value='custom';design.value=c?.design||'Órbita';note.value=c?.note||'';loaded=true;box.disabled=false;preview();
  }
  for(const ev of ['input','change']){box.addEventListener(ev,()=>{changed=true;preview()});start.addEventListener(ev,()=>{if(loaded)preview()})}
- if(!table)fill(null);
+ if(!table)fill(initial);
  else{
  box.disabled=true;tip.textContent='Consultando aviso…';
  (async()=>{try{const {data,error}=await db().from('dfc_orbita_config').select('*').eq('tournament_id',table.id).maybeSingle();if(error)throw error;fill(data)}catch{tip.textContent='No se pudo leer la esfera. Se conservará el aviso anterior. Vuelve a abrir el torneo para editarlo.'}})();
@@ -418,6 +457,8 @@ function resultControls(table){
  save.onclick=()=>sync(select.value==='always'?'always':'until');hide.onclick=()=>sync('hide');void sync('read');return panel;
 }
 function show(table,template=null){
+     templateEpoch++;shownTable=table;drawTemplates();
+     const templateData=template?.core?template:null;
      refBox.open=false;
      refBox.hidden=!table?.id;
      refValue.textContent=table?.id||'';
@@ -427,7 +468,7 @@ function show(table,template=null){
      if(table?.archived_at||table?.state==='settled'){
        remove.hidden=toggle.hidden=true;
        const reuse=e('button',{type:'button'},'Reutilizar configuración');
-       reuse.onclick=()=>show(null,table);
+       reuse.onclick=()=>void useTemplate(table.id);
        formHost.replaceChildren(e('p',{},'Torneo archivado. Sus resultados y fondos históricos se conservan. Crea un nuevo torneo con sus reglas y fechas nuevas.'),reuse);
        if(table.state==='settled')formHost.prepend(resultControls(table));
        return;
@@ -481,7 +522,7 @@ function show(table,template=null){
     '<input type="hidden" name="prize_pct" value="90"><div data-prize-list></div>'+
     '<p style="width:100%">'+(table?.visible?'🟢 Visible':'⚪ Oculto')+' · Usa el botón exclusivo para cambiar visibilidad.</p>'+
     '<div style="width:100%"><button type="submit">Guardar cambios</button> <button type="submit" data-reserve>Reservar premio</button><p data-status aria-live="polite"></p></div>';
-   const source=table||template;
+   const source=table||templateData?.core||template;
    if(source){
      for(const control of f.elements){
        if(template&&['starts_at','registration_closes_at'].includes(control.name))continue;
@@ -531,8 +572,27 @@ function show(table,template=null){
    syncEntry();
    formHost.replaceChildren(f);
    if(table)formHost.append(payoutEditor(table));
-   const countdown=mountCountdown(f,table);
-   saveHandler(f,'dfc_web_admin_save_tournament_copa',(x,submitter)=>{
+   const countdown=mountCountdown(f,table,templateData?.orbit||null);
+   const saveTemplate=e('input',{type:'checkbox',role:'switch','aria-label':'Guardar configuración para futuros torneos',style:'width:44px;height:24px;accent-color:#3acda0;flex-shrink:0'});
+   if(!table){
+    const switchLabel=e('label',{style:'width:100%;display:flex;align-items:center;gap:8px;padding:10px;border:1px solid #63a9ae;border-radius:12px'});
+    switchLabel.append(saveTemplate,e('span',{},'Guardar configuración para futuros torneos'));
+    f.querySelector('[data-status]').parentElement.before(switchLabel);
+   }
+   let copyPayout=null,copyBots=null;
+   if(templateData){
+    const sourceInfo=e('section',{style:'width:100%;display:grid;gap:6px;padding:10px;border:1px solid #63a9ae;border-radius:12px'});
+    sourceInfo.append(e('strong',{},'Plantilla: '+source.name),e('small',{},'Copa VIP, esfera de aviso, premios, pagos y plan de bots se copian como configuración. No se inscriben bots ni se reservan premios automáticamente.'));
+    if(templateData.payouts?.length){copyPayout=e('input',{type:'checkbox',checked:'',style:'width:auto'});const l=e('label',{style:'display:flex;align-items:center;gap:6px'});l.append(copyPayout,e('span',{},'Copiar reparto avanzado por moneda'));sourceInfo.append(l);}
+    if(templateData.bots){copyBots=e('input',{type:'checkbox',checked:'',style:'width:auto'});const l=e('label',{style:'display:flex;align-items:center;gap:6px'});l.append(copyBots,e('span',{},'Copiar plan BOTS: '+templateData.bots.max_bots+' · '+templateData.bots.currency));sourceInfo.append(l);}
+    if(Number(templateData.extra?.fixed)>0)sourceInfo.append(e('small',{},'El premio extra de '+templateData.extra.fixed+' diamantes se conserva como importe pendiente de reservar.'));
+    f.prepend(sourceInfo);
+    const begin=f.elements.starts_at,closeAt=f.elements.registration_closes_at;let autoClose=true;
+    closeAt.addEventListener('input',()=>{autoClose=false;});
+    function updateClose(){if(!autoClose)return;const time=Date.parse(begin.value);if(!Number.isFinite(time))return;const offset=Math.max(0,Number(templateData.close_offset_seconds)||0)*1000,dt=new Date(time-offset);closeAt.value=new Date(dt.getTime()-dt.getTimezoneOffset()*60000).toISOString().slice(0,19);}
+    begin.addEventListener('input',updateClose);begin.addEventListener('change',updateClose);
+   }
+   saveHandler(f,'dfc_web_admin_save_tournament_template_r23',(x,submitter)=>{
      for(const name of ['copa_points_per_pass','copa_goal_points','copa_goal_diamonds']){
        if(!/^[1-9][0-9]{0,8}$/.test(String(x[name]??'')))throw Error('Indica los puntos por pase y las dos metas de referencia.');
      }
@@ -557,7 +617,9 @@ function show(table,template=null){
      const reserving=free && submitter===reserve;
      const prize=free?Number(x.guaranteed_fc):0;
      if(reserving&&prize<=0)throw Error('Indica el importe del premio en Flash Coin');
-     return {...x,...countdown(),visible:table?.visible??false,...(table?{id:table.id}:{draft_id:draftId}),starts_at:start.toISOString(),registration_closes_at:end.toISOString(),prize_pct:p,
+     if(templateData&&copyPayout?.checked&&templateData.payouts.some(r=>r.tiers.some(t=>t.prize_pct.length!==Number(x.paid_places)||(free&&Number(t.admin_pct)!==0))))throw Error('El reparto avanzado guardado no admite estos puestos o inscripción. Desactiva su copia o conserva los valores originales.');
+     if(templateData&&copyBots?.checked&&(Number(templateData.bots.max_bots)>Number(x.max_players)||!(templateData.bots.currency===x.entry_currency||(x.entry_currency==='either'&&['fc','diamonds'].includes(templateData.bots.currency)))))throw Error('El plan BOTS guardado no coincide con los nuevos cupos o moneda. Desactiva su copia para configurarlo después.');
+     return {...x,...countdown(),...(!table?{save_template:saveTemplate.checked}:{}),...(templateData?{template_source_id:templateData.id,template_fingerprint:templateData.fingerprint,template_copy_payout:copyPayout?.checked??true,template_copy_bots:copyBots?.checked??true}:{}),visible:table?.visible??false,...(table?{id:table.id}:{draft_id:draftId}),starts_at:start.toISOString(),registration_closes_at:end.toISOString(),prize_pct:p,
        signup_mode:x.entry_currency,
        entry_fc:['fc','both','either'].includes(x.entry_currency)?Number(x.entry_amount):0,
        entry_diamonds:['diamonds','both','either'].includes(x.entry_currency)?Number(x.entry_diamond_amount):0,
@@ -575,7 +637,21 @@ function show(table,template=null){
    const publishNote=e('p',{'aria-live':'polite'},'');
    const status=f.querySelector('[data-status]');
    f.append(publish,publishNote);
-   let changed=false, opening=false, copaReady=false, copaVipReady=false, copaTouched=false, savedVipPass=null, savedBasePass=null;
+   let changed=false, opening=false, copaReady=false, copaVipReady=false, copaTouched=false, savedVipPass=null, savedBasePass=null, extraPending=table?null:false;
+   if(table){
+    const extraBox=e('section',{style:'width:100%;display:grid;gap:8px;border:1px solid #a888de;border-radius:12px;padding:10px',hidden:''});
+    const extraText=e('p',{role:'status'}),extraReserve=e('button',{type:'button'},'Reservar premio adicional'),extraOmit=e('button',{type:'button'},'No aplicar premio adicional');
+    extraBox.append(e('strong',{},'Premio de la plantilla'),extraText,extraReserve,extraOmit);f.append(extraBox);
+    async function extraAction(action){
+     extraReserve.disabled=extraOmit.disabled=true;
+     try{const result=await rpc('dfc_web_admin_template_extra_r23',{p_tournament:table.id,p_action:action});if(!f.isConnected)return;extraPending=!!result.pending;extraBox.hidden=!extraPending;extraText.textContent='Pendiente: '+result.fixed+' diamantes · Tope '+result.cap+'.';}
+     catch(err){if(f.isConnected){extraBox.hidden=false;extraText.textContent=err.message;}}
+     finally{extraReserve.disabled=extraOmit.disabled=false;if(f.isConnected)updatePublish();}
+    }
+    extraReserve.onclick=()=>{if(confirm('¿Reservar el premio adicional para este torneo nuevo desde su fondo de premios?'))void extraAction('reserve');};
+    extraOmit.onclick=()=>{if(confirm('¿Crear este torneo sin el premio adicional de la plantilla?'))void extraAction('omit');};
+    void extraAction('status');
+   }
    if(table){const configure=e('button',{type:'button'},'Configurar metas VIP de este torneo');configure.onclick=()=>goVip(table.id);f.append(configure);}
    const copaFields=['copa_points_per_pass','copa_goal_points','copa_goal_diamonds'];
    for(const name of copaFields)f.elements.namedItem(name).addEventListener('input',()=>{copaTouched=true;});
@@ -593,6 +669,8 @@ function show(table,template=null){
    })();
    function openingBlock(){
      if(!table||changed)return 'Guarda la configuración antes de abrir las inscripciones.';
+     if(extraPending===null)return 'Comprueba el premio adicional de la plantilla…';
+     if(extraPending)return 'Confirma o elimina el premio adicional de la plantilla antes de abrir.';
      if(!Number.isSafeInteger(Number(table.max_players))||Number(table.max_players)<Number(table.min_players))return 'Configura y guarda la cantidad máxima de participantes.';
      if(!copaReady)return 'Guarda los puntos por pase y ambas metas antes de abrir las inscripciones.';
      if(!copaVipReady)return 'Configura y guarda los niveles VIP antes de abrir las inscripciones.';
@@ -654,7 +732,7 @@ function show(table,template=null){
      }
      finally{removing=false;remove.disabled=picker.disabled=add.disabled=false;}
    }
-   add.onclick=()=>{picker.value='';show(null)};
+   add.onclick=()=>{if(templateBusy)return;picker.value='';if(templates.length){templatePicker.value=templatePicker.value||templates[0].id;void useTemplate(templatePicker.value);}else show(null);};
    picker.onchange=()=>show(tournaments.find(table=>table.id===picker.value)||null);
    async function refresh(id){
      try{
@@ -667,7 +745,8 @@ function show(table,template=null){
        for(const table of active)picker.append(e('option',{value:table.id},table.name+(table.visible?' · Visible':'')));
        if(archived.length){const group=e('optgroup',{label:'Torneos finalizados y ocultos'});for(const table of archived)group.append(e('option',{value:table.id},table.name+' · '+new Date(table.starts_at).toLocaleString('es-DO',{timeZone:'America/Santo_Domingo'})+' · '+(table.state==='settled'?'Finalizado':'Cancelado')));picker.append(group);}
        const current=tournaments.find(table=>table.id===id)??active[0]??archived[0];
-       if(current)show(current);else {remove.hidden=toggle.hidden=true;formHost.textContent='Aún no hay torneos.';}
+       if(current)show(current);else {shownTable=null;remove.hidden=toggle.hidden=true;formHost.textContent='Aún no hay torneos.';}
+       await refreshTemplates();
      }catch(err){notice.textContent='No se pudo cargar el listado: '+err.message;}
    }
    await refresh();
