@@ -589,9 +589,9 @@
     }else if(card.kind==='copa'){
       const negative=String(card.net_points).startsWith('-');title.textContent=negative?'Descuento de Copa':'Puntos de torneo ganados';
       text(card.tournament_name||'Torneo');const value=text(signedPoints(card.net_points));value.style.cssText='font-size:27px;font-weight:900;color:'+(negative?'#ff8b8b':'#80f6a5');
-      text(negative?'El descuento ya se aplicó automáticamente a tu Copa personal.':'Reclama para acreditar los puntos en tu Copa personal.');
+      text(negative?'El descuento ya se aplicó automáticamente a tu Copa personal.':card.applied_at?'Los puntos ya se acreditaron automáticamente a tu Copa personal.':'Confirma la acreditación de los puntos de tu Copa personal.');
       const open=()=>void run('dfc_web_copa_notice_open_candidate',{p_event:card.tournament_id},d=>d?.tournament_id===card.tournament_id&&String(d.net_points)===String(card.net_points)&&!!d.applied_at);
-      const b=addAction(negative?'Reintentar lectura':'Reclamar puntos',open);if(negative){b.hidden=true;queueMicrotask(()=>{open();b.hidden=false;});}
+      const b=addAction(negative?'Reintentar lectura':card.applied_at?'Confirmar':'Confirmar puntos',open);if(negative){b.hidden=true;queueMicrotask(()=>{open();b.hidden=false;});}
     }else{
       title.textContent='Confirmar condiciones del torneo';const before=card.previous_terms||{},after=card.proposed_terms||{};
       text(after.name||'Torneo');text('Confirma antes de '+coinNoticeDate(card.confirm_until));
@@ -888,6 +888,48 @@
       }
     }catch(_){}
   }
+  // Only visual delivery on Home. All value movement remains in the existing
+  // claim endpoints; previewing a chest must never invoke a redemption RPC.
+  let rewardPreviewBusy=false,rewardPreviewNext=0;
+  const rewardPreviewSeen=new Set();
+  const rewardHomeVisible=()=>{const home=document.getElementById('dfc39-home'),app=document.getElementById('appView');return !document.hidden&&!document.body.hasAttribute('data-dfc-copa-visual-busy')&&!!home?.isConnected&&!home.hidden&&home.getClientRects().length>0&&!app?.classList.contains('hidden')&&!document.getElementById('dominoTablePanel')?.classList.contains('active')&&!document.querySelector('dialog[open],.dfc-copa-settlement-orb');};
+  async function pollTournamentRewardPreviews(force=false){
+    if(rewardPreviewBusy||(!force&&Date.now()<rewardPreviewNext)||!rewardHomeVisible())return;
+    const db=noticeDb();if(!db)return;
+    rewardPreviewBusy=true;rewardPreviewNext=Date.now()+30000;
+    try{
+      const session=await db.auth.getSession(),uid=session?.data?.session?.user?.id;if(!validOwner(uid))return;
+      const r=await db.rpc('dfc_tournament_reward_visuals_r28');
+      if(r.error){if(['PGRST202','42883'].includes(r.error.code))rewardPreviewNext=Date.now()+120000;return;}
+      if(!Array.isArray(r.data))return;
+      const still=()=>rewardHomeVisible()&&(typeof me==='undefined'||!me?.id||String(me.id)===uid);
+      const money=new Intl.NumberFormat('es-DO',{maximumFractionDigits:3});
+      for(const event of r.data){
+        if(!still()||!validOwner(event?.tournament_id))break;
+        const key=uid+':'+event.tournament_id;
+        if(!rewardPreviewSeen.has(key)){
+          const items=[...(Array.isArray(event.diamonds)?event.diamonds:[]).map(x=>({...x,kind:'diamonds'})),...(event.flash?[{...event.flash,kind:'flash'}]:[])].filter(x=>validOwner(x.id)&&Number.isFinite(Number(x.amount))&&Number(x.amount)>0);
+          for(const item of items){
+            if(!still()||(await db.auth.getSession())?.data?.session?.user?.id!==uid)return;
+            const node=document.createElement('div');node.dataset.dfcTournamentRewardPreview=item.kind;node.setAttribute('role','status');node.style.cssText='position:fixed;left:50%;top:46%;transform:translate(-50%,-50%);z-index:2147483000;max-width:min(80vw,320px);pointer-events:none;text-align:center';
+            const kind=item.kind,amount=money.format(Number(item.amount))+(kind==='flash'?' FC':' diamantes');
+            const title='Premio de torneo · Puesto '+event.position+'.º';
+            const helper=typeof dfcRewardPackage!=='undefined'?dfcRewardPackage:null;
+            if(helper?.receipt)helper.receipt(node,kind,amount,String(event.tournament_name||'Torneo'),title,['Disponible para reclamar']);
+            else node.textContent=title+' · '+amount+' · '+String(event.tournament_name||'Torneo');
+            document.body.append(node);
+            try{if(node.animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches)node.animate([{opacity:0,transform:'translate(-50%,-50%) scale(.7)'},{opacity:1,transform:'translate(-50%,-50%) scale(1)',offset:.18},{opacity:1,offset:.8},{opacity:0}],{duration:1700,fill:'both'});await new Promise(resolve=>setTimeout(resolve,1700));}
+            finally{node.remove();}
+            if(!still())return;
+          }
+          rewardPreviewSeen.add(key);if(rewardPreviewSeen.size>100)rewardPreviewSeen.delete(rewardPreviewSeen.values().next().value);
+        }
+        if((await db.auth.getSession())?.data?.session?.user?.id!==uid)return;
+        const ack=await db.rpc('dfc_tournament_reward_visual_seen_r28',{p_event:event.tournament_id});if(ack.error||ack.data!==true)break;
+      }
+    }catch(_){}finally{rewardPreviewBusy=false;}
+  }
+  document.addEventListener('dfc:tournament-copa-visual-complete',()=>void pollTournamentRewardPreviews(true));
   async function refreshNoticeBadge(){
     if(!coinNoticeBadge||document.hidden)return;
     const request=++badgeRequest;
@@ -902,6 +944,7 @@
       if(request!==badgeRequest||after?.data?.session?.user?.id!==uid)return;
       if(sources.every(s=>s.status==='fulfilled'))paintNoticeCount(collectNoticeCards(sources).filter(card=>!expiredNoticeCard(card)).length,sources.some(s=>s.value.partial));
       void reconcileExternalNotices(db,uid,sources,startedAt);
+      void pollTournamentRewardPreviews();
     }catch(_){}
   }
   async function refreshCoinNotices() {
