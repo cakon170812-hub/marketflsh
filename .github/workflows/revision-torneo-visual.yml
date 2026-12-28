@@ -39,5 +39,7 @@ jobs:
           APK=Domino-Flash-Coin-Z41-R7.apk
           ls -lh "$APK"
           AAPT=$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools" -name aapt -type f | sort -V | tail -1)
-          if [ -x "$AAPT" ]; then "$AAPT" dump badging "$APK" | grep -E '^application-(icon|label)' | head -20 || true; fi
+          if [ -x "$AAPT" ]; then "$AAPT" dump badging "$APK" | grep -E '^application-icon|^application:' | head -20 || true; fi
           python3 -c "import zipfile; z=zipfile.ZipFile('$APK'); print(*[n for n in z.namelist() if ('launcher' in n or 'icon' in n) and n.endswith(('.png','.webp','.xml'))][:100],sep=chr(10))"
+          git rev-parse HEAD^{tree}
+          python3 -c "import zipfile,base64; z=zipfile.ZipFile('$APK'); [print('DFC_ICON_'+str(n)+' '+base64.b64encode(z.read('assets/public/icons/icon-'+str(n)+'.png')).decode()) for n in (192,512)]"
