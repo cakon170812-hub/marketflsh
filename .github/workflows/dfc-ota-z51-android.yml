@@ -15,7 +15,7 @@ jobs:
     timeout-minutes: 15
     env:
       VER: 0.12Z.51
-      PIN: d2d4580d8b9bf3ce2482578f580226996c25f423
+      PIN: fadddf46c402dec9d22c42e640b7f7296c6c8115
       PUBLIC: https://cakon170812-hub.github.io/marketflsh
     steps:
       - uses: actions/checkout@v4
@@ -181,8 +181,8 @@ jobs:
           (async()=>{
            await window.dfcOtaCheck();
            const btn=nodes.get('dfcOTAUserButton');
-           assert.match(btn.textContent,/Actualizar.*Z.50/);assert.equal(btn.hidden,false);assert.equal(downloads,0);
-           await window.dfcInstallApprovedUpdate(); assert.equal(downloads,1);assert.equal(sets,0);assert.match(btn.textContent,/Activar.*Z.50/);
+           assert.match(btn.textContent,/Actualizar.*Z.51/);assert.equal(btn.hidden,false);assert.equal(downloads,0);
+           await window.dfcInstallApprovedUpdate(); assert.equal(downloads,1);assert.equal(sets,0);assert.match(btn.textContent,/Activar.*Z.51/);
            openTable=true; await window.dfcInstallApprovedUpdate();assert.equal(sets,0);
            openTable=false; hasSeat=true;await window.dfcInstallApprovedUpdate();assert.equal(sets,0);
            hasSeat=false;await window.dfcInstallApprovedUpdate();assert.equal(sets,1);
