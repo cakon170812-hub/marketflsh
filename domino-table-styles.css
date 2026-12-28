@@ -858,3 +858,13 @@ html.dfc-android-native .dfc-z48-drag-ghost{
   box-shadow:0 2px 5px #0008,inset 0 1px 1px #fff!important;
   backface-visibility:hidden;touch-action:none!important;
 }
+
+/* Z49: la ficha final y su brillo, sin filtros recalculados en cada fotograma Android. */
+html.dfc-android-native #dominoTablePanel #dominoBoard .dfc012f-last{
+  filter:none!important;animation:none!important;
+  box-shadow:0 0 9px #ffc84b,0 0 0 2px #ffe596!important;
+}
+html.dfc-android-native #dominoTablePanel #dfc012c-scene .mix-tile.dfc012m-flying{
+  filter:none!important;box-shadow:0 2px 4px #0008!important;backface-visibility:hidden;
+}
+html.dfc-android-native #dfc-z15-control[aria-busy="true"]{opacity:.85;pointer-events:none;}

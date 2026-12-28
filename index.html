@@ -27,7 +27,7 @@
 
 <!-- Domino Flash Coin 1.6.1 · REPARACION DE RECARGAS AUTOMATICAS -->
 <!-- Base: HTML 1.0.1_SONIDO. Conserva lo existente y agrega únicamente las funciones aprobadas. -->
-<html class="dfc-z29-boot-pending dfc-z40-visual-pending" data-app-build="0.12Z.41" data-web-revision="0.12Z.48" lang="es">
+<html class="dfc-z29-boot-pending dfc-z40-visual-pending" data-app-build="0.12Z.41" data-web-revision="0.12Z.49" lang="es">
 <head>
 <script></script>
 <script src="./tournament-identity.js?v=40.34"></script>
@@ -3461,7 +3461,7 @@ function setSoundSwitchUI(){
   const sw=$('soundSwitch'),label=$('soundSwitchLabel');
   const roulettePref=rouletteSoundPreferenceEnabled(),dominoPref=dominoSoundPreferenceEnabled();
   const rouletteOn=audioSessionArmed&&roulettePref,dominoOn=audioSessionArmed&&dominoPref;
-  if(sw)sw.checked=roulettePref;
+  if(sw&&sw.checked!==roulettePref)sw.checked=roulettePref;
   dfcR17Text(label,rouletteOn?'🔊 Sonido Ruleta':(roulettePref?'🔈 Toca para activar Ruleta':'🔇 Sonido Ruleta'));
   const rb=$('rouletteSoundBtn');
   if(rb){
@@ -6422,9 +6422,9 @@ function dominoSideAtPoint(x,y,tileIndex,geometry=null){
     return dominoPointNearRect(x,y,r,30)?'right':null;
   }
   if(!board)return null;
-  const left=board.querySelector('.domino-end-left'),right=board.querySelector('.domino-end-right');
+  const left=geometry?null:board.querySelector('.domino-end-left'),right=geometry?null:board.querySelector('.domino-end-right');
   const lrect=geometry?geometry.left:left?.getBoundingClientRect(),rrect=geometry?geometry.right:right?.getBoundingClientRect();
-  if(left&&right&&left===right&&lrect){
+  if((geometry?geometry.sameEnd:(left&&right&&left===right))&&lrect){
     if(!dominoPointNearRect(x,y,lrect,44))return null;
     if(sides.left&&sides.right)return x<(lrect.left+lrect.width/2)?'left':'right';
     if(sides.left)return 'left';
@@ -6502,7 +6502,8 @@ function dominoBindHandInteractions(){
       if(!allowed)resetSelection();
       try{piece.setPointerCapture(e.pointerId)}catch(_){ }
       const rect=piece.getBoundingClientRect(),board=$('dominoBoard');
-      const geometry={board:board?.getBoundingClientRect(),left:board?.querySelector('.domino-end-left')?.getBoundingClientRect(),right:board?.querySelector('.domino-end-right')?.getBoundingClientRect()};
+      const leftEnd=board?.querySelector('.domino-end-left'),rightEnd=board?.querySelector('.domino-end-right');
+      const geometry={board:board?.getBoundingClientRect(),left:leftEnd?.getBoundingClientRect(),right:rightEnd?.getBoundingClientRect(),sameEnd:!!leftEnd&&leftEnd===rightEnd};
       const ghost=piece.cloneNode(true);ghost.removeAttribute('id');ghost.removeAttribute('data-domino-tile');ghost.removeAttribute('data-domino-key');ghost.classList.remove('selected','dragging');ghost.classList.add('dfc-z48-drag-ghost');ghost.setAttribute('aria-hidden','true');
       ghost.style.cssText='position:fixed!important;left:0!important;top:0!important;width:'+rect.width+'px!important;height:'+rect.height+'px!important;box-sizing:border-box!important;z-index:2147483645!important;pointer-events:none!important;scale:1!important;rotate:none!important;translate:none!important;margin:0!important;transition:none!important;animation:none!important;will-change:transform;transform:translate3d('+rect.left+'px,'+rect.top+'px,0)!important;';
       document.body.append(ghost);
@@ -6577,14 +6578,20 @@ async function dominoPlaySelectedSide(side){
   if(dominoState.hand.status!=='playing'||String(dominoState.hand.turn_user_id)!==String(dominoState.me)){dominoHideDropZones();return;}
   const tile=dominoState.hand.my_tiles?.[dominoSelectedTile],sides=dominoTileSides(tile,dominoState.hand);
   if(!sides[side]){playDominoInvalidSound();return}
-  const idx=dominoSelectedTile;dominoHideDropZones();await dominoPlayTile(idx,side,null);
+  const idx=dominoSelectedTile,source=$('dominoHand')?.querySelector(`.hand-piece[data-domino-tile="${idx}"]`);dominoHideDropZones();await dominoPlayTile(idx,side,source||null);
 }
+let dfcZ49LastAutoPass='';
 function dominoScheduleAutoPass(){
   if(dominoAutoPassTimer)return;
+  const table=dominoCurrentTableId,h=dominoState?.hand,uid=dominoState?.me;
+  const key=[table,h?.id,h?.turn_user_id,h?.turn_deadline].join(':');
+  if(!table||!h||dfcZ49LastAutoPass===key)return;
   dominoAutoPassTimer=setTimeout(async()=>{
     dominoAutoPassTimer=null;
-    if(!dominoCurrentTableId)return;
-    try{const {error}=await sb.rpc('rf_domino_progress_v012i',{p_table_id:dominoCurrentTableId});if(!error)await loadDominoState(false,true)}catch(e){}
+    const fresh=dominoState?.hand;
+    if(table!==dominoCurrentTableId||document.hidden||fresh?.status!=='playing'||String(fresh?.turn_user_id)!==String(uid)||[table,fresh?.id,fresh?.turn_user_id,fresh?.turn_deadline].join(':')!==key||fresh.my_tiles?.some(t=>dominoTileLegal(t,fresh)))return;
+    dfcZ49LastAutoPass=key;
+    try{const {error}=await sb.rpc('rf_domino_progress_v012i',{p_table_id:table});if(!error&&table===dominoCurrentTableId)await loadDominoState(false,true)}catch(e){}
   },1500);
 }
 function dominoHandleMoveEffects(st){
@@ -7194,10 +7201,15 @@ async function loadDominoState(force,skipTick=false){
     window.dfc012jReadFailed=false;
     dominoSetSyncState('● En línea · mesa recuperada','ok');
   } else if(!window.dfc012jTickFailed)dominoSetSyncState('● En línea · mesa sincronizada','ok');
-  if(dominoDragState?.active&&!force)return;
+  if(dominoDragState?.active&&!force){
+    const before=dominoState?.hand,after=stateResult.data?.hand;
+    if(before?.id===after?.id&&before?.status===after?.status&&String(before?.turn_user_id)===String(after?.turn_user_id)&&JSON.stringify(before?.my_tiles)===JSON.stringify(after?.my_tiles))return;
+    const d=dominoDragState;dominoDragState=null;d.active=false;dfcClearDragGhost(d);
+  }
 
   try{
     renderDominoState(stateResult.data);
+    return stateResult.data;
   }catch(e){
     console.error('Dominó visual:',e);
     dominoSetSyncState('Error visual de mesa','bad');
@@ -7230,9 +7242,9 @@ function dfcZ11FlyTile(source,side){
   clone.style.removeProperty('transform');clone.animate([{transform:'translate3d(0,0,0)'},{transform:`translate3d(${destX}px,${destY}px,0) scale(.84)`}],{duration:75,easing:'linear',fill:'forwards'});
   let done=false;
   // Visual watchdog only: it never confirms or retries the server move.
-  const visualWatchdog=setTimeout(()=>{if(done)return;done=true;clone.remove();source.style.removeProperty('opacity');},1750);
+  const visualWatchdog=setTimeout(()=>{if(done)return;done=true;clone.remove();source.style.removeProperty('opacity');},5500);
   return {
-   confirm(){if(done)return;done=true;clearTimeout(visualWatchdog);setTimeout(()=>clone.remove(),135);source.style.removeProperty('opacity');},
+   confirm(){if(done)return;done=true;clearTimeout(visualWatchdog);clone.remove();source.style.removeProperty('opacity');},
    reject(){if(done)return;done=true;clearTimeout(visualWatchdog);clone.style.setProperty('transform','translate(0,0) scale(1)','important');setTimeout(()=>{clone.remove();source.style.removeProperty('opacity');},260);},
    cancel(){if(done)return;done=true;clearTimeout(visualWatchdog);clone.remove();source.style.removeProperty('opacity');}
   };
@@ -7246,7 +7258,8 @@ async function dominoPlayTile(index,side='right',sourceEl=null){
   // Congelar la última jugada antes de que Supabase actualice la mano.
   const dfcFinalSnapshot=(dominoState?.hand?.my_tiles?.length===1)?{me:dominoState.me,hand:{...dominoState.hand,board:(dominoState.hand.board||[]).map(x=>({...x})),my_tiles:[tile]}}:null;
   mfDominoPlayPending=true;
-  const dfcZ21SlowPlay=setTimeout(()=>dominoSetSyncState('Servidor procesando tu ficha; espera sin tocar otra vez…','warn'),3500);
+  const dfcZ49PlayTable=dominoCurrentTableId;
+  const dfcZ21SlowPlay=setTimeout(()=>{if(dominoCurrentTableId===dfcZ49PlayTable)dominoSetSyncState('Servidor procesando tu ficha; espera sin tocar otra vez…','warn')},3500);
   const flight=dfcZ11FlyTile(sourceEl,side);
   try{
     const dfcZ30RpcAt=performance.now();
@@ -7255,6 +7268,7 @@ async function dominoPlayTile(index,side='right',sourceEl=null){
     const dfcBeforeTileCount=Array.isArray(dominoState?.hand?.my_tiles)?dominoState.hand.my_tiles.length:null;
     const {data:playResponse,error}=await sb.rpc('rf_domino_play_v11',{p_table_id:dominoCurrentTableId,p_tile_index:index,p_side:side});
     window.DFC_Z30?.recordMove(performance.now()-dfcZ30RpcAt,!error);
+    if(dominoCurrentTableId!==dfcZ49PlayTable){flight?.cancel();return;}
     if(error){
       flight?.reject();
       const reason=String(error.message||'');
@@ -7267,23 +7281,24 @@ async function dominoPlayTile(index,side='right',sourceEl=null){
     }
     // Una RPC sin error no garantiza que el procedimiento interno haya movido la ficha.
     // Confirmar con el estado autoritativo, sin repetir la solicitud de juego.
-    let dfcVerified=false;
-    try {
-      const check=await Promise.race([
-        sb.rpc('rf_domino_get_state_v160',{p_table_id:dominoCurrentTableId}),
-        new Promise((_,reject)=>setTimeout(()=>reject(new Error('Lectura de confirmación agotada')),7000))
-      ]);
-      if(!check.error&&check.data){
-        const next=check.data?.hand;
-        const nextBoardCount=Array.isArray(next?.board)?next.board.length:null;
-        const nextTileCount=Array.isArray(next?.my_tiles)?next.my_tiles.length:null;
-        dfcVerified=(next&&String(next.id)===String(dfcBeforeHandId)&&
-          (nextBoardCount!==null&&nextBoardCount>dfcBeforeBoardLength ||
-           nextTileCount!==null&&dfcBeforeTileCount!==null&&nextTileCount<dfcBeforeTileCount)) ||
-           (next&&String(next.id)!==String(dfcBeforeHandId)) ||
-           (check.data?.hand===null&&dfcFinalSnapshot!==null);
-      }
-    }catch(verifyError){console.warn('Comprobación de jugada pendiente:',verifyError)}
+    const verifies=state=>{
+      const next=state?.hand;
+      const nextBoardCount=Array.isArray(next?.board)?next.board.length:null;
+      const nextTileCount=Array.isArray(next?.my_tiles)?next.my_tiles.length:null;
+      return !!((next&&String(next.id)===String(dfcBeforeHandId)&&
+        ((nextBoardCount!==null&&nextBoardCount>dfcBeforeBoardLength)||
+        (nextTileCount!==null&&dfcBeforeTileCount!==null&&nextTileCount<dfcBeforeTileCount)))||
+        (next&&String(next.id)!==String(dfcBeforeHandId))||
+        (state?.hand===null&&dfcFinalSnapshot!==null));
+    };
+    // Reutilizar la lectura/render de Realtime; no iniciar tres consultas consecutivas.
+    dominoSkipOwnPlaySoundUntil=Date.now()+1200;
+    let dfcVerified=verifies(dominoState);
+    if(!dfcVerified){
+      const fresh=await loadDominoState(false,true);
+      if(dominoCurrentTableId!==dfcZ49PlayTable){flight?.cancel();return;}
+      dfcVerified=verifies(fresh)||verifies(dominoState);
+    }
     if(!dfcVerified){
       flight?.cancel();
       dominoSetSyncState('Confirmación pendiente: sincronizando sin repetir la jugada','warn');
@@ -7299,10 +7314,9 @@ async function dominoPlayTile(index,side='right',sourceEl=null){
     playDominoClackSound();dominoSkipOwnPlaySoundUntil=Date.now()+1200;dominoSuppressTickUntil=Date.now()+360;
     // Actualización inmediata con recuperación independiente; no esperar a tocar pantalla.
     const tableAtPlay=dominoCurrentTableId;
-    for(const delay of [900,2700])setTimeout(()=>{
+    if(!dfcLive)setTimeout(()=>{
       if(dominoCurrentTableId===tableAtPlay)loadDominoState(false,true).catch(()=>{});
-    },delay);
-    await loadDominoState(false,true); // Resultado confirmado y celebración en esta mano, antes del nuevo reparto
+    },900); // Respaldo único sin duplicar lecturas de Realtime.
     // No redundant immediate progress RPC; scheduled polling will resume.
   }catch(e){flight?.cancel();console.warn('Jugada Dominó:',e);dominoSetSyncState('Revisando confirmación de jugada…','warn');await loadDominoState(false,true).catch(()=>{});}
   finally{clearTimeout(dfcZ21SlowPlay);
@@ -12262,9 +12276,9 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 (()=>{'use strict';
 // 0.12G: controlador único de victoria/reparto. La liquidación sigue en Supabase.
 const $=id=>document.getElementById(id),stage=()=>$('dominoStage'),panel=()=>$('dominoTablePanel');
-const allocated=new Set();let current='',phase='',timers=[],loop=null,latest=null,allocating=false,repairAt=0;
-const schedule=(fn,ms)=>{const t=setTimeout(fn,Math.max(0,ms));timers.push(t);return t};
-function stop(){timers.forEach(clearTimeout);timers=[];if(loop){clearInterval(loop);loop=null}}
+const allocated=new Set();const rememberAllocation=id=>{allocated.add(id);if(allocated.size>100)allocated.delete(allocated.values().next().value)};let current='',phase='',timers=new Set(),loop=null,latest=null,allocating=false,repairAt=0,dealFrame=0;
+const schedule=(fn,ms)=>{const t=setTimeout(()=>{timers.delete(t);fn()},Math.max(0,ms));timers.add(t);return t};
+function stop(){timers.forEach(clearTimeout);timers.clear();if(loop){clearInterval(loop);loop=null}if(dealFrame){cancelAnimationFrame(dealFrame);dealFrame=0}}
 function surface(){let e=$('dfc012c-scene');if(!e&&stage()){e=document.createElement('div');e.id='dfc012c-scene';stage().append(e)}return e}
 function rack(){let e=$('dfc012c-rack');if(!e&&stage()){e=document.createElement('div');e.id='dfc012c-rack';stage().append(e)}return e}
 function lock(b){panel()?.classList.toggle('dfc012c-locked',!!b)}
@@ -12285,7 +12299,7 @@ async function allocate(id){
     console.warn('Reparto 0.12I:',detail);
     return false;
   }
-  if(data?.assigned){allocated.add(id);return true}
+  if(data?.assigned){rememberAllocation(id);return true}
   return false;
  }catch(e){console.warn('Comprobación de fichas',e);return false}
  finally{allocating=false}
@@ -12310,7 +12324,11 @@ function mixing(st,id,begin){
    if(phase!=='mix'||current!==id)return;
    // Si la confirmación tarda, conserva la mezcla visual sin repetir sonido.
    if(document.hidden)return;
-   if(Date.now()<begin+7000)window.dfc012jSound?.('shuffle');
+   if(Date.now()>=begin+7000){
+     if(title.textContent!=='CONFIRMANDO REPARTO')title.textContent='CONFIRMANDO REPARTO';
+     if(loop){clearInterval(loop);loop=null}return;
+   }
+   window.dfc012jSound?.('shuffle');
    for(const [i,t] of tiles.entries()){
      const x=(21+Math.random()*58-parseFloat(t.style.left))*width/100,y=(19+Math.random()*60-parseFloat(t.style.top))*height/100;
      t.style.transform='translate3d('+x+'px,'+y+'px,0) rotate('+((i*61+step*78)%520-260)+'deg)';
@@ -12319,17 +12337,17 @@ function mixing(st,id,begin){
    const remaining=Math.max(0,Math.ceil((begin+7000-Date.now())/1000));
    const label=remaining?'BARAJANDO FICHAS · '+remaining+' S':'BARAJANDO FICHAS · CONFIRMANDO';if(title.textContent!==label)title.textContent=label;
  }
- animate();loop=setInterval(animate,550);
+ animate();if(Date.now()<begin+7000)loop=setInterval(animate,550);
  let attempts=0;
  async function requestDeal(){
    if(current!==id||phase!=='mix'||document.hidden)return;
    if(allocating){schedule(requestDeal,1000);return;}
-   if(attempts>=5)return; // La lectura periódica y el motor siguen siendo el respaldo.
+   if(attempts>=2)return; // El worker del servidor y la lectura de respaldo siguen activos.
    attempts++;repairAt=Date.now();
    await allocate(id);
    if(current!==id||phase!=='mix')return;
    if(typeof loadDominoState==='function')await loadDominoState(false,true).catch(()=>{});
-   if(current===id&&phase==='mix')schedule(requestDeal,1800);
+   if(current===id&&phase==='mix')schedule(requestDeal,3500);
  }
  schedule(requestDeal,Math.max(0,begin+7000-Date.now()));
 }
@@ -12346,24 +12364,30 @@ function dealing(st,id,end){
  const bounds=center.getBoundingClientRect(),width=bounds.width,height=bounds.height;
  // Read every initial transform before scheduling flights: no layout reads between moving pieces.
  const starts=tiles.map(piece=>getComputedStyle(piece).transform);
- for(let i=0;i<total;i++)schedule(()=>{
-   if(current!==id||phase!=='deal')return;
-   window.dfc012jSound?.('deal');
-   // Retirar EXACTAMENTE una ficha de las que sobrevivieron al barajamiento.
+ const started=performance.now();let delivered=0;
+ function deliver(i){
    const piece=tiles[i];if(!piece)return;
    const pos=spots[i%n],dx=(pos.x-parseFloat(piece.style.left))*width/100,dy=(pos.y-parseFloat(piece.style.top))*height/100;
    piece.classList.add('dfc012m-flying');piece.style.zIndex='24';piece.style.transition='none';
-   const flight=piece.animate?.([{transform:starts[i],opacity:1},{transform:'translate3d('+dx+'px,'+dy+'px,0) scale(.8)',opacity:1,offset:.8},{transform:'translate3d('+dx+'px,'+dy+'px,0) scale(.8)',opacity:0}],{duration:Math.min(300,Math.max(125,step*1.4)),easing:'linear',fill:'forwards'});
+   const flight=piece.animate?.([{transform:starts[i],opacity:1},{transform:'translate3d('+dx+'px,'+dy+'px,0) scale(.8)',opacity:1,offset:.8},{transform:'translate3d('+dx+'px,'+dy+'px,0) scale(.8)',opacity:0}],{duration:Math.min(240,Math.max(125,step*1.4)),easing:'linear',fill:'forwards'});
    if(flight)flight.finished.then(()=>piece.remove(),()=>{});else{piece.style.transform='translate3d('+dx+'px,'+dy+'px,0)';schedule(()=>piece.remove(),180);}
-   // La mano real muestra cada ficha entregada; no usar copias temporales que luego desaparecen.
-   const label='REPARTIENDO FICHAS · '+(Math.floor(i/n)+1)+'/7';if(title.textContent!==label)title.textContent=label;
- },i*step);
- schedule(()=>{
-   if(current!==id||phase!=='deal')return;
-   stop();center.replaceChildren();rack()?.replaceChildren();phase='ready-wait';lock(true);
-   text('INICIANDO LA PARTIDA');
-   if(typeof loadDominoState==='function')loadDominoState(false,false).catch(()=>{});
- },duration+60);
+ }
+ function frame(stamp){
+   dealFrame=0;if(current!==id||phase!=='deal')return;
+   const elapsed=Math.max(0,stamp-started),due=Math.min(total,1+Math.floor(elapsed/step));
+   if(due>delivered&&!document.hidden){
+     window.dfc012jSound?.('deal');
+     while(delivered<due)deliver(delivered++);
+     const label='REPARTIENDO FICHAS · '+Math.ceil(delivered/n)+'/7';if(title.textContent!==label)title.textContent=label;
+   }
+   if(elapsed>=duration+60){
+     stop();center.replaceChildren();rack()?.replaceChildren();phase='ready-wait';lock(true);
+     text('INICIANDO LA PARTIDA');
+     if(typeof loadDominoState==='function')loadDominoState(false,false).catch(()=>{});return;
+   }
+   dealFrame=requestAnimationFrame(frame);
+ }
+ dealFrame=requestAnimationFrame(frame);
 }
 
 function parseTime(v){const n=Date.parse(v||'');return Number.isFinite(n)?n:0}
@@ -12383,14 +12407,14 @@ function onState(st){
    if(!assigned){
      // No pantalla intermedia: la mezcla continúa hasta que las fichas reales estén listas.
      if(phase!=='mix')mixing(st,id,begin);
-     else if(now>=begin+7000&&!document.hidden&&!allocating&&now-repairAt>6500){
+     else if(now>=begin+7000&&!document.hidden&&!allocating&&now-repairAt>10000){
        repairAt=now;allocate(id).then(()=>{
          if(current===id&&phase==='mix'&&typeof loadDominoState==='function')loadDominoState(false,true).catch(()=>{});
        });
      }
      return;
    }
-   allocated.add(id);
+   rememberAllocation(id);
    if(phase!=='deal' && phase!=='ready-wait' && now<end){dealing(st,id,end)}
    else if(now>=end && phase!=='ready-wait'){waitingLabel('INICIANDO LA PARTIDA')}
    return;
@@ -12898,7 +12922,7 @@ window.dfc012kCoinBurst=function(host,board,recipients,total=42){
  const br=board.getBoundingClientRect(),ban={l:br.left-sr.left-16,r:br.right-sr.left+16,t:br.top-sr.top-16,b:br.bottom-sr.top+16};
  const pile={x:w*.5,y:h*.22};
  const targets=recipients.map(x=>{const r=x.getBoundingClientRect();return{x:r.left+r.width/2-sr.left,y:r.top+r.height/2-sr.top}});
- const count=pref()?10:w<740?26:40;const mode=(payoutPattern++%3);
+ const count=pref()?10:document.documentElement.classList.contains('dfc-android-native')?16:w<740?26:40;const mode=(payoutPattern++%3);
  for(let i=0;i<count;i++){
   const theta=2*Math.PI*i/count;
   let x=mode===0?w*(.07+.86*((i*13)%count)/count):mode===1?w*(.5+.43*Math.cos(theta)):w*(.12+.75*(i+.5)/count);
@@ -15017,6 +15041,8 @@ html body #leaderPanel #dfcAdminIllustration > button{
     control.style.display=active&&auto&&!document.hidden?'block':'none';
     document.body.classList.toggle('dfc-z15-auto-active',active&&auto);
     control.disabled=working;
+    const label=working?'RECUPERANDO CONTROL…':'VOLVER A SENTARME · TOMAR EL CONTROL';if(control.textContent!==label)control.textContent=label;
+    control.setAttribute('aria-busy',String(working));
     control.title=auto?'Recuperar el control de este asiento sin pagar de nuevo':' ';
   }
   function clear(){tableId=null;handId=null;hasSeat=false;auto=false;wasBackground=false;save();update()}
@@ -15049,7 +15075,7 @@ html body #leaderPanel #dfcAdminIllustration > button{
   async function takeControl(){
     if(working||!auto||!tableId||!hasSeat)return;
     const requestedTable=tableId;
-    working=true;control.disabled=true;
+    working=true;update();
     try{
       await call('dfc_z11_set_auto_mode',{p_table_id:requestedTable,p_enabled:false});
       if(tableId!==requestedTable)return;
@@ -22143,8 +22169,8 @@ html body #dfcLabGiftOverlay008 .dfc-z32-card-date{
   }
 }
 </style>
-<link rel="stylesheet" href="./domino-table-styles.css?v=dfc-z48-android">
-<script src="./domino-table-styles.js?v=dfc-z48-android" defer></script>
+<link rel="stylesheet" href="./domino-table-styles.css?v=dfc-z49-android">
+<script src="./domino-table-styles.js?v=dfc-z49-android" defer></script>
 <script src="./chain-fix.js?v=dfc-seat-chain-20261225-r10" defer></script>
 <style id="dfc-admin-skins">
 @layer dfcAdminDesign {
