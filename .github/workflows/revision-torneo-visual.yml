@@ -27,3 +27,9 @@ jobs:
             npx playwright install --with-deps chromium
             node review/20261228-browser-test.cjs
           fi
+      - name: Postgres local aislado, sin credenciales de producción
+        run: |
+          sudo systemctl start postgresql
+          sudo -u postgres createdb dfc_round_test
+          python3 -c "import re,pathlib; s=pathlib.Path('review/20261228-tournament-temporal.sql').read_text(); m=re.search(r'CREATE OR REPLACE FUNCTION dfc_private\\.finish_tournament_table_round.*?\\$function\\$;', s, re.S); assert m; pathlib.Path('/tmp/dfc-finish-round.sql').write_text(m.group(0))"
+          sudo -u postgres psql -X -d dfc_round_test < review/20261228-round-fixture.sql
