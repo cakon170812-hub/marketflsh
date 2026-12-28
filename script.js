@@ -5054,23 +5054,26 @@ document.addEventListener('dfc:giftRedeemed', event => {
    try{
      // The result/importe is shown before the scatter begins.
      if(!isPass){for(let i=0;i<6&&stage.hasAttribute('data-dfc-closing-preview')&&good();i++)await sleep(450);}
-     await sleep(isPass?650:1800);if(!good())return;
+     if(!isPass)await sleep(1800);if(!good())return;
      const dest=position(target()),center=position(stage);if(!dest||!center)return;
      document.body.setAttribute('data-dfc-z40-fc-motion','');
      if(holdPayer){holds.set(sourceId,payer);applyHolds();}
      ball=document.createElement('span');ball.className='dfc-z40-fc-ball';ball.setAttribute('aria-hidden','true');
      const val=document.createElement('b');val.textContent=money(amount);const note=document.createElement('small');note.textContent=isPass?'PASE FLASH COIN':e.destination==='chest'?'PREMIO AL COFRE':'BOTE GANADO';ball.append(val,note);
-     ball.style.left=center.x+'px';ball.style.top=center.y+'px';document.body.append(ball);
-     const reduced=matchMedia('(prefers-reduced-motion:reduce)').matches;
-     if(reduced||typeof ball.animate!=='function'){await sleep(1500);return;}
+     const sourceName=snap?.seats?.find(s=>String(s.user_id)===sourceId);
+     if(isPass)note.textContent='PASE · '+String(sourceName?.full_name||sourceName?.name||sourceName?.public_id||seat(sourceId)?.querySelector('.seat-name')?.textContent||'Jugador').trim().slice(0,28);
      const origin=position(isPass?label(sourceId):stage.querySelector('.domino-inside-pot'))||center;
-     await Promise.race([ball.animate([{transform:'translate(-50%,-50%) translate('+(origin.x-center.x)+'px,'+(origin.y-center.y)+'px) scale(.48)',opacity:.3},{transform:'translate(-50%,-50%) scale(1.06)',opacity:1}],{duration:550,fill:'both'}).finished.catch(()=>{}),sleep(700)]);
-     if(!good())return;await sleep(1500);if(!good())return;ball.remove();
-     const count=10;let landed=0;
+     const at=isPass?{x:Math.max(55,Math.min(innerWidth-55,origin.x)),y:Math.max(55,Math.min(innerHeight-55,origin.y))}:center;
+     ball.style.left=at.x+'px';ball.style.top=at.y+'px';document.body.append(ball);
+     const reduced=matchMedia('(prefers-reduced-motion:reduce)').matches;
+     if(reduced||typeof ball.animate!=='function'){await sleep(isPass?550:1500);return;}
+     if(!isPass)await Promise.race([ball.animate([{transform:'translate(-50%,-50%) translate('+(origin.x-center.x)+'px,'+(origin.y-center.y)+'px) scale(.48)',opacity:.3},{transform:'translate(-50%,-50%) scale(1.06)',opacity:1}],{duration:550,fill:'both'}).finished.catch(()=>{}),sleep(700)]);
+     if(!good())return;await sleep(isPass?550:1500);if(!good())return;ball.remove();
+     const count=isPass?5:10;let landed=0;
      await Promise.all(Array.from({length:count},async(_,i)=>{
-       if(!good())return;const c=document.createElement('span');c.className='dfc-z40-fc-coin';c.setAttribute('aria-hidden','true');c.style.left=(center.x-14)+'px';c.style.top=(center.y-14)+'px';document.body.append(c);coins.add(c);
-       const angle=i*2.39996,r=43+(i%5)*15,dx=dest.x-center.x,dy=dest.y-center.y,delay=i*28;
-       try{await Promise.race([c.animate([{transform:'scale(.2)',opacity:0},{transform:'translate('+Math.cos(angle)*r+'px,'+Math.sin(angle)*r+'px) scale(1) rotate(120deg)',opacity:1,offset:.36},{transform:'translate('+dx+'px,'+dy+'px) scale(.3) rotate(410deg)',opacity:1}],{duration:950,delay,fill:'both'}).finished.catch(()=>{}),sleep(1100+delay)]);}
+       if(!good())return;const c=document.createElement('span');c.className='dfc-z40-fc-coin';c.setAttribute('aria-hidden','true');c.style.left=(at.x-14)+'px';c.style.top=(at.y-14)+'px';document.body.append(c);coins.add(c);
+       const angle=i*2.39996,r=43+(i%5)*15,dx=dest.x-at.x,dy=dest.y-at.y,delay=i*(isPass?16:28);
+       try{await Promise.race([c.animate([{transform:'scale(.2)',opacity:0},{transform:'translate('+Math.cos(angle)*r+'px,'+Math.sin(angle)*r+'px) scale(1) rotate(120deg)',opacity:1,offset:.36},{transform:'translate('+dx+'px,'+dy+'px) scale(.3) rotate(410deg)',opacity:1}],{duration:isPass?320:950,delay,fill:'both'}).finished.catch(()=>{}),sleep((isPass?400:1100)+delay)]);}
        finally{c.remove();coins.delete(c);}
        if(good()&&start!==null){landed++;holds.set(targetId,start+amount*landed/count);applyHolds();}
      }));

@@ -187,27 +187,32 @@
    while(queue.length&&!signal.aborted){
     const p=queue.shift();playingEvent=p;
     if(!p.authoritative&&Date.now()-p.at>18000)continue;
-    await delay(50);if(signal.aborted)break;
+    if(signal.aborted)break;
     const target=id=>{const s=seatOf(id);return center(p.currency==='points'?s:s?.querySelector('.dfc-tg45,#dfcZ16DiamondChip,.dfc-z163-guest-gems'))||center(s);};
     const src=target(p.from),dst=target(p.to),mid=center(byId('dominoStage'));
     if(!mid)continue;
     const origin=src||center(seatOf(p.from))||mid;
     const points=p.currency==='points',symbol=points?'🏆':'💎';
     const labels={pass:points?'PASE · COPA':'PASE DIAMANTES',last_tile:'ÚLTIMA FICHA',hand:'MANO · COPA',capicua:'CAPICÚA',opening_pass:'30 · PASE DE SALIDA',round_pass:'30 · PASE REDONDO'};
-    const orb=flight('dfc-tg45-orb'+(points?' dfc-copa-import':''),mid.x,mid.y);
+    const fast=p.kind==='pass';
+    const at=fast?{x:Math.max(55,Math.min(root.innerWidth-55,origin.x)),y:Math.max(55,Math.min(root.innerHeight-55,origin.y))}:mid;
+    const orb=flight('dfc-tg45-orb'+(points?' dfc-copa-import':''),at.x,at.y);
     orb.append(make('b','',symbol+' +'+gems.format(p.paid)),make('small','',labels[p.kind]||'IMPORTE'));
-    if(p.from&&Number(p.debited)>0)orb.append(make('small','dfc-import-debit','−'+gems.format(p.debited)+' al jugador que pasó'));
+    if(p.from&&Number(p.debited)>0){
+     const who=seatOf(p.from),name=who?.querySelector('.seat-name,.domino-seat-name,.dfc-profile-name')?.textContent?.trim()||'Jugador';
+     orb.append(make('small','dfc-import-debit','−'+gems.format(p.debited)+' · '+name.slice(0,28)));
+    }
     root.DFC_Z163Audio?.('gem');
     const motion=!!orb.animate&&!root.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if(motion)orb.animate([{transform:shift(origin.x-mid.x,origin.y-mid.y,.45),opacity:.3},{transform:shift(0,0,1.12),offset:.8},{transform:shift(0,0,1)}],{duration:350});
-    await delay(queue.length>2?1000:motion?1750:1500);orb.remove();if(signal.aborted||!motion)continue;
+    if(motion&&!fast)orb.animate([{transform:shift(origin.x-mid.x,origin.y-mid.y,.45),opacity:.3},{transform:shift(0,0,1.12),offset:.8},{transform:shift(0,0,1)}],{duration:350});
+    await delay(fast?550:queue.length>2?1000:motion?1750:1500);orb.remove();if(signal.aborted||!motion)continue;
     const end=target(p.to)||center(seatOf(p.to));if(!end)continue;
-    for(let j=0;j<16;j++){
-     const gem=flight('',mid.x,mid.y);gem.textContent=symbol;
+    for(let j=0;j<(fast?5:16);j++){
+     const gem=flight('',at.x,at.y);gem.textContent=symbol;
      const a=j*2.39996,r=43+(j%5)*15;
-     gem.animate([{transform:shift(0,0,.25),opacity:0},{transform:shift(Math.cos(a)*r,Math.sin(a)*r,1),offset:.34,opacity:1},{transform:shift(end.x-mid.x,end.y-mid.y,.55),opacity:.6}],{duration:710,delay:j*25,fill:'both'}).finished.catch(()=>{}).finally(()=>gem.remove());
+     gem.animate([{transform:shift(0,0,.25),opacity:0},{transform:shift(Math.cos(a)*r,Math.sin(a)*r,1),offset:.34,opacity:1},{transform:shift(end.x-at.x,end.y-at.y,.55),opacity:.6}],{duration:fast?320:710,delay:j*(fast?16:25),fill:'both'}).finished.catch(()=>{}).finally(()=>gem.remove());
     }
-    await delay(1100);
+    await delay(fast?400:1100);
    }
   }finally{if(current===ctrl){current=null;playingEvent=null;}}
  }
