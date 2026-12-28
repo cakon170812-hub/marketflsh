@@ -256,7 +256,7 @@ BEGIN
  IF NOT FOUND THEN RETURN false;END IF;
  IF NOT pg_try_advisory_xact_lock(1242990000::bigint+cfg) OR NOT pg_try_advisory_xact_lock(1242900000::bigint+p_table_id) THEN RETURN false;END IF;
  SELECT * INTO hand FROM public.rf_domino_hands WHERE id=p_hand_id AND table_id=p_table_id AND status='settled';
- IF NOT FOUND OR hand.settled_at IS NULL OR clock_timestamp()<hand.settled_at+case when exists(select 1 from public.dfc_z39_tournament_tables where engine_table_id=p_table_id) then interval '3 seconds' else interval '8 seconds' end
+ IF NOT FOUND OR hand.settled_at IS NULL OR clock_timestamp()<hand.settled_at+(case when exists(select 1 from public.dfc_z39_tournament_tables where engine_table_id=p_table_id) then interval '3 seconds' else interval '8 seconds' end)
  OR p_hand_id IS DISTINCT FROM (SELECT max(id) FROM public.rf_domino_hands WHERE table_id=p_table_id)
  OR NOT EXISTS(SELECT 1 FROM dfc_private.domino_result_viewers_candidate(p_hand_id,clock_timestamp()) v WHERE v.user_id=uid)
  THEN RETURN false;END IF;
