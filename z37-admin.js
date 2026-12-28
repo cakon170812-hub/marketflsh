@@ -818,60 +818,97 @@ function show(table,template=null){
  async function renderBotWallets(host){
   const root=e('section',{style:'display:grid;gap:12px;max-width:740px;margin:auto'});host.append(root);
   root.append(e('h3',{},'Carteras administrativas de BOTS'));
+  const grid=e('div',{style:'display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px'});
   const status=e('p',{role:'status','aria-live':'polite'},'Consultando saldos…');
-  const balances=e('div',{style:'display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:10px'});
+  const detail=e('div',{style:'display:grid;gap:8px'}),refresh=e('button',{type:'button'},'Actualizar saldos');
+  const cfg={fc:{label:'Flash Coin',icon:'🪙',color:'#ffe0a0',bg:'linear-gradient(145deg,#76521f,#352a16)'},diamonds:{label:'Diamantes BOTS',icon:'💎',color:'#92f4ff',bg:'linear-gradient(145deg,#156b8e,#10334f)'},points:{label:'Puntos de Copa',icon:'🏆',color:'#e8c1ff',bg:'linear-gradient(145deg,#694497,#34234e)'}};
   const fmt=n=>n==null?'Sin verificar':Number(n).toLocaleString('es-DO',{maximumFractionDigits:3});
+  let funds={},selected=null,activeForm=null,account=null,loading=false;
   const tiles={};
-  for(const [key,label] of [['fc','Flash Coin'],['diamonds','Diamantes BOTS'],['points','Puntos de Copa']]){
-   const tile=e('div',{style:'padding:12px;border:1px solid #d7ae60;border-radius:12px'});
-   tiles[key]=e('strong',{},'—');tile.append(e('p',{},label),tiles[key]);balances.append(tile);
+  for(const [key,c] of Object.entries(cfg)){
+   const card=e('article',{style:'border:1px solid '+c.color+';background:'+c.bg+';color:white;border-radius:15px;padding:8px;min-width:0;display:grid;gap:7px'});
+   const openBtn=e('button',{type:'button','aria-label':'Abrir cartera '+c.label,style:'background:transparent;border:0;box-shadow:none;display:grid;gap:5px;text-align:left;width:100%;padding:6px;color:#fff;min-height:76px'});
+   const line=e('span',{style:'display:flex;align-items:center;justify-content:space-between;gap:4px'});
+   const icon=e('span',{'aria-hidden':'true',style:'font-size:25px;line-height:1'},c.icon);
+   line.append(e('span',{style:'font-size:13px;font-weight:800'},c.label),icon);
+   const balance=e('strong',{style:'font-size:21px;color:'+c.color+';overflow-wrap:anywhere'},'—');
+   openBtn.append(line,balance);openBtn.disabled=true;openBtn.onclick=()=>showForm(key);
+   const id=e('span',{style:'font-variant-numeric:tabular-nums;overflow-wrap:anywhere;font-size:13px'},'ID: —');
+   const copy=e('button',{type:'button','aria-label':'Copiar solo ID de '+c.label,style:'font-size:12px;min-height:34px;padding:5px;color:'+c.color+';border-color:'+c.color},'⧉ Copiar ID');
+   copy.disabled=true;copy.onclick=async()=>{
+    const value=funds[key]?.id;if(!/^\d{6}$/.test(value||''))return;
+    try{if(navigator.clipboard?.writeText)await navigator.clipboard.writeText(value);else{const el=e('textarea',{style:'position:fixed;left:-9999px'});el.value=value;document.body.append(el);el.select();const ok=document.execCommand('copy');el.remove();if(!ok)throw Error('No se pudo copiar');}copy.textContent='✓ Copiado';setTimeout(()=>{if(copy.isConnected)copy.textContent='⧉ Copiar ID';},1400);}
+    catch{status.textContent='No se pudo copiar. ID de '+c.label+': '+value;}
+   };
+   card.append(openBtn,id,copy);grid.append(card);tiles[key]={balance,id,copy,openBtn};
   }
-  root.append(balances,status);const general=e('p',{},'');root.append(general);
-  const refresh=e('button',{type:'button'},'Actualizar saldos');
-  const go=e('button',{type:'button'},'Flash Coin: recargar, retirar y enviar');
-  go.onclick=()=>{close();const b=document.getElementById('dfc-admin-bots');if(!document.getElementById('mfBots17Panel')?.classList.contains('active'))b?.click();else document.getElementById('mf18Amount')?.focus();};
-  root.append(refresh,go);
-  const recharge=e('form',{style:formStyle});recharge.innerHTML='<h4 style="width:100%">Recargar diamantes BOTS desde tu saldo personal</h4>'+field('amount','Cantidad','number','','min="0.001" step="0.001" max="1000000" required')+'<button type="submit">Recargar cartera BOTS</button><p role="status" style="width:100%"></p>';root.append(recharge);
-  const rechargeButton=recharge.querySelector('button'),rechargeNote=recharge.querySelector('[role="status"]');
-  let refillRequest=null;
-  recharge.onsubmit=async event=>{
-   event.preventDefault();if(botWalletBusy)return;
-   const amount=Number(recharge.elements.amount.value);
-   if(!Number.isFinite(amount)||amount<=0||amount>1000000||Math.abs(amount*1000-Math.round(amount*1000))>1e-7){rechargeNote.textContent='Cantidad inválida.';return;}
-   if(refillRequest&&refillRequest.amount!==amount){rechargeNote.textContent='Hay una recarga sin confirmar. Reintenta con el importe anterior antes de cambiarlo.';return;}
-   if(!confirm('¿Recargar '+fmt(amount)+' diamantes BOTS desde tu saldo personal?'))return;
-   refillRequest??={amount,id:crypto.randomUUID()};botWalletBusy=true;rechargeButton.disabled=true;refresh.disabled=true;
-   try{const data=await rpc('dfc_web_admin_bot_diamond_recharge_r19',{p_amount:amount,p_request:refillRequest.id});if(!data?.ok)throw Error('Sin confirmación');refillRequest=null;recharge.reset();rechargeNote.textContent='Recarga confirmada por Supabase.';await loadBalances();}
-   catch(error){rechargeNote.textContent='No se confirmó: '+error.message+'; reintenta con el mismo importe.';}
-   finally{botWalletBusy=false;rechargeButton.disabled=false;refresh.disabled=false;send.disabled=available==null||available<=0;}
-  };
-  const f=e('form',{style:formStyle});f.innerHTML='<h4 style="width:100%">Enviar diamantes desde BOTS</h4>'+field('recipient','ID público del destinatario','text','','inputmode="numeric" maxlength="6" pattern="[0-9]{6}" required')+field('amount','Cantidad','number','','min="0.001" step="0.001" max="2500" required')+'<button type="submit">Verificar y enviar</button><p role="status" style="width:100%"></p>';
-  root.append(f);const send=f.querySelector('button'),note=f.querySelector('[role="status"]');let available=null;
+  root.append(grid,status,detail,refresh);
   async function loadBalances(){
-   refresh.disabled=true;send.disabled=true;
+   if(loading)return;loading=true;refresh.disabled=true;
    try{
-    const data=await rpc('dfc_web_admin_tournament_bot_catalog_gallery');if(!host.isConnected)return;
-    const funds=data?.bot_funds||{};available=funds.diamonds==null?null:Number(funds.diamonds);
-    for(const key of ['fc','diamonds','points'])tiles[key].textContent=key==='points'&&funds[key]==null?'Pendiente':fmt(funds[key]);
-    general.textContent=funds.points_diamonds_shared===true?'Todas las modalidades de bots utilizan la misma cartera de diamantes.':'Las mesas por puntos todavía pueden utilizar el fondo general de diamantes.';
-    status.textContent=available!=null&&available<0?'La cartera de diamantes BOTS está en negativo; no permite nuevos envíos.':'Saldos consultados directamente en Supabase.';
-   }catch(error){available=null;status.textContent='No se pudieron verificar los saldos: '+error.message;}
-   finally{if(host.isConnected){refresh.disabled=botWalletBusy;send.disabled=botWalletBusy||available==null||available<=0;}}
+    const d=await rpc('dfc_web_admin_bot_wallet_status_r21');if(!host.isConnected)return;
+    funds=d||{};
+    for(const [key,t] of Object.entries(tiles)){
+     const f=funds[key];t.balance.textContent=fmt(f?.balance);t.id.textContent='ID: '+(f?.id||'—');
+     t.copy.disabled=t.openBtn.disabled=!/^\d{6}$/.test(f?.id||'');
+    }
+    status.textContent=Number(funds.diamonds?.balance)<0?'Diamantes BOTS en negativo: puedes recargar; los envíos quedan bloqueados hasta tener saldo.':'Saldos verificados. Toca una cartera para mover su moneda.';
+   }catch(error){status.textContent='No se pudieron verificar los saldos: '+error.message;for(const t of Object.values(tiles))t.openBtn.disabled=t.copy.disabled=true;}
+   finally{loading=false;refresh.disabled=botWalletBusy;}
+  }
+  function showForm(key){
+   if(botWalletBusy)return;
+   selected=key;const c=cfg[key],f=e('form',{style:formStyle});detail.replaceChildren(f);activeForm=f;
+   const title=e('h4',{style:'width:100%;margin:0;color:'+c.color},c.icon+' '+c.label);
+   const action=e('select',{name:'action',style:'width:100%'});
+   for(const [value,label] of (key==='fc'?[['enviar','Enviar al destinatario'],['cargar','Recargar desde cartera administrativa'],['retirar','Retirar a cartera administrativa']]:[['in','Recargar desde mi saldo principal'],['out','Enviar desde la cartera BOTS']])){
+    action.append(e('option',{value},label));
+   }
+   const idLabel=e('label',{style:'width:100%'},'ID del destinatario');
+   const recipient=e('input',{name:'recipient',type:'text',inputmode:'numeric',maxlength:'6',pattern:'[0-9]{6}',autocomplete:'off',required:'',style:'width:100%;font-variant-numeric:tabular-nums'});idLabel.append(recipient);
+   const amountLabel=e('label',{style:'width:100%'},'Cantidad');
+   const amount=e('input',{name:'amount',type:'number',inputmode:key==='points'?'numeric':'decimal',min:key==='points'?'1':'0.001',step:key==='points'?'1':'0.001',max:'1000000',required:'',style:'width:100%'});amountLabel.append(amount);
+   const send=e('button',{type:'submit'},'Confirmar movimiento'),back=e('button',{type:'button'},'Cerrar'),note=e('p',{role:'status','aria-live':'polite',style:'width:100%;margin:0'});
+   f.append(title,action,idLabel,amountLabel,send,back,note);
+   const storageKey='dfc.bot-wallet-r21:'+account+':'+key;
+   let pending=null;try{pending=JSON.parse(localStorage.getItem(storageKey)||'null');}catch{}
+   function sync(){
+    const a=action.value,inward=a==='in'||a==='cargar',hasId=key!=='fc'||a==='enviar';
+    idLabel.hidden=!hasId;recipient.required=hasId;
+    if(!hasId)recipient.value='';else if(inward)recipient.value=funds[key].id;else if(recipient.value===funds[key].id)recipient.value='';
+    recipient.readOnly=false;amount.max=key==='diamonds'&&a==='out'?'2500':'1000000';
+    note.textContent=inward?'Se debita del saldo de origen y se acredita únicamente esta cartera.':'';
+   }
+   action.onchange=sync;sync();
+   if(pending){action.value=pending.action;sync();recipient.value=pending.recipient;amount.value=pending.amount;note.textContent='Hay un movimiento sin confirmar. Reintenta la misma solicitud sin cambiar los datos.';action.disabled=recipient.disabled=amount.disabled=true;send.textContent='Reintentar confirmación';}
+   back.onclick=()=>{if(!botWalletBusy){detail.replaceChildren();activeForm=null;selected=null;}};
+   f.onsubmit=async ev=>{
+    ev.preventDefault();if(botWalletBusy||!account)return;
+    const a=action.value,id=recipient.value.trim(),n=Number(amount.value),inward=a==='in'||a==='cargar',outward=a==='enviar'||a==='out'||a==='retirar';
+    if(!Number.isFinite(n)||n<=0||n>Number(amount.max)||Math.abs(n*1000-Math.round(n*1000))>1e-7||(key==='points'&&!Number.isInteger(n))||(recipient.required&&!/^\d{6}$/.test(id))){note.textContent='Revisa el ID y la cantidad.';return;}
+    if(!pending&&outward&&Number(funds[key]?.balance)<n){note.textContent='Saldo insuficiente en esta cartera.';return;}
+    botWalletBusy=true;send.disabled=back.disabled=refresh.disabled=true;
+    try{
+     if(!pending){
+      let destination=id;
+      if(a==='out'||a==='enviar'){const person=await rpc('dfc_z9_lookup_user',{p_public_id:id});destination=person.name+' (ID '+id+')';}
+      if(!confirm((inward?'Recargar ':a==='retirar'?'Retirar ':'Enviar ')+fmt(n)+' '+c.label+(destination?' · '+destination:'')+'?')){note.textContent='Movimiento cancelado.';return;}
+      pending={action:a,recipient:id,amount:n,request:crypto.randomUUID()};localStorage.setItem(storageKey,JSON.stringify(pending));
+     }
+     action.disabled=recipient.disabled=amount.disabled=true;note.textContent='Confirmando con el servidor…';
+     const p=pending;
+     const response=key==='fc'?await db().rpc('rf_domino_bot_transfer_v18',{p_action:p.action,p_amount:p.amount,p_public_id:p.recipient||null,p_request_id:p.request}):await db().rpc('dfc_web_admin_bot_wallet_transfer_r21',{p_currency:key,p_direction:p.action,p_public_id:p.recipient,p_amount:p.amount,p_request:p.request});
+     if(response.error){const error=response.error;if(/^(P0001|42501|22[0-9A-Z]{3}|23[0-9A-Z]{3})$/.test(error.code||'')){localStorage.removeItem(storageKey);pending=null;action.disabled=recipient.disabled=amount.disabled=false;send.textContent='Confirmar movimiento';}throw Error(error.message||'Error del servidor');}const result=response.data;
+     if(!result?.ok)throw Error('Sin confirmación del servidor');
+     localStorage.removeItem(storageKey);pending=null;amount.value='';action.disabled=recipient.disabled=amount.disabled=false;send.textContent='Confirmar movimiento';
+     note.textContent='Movimiento confirmado. Saldo de la cartera: '+fmt(result.balance);await loadBalances();
+    }catch(error){note.textContent='No se confirmó: '+error.message+(pending?'. Reintenta la misma solicitud para evitar duplicados.':'');if(pending)send.textContent='Reintentar confirmación';}
+    finally{botWalletBusy=false;send.disabled=back.disabled=refresh.disabled=false;}
+   };
   }
   refresh.onclick=()=>void loadBalances();
-  f.onsubmit=async event=>{
-   event.preventDefault();if(botWalletBusy||send.disabled)return;
-   const id=f.elements.recipient.value.trim(),amount=Number(f.elements.amount.value);
-   if(!/^\\d{6}$/.test(id)||!Number.isFinite(amount)||amount<=0||amount>available||Math.abs(amount*1000-Math.round(amount*1000))>1e-7){note.textContent='Revisa el ID, importe y saldo disponible.';return;}
-   botWalletBusy=true;send.disabled=refresh.disabled=true;note.textContent='Verificando destinatario…';
-   try{
-    const recipient=await rpc('dfc_z9_lookup_user',{p_public_id:id});if(!recipient||recipient.is_self)throw Error('Destinatario no permitido');
-    if(!confirm('¿Enviar '+fmt(amount)+' diamantes a '+recipient.name+' ('+id+') desde la cartera BOTS?')){note.textContent='Envío cancelado.';return;}
-    await rpc('dfc_z9_admin_send_bot_diamonds',{p_public_id:id,p_amount:amount});
-    note.textContent='Transferencia confirmada por Supabase.';f.reset();await loadBalances();
-   }catch(error){note.textContent='Movimiento no confirmado: '+error.message+'; consulta el historial antes de reintentar.';}
-   finally{botWalletBusy=false;if(host.isConnected){refresh.disabled=false;send.disabled=available==null||available<=0;}}
-  };
+  try{account=(await db()?.auth.getSession())?.data?.session?.user?.id||null;}catch{}
+  if(!account){status.textContent='No se pudo confirmar tu sesión. Vuelve a abrir el panel.';return;}
   await loadBalances();
  }
  async function renderTournamentBots(host){
