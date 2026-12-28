@@ -3873,9 +3873,9 @@ const dfcRewardPackage=(()=>{
    score.hidden=false;
    const labels=['Meta · '+data.target+' puntos'];
    const settled=data.state==='settled';
-   flashCoinPot.textContent=money.format((settled?data.pot_fc:data.live_pot_fc)??0)+' FC';
-   diamondPot.textContent=format.format((settled?data.pot_diamonds:data.live_pot_diamonds)??0)+' diamantes';
-   basePot?.setAttribute('data-dfc-points-pot','');
+   dfcR17Text(flashCoinPot,money.format((settled?data.pot_fc:data.live_pot_fc)??0)+' FC');
+   dfcR17Text(diamondPot,format.format((settled?data.pot_diamonds:data.live_pot_diamonds)??0)+' diamantes');
+   if(basePot&&!basePot.hasAttribute('data-dfc-points-pot'))basePot.setAttribute('data-dfc-points-pot','');
    pots.hidden=false;
    window.dfcTablePots?.syncPoints(data,current(),typeof me!=='undefined'?me?.id:'');
    if(data.state==='waiting'&&Number(data.capacity)===3){
@@ -3901,11 +3901,12 @@ const dfcRewardPackage=(()=>{
        label.className='dfc-seat-points';
        balance.after(label);
      }
-     label.dataset.pointsSeat=player.seat;
+     dfcR17Attr(label,'data-points-seat',String(player.seat));
      const value=pointFlow?.match===data.match_id&&pointFlow.values.has(String(player.seat))?pointFlow.values.get(String(player.seat)):player.points;
-     label.textContent=format.format(value);
-     label.setAttribute('aria-label',format.format(value)+' puntos');
-     label.title=format.format(value)+' puntos';
+     const formatted=format.format(value);
+     dfcR17Text(label,formatted);
+     dfcR17Attr(label,'aria-label',formatted+' puntos');
+     dfcR17Attr(label,'title',formatted+' puntos');
    }
  }
  function text(tag,value,root=result){
@@ -4559,7 +4560,7 @@ const dfcRewardPackage=(()=>{
      await Promise.race([ball.animate([{transform:'translate(-50%,-50%) scale(.45)',opacity:0},{transform:'translate(-50%,-50%) scale(1.17)',opacity:1,offset:.65},{transform:'translate(-50%,-50%) scale(1)',opacity:1}],{duration:fast?280:530,fill:'forwards'}).finished.catch(()=>{}),sleepPoints(fast?350:650)]);
      if(!isValid())return;ball.remove();sound(950,.15);
      // Keep the total exact; group coins to bound DOM/compositor work on mobile.
-     const count=Math.min(total,fast?8:32);let landed=0;
+     const count=Math.min(total,fast?8:12);let landed=0;
      const target=getTarget();if(!isValid()||!target?.getClientRects().length)return;
      const r=target.getBoundingClientRect(),dx=r.left+r.width/2-cx,dy=r.top+r.height/2-cy;
      await Promise.all(Array.from({length:count},async(_,index)=>{
@@ -4608,7 +4609,7 @@ const dfcRewardPackage=(()=>{
      if(!data){
        window.dfcZ37UI?.syncSpectator(null,id);
        // An empty response can occur while seating or rotating a match.
-       retryAfter=last?0:Date.now()+5000;
+       retryAfter=last?0:Date.now()+10000;
        return;
      }
      if(last&&last.match_id!==data.match_id){
@@ -5017,7 +5018,7 @@ document.addEventListener('dfc:giftRedeemed', event => {
    finally{matchBusy=false;}
  }
  window.dfcZ40SearchSync=p=>{ensureContext();pointState=p;drawSearch();if(!resultBusy())void findReplay(p);};
- function applyHolds(){for(const [uid,n] of holds){const el=label(uid);if(el)el.textContent=money(n);}}
+ function applyHolds(){for(const [uid,n] of holds)dfcR17Text(label(uid),money(n));}
  function mark(key){seen.add(key);if(seen.size>256)seen.delete(seen.values().next().value);}
  function enqueue(e){
    if(!e?.event_key||seen.has(e.event_key)||!(Number(e.amount)>0))return;
@@ -5034,7 +5035,7 @@ document.addEventListener('dfc:giftRedeemed', event => {
    fetchBusy=true;nextFetch=Date.now()+2800;const key=tableKey,id=table();
    try{const {data,error}=await db().rpc('dfc_z40_fc_visual_events',{p_table_id:id});if(error)throw error;
      if(key!==tableKey||id!==table())return;for(const e of data||[])enqueue(e);
-     if(!data?.length)nextFetch=Math.max(nextFetch,Date.now()+4000);
+     if(!data?.length)nextFetch=Math.max(nextFetch,Date.now()+5000);
    }catch(error){nextFetch=Date.now()+4000;console.warn('[Z40 visual FC]',error?.message||error);}finally{fetchBusy=false;}
  }
  function position(el){const r=el?.getBoundingClientRect();return r?.width&&r?.height?{x:r.left+r.width/2,y:r.top+r.height/2}:null;}
@@ -5065,7 +5066,7 @@ document.addEventListener('dfc:giftRedeemed', event => {
      const origin=position(isPass?label(sourceId):stage.querySelector('.domino-inside-pot'))||center;
      await Promise.race([ball.animate([{transform:'translate(-50%,-50%) translate('+(origin.x-center.x)+'px,'+(origin.y-center.y)+'px) scale(.48)',opacity:.3},{transform:'translate(-50%,-50%) scale(1.06)',opacity:1}],{duration:550,fill:'both'}).finished.catch(()=>{}),sleep(700)]);
      if(!good())return;await sleep(1500);if(!good())return;ball.remove();
-     const count=16;let landed=0;
+     const count=10;let landed=0;
      await Promise.all(Array.from({length:count},async(_,i)=>{
        if(!good())return;const c=document.createElement('span');c.className='dfc-z40-fc-coin';c.setAttribute('aria-hidden','true');c.style.left=(center.x-14)+'px';c.style.top=(center.y-14)+'px';document.body.append(c);coins.add(c);
        const angle=i*2.39996,r=43+(i%5)*15,dx=dest.x-center.x,dy=dest.y-center.y,delay=i*28;
