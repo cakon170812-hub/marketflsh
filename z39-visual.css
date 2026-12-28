@@ -2482,3 +2482,12 @@ html.dfc39-keyboard-editing body #dfc-z9-modal.open .dfc-z9-sheet{max-height:cal
 #dfc-z37-admin-panel [data-dfc-admin-loading]{min-height:1.2em;color:#b8def5;font-size:12px;}
 #dfc-z37-admin-panel [data-dfc-admin-loading]:empty{display:none;}
 @media(prefers-reduced-motion:reduce){html body :is(#dfc-z9-open,#appView #dfc-z9-home #dfc-z9-open) .dfc-z9-gem-liquid,html body #dfc39-app #dfc-cup-header-strip .dfc-z9-gem-liquid{transition:none!important}}
+
+/* Visible liquid even at a very small positive balance; the numeric percentage stays exact. */
+html body :is(#dfc-z9-open,#appView #dfc-z9-home #dfc-z9-open) .dfc-z9-jar .dfc-z9-gem-liquid[data-positive="true"],
+html body #dfc39-app #dfc-cup-header-strip [data-kind="diamonds"] .dfc-z9-jar .dfc-z9-gem-liquid[data-positive="true"]{
+ min-height:7px!important;background:linear-gradient(180deg,#dcffff 0 1px,#53e6ff 2px,#13b9ff 40%,#0063cd 100%)!important;
+ box-shadow:inset 0 1px 0 #fff!important;
+}
+html body :is(#dfc-z9-open,#appView #dfc-z9-home #dfc-z9-open) .dfc-z9-jar .dfc-z9-gem-liquid[data-positive="true"][data-debt="1"],
+html body #dfc39-app #dfc-cup-header-strip [data-kind="diamonds"] .dfc-z9-jar .dfc-z9-gem-liquid[data-positive="true"][data-debt="1"]{background:linear-gradient(#ffd1d1 0 1px,#f85574 2px,#a82247 100%)!important}

@@ -375,6 +375,7 @@ function syncHeaderAssets(strip){
  const jar=strip.querySelector('[data-kind="diamonds"]');const value=document.getElementById('dfc-z9-total');const source=document.getElementById('dfc-z9-gem-liquid');
  // The diamond is a lightweight mirror of the actual liquid height, not a cloned gem grid.
  const liquid=jar?.querySelector('.dfc-z9-gem-liquid');const percent=cupUid?Math.max(0,Math.min(100,parseFloat(source?.style.height)||0)):0;
+ if(source)attr(source,'data-positive',String(percent>0));
  if(liquid){const height=percent+'%';if(liquid.style.height!==height)liquid.style.height=height;attr(liquid,'data-debt',cupUid?(source?.dataset.debt||'0'):'0');attr(liquid,'data-positive',String(percent>0));}
  if(jar){const amount=cupUid&&value?value.textContent.trim():'—';put(jar.querySelector('.dfc-cup-marker-value'),amount);
   put(jar.querySelector('.dfc-cup-marker-detail'),cupUid&&source?(source.dataset.debt==='1'?'Deuda · ':'')+percent.toLocaleString('es-DO',{maximumFractionDigits:3})+' %':'—');
