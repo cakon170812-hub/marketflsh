@@ -497,7 +497,7 @@ async function showCopaReceiptSphere(receipt,epoch,uid,localPanel=null){
 }
 async function pollCopaVisuals(force=false){
  if(copaVisualBusy||(!force&&Date.now()<copaVisualNext)||!cupUid||!copaHomeVisible())return;
- const epoch=scoreEpoch,uid=cupUid;copaVisualBusy=true;copaVisualNext=Date.now()+12000;
+ const epoch=scoreEpoch,uid=cupUid;copaVisualBusy=true;document.body.dataset.dfcCopaVisualBusy='1';copaVisualNext=Date.now()+12000;
  try{
   const c=db();if(!c)return;
   const session=await c.auth.getSession();if(session?.data?.session?.user?.id!==uid)return;
@@ -514,8 +514,9 @@ async function pollCopaVisuals(force=false){
    const ack=await c.rpc('dfc_web_copa_visual_seen_candidate',{p_event:id});
    if(ack.error||ack.data!==true)break;
    await sleep(50);
+
   }
- }catch(_){}finally{copaVisualBusy=false;}
+ }catch(_){}finally{copaVisualBusy=false;delete document.body.dataset.dfcCopaVisualBusy;document.dispatchEvent(new CustomEvent('dfc:tournament-copa-visual-complete'));}
 }
 
 async function animatePoints(amount,epoch){
