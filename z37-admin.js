@@ -1004,14 +1004,52 @@ function show(table,template=null){
    const funds=e('p',{},'Cartera de bots: '+fmt(balances.fc)+' FC · '+fmt(balances.diamonds)+' diamantes');detail.append(funds);
    const currencyLabels={fc:'Flash Coin',diamonds:'Diamantes',both:'Flash Coin + diamantes',free:'Gratis'};
    const currencies=t.entry_mode==='either'?[['fc','Flash Coin'],['diamonds','Diamantes']]:[[t.entry_mode,currencyLabels[t.entry_mode]||'Sin definir']];
-   const config=wrap(field('max_bots','Cantidad máxima de bots','number',t.max_bots??0,'min="0" step="1"')+sel('bot_currency','Moneda de inscripción',currencies)+'<button type="button" data-save-plan>Guardar cupos de bots</button>');
-   detail.append(config);input(config,'bot_currency').value=t.currency||currencies[0][0];
-   const save=config.querySelector('[data-save-plan]');save.disabled=!t.editable||!t.max_players;
-   if(!t.max_players){
-    const cap=e('button',{type:'button'},'Configurar cupo total y metas VIP');cap.onclick=()=>goVip(t.id);config.append(cap);
-    config.append(e('p',{role:'status',style:'width:100%'},'Primero define el máximo de participantes. Si ya hay inscritos, confirma las nuevas condiciones con ellos.'));
+   const minCapacity=Math.max(2,Number(t.minimum_capacity||t.registered||2));
+   const config=wrap('<h4 style="width:100%">Cupos del torneo y bots</h4>'+field('total_capacity','Cupo máximo de participantes','number',t.pending_capacity??t.max_players??'','min="'+minCapacity+'" max="1000000" step="1" inputmode="numeric" required')+field('max_bots','Cantidad máxima de bots','number',t.pending_bot_limits?.max_bots??t.max_bots??0,'min="'+(t.bots||[]).length+'" step="1" inputmode="numeric" required')+sel('bot_currency','Moneda de inscripción',currencies)+'<p data-capacity-preview style="width:100%" role="status"></p>');
+   detail.append(config);input(config,'bot_currency').value=t.pending_bot_limits?.currency||t.currency||currencies[0][0];
+   const cap=input(config,'total_capacity'),botMax=input(config,'max_bots'),coin=input(config,'bot_currency');
+   cap.disabled=!t.editable||t.capacity_editable===false;botMax.disabled=coin.disabled=!t.editable;
+   const vipToggle=e('input',{type:'checkbox',name:'include_vip'}),vipLabel=e('label',{style:'width:100%'},'Incluir metas VIP en esta configuración ');vipLabel.prepend(vipToggle);
+   const vipBox=e('div',{style:'width:100%;display:grid;gap:7px'});vipBox.hidden=true;vipBox.style.display='none';
+   let vipRows=[];let pass;
+   if(!t.ready&&t.editable){
+    config.append(vipLabel,vipBox);
+    const passWrap=wrap(field('vip_pass','Puntos por pase','text','','inputmode="numeric" required'));pass=input(passWrap,'vip_pass');vipBox.append(passWrap);
+    const levels=e('div');vipBox.append(levels);
+    const appendLevel=()=>{
+     const row=wrap('<strong>VIP '+(vipRows.length+1)+'</strong>'+field('target','Meta de puntos','text','','inputmode="numeric" required')+field('reward','Recompensa','text','0','inputmode="decimal" required')+sel('currency','Tipo de recompensa',[['none','Sin recompensa'],['fc','Flash Coin'],['diamonds','Diamantes']]));
+     vipRows.push(row);levels.append(row);
+     const selector=input(row,'currency');selector.onchange=()=>{if(selector.value==='none')input(row,'reward').value='0';};
+    };appendLevel();
+    const plus=e('button',{type:'button'},'+ Agregar VIP'),minus=e('button',{type:'button'},'Quitar último VIP');
+    plus.onclick=appendLevel;minus.onclick=()=>{if(vipRows.length>1)vipRows.pop().remove();};vipBox.append(plus,minus);
    }
-   save.onclick=ev=>action(ev.currentTarget,()=>{const n=Number(input(config,'max_bots').value);if(!Number.isInteger(n)||n<0||t.max_players==null||n>Number(t.max_players))throw Error('Define primero el cupo total y una cantidad de bots válida.');return rpc('dfc_web_admin_tournament_bot_plan_candidate',{p_event:t.id,p_max:n,p_currency:input(config,'bot_currency').value});});
+   const deadlineBox=wrap(field('confirm_until','Confirmar antes de','datetime-local','',''));
+   const deadline=input(deadlineBox,'confirm_until');config.append(deadlineBox);
+   const save=e('button',{type:'button','data-save-plan':''},'Guardar cupos y configuración');config.append(save);save.disabled=!t.editable;
+   const note=config.querySelector('[data-capacity-preview]');
+   const needsReview=()=>t.state==='open'&&(Number(cap.value)!==t.max_players||vipToggle.checked);
+   function refreshConfig(){
+    const total=Number(cap.value),max=Number(botMax.value);
+    vipBox.hidden=!vipToggle.checked;vipBox.style.display=vipToggle.checked?'grid':'none';
+    deadlineBox.hidden=!needsReview();deadlineBox.style.display=needsReview()?'flex':'none';
+    botMax.max=cap.value||'1000000';
+    note.textContent=t.pending_confirm_until?'Revisión pendiente hasta '+new Date(t.pending_confirm_until).toLocaleString('es-DO')+'. Se conservan los cupos actuales hasta resolverla.':cap.value&&botMax.value&&Number.isInteger(total)&&Number.isInteger(max)&&max>=0&&max<=total?'Máximo '+max+' bots dentro de '+total+' plazas. '+(needsReview()?'Los inscritos deberán confirmar las condiciones.':''):'Indica los dos límites.';
+   }
+   cap.addEventListener('input',refreshConfig);botMax.addEventListener('input',refreshConfig);vipToggle.addEventListener('change',refreshConfig);refreshConfig();
+   save.onclick=ev=>action(ev.currentTarget,()=>{
+    const total=Number(cap.value),n=Number(botMax.value);
+    if(!cap.value||!botMax.value||!Number.isInteger(total)||total<minCapacity||total>1000000||!Number.isInteger(n)||n<(t.bots||[]).length||n>total)throw Error('El total debe cubrir los inscritos y las plazas premiadas. Los bots deben estar dentro de ese total.');
+    let end=null,p=null,levels=null;
+    if(needsReview()){
+      const at=Date.parse(deadline.value);if(!Number.isFinite(at)||at<=Date.now()||at>Date.parse(t.close_at))throw Error('Indica un plazo futuro anterior al cierre de inscripción.');end=new Date(at).toISOString();
+    }
+    if(vipToggle.checked){
+     p=pass.value.trim();levels=vipRows.map(row=>({target_points:input(row,'target').value.trim(),reward_amount:input(row,'reward').value.trim(),reward_currency:input(row,'currency').value}));
+     if(!/^[0-9]{1,18}$/.test(p)||levels.some(l=>!(/^[1-9][0-9]{0,17}$/.test(l.target_points)&&/^[0-9]{1,15}([.][0-9]{1,3})?$/.test(l.reward_amount))||(l.reward_currency==='none'&&Number(l.reward_amount)!==0)))throw Error('Completa las metas VIP y sus recompensas.');
+    }
+    return rpc('dfc_web_admin_tournament_limits_candidate',{p_event:t.id,p_capacity:total,p_max:n,p_currency:coin.value,p_confirm_until:end,p_pass:p,p_levels:levels});
+   },result=>{const n=host.querySelector('[data-bot-status]');if(n)n.textContent=result?.status==='pending'?'Revisión enviada. Ambos límites se activarán cuando se resuelvan las confirmaciones.':'Cupo total y máximo de bots guardados y verificados.';});
    const assign=wrap(sel('bot_to_add','Bot',[['','Seleccionar'],...profiles.filter(p=>p.enabled&&!(t.bots||[]).some(i=>i.profile===p.id)).map(p=>[p.id,p.name])])+'<label><input name="allow_rebuy" type="checkbox"> Permitir recompra a este bot</label>'+field('rebuy_limit','Máximo de recompras','number','0','min="0" step="1"')+'<button type="button" data-enroll>Inscribir bot</button>');
    detail.append(assign);
    const allow=input(assign,'allow_rebuy'),limit=input(assign,'rebuy_limit');limit.max=String(t.rebuy_max??0);limit.disabled=true;
@@ -1021,8 +1059,8 @@ function show(table,template=null){
    const reasons=[];
    if(t.state==='draft')reasons.push('El torneo está en borrador: abre inscripciones desde Torneos después de verificar metas, fechas y fondo.');
    if(!t.editable||t.state!=='open')reasons.push('La inscripción debe estar abierta y sin revisión pendiente.');
-   if(!t.ready){reasons.push('Configura las metas VIP del torneo; si ya está abierto, usa el procedimiento de confirmación de condiciones.');if(t.max_players){const vip=e('button',{type:'button'},'Configurar metas VIP del torneo');vip.onclick=()=>goVip(t.id);detail.append(vip);}}
-   if(!t.max_players)reasons.push('Define el cupo total en Administración → Torneos.');
+   if(!t.ready){reasons.push('Configura las metas VIP del torneo; si ya está abierto, usa el procedimiento de confirmación de condiciones.');if(t.editable){const vip=e('button',{type:'button'},'Configurar metas VIP aquí');vip.onclick=()=>{if(!vipToggle.checked){vipToggle.checked=true;refreshConfig();}vipBox.scrollIntoView({block:'nearest'});};detail.append(vip);}}
+   if(!t.max_players)reasons.push('Define el cupo total en el formulario de arriba.');
    if(!t.currency||!(Number(t.max_bots)>0))reasons.push('Guarda la cantidad máxima de bots y su moneda de inscripción.');
    if(!data.available_identities)reasons.push('No quedan identidades dedicadas; prepara nuevas identidades.');
    if(['fc','both'].includes(t.currency)&&(balances.fc==null||Number(balances.fc)<Number(t.entry_fc)))reasons.push('Cartera Flash Coin de bots insuficiente o no verificada.');

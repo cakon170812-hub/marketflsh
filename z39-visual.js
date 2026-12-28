@@ -600,9 +600,10 @@
         if(String(oldValue??'')===String(newValue??''))continue;const line=document.createElement('p');line.textContent=label+': '+String(oldValue??'—')+' → '+String(newValue??'—');summary.append(line);
       }
       if(Object.prototype.hasOwnProperty.call(after,'max_players')){const line=document.createElement('p');line.textContent='Cupo máximo: '+String(before.max_players??'Sin definir')+' → '+String(after.max_players);summary.append(line);}
+      if(after.bot_limits){const line=document.createElement('p');line.textContent='Máximo de bots dentro del cupo: '+String(before.bot_limits?.max_bots??'Sin definir')+' → '+String(after.bot_limits.max_bots);summary.append(line);}
       if(Array.isArray(after.vip_levels)){const header=document.createElement('strong');header.textContent='Nuevas metas de Copa VIP';summary.append(header);const p=document.createElement('p');p.textContent='Puntos por cada pase: '+String(after.vip_pass);summary.append(p);after.vip_levels.forEach((l,i)=>{const line=document.createElement('p');line.textContent='VIP '+(i+1)+': '+String(l.target_points)+' puntos · Premio: '+String(l.reward_amount)+' '+({fc:'Flash Coin',diamonds:'diamantes',none:'sin recompensa'}[l.reward_currency]||'');summary.append(line);});}
       body.append(summary);
-      const currency=document.createElement('select');const options=after.signup_mode==='either'?(Array.isArray(after.vip_levels)?[Number(card.old_fc)>0?'fc':'diamonds']:['fc','diamonds']):[after.signup_mode];
+      const currency=document.createElement('select');const options=after.signup_mode==='either'?((Array.isArray(after.vip_levels)||after.bot_limits)?[Number(card.old_fc)>0?'fc':'diamonds']:['fc','diamonds']):[after.signup_mode];
       for(const k of options.filter(k=>['free','fc','diamonds','both'].includes(k))){const option=document.createElement('option');option.value=k;option.textContent=({free:'Gratis',fc:'Flash Coin',diamonds:'Diamantes',both:'Flash Coin y diamantes'})[k];currency.append(option);}
       if(after.signup_mode==='either'){const label=document.createElement('label');label.textContent='Moneda de inscripción';label.append(currency);body.append(label);}
       const diff=text('');const amounts=()=>({fc:['fc','both'].includes(currency.value)?Number(after.entry_fc):0,d:['diamonds','both'].includes(currency.value)?Number(after.entry_diamonds):0});
