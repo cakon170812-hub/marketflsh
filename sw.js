@@ -21,7 +21,7 @@
 
 'use strict';
 
-const DFC_SW_REVISION = '0.12Z.41';
+const DFC_SW_REVISION = '0.12Z.41-r24-countdown';
 const DFC_OFFLINE_CACHE='dfc-offline-practice-z40-4';
 const DFC_OFFLINE_URL=new URL('offline.html',self.registration.scope).href;
 const DFC_OFFLINE_ART=new URL('images2/mesa-azul-marino-dorada.webp',self.registration.scope).href;
@@ -197,7 +197,7 @@ console.info(
 function dfcRewardRoute(data) {
   const key=String(data?.key||''), owner=String(data?.owner||'');
   if(!/^[0-9a-f-]{36}$/i.test(owner))return null;
-  if(!/^(flash|prize):[0-9a-f-]{36}$/i.test(key)&&!/^daily:\d{4}-\d{2}-\d{2}$/.test(key)&&!/^transfer:\d+$/.test(key))return null;
+  if(!/^(flash|prize|countdown):[0-9a-f-]{36}$/i.test(key)&&!/^daily:\d{4}-\d{2}-\d{2}$/.test(key)&&!/^transfer:\d+$/.test(key))return null;
   return {key,owner};
 }
 self.addEventListener('push',event=>{
@@ -205,6 +205,16 @@ self.addEventListener('push',event=>{
   try{payload=event.data?.json();}catch(_){return;}
   const route=dfcRewardRoute(payload);
   if(!route)return;
+  if(route.key.startsWith('countdown:')){
+    const c=payload.countdown;
+    const start=Date.parse(c?.starts_at),expires=Date.parse(c?.expires_at);
+    if(!Number.isFinite(start)||!Number.isFinite(expires)||Date.now()>=expires)return;
+    const minutes=Math.max(0,Math.ceil((start-Date.now())/60000));
+    const name=String(c.name||'Torneo').slice(0,160);
+    const body=minutes===0?'El torneo comienza ahora.':minutes===1?'Falta 1 minuto para iniciar.':'Faltan '+minutes+' minutos para iniciar.';
+    event.waitUntil(self.registration.showNotification('🏆 '+name,{body:body+' Toca para ver el torneo.',tag:'dfc-reward:'+route.owner+':'+route.key,data:route,renotify:false}));
+    return;
+  }
   // Evitar mostrar valores no verificados en la pantalla bloqueada.
   const title=route.key.startsWith('transfer:')?'Flash Coin recibido':'Tienes una recompensa';
   event.waitUntil(self.registration.showNotification('DOMINÓ FLASH COIN',{
