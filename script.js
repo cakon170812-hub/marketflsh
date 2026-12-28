@@ -927,7 +927,7 @@ window.dfcLeaveConfirmedTable=async function(expectedTable){
       const name=player?.full_name||player?.name||seat.querySelector('.domino-seat-name')?.textContent||'Jugador';
       const values=won?[]:row.tiles;
       const key=seat.dataset.visualSeat||seat.dataset.seatUser;
-      const tilesKey=JSON.stringify([won,name,values]);
+      const tilesKey=JSON.stringify([won,name,values,won?entry.decidingTile:null]);
       let reveal=entry.groups.get(key);
       if(reveal?.dataset.tiles!==tilesKey){
         reveal?.remove();
@@ -940,8 +940,8 @@ window.dfcLeaveConfirmedTable=async function(expectedTable){
           reveal.setAttribute('data-closing-winner','');
           const label=document.createElement('strong');
           label.className='dfc-closing-winner-label';
-          label.textContent='Ganador';
-          reveal.append(label);
+          label.textContent=name+' · '+(entry.kind==='capicua'?'CAPICÚA':'DOMINÓ');
+          reveal.append(label);if(entry.decidingTile)displayTiles([entry.decidingTile],reveal);
         }else{
           displayTiles(values,reveal);
         }
@@ -984,7 +984,7 @@ window.dfcLeaveConfirmedTable=async function(expectedTable){
     if(seenEntry){
       if(active&&seenEntry===active){
         if(win){
-          active.winner=winner??active.winner;
+          active.winner=winner??active.winner;active.decidingTile=decidingTile??active.decidingTile;
           if(source?.tiles?.length&&sideOf(source.tiles,decidingTile,source.side)&&
             (source.tiles.length!==active.boardSize||!active.snapshot.querySelector('.dfc-closing-glow'))){
             const snapshot=snapshotOf(source,decidingTile,kind);
@@ -1006,7 +1006,7 @@ window.dfcLeaveConfirmedTable=async function(expectedTable){
     stage.setAttribute('data-dfc-closing-preview','');
     const result=state?.last_result;
     const identity=winner??(String(result?.id)===String(handId)?{user_id:result.winner_user_id}:null);
-    const entry={handId,snapshot,boardSize:source?.tiles?.length,reveals,groups:new Map(),rows,winner:win?identity:null,
+    const entry={handId,snapshot,boardSize:source?.tiles?.length,reveals,groups:new Map(),rows,kind,decidingTile:win?decidingTile:null,winner:win?identity:null,
       ends:performance.now()+duration};
     active=entry;
     entry.render=()=>{
@@ -1037,13 +1037,13 @@ window.dfcLeaveConfirmedTable=async function(expectedTable){
   }
   async function showStandardClosure(state,closure,kind,tableId,token){
     const client=window.sb||window.dfcSupabase;
-    const valid=()=>pendingClosure===token&&table()===tableId&&!document.hidden&&
-      dominoState?.hand?.status!=='playing'&&String(dominoState?.last_result?.id??closure.id)===String(closure.id);
+    const currentClosure=()=>pendingClosure===token&&table()===tableId&&!document.hidden&&String(dominoState?.last_result?.id??closure.id)===String(closure.id);
+    const valid=()=>currentClosure()&&dominoState?.hand?.status!=='playing';
     const request=Promise.resolve().then(()=>client?.rpc('dfc_domino_closed_hand_scene',{
       p_table_id:Number(tableId),p_hand_id:closure.id
     })).then(({data,error}={})=>!error&&String(data?.hand_id)===String(closure.id)&&Array.isArray(data.board)?data:null).catch(()=>null);
     const scene=await Promise.race([request,new Promise(resolve=>setTimeout(()=>resolve(null),1200))]);
-    if(!valid())return false;
+    if(!currentClosure())return false;
     const source=scene?{tiles:scene.board,side:scene.move?.side,tile:scene.move?.tile}:stateFrame(state,closure.id);
     const move=state.last_move;
     const recordedTile=!state.hand&&String(move?.user_id)===String(closure.winner_user_id)&&
@@ -1051,15 +1051,21 @@ window.dfcLeaveConfirmedTable=async function(expectedTable){
     const tile=kind!=='trancazo'?(source?.tile??recordedTile):null;
     const rows=Array.isArray(scene?.rows)?scene.rows:null;
     const winner=(rows||state.seats)?.find(seat=>String(seat.user_id)===String(closure.winner_user_id));
-    const identity={...winner,user_id:closure.winner_user_id||winner?.user_id};
+    const identity={...winner,user_id:closure.winner_user_id||winner?.user_id,name:winner?.full_name||winner?.name||closure.winner_name};
+    const showLate=async()=>{if(kind==='trancazo')return false;const verified=scene||await request;if(!currentClosure()||!verified||!tileCode(verified.move?.tile))return false;
+      const who=verified.rows?.find(r=>String(r.user_id)===String(closure.winner_user_id));
+      const badge=document.createElement('aside');badge.setAttribute('role','status');badge.style.cssText='position:absolute;top:17%;left:50%;transform:translateX(-50%);z-index:160;pointer-events:none;display:flex;align-items:center;gap:7px;background:#101f3bee;color:#ffe4a4;padding:5px 10px;border:1px solid #e7c163;border-radius:12px;max-width:62%;';
+      const text=document.createElement('strong');text.textContent=(who?.full_name||who?.name||identity.name||'Ganador')+' · '+(kind==='capicua'?'CAPICÚA':'DOMINÓ');badge.append(text);displayTiles([verified.move.tile],badge);stage.append(badge);setTimeout(()=>badge.remove(),3000);return true;};
+    if(!valid())return await showLate();
     const age=(typeof mfDominoNow==='function'?mfDominoNow():Date.now())-Date.parse(closure.settled_at);
     const fast=state?.tournament?.result_timing_v2===true;
     const windowMs=fast?20000:kind==='trancazo'?30000:25000;
     const duration=Math.max(0,Math.min(fast?1500:closingDuration,windowMs-age-(fast?3000:9000)));
     const wait=duration>=1000?show(closure.id,tile,kind,source??null,identity,rows,duration):0;
-    if(!valid())return false;
+    if(!valid())return await showLate();
+    if(!tile&&kind!=='trancazo')void request.then(late=>{if(!late||!currentClosure()||!tileCode(late.move?.tile))return;if(active?.handId===closure.id||String(active?.handId)===String(closure.id))show(closure.id,late.move.tile,kind,{tiles:late.board,side:late.move.side,tile:late.move.tile},identity,late.rows);});
     if(typeof window.dfcShowStandardHandResult!=='function')return false;
-    return await window.dfcShowStandardHandResult(state,kind,wait,tile,rows??closedTiles(tableId,closure.id),request.then(v=>v?.my_diamond_activity??null));
+    return await window.dfcShowStandardHandResult(state,kind,wait,tile,rows??closedTiles(tableId,closure.id),request.then(v=>v?.my_diamond_activity??null),request.then(v=>v?.move?.tile??null));
   }
   const previous=window.renderDominoState;
   if(typeof previous==='function')window.renderDominoState=function(state){
@@ -1086,9 +1092,9 @@ window.dfcLeaveConfirmedTable=async function(expectedTable){
       if(!dfcIsTournamentState(state))window.dfcZ32UniversalGiftAnnouncement?.beginHand(table(),closure);
       const kind=/CAPIC[UÚ]A/i.test(reason)?'capicua':/TRANQUE/i.test(reason)?'trancazo':reason==='ULTIMA_FICHA'?'domino':'';
       const points=panel.hasAttribute('data-dfc-points-mode')||window.dfc012rIsPointTable?.(Number(table()))===true;
-      if(kind&&hand?.status!=='playing'&&!points){
+      if(kind&&!points){
         const tableId=table(),token={};pendingClosure=token;
-        stage.setAttribute('data-dfc-result-managed','');
+        if(hand?.status!=='playing')stage.setAttribute('data-dfc-result-managed','');
         announceClosure(closure.id,kind);
         void showStandardClosure(state,closure,kind,tableId,token).then(rendered=>{
           if(rendered&&pendingClosure===token)closedHand=String(closure.id);
@@ -1545,7 +1551,7 @@ const dfcRewardPackage=(()=>{
     guarded.__dfcZ32RackGuard=true;
     window.dfc11VisibleTiles=guarded;
   }
-  window.dfcZ32DealRackVisibility=Object.freeze({sync:()=>sync(generation)});
+  window.dfcZ32DealRackVisibility=Object.freeze({syncNow(n){expected=n;sync(++generation);},sync:()=>sync(generation)});
   install();
   setInterval(install,1000);
 })();
@@ -1728,8 +1734,12 @@ const dfcRewardPackage=(()=>{
    if(i%playerCount!==0||visible>=7)return;
    visible++;
    panel()?.classList.add('dfc-z32-progressive-deal');
-   if(typeof renderDominoState==='function' && !((typeof dominoDragState!=='undefined')&&dominoDragState?.active)){
-     try{renderDominoState(st);}catch(e){console.warn('[DFC Z32 reparto por entrega]',e);}
+   // Only the rack changes during a deal; do not re-render the board, profiles, chat and effects seven times.
+   const rack=document.getElementById('dominoHand'),real=Array.isArray(h.my_tiles)&&h.my_tiles.length?h.my_tiles:previousTiles;
+   if(rack&&real?.length&&typeof dominoPiece==='function'){
+     const expected=Math.min(visible,real.length),count=rack.querySelectorAll('.hand-piece[data-domino-tile]').length;
+     for(let j=count;j<expected;j++)rack.insertAdjacentHTML('beforeend',dominoPiece(real[j],j,false,false,''));
+     if(count<expected){rack.dataset.mfHandHtml='';window.dfcZ32DealRackVisibility?.syncNow?.(expected);}
    }
    if(visible===7){
      document.dispatchEvent(new CustomEvent('dfc:domino:deal-complete',{detail:{handId:id}}));
@@ -2212,7 +2222,7 @@ const dfcRewardPackage=(()=>{
  function boot(){
    if(document.querySelector('script[data-dfc-z37-ui]'))return;
    const s=document.createElement('script');
-   s.src='./z37-ui.js?v=dfc-integracion-r18';s.defer=true;s.dataset.dfcZ37Ui='true';
+   s.src='./z37-ui.js?v=dfc-z45-carrusel';s.defer=true;s.dataset.dfcZ37Ui='true';
    s.onerror=()=>console.warn('[DFC Z37] modulo visual no disponible');
    document.head.append(s);
    if(!document.querySelector('script[data-dfc-z37-admin]')){
@@ -4080,7 +4090,7 @@ const dfcRewardPackage=(()=>{
      else text('small','Sin fichas',seat);
    }
  }
- async function showStandardHandResult(state,kind,wait,closingTile,remainingTiles,diamondActivity){
+ async function showStandardHandResult(state,kind,wait,closingTile,remainingTiles,diamondActivity,confirmedClosingTile){
    const hand=state.last_result;
    const tableId=current();
    const resultKey=tableId+':'+hand.id;
@@ -4108,6 +4118,7 @@ const dfcRewardPackage=(()=>{
      }
    };
    if(client){
+     void Promise.resolve(confirmedClosingTile).then(value=>{if(!closingTile&&value&&kind!=='trancazo'){closingTile=value;updateDetails();}}).catch(()=>{});
      void Promise.resolve(diamondActivity).then(value=>{if(value&&Number(value.entries)>0){diamonds=value;updateDetails();}}).catch(()=>{});
      void Promise.resolve(remainingTiles).then(rows=>{
        if(Array.isArray(rows)){remaining=rows;updateDetails();}
@@ -4181,7 +4192,7 @@ const dfcRewardPackage=(()=>{
      const winnerProfile=remaining.find(player=>String(player.user_id)===String(hand.winner_user_id));
      resultAvatar({name,seat:winner?.seat_no,avatar:winner?.avatar_url||winnerProfile?.avatar_url,mine:state.me===hand.winner_user_id},identity);
      text('strong',(winnerProfile?.full_name||name)+' ganó la mano',identity);
-     if(kind==='domino')winningTile(closingTile,identity);
+     if(kind==='domino'||kind==='capicua')winningTile(closingTile,identity);
      const shownAward=kind==='trancazo'?verifiedAmount:share;
      if(tournament){
        text('small','Mano del torneo',summary);
@@ -4201,7 +4212,7 @@ const dfcRewardPackage=(()=>{
        const net=Number(diamonds.net);
        text('small','Tus diamantes en esta mano: '+(net>0?'+':'')+net.toLocaleString('es-DO',{maximumFractionDigits:3}),summary);
      }
-     if(closingTile&&kind!=='trancazo'&&kind!=='domino'){
+     if(closingTile&&kind!=='trancazo'&&kind!=='domino'&&kind!=='capicua'){
        const holder=text('div','',summary);
        text('small','Ficha de cierre',holder);
        resultTiles([closingTile],holder);

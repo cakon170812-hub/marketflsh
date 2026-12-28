@@ -39,6 +39,14 @@
  #dfc-z37-screen[data-mode="tournament"] #dfc-z37-content{flex:1 1 0;gap:5px}
  #dfc-z37-screen[data-mode="tournament"] .dfc-z37-header{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:8px}
  #dfc-z37-screen[data-mode="tournament"] .dfc-z37-header h1{grid-column:2;text-align:center;font-size:clamp(18px,4vw,36px)}
+  #dfc-z37-screen[data-mode=tournament] .dfc-tournament-deck{flex:1 1 0;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,398px) minmax(0,1fr);align-items:center;gap:clamp(4px,1.5vw,16px);perspective:850px;isolation:isolate}
+ #dfc-z37-screen[data-mode=tournament] .dfc-tournament-deck[data-single]{grid-template-columns:minmax(0,398px);justify-content:center}
+ #dfc-z37-screen[data-mode=tournament] .dfc-tournament-deck:not([data-single]){grid-template-columns:minmax(34px,1fr) minmax(0,min(72%,398px)) minmax(34px,1fr)}
+ #dfc-z37-screen .dfc-tournament-peek{height:clamp(74px,31dvh,166px);max-width:120px;min-width:0;justify-self:stretch;display:grid;align-content:end;gap:5px;overflow:hidden;padding:5px;color:#ffe9ba;border:1px solid #dbbb7a;border-radius:13px;background:linear-gradient(0deg,#0c1736ed,transparent),var(--tournament-cover) center/cover;font-size:clamp(9px,1.6vmin,13px);cursor:pointer;box-shadow:0 4px 12px #0008;transform:scale(.87) rotateY(12deg);transform-origin:center right;opacity:.9}
+ #dfc-z37-screen .dfc-tournament-peek[data-z37-nav="1"]{transform:scale(.87) rotateY(-12deg);transform-origin:center left;justify-self:end}
+ #dfc-z37-screen .dfc-tournament-peek strong{overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
+ #dfc-z37-screen .dfc-tournament-deck .dfc-z37-tournament-card{grid-column:2;width:100%;z-index:2;margin:0 auto;max-height:100%;align-self:center}
+ #dfc-z37-screen .dfc-tournament-deck[data-single] .dfc-z37-tournament-card{grid-column:1}
  #dfc-z37-screen[data-mode="tournament"] .dfc-z37-tournament-card{
    width:min(100%,398px);margin-block:auto;border:1px solid #a6c9e078;border-top-color:var(--accent,#cfaf60);border-left-color:#cdeaffb0;border-radius:22px;
    background:linear-gradient(150deg,#cdeaff23 0%,#15294b8c 28%,#051020b8 90%);
@@ -327,6 +335,12 @@
   buttons();return $('#dfc-z37-content',e);
  }
  const signupPending = new Set();
+ const rechargeQuotes=new Map();const rechargeKey=t=>accountId()+':'+t.id;
+ function rechargeQuote(t){return t&&!t.my_registered&&t.can_register?rechargeQuotes.get(rechargeKey(t)):null;}
+ function signupButton(t,button,status){if(!button)return;const q=rechargeQuote(t);button.textContent=t.my_registered?'Ver torneo':q?'Recargar con un promotor':t.my_voluntary_cancelled?'Volver a inscribirme':'Registrarse';button.disabled=!t.my_registered&&(!t.can_register||signupPending.has(t.id));if(q&&status)status.textContent='Saldo insuficiente. Recarga para inscribirte.';}
+ function openSignupPromoter(t){const btn=$('#promotersInfoBtn');if(!btn)return;const screen=state.screen,owner=accountId();if(!screen){btn.click();return;}const panel=$('#promotersPanel');if(!panel){btn.click();return;}screen.style.display='none';let opened=false,timer;const observer=new MutationObserver(()=>{if(panel.classList.contains('active'))opened=true;else if(opened)restore();});function restore(){observer.disconnect();clearTimeout(timer);if(state.screen===screen&&accountId()===owner){screen.style.removeProperty('display');void refresh('tournament',screen,t.id);}}observer.observe(panel,{attributes:true,attributeFilter:['class']});timer=setTimeout(()=>{if(!opened)restore();},10000);btn.click();}
+ async function recheckSignup(t,onClear){const q=rechargeQuote(t);if(!q||q.busy||document.hidden||Date.now()-(q.checked||0)<8000)return;q.busy=true;q.checked=Date.now();const owner=accountId(),key=rechargeKey(t);try{const checks=[];if(q.fc>0)checks.push(Promise.resolve(db().from('rf_profiles').select('balance').eq('id',owner).maybeSingle()).then(r=>!r.error&&r.data?.balance!=null&&Number(r.data.balance)>=q.fc));if(q.diamonds>0)checks.push(Promise.resolve(rpc('dfc_z16_table_diamond_status')).then(r=>!r.error&&r.data?.main_balance!=null&&Number(r.data.main_balance)>=q.diamonds));if(q.points>0)checks.push(Promise.resolve(rpc('dfc_cup_score_status')).then(r=>!r.error&&r.data?.available_points!=null&&Number(r.data.available_points)>=q.points));const ok=await Promise.all(checks);if(owner===accountId()&&rechargeQuotes.get(key)===q&&ok.length&&ok.every(Boolean)){rechargeQuotes.delete(key);onClear?.();}}catch(_){}finally{q.busy=false;}}
+ function isSignupFundsError(error){return /(?:saldo|diamantes|puntos|fondos)[^.!]*insuficiente|insuficiente[^.!]*(?:saldo|diamantes|puntos|fondos)/i.test(String(error?.message||error||''));}
  const signupFormat = new Intl.NumberFormat('es-DO',{maximumFractionDigits:3});
  function signupTerms(t,selected){
    const mode=selected||(t.my_registered&&t.my_signup_currency)||t.signup_mode||(Number(t.entry_fc)>0?'fc':Number(t.entry_diamonds)>0?'diamonds':'free');
@@ -373,15 +387,17 @@
  async function registerTournament(t, control, status){
    if (!t.can_register || t.my_registered || signupPending.has(t.id)) return;
    signupPending.add(t.id);control.disabled=true;
+   let terms;const signupOwner=accountId();
    try{
-     const signupOwner=accountId();const terms=await chooseSignup(t);
-     if(!terms||!await signupPanel(t,terms)||signupOwner!==accountId()||!control.isConnected||t.my_registered||!t.can_register)return;
+     terms=await chooseSignup(t);
+     if(!terms||!await signupPanel(t,terms)||signupOwner!==accountId()||t.my_registered||!t.can_register)return;
      status.textContent='Registrando inscripción…';
      const {data,error}=await rpc('dfc_web_register_tournament_signup_v2',{p_tournament:t.id,p_currency:terms.currency,p_fc:terms.fc,p_diamonds:terms.diamonds,p_expected_cycle:Number(t.signup_cycle||0)});
      if(error)throw Error(error.message);
      if(!['registered','already_registered'].includes(data?.status))throw Error('El servidor no confirmó la inscripción');
      const receipt={my_registered:true,my_voluntary_cancelled:false,entry_declined:false,entry_missed:false,signup_cycle:Number(data.signup_cycle),my_signup_currency:data.currency,my_signup_amount:data.amount,my_signup_both_diamonds:data.signup_both_diamonds??(terms.currency==='both'?terms.diamonds:0)};
-     Object.assign(t,receipt);
+     if(signupOwner!==accountId())return;
+     rechargeQuotes.delete(rechargeKey(t));Object.assign(t,receipt);
      const current=state.items.find(item=>item.id===t.id);
      if(current)Object.assign(current,receipt);
      if(current&&state.items[state.slide]===current&&!state.infoOpen){
@@ -392,11 +408,15 @@
          void refresh('tournament',screen).catch(()=>{});
        }
      }
-   }catch(error){status.textContent=error.message||'No se pudo confirmar la inscripción';}
-   finally{
+   }catch(error){if(signupOwner!==accountId())return;
+     if(terms&&isSignupFundsError(error)){rechargeQuotes.set(rechargeKey(t),{fc:terms.fc||0,diamonds:terms.diamonds||0,points:terms.points||0,checked:Date.now()});status.textContent='Saldo insuficiente. Recarga con un promotor.';}
+     else status.textContent=error.message||'No se pudo confirmar la inscripción';
+     const currentStatus=$('#dfc-z37-screen [data-tournament-id="'+CSS.escape(String(t.id))+'"]')?.closest('.dfc-z37-tournament-body')?.querySelector('.dfc-z37-signup-status');if(currentStatus)currentStatus.textContent=status.textContent;
+   }finally{
      signupPending.delete(t.id);
      const currentControl=$('#dfc-z37-screen [data-z37-action="join"]');
-     if(currentControl?.dataset.tournamentId===t.id)currentControl.disabled=!t.my_registered && !t.can_register;
+     if(currentControl?.dataset.tournamentId===t.id)signupButton(state.items.find(x=>x.id===t.id)||t,currentControl,$('#dfc-z37-screen .dfc-z37-signup-status'));
+     if(control.isConnected)control.disabled=!t.can_register&&!t.my_registered;
    }
  }
  const cancelSignupPending=new Set();
@@ -758,24 +778,26 @@ function refreshClock(t,host){
   const facts=t.preview?'':'<dl class="dfc-z37-tournament-facts"><div><dt>Inscripción</dt><dd class="dfc-z37-tournament-price">'+
     esc(signupTerms(t).label)+'</dd></div><div><dt>Inscritos</dt><dd>'+esc(t.registered_count||0)+
     '</dd></div><div><dt>Inicio</dt><dd>'+esc(startsOn)+'</dd></div></dl>';
-  host.innerHTML=catalogNotice()+'<article class="dfc-z37-card dfc-z37-tournament-card">'+
+  const peek=(n)=>{const other=slides[(state.slide+n+slides.length)%slides.length];return '<button type="button" class="dfc-tournament-peek" data-z37-nav="'+n+'" aria-label="Ver '+esc(other.name)+'"><strong>'+esc(other.name)+'</strong></button>'};
+  host.innerHTML=catalogNotice()+'<div class="dfc-tournament-deck" '+(slides.length===1?'data-single':'')+'>'+(slides.length>1?peek(-1):'')+'<article class="dfc-z37-card dfc-z37-tournament-card">'+
    '<div class="dfc-z37-tournament-body"'+(entry?' data-tournament-entry="'+esc(t.id)+'"':'')+'>'+
    '<p class="dfc-z37-bar"><b>'+esc(stateLabel)+'</b></p>'+
    '<div><h2 class="dfc-z37-title">'+esc(t.name)+'</h2>'+(t.description?'<p class="dfc-z37-tournament-desc">'+esc(t.description)+'</p>':'')+'</div>'+
    (!cancelled&&Number(t.guaranteed_fc)>0?'<aside class="dfc-z37-guaranteed-prize"><strong>'+esc(t.prize_funded?'Premio garantizado':'Premio previsto')+' · '+esc(signupFormat.format(t.guaranteed_fc))+' FC</strong><span> '+(t.prize_funded?'Aportado por Administración':'Aporte de Administración pendiente de reserva')+'</span></aside>':'')+
    facts+
    '<div class="dfc-z37-actions">'+(entry?'<button type="button" class="dfc-z37-btn dfc-z37-primary" data-entry-action>Entrar</button>':cancelled?'':'<button class="dfc-z37-btn dfc-z37-primary" data-z37-action="join" data-tournament-id="'+esc(t.id||'')+'" '+(t.my_registered||(t.can_register&&!signupPending.has(t.id))?'':'disabled')+'>'+(t.my_registered?'Ver torneo':t.my_voluntary_cancelled?'Volver a inscribirme':'Registrarse')+'</button>')+'<button class="dfc-z37-btn" data-z37-action="info">Reglas y premios</button></div>'+((!entry&&note)||t.preview?'<p class="dfc-z37-note">'+esc(note||'Inscripciones aún cerradas.')+'</p>':'')+'<p class="dfc-z37-signup-status" role="status"></p>'+
-   (entry?'<p data-entry-time></p>':'')+'</div></article>'+
+   (entry?'<p data-entry-time></p>':'')+'</div></article>'+(slides.length>1?peek(1):'')+'</div>'+
    '<nav class="dfc-z37-controls" aria-label="Carrusel de torneos"><button type="button" class="dfc-z37-btn" data-z37-nav="-1">❮ Anterior</button><div class="dfc-z37-dots">'+slides.map((slide,i)=>'<button type="button" aria-label="'+esc(slide.name)+'" aria-current="'+(i===state.slide)+'" data-z37-nav="'+(i-state.slide)+'"></button>').join('')+'</div><button type="button" class="dfc-z37-btn" data-z37-nav="1">Siguiente ❯</button></nav>';
   fixedClock(t,host);
+  const direction=state.coverDirection;state.coverDirection=0;if(direction&&!matchMedia('(prefers-reduced-motion: reduce)').matches){const card=host.querySelector('.dfc-z37-tournament-card');card?.animate?.([{transform:'translateX('+direction*36+'px) scale(.75)',opacity:.55},{transform:'translateX(0) scale(1)',opacity:1}],{duration:190,easing:'ease-out'});host.querySelector('.dfc-tournament-peek[data-z37-nav="'+(-direction)+'"]')?.animate?.([{transform:'translateX('+direction*20+'px) scale(1.12)'},{transform:'translateX(0) scale(.87)'}],{duration:190,easing:'ease-out'});}
   host.querySelectorAll('.dfc-z37-controls > button').forEach(b=>{b.disabled=slides.length<2});
-  host.querySelectorAll('[data-z37-nav]').forEach(b=>b.onclick=()=>{state.lastInteraction=Date.now();if(!state.infoOpen&&slides.length>1&&Number(b.dataset.z37Nav)!==0){window.dfcCarouselTick?.();state.slide+=Number(b.dataset.z37Nav);drawSlide()}});
+  host.querySelectorAll('[data-z37-nav]').forEach(b=>b.onclick=()=>{state.lastInteraction=Date.now();if(!state.infoOpen&&slides.length>1&&Number(b.dataset.z37Nav)!==0){window.dfcCarouselTick?.();state.coverDirection=Math.sign(Number(b.dataset.z37Nav));state.slide+=Number(b.dataset.z37Nav);drawSlide()}});
   let start=null,lastX=0,dragTravel=0,dragTicks=0;
   host.ontouchstart=ev=>{start=ev.touches.length===1?ev.touches[0]:null;lastX=start?.clientX||0;dragTravel=0;dragTicks=0;state.lastInteraction=Date.now();if(start&&slides.length>1)window.dfcPrepareCarouselSound?.()};
   host.ontouchmove=ev=>{if(!start||ev.touches.length!==1||slides.length<2||state.infoOpen)return;const p=ev.touches[0];if(Math.abs(p.clientX-start.clientX)<=Math.abs(p.clientY-start.clientY))return;dragTravel+=Math.abs(p.clientX-lastX);lastX=p.clientX;if(dragTravel>=26){dragTravel%=26;dragTicks++;window.dfcCarouselTick?.()}};
   host.ontouchcancel=()=>{start=null};
   host.ontouchend=ev=>{if(!start)return;const end=ev.changedTouches[0];const distance=end.clientX-start.clientX;const vertical=end.clientY-start.clientY;start=null;
-    if(slides.length>1&&Math.abs(distance)>45 && Math.abs(distance)>Math.abs(vertical) && !state.infoOpen){if(!dragTicks)window.dfcCarouselTick?.();state.slide+=distance<0?1:-1;state.lastInteraction=Date.now();drawSlide()}
+    if(slides.length>1&&Math.abs(distance)>45 && Math.abs(distance)>Math.abs(vertical) && !state.infoOpen){if(!dragTicks)window.dfcCarouselTick?.();state.coverDirection=distance<0?1:-1;state.slide+=state.coverDirection;state.lastInteraction=Date.now();drawSlide()}
   };
   const enter=host.querySelector('[data-entry-action]');
   if(enter){
@@ -787,7 +809,7 @@ function refreshClock(t,host){
     };
   }
   const join=host.querySelector('[data-z37-action=join]');
-  if(join)join.onclick=()=>t.my_registered?info(t):registerTournament(t,join,host.querySelector('.dfc-z37-signup-status'));
+  if(join){const status=host.querySelector('.dfc-z37-signup-status');signupButton(t,join,status);join.onclick=()=>t.my_registered?info(t):rechargeQuote(t)?openSignupPromoter(t):registerTournament(t,join,status);void recheckSignup(t,()=>{if(join.isConnected){status.textContent='';signupButton(t,join,status);}});}
   host.querySelector('[data-z37-action=info]').onclick=()=>info(t);
   if(t.my_registered&&t.state==='open'&&!t.preview){
     const button=document.createElement('button');button.type='button';button.className='dfc-z37-btn';button.dataset.cancelSignup='';button.textContent='Cancelar inscripción';button.style.cssText='color:#fff;background:#a5324c;border-color:#f596ad';button.hidden=true;
@@ -1855,6 +1877,7 @@ dialog.dfc-rule-amount[open]{position:fixed;inset:0;margin:auto;width:min(94vw,4
     const t=state.items[state.slide];
     updateTournamentEntry(t);
     refreshClock(t,screen);
+    if(t&&rechargeQuote(t)&&screen.style.display!=='none')void recheckSignup(t,()=>{const b=screen.querySelector('[data-z37-action=join]'),m=screen.querySelector('.dfc-z37-signup-status');if(b&&m){m.textContent='';signupButton(t,b,m);}});
     const waitingForTable=state.items.some(t=>t.entry_confirmed_at&&!t.entry_missed&&!t.entry_engine_table_id&&
       ['open','locked','running'].includes(t.state)&&Date.now()+(t.clockOffset||0)>=Date.parse(t.entry_deadline));
     const refreshAfter=waitingForTable?5000:15000;
@@ -2318,7 +2341,7 @@ function startOrbit(){
   for(const k of ['prev','next','all'])get('#'+k).hidden=list.length<2;
   cta.disabled=busy||(!t.my_registered&&!t.can_register);
   msg.textContent=t.message||'';
-  if(t.recharge){cta.disabled=false;cta.textContent='Recargar con un promotor'}
+  t.recharge=!!rechargeQuote(t);if(t.recharge){cta.disabled=false;cta.textContent='Recargar con un promotor';void recheckSignup(t,()=>{t.recharge=false;t.message='';render()});}
   updateTime(t);
  }
 function applyReminder(t){
@@ -2333,7 +2356,7 @@ function applyReminder(t){
  function updateTime(t){
   const s=seconds(t);get('time').textContent=String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
   orb.style.setProperty('--arc',Math.min(360,6*s/(Number(t.activeMinutes||t.config.minutes)||30))+'deg');
-  cta.textContent=t.recharge?'Recargar con un promotor':tournamentOrbitButtonReview(t,s);
+  cta.textContent=rechargeQuote(t)?'Recargar con un promotor':tournamentOrbitButtonReview(t,s);
   orb.classList.toggle('urgent',s<=5&&s>0);
   if(s>0&&s<=5&&previous!==t.id+s){tone(850,500,.09);previous=t.id+s}
  }
@@ -2384,9 +2407,9 @@ function applyReminder(t){
   const t=active();if(!t||busy||owner!==accountId())return;
   tone(420,880);busy=true;cta.disabled=true;msg.textContent='';
   try{
-   if(t.recharge){t.recharge=false;mini.add(t.id);$('#promotersInfoBtn')?.click()}
+   if(rechargeQuote(t)){mini.add(t.id);openSignupPromoter(t)}
    else if(!t.my_registered){
-    await registerTournament(t,cta,msg);if(t.my_registered)msg.textContent='';t.recharge=/insuficiente|saldo|fondos/i.test(msg.textContent);
+    await registerTournament(t,cta,msg);if(t.my_registered)msg.textContent='';t.recharge=!!rechargeQuote(t);
    }else if(seconds(t)>0){t.message='Tu plaza está reservada. Podrás entrar cuando empiece el torneo.';return}
    else {
     const clickAccount=owner;
@@ -2435,7 +2458,7 @@ function applyReminder(t){
     if(!t||t.entry_missed||t.entry_declined||t.entry_eliminated_at||t.state==='cancelled'||(!t.my_registered&&!t.can_register))continue;
     clock=Date.parse(t.server_now||c.server_now)-Date.now();
     const prev=old.find(x=>x.id===t.id);
-    const next={...t,config:c,noticeKey:prev?.noticeKey,activeMinutes:prev?.activeMinutes,clockOffset:clock,recharge:prev?.recharge&&!t.my_registered,message:prev?.message};
+    const next={...t,config:c,noticeKey:prev?.noticeKey,activeMinutes:prev?.activeMinutes,clockOffset:clock,recharge:!!rechargeQuote(t),message:prev?.message};
     if(next.entry_confirmed_at){startEntryCountdown(next,id);continue;}
      rows.push(next);applyReminder(next);
    }

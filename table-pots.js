@@ -39,10 +39,10 @@
   box-shadow:0 2px 7px #0008!important;pointer-events:none!important;text-align:center!important;
  }
  #dominoTablePanel #dominoStage[data-dfc-unified-pots][data-table-room] .domino-inside-pot[data-dfc-unified-pot]{
-  left:clamp(9px,5.5cqw,78px)!important;right:auto!important;top:min(62%,calc(100% - var(--dfc-points-profile-bottom,48px) - 86px))!important;bottom:auto!important;transform:translateY(-50%)!important
+  left:clamp(9px,4.4cqw,66px)!important;right:auto!important;top:clamp(43px,19%,104px)!important;bottom:auto!important;transform:none!important
  }
  @media(orientation:portrait){
-  #dominoTablePanel #dominoStage[data-dfc-unified-pots][data-table-room] .domino-inside-pot[data-dfc-unified-pot]{top:auto!important;bottom:calc(var(--dfc-points-profile-bottom,54px) + 82px)!important;transform:none!important}
+  #dominoTablePanel #dominoStage[data-dfc-unified-pots][data-table-room] .domino-inside-pot[data-dfc-unified-pot]{top:clamp(48px,18%,110px)!important;bottom:auto!important;transform:none!important}
  }
  #dominoTablePanel #dominoStage[data-dfc-unified-pots] .domino-inside-pot[data-dfc-unified-pot]>:not(#dfcUnifiedPots){display:none!important}
  #dominoTablePanel #dominoStage[data-dfc-unified-pots] .domino-inside-pot[data-dfc-unified-pot]>#dfcUnifiedPots{display:grid!important;gap:3px;min-width:0}

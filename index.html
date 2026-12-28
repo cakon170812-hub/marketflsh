@@ -27,7 +27,7 @@
 
 <!-- Domino Flash Coin 1.6.1 · REPARACION DE RECARGAS AUTOMATICAS -->
 <!-- Base: HTML 1.0.1_SONIDO. Conserva lo existente y agrega únicamente las funciones aprobadas. -->
-<html class="dfc-z29-boot-pending dfc-z40-visual-pending" data-app-build="0.12Z.41" data-web-revision="0.12Z.41" lang="es">
+<html class="dfc-z29-boot-pending dfc-z40-visual-pending" data-app-build="0.12Z.41" data-web-revision="0.12Z.45" lang="es">
 <head>
 <script></script>
 <script src="./tournament-identity.js?v=40.34"></script>
@@ -6278,7 +6278,7 @@ function dominoResetTableEffects(){
   $('dominoStage')?.removeAttribute('data-dfc-tournament-engine');
   $('dominoTablePanel')?.removeAttribute('data-tournament');
   dfcZ28SeenReactionTable=0;dfcZ28ReactionPrimed=false;dfcZ28SeenReactionKeys.clear();
-  dominoSelectedTile=null;dominoDragState=null;dominoLastMoveId=null;dominoMoveEffectsPrimed=false;dominoClearEndHighlights();dominoUserMessageCache.clear();
+  dominoSelectedTile=null;dfcClearDragGhost(dominoDragState);dominoDragState=null;dominoLastMoveId=null;dominoMoveEffectsPrimed=false;dominoClearEndHighlights();dominoUserMessageCache.clear();
   clearTimeout(dominoAutoPassTimer);dominoAutoPassTimer=null;clearTimeout(dominoCameraZoomTimer);dominoCameraZoomTimer=null;$('dominoStage')?.classList.remove('domino-camera-zoom');dominoSuppressTickUntil=0;dominoSkipOwnPlaySoundUntil=0;dominoUrgentTickKey='';
 }
 function playDominoPickSound(){
@@ -6415,17 +6415,17 @@ function dominoHideDropZones(){dominoSelectedTile=null;dominoClearEndHighlights(
 function dominoPointNearRect(x,y,rect,pad=34){
   return x>=rect.left-pad&&x<=rect.right+pad&&y>=rect.top-pad&&y<=rect.bottom+pad;
 }
-function dominoSideAtPoint(x,y,tileIndex){
+function dominoSideAtPoint(x,y,tileIndex,geometry=null){
   const h=dominoState?.hand,tile=h?.my_tiles?.[tileIndex];if(!h||!tile)return null;
   const sides=dominoTileSides(tile,h),board=$('dominoBoard');
   if(!(h.board||[]).length){
     if(!board)return 'right';
-    const r=board.getBoundingClientRect();
+    const r=geometry?.board||board.getBoundingClientRect();
     return dominoPointNearRect(x,y,r,30)?'right':null;
   }
   if(!board)return null;
   const left=board.querySelector('.domino-end-left'),right=board.querySelector('.domino-end-right');
-  const lrect=left?.getBoundingClientRect(),rrect=right?.getBoundingClientRect();
+  const lrect=geometry?geometry.left:left?.getBoundingClientRect(),rrect=geometry?geometry.right:right?.getBoundingClientRect();
   if(left&&right&&left===right&&lrect){
     if(!dominoPointNearRect(x,y,lrect,44))return null;
     if(sides.left&&sides.right)return x<(lrect.left+lrect.width/2)?'left':'right';
@@ -6479,6 +6479,7 @@ function dfcMoveHandTile(from,to,hand){
   order.forEach(i=>{const node=nodes.get(i);if(node)hand.appendChild(node)});
   return true;
 }
+function dfcClearDragGhost(d){if(!d)return;d.ghost?.remove();if(d.el){if(d.originOpacity)d.el.style.setProperty('opacity',d.originOpacity,d.originPriority);else d.el.style.removeProperty('opacity');}}
 function dominoBindHandInteractions(){
   const hand=$('dominoHand');if(!hand)return;
   const canPlay=()=>{const h=dominoState?.hand;return !!(h&&h.status==='playing'&&String(h.turn_user_id)===String(dominoState?.me)&&!mfDominoPlayPending)};
@@ -6495,17 +6496,19 @@ function dominoBindHandInteractions(){
       playDominoPickSound();dominoSetDropZones(dominoSelectedTile===idx?null:idx);
     });
     piece.addEventListener('pointerdown',e=>{
-      if(e.button!==undefined&&e.button!==0)return;
-      const idx=Number(piece.dataset.dominoTile),tile=dominoState?.hand?.my_tiles?.[idx];if(!tile)return;
+      if(e.isPrimary===false||(e.button!==undefined&&e.button!==0)||mfDominoPlayPending||dominoDragState?.active)return;
+      const idx=Number(piece.dataset.dominoTile),tile=dominoState?.hand?.my_tiles?.[idx];if(!tile||dominoState?.hand?.status!=='playing')return;
       e.preventDefault();resumeAudioOnGesture();window.dfc012mArrange?.('pick');
       const allowed=canPlay()&&piece.classList.contains('playable');
       if(!allowed)resetSelection();
       try{piece.setPointerCapture(e.pointerId)}catch(_){ }
-      dominoDragState={active:true,moved:false,pointerId:e.pointerId,idx,startX:e.clientX,startY:e.clientY,el:piece,dx:0,dy:0,allowed};
-      piece.classList.add('dragging');
-      piece.style.setProperty('transition','none','important');
-      piece.style.setProperty('transform','translate3d(0,0,0) scale(1.04)','important');
-      piece.style.setProperty('z-index','1000','important');
+      const rect=piece.getBoundingClientRect(),board=$('dominoBoard');
+      const geometry={board:board?.getBoundingClientRect(),left:board?.querySelector('.domino-end-left')?.getBoundingClientRect(),right:board?.querySelector('.domino-end-right')?.getBoundingClientRect()};
+      const ghost=piece.cloneNode(true);ghost.removeAttribute('id');ghost.removeAttribute('data-domino-tile');ghost.removeAttribute('data-domino-key');ghost.classList.remove('selected','dragging');ghost.setAttribute('aria-hidden','true');
+      ghost.style.cssText='position:fixed!important;left:0!important;top:0!important;width:'+rect.width+'px!important;height:'+rect.height+'px!important;box-sizing:border-box!important;z-index:2147483645!important;pointer-events:none!important;scale:1!important;rotate:none!important;translate:none!important;margin:0!important;transition:none!important;animation:none!important;will-change:transform;transform:translate3d('+rect.left+'px,'+rect.top+'px,0)!important;';
+      document.body.append(ghost);
+      dominoDragState={active:true,moved:false,pointerId:e.pointerId,idx,startX:e.clientX,startY:e.clientY,el:piece,dx:0,dy:0,allowed,rect,geometry,ghost,handId:String(dominoState.hand.id),tileKey:JSON.stringify(tile),originOpacity:piece.style.getPropertyValue('opacity'),originPriority:piece.style.getPropertyPriority('opacity')};
+      piece.style.setProperty('opacity','0','important');
       if(allowed){piece.classList.add('selected');playDominoPickSound();dominoDragState.pickPlayed=true;}
     });
     piece.addEventListener('pointermove',e=>{
@@ -6514,20 +6517,25 @@ function dominoBindHandInteractions(){
       if(Math.hypot(dx,dy)>4)d.moved=true;
       if(!d.moved)return;
       // Respuesta visual local: no espera RPC, polling ni una transición CSS.
-      piece.style.setProperty('transform',`translate3d(${dx}px,${dy}px,0) rotate(${Math.max(-8,Math.min(8,dx/18))}deg) scale(1.05)`,'important');
-      const hover=d.allowed&&canPlay()?dominoSideAtPoint(e.clientX,e.clientY,d.idx):null;
+      d.ghost.style.setProperty('transform',`translate3d(${d.rect.left+dx}px,${d.rect.top+dy}px,0)`,'important');
+      const hover=d.allowed&&canPlay()?dominoSideAtPoint(e.clientX,e.clientY,d.idx,d.geometry):null;
       // Sólo cambiar resaltados al entrar o salir de un extremo.
       if(hover!==d.hoverSide){d.hoverSide=hover;if(d.allowed&&canPlay())dominoSetDropZones(d.idx,hover);} 
     });
     const finish=async e=>{
       const d=dominoDragState;if(!d?.active||d.pointerId!==e.pointerId||d.el!==piece)return;
       d.active=false;piece.classList.remove('dragging');
+      const dx=e.clientX-d.startX,dy=e.clientY-d.startY;d.moved=d.moved||Math.hypot(dx,dy)>4;
+      d.ghost.style.setProperty('transform',`translate3d(${d.rect.left+dx}px,${d.rect.top+dy}px,0)`,'important');
       try{piece.releasePointerCapture(e.pointerId)}catch(_){}
       piece.style.removeProperty('transition');piece.style.removeProperty('z-index');
-      const moved=d.moved,allowed=d.allowed&&canPlay();
-      const side=allowed?(d.hoverSide||dominoSideAtPoint(e.clientX,e.clientY,d.idx)):null;
+      const same=String(dominoState?.hand?.id)===d.handId&&JSON.stringify(dominoState?.hand?.my_tiles?.[d.idx])===d.tileKey;
+      const moved=d.moved,allowed=same&&d.allowed&&canPlay();
+      const side=allowed?dominoSideAtPoint(e.clientX,e.clientY,d.idx):null;
       if(!moved||!allowed||!side)piece.style.removeProperty('transform');
       dominoDragState=null;
+      if(!same){dfcClearDragGhost(d);resetSelection();return;}
+      if(!moved||!allowed||!side)dfcClearDragGhost(d);
       // El toque corto selecciona la ficha inmediatamente, sin depender de
       // click (que iOS puede suprimir tras preventDefault en pointerdown).
       if(!moved){
@@ -6547,17 +6555,17 @@ function dominoBindHandInteractions(){
           return !best||distance<best.distance?{el,distance}:best;
         },null);
         if(target&&dfcMoveHandTile(d.idx,Number(target.el.dataset.dominoTile),hand))window.dfc012mArrange?.('drop');
-        piece.style.removeProperty('transform');resetSelection();return;
+        dfcClearDragGhost(d);piece.style.removeProperty('transform');resetSelection();return;
       }
       if(moved&&allowed&&side&&dominoTileSides(dominoState?.hand?.my_tiles?.[d.idx],dominoState?.hand)[side]){
-        resetSelection();await dominoPlayTile(d.idx,side,piece);piece.style.removeProperty('transform');return;
+        resetSelection();const play=dominoPlayTile(d.idx,side,d.ghost);d.ghost.remove();try{await play;}finally{dfcClearDragGhost(d);}piece.style.removeProperty('transform');return;
       }
       // Fuera de turno: se descarta sin sonidos de error ni fichas seleccionadas.
-      if(!allowed)resetSelection();
+      dfcClearDragGhost(d);if(!allowed)resetSelection();
       else if(moved){piece.style.removeProperty('transform');resetSelection();piece.classList.add('invalid-return');setTimeout(()=>piece.classList.remove('invalid-return'),320)}
     };
     piece.addEventListener('pointerup',finish);
-    const cancel=e=>{const d=dominoDragState;if(d?.active&&d.el===piece&&d.pointerId===e.pointerId){d.active=false;dominoDragState=null;piece.classList.remove('dragging');piece.style.removeProperty('transform');piece.style.removeProperty('transition');piece.style.removeProperty('z-index');resetSelection()}};
+    const cancel=e=>{const d=dominoDragState;if(d?.active&&d.el===piece&&d.pointerId===e.pointerId){d.active=false;dominoDragState=null;dfcClearDragGhost(d);piece.classList.remove('dragging');piece.style.removeProperty('transform');piece.style.removeProperty('transition');piece.style.removeProperty('z-index');resetSelection()}};
     piece.addEventListener('pointercancel',cancel);
     piece.addEventListener('lostpointercapture',cancel);
   });
@@ -7200,7 +7208,7 @@ function dfcZ11FlyTile(source,side){
   document.body.append(clone);
   source.style.setProperty('opacity','.05','important');
   const destX=(to.left+to.width/2)-(from.left+from.width/2),destY=(to.top+to.height/2)-(from.top+from.height/2);
-  requestAnimationFrame(()=>requestAnimationFrame(()=>{clone.style.setProperty('transform',`translate(${destX}px,${destY}px) scale(.84)`,'important');}));
+  clone.style.removeProperty('transform');clone.animate([{transform:'translate3d(0,0,0)'},{transform:`translate3d(${destX}px,${destY}px,0) scale(.84)`}],{duration:75,easing:'linear',fill:'forwards'});
   let done=false;
   // Visual watchdog only: it never confirms or retries the server move.
   const visualWatchdog=setTimeout(()=>{if(done)return;done=true;clone.remove();source.style.removeProperty('opacity');},1750);
@@ -12276,15 +12284,16 @@ function mixing(st,id,begin){
  clear();current=id;phase='mix';lock(true);
  const title=text('BARAJANDO FICHAS');
  const tiles=Array.from({length:28},(_,i)=>back(30+i%7*6,27+Math.floor(i/7)*11));
+ const bounds=surface()?.getBoundingClientRect();const width=bounds?.width||1,height=bounds?.height||1;
+ for(const t of tiles)t.style.transition='transform 460ms ease-in-out';
  let step=0;
  function animate(){
    if(phase!=='mix'||current!==id)return;
    // Si la confirmación tarda, conserva la mezcla visual sin repetir sonido.
    if(Date.now()<begin+7000)window.dfc012jSound?.('shuffle');
    for(const [i,t] of tiles.entries()){
-     t.style.left=(21+Math.random()*58)+'%';
-     t.style.top=(19+Math.random()*60)+'%';
-     t.style.transform='rotate('+((i*61+step*78)%520-260)+'deg)';
+     const x=(21+Math.random()*58-parseFloat(t.style.left))*width/100,y=(19+Math.random()*60-parseFloat(t.style.top))*height/100;
+     t.style.transform='translate3d('+x+'px,'+y+'px,0) rotate('+((i*61+step*78)%520-260)+'deg)';
    }
    step++;
    const remaining=Math.max(0,Math.ceil((begin+7000-Date.now())/1000));
@@ -12314,17 +12323,18 @@ function dealing(st,id,end){
  const title=text('REPARTIENDO FICHAS');
  const n=count(st),total=7*n,duration=3000,step=duration/total;
  const spots=[{x:50,y:85},{x:83,y:50},{x:50,y:15},{x:17,y:50}];
- const mine=Array.from($('dominoHand')?.querySelectorAll('.domino-piece.hand-piece')||[]);
+ const bounds=center.getBoundingClientRect(),width=bounds.width,height=bounds.height;
+ // Read every initial transform before scheduling flights: no layout reads between moving pieces.
+ const starts=tiles.map(piece=>getComputedStyle(piece).transform);
  for(let i=0;i<total;i++)schedule(()=>{
    if(current!==id||phase!=='deal')return;
    window.dfc012jSound?.('deal');
    // Retirar EXACTAMENTE una ficha de las que sobrevivieron al barajamiento.
    const piece=tiles[i];if(!piece)return;
-   const pos=spots[i%n],start={x:piece.style.left,y:piece.style.top};
-   piece.classList.add('dfc012m-flying');piece.style.zIndex='24';
-   piece.style.transition='left '+Math.min(400,step*.9)+'ms cubic-bezier(.2,.7,.2,1),top '+Math.min(400,step*.9)+'ms cubic-bezier(.2,.7,.2,1),opacity .38s';
-   requestAnimationFrame(()=>{piece.style.left=pos.x+'%';piece.style.top=pos.y+'%';piece.style.transform='rotate(0deg) scale(.8)';});
-   schedule(()=>{piece.style.opacity='0';schedule(()=>piece.remove(),180)},Math.min(370,Math.max(150,step*.78)));
+   const pos=spots[i%n],dx=(pos.x-parseFloat(piece.style.left))*width/100,dy=(pos.y-parseFloat(piece.style.top))*height/100;
+   piece.classList.add('dfc012m-flying');piece.style.zIndex='24';piece.style.transition='none';
+   const flight=piece.animate?.([{transform:starts[i],opacity:1},{transform:'translate3d('+dx+'px,'+dy+'px,0) scale(.8)',opacity:1,offset:.8},{transform:'translate3d('+dx+'px,'+dy+'px,0) scale(.8)',opacity:0}],{duration:Math.min(300,Math.max(125,step*1.4)),easing:'linear',fill:'forwards'});
+   if(flight)flight.finished.then(()=>piece.remove(),()=>{});else{piece.style.transform='translate3d('+dx+'px,'+dy+'px,0)';schedule(()=>piece.remove(),180);}
    // La mano real muestra cada ficha entregada; no usar copias temporales que luego desaparecen.
    title.textContent='REPARTIENDO FICHAS · '+(Math.floor(i/n)+1)+'/7';
  },i*step);
@@ -12671,7 +12681,7 @@ window.dfc012lAudioPrefs=()=>({...prefs});
 })();
 </script>
 <style id="dfc012m-style">
-#dominoTablePanel .dfc012m-flying{pointer-events:none!important;will-change:left,top,opacity;}
+#dominoTablePanel .dfc012m-flying{pointer-events:none!important;will-change:transform,opacity;}
 #dfc012m-tranque-near{position:absolute;inset:0;pointer-events:none;z-index:21150;overflow:hidden}
 .dfc012m-seat-count{position:absolute;max-width:28%;width:clamp(106px,20%,178px);box-sizing:border-box;
   background:linear-gradient(145deg,rgba(7,24,45,.96),rgba(6,34,54,.94));border:1px solid #caa94f;
@@ -17223,8 +17233,8 @@ body.domino-spectating #dominoTablePanel #dominoSpectatorNext{display:flex!impor
 </script>
 <script id="dfc-z27-html-ready-signal">document.dispatchEvent(new Event("dfc-z27-html-ready"));</script>
 <link rel="stylesheet" href="./style.css?v=0.12Z.31">
-<script src="./table-pots.js?v=dfc-torneos-vip-20261224-candidate1" defer></script>
-<script src="./script.js?v=dfc-integracion-r19" defer></script>
+<script src="./table-pots.js?v=dfc-z45-mesa-fluida" defer></script>
+<script src="./script.js?v=dfc-z45-mesa-fluida" defer></script>
 <script id="dfc-z40-visual-script" src="./z39-visual.js?v=dfc-integracion-20261227-r15" defer></script>
 <script src="./native-bridge.js?v=0.12Z.41-pantalla" type="module"></script>
 <style id="dfc-z27-shared-home-lobby-wallpaper">

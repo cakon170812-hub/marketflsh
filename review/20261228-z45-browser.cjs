@@ -1,0 +1,15 @@
+const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs');
+const html=fs.readFileSync('index.html','utf8');const slice=(start,end)=>html.slice(html.indexOf(start),html.indexOf(end,html.indexOf(start)));
+const drag=slice('function dfcClearDragGhost','async function dominoPlaySelectedSide');
+const geometry=slice('function dominoPointNearRect','function dominoBindBoardEndInteractions');
+(async()=>{const browser=await chromium.launch({executablePath:process.env.DFC_CHROME,headless:true,args:['--no-sandbox']});try{
+const p=await browser.newPage({viewport:{width:844,height:390}});const errors=[];p.on('pageerror',e=>errors.push(e.message));
+await p.setContent('<style>body{margin:0}.hand-piece{width:40px;height:70px;background:#fffacb;touch-action:none;box-sizing:border-box}.playable{cursor:grab}#dominoHand{position:absolute;left:300px;top:290px;display:flex;gap:8px}#dominoBoard{position:absolute;left:300px;top:100px;width:200px;height:60px}.board-piece{position:absolute;width:40px;height:40px;background:white}.domino-end-right{right:0}.domino-end-left{left:0}</style><div id="dominoBoard"><div class="board-piece domino-end-left"></div><div class="board-piece domino-end-right"></div></div><div id="dominoHand"><div class="hand-piece playable" data-domino-tile="0">6-6</div><div class="hand-piece playable" data-domino-tile="1">2-2</div></div>');
+await p.addScriptTag({content:`const $=id=>document.getElementById(id);let dominoDragState=null,dominoSelectedTile=null,mfDominoPlayPending=false,plays=0,side='';const dominoState={me:'a',hand:{id:1,status:'playing',turn_user_id:'a',my_tiles:[{a:6,b:6},{a:2,b:2}],board:[{a:5,b:6}]}};
+const dominoTileSides=()=>({left:false,right:true}),dominoHideDropZones=()=>{dominoSelectedTile=null},dominoSetDropZones=i=>{dominoSelectedTile=i},resumeAudioOnGesture=()=>{},playDominoPickSound=()=>{},dfcMoveHandTile=()=>true,dominoPlayTile=async(i,s)=>{plays++;side=s};
+`+geometry+drag+';dominoBindHandInteractions();window.read=()=>({plays,side,ghost:!!dominoDragState?.ghost,rect:dominoDragState?.ghost?.getBoundingClientRect().toJSON()});'});
+await p.mouse.move(320,320);await p.mouse.down();await p.mouse.move(480,120,{steps:1});const tracking=await p.evaluate(()=>read());assert(tracking.ghost);assert(Math.abs(tracking.rect.x+20-480)<3);assert(Math.abs(tracking.rect.y+30-120)<3);await p.mouse.up();assert.deepEqual(await p.evaluate(()=>({plays:read().plays,side:read().side,ghost:read().ghost})),{plays:1,side:'right',ghost:false});
+await p.mouse.move(320,320);await p.mouse.down();await p.mouse.move(480,120,{steps:1});await p.mouse.move(700,220,{steps:1});await p.mouse.up();assert.equal(await p.evaluate(()=>read().plays),1,'must not reuse stale valid hover on invalid release');
+assert.deepEqual(errors,[]);await p.close();console.log('PASS: movimiento rápido continuo, punto final, una jugada, rechazo de extremo anterior, limpieza de copia.');
+}finally{await browser.close()}})().catch(e=>{console.error(e);process.exitCode=1});
+
