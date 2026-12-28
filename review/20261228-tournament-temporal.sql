@@ -6,7 +6,10 @@ create table if not exists dfc_private.tournament_round_visual_transition (
  visible_until timestamptz not null,
  primary key(table_id,hand_id)
 );
+alter table dfc_private.tournament_round_visual_transition enable row level security;
 revoke all on dfc_private.tournament_round_visual_transition from public,anon,authenticated;
+-- Supports the new hand-scoped event lookup as history grows.
+create index if not exists dfc_tournament_elimination_hand_r28 on public.dfc_z37_financial_events(tournament_id,(metadata->>'hand_id')) where event_type='diamond_elimination';
 CREATE OR REPLACE FUNCTION dfc_private.finish_tournament_table_round(p_table bigint)
  RETURNS boolean
  LANGUAGE plpgsql
@@ -144,6 +147,7 @@ begin
   ) then
     insert into dfc_private.tournament_round_visual_transition(table_id,hand_id,visible_until)
       values(p_table,v_hand,clock_timestamp()+interval '4 seconds') on conflict do nothing;
+    if found then insert into public.rf_domino_events(table_id) values(p_table); end if;
     if exists(select 1 from dfc_private.tournament_round_visual_transition r
       where r.table_id=p_table and r.hand_id=v_hand and r.visible_until>clock_timestamp()) then return true; end if;
   end if;
@@ -179,7 +183,7 @@ begin
   select t.tournament_id,t.id into ev,seat_table
     from public.dfc_z39_tournament_tables t where t.engine_table_id=p_table_id;
   if ev is not null and snapshot ? 'seats' and not (snapshot ? 'tournament_result') and not (snapshot ? 'tournament_eliminated') then
-    select jsonb_build_object('id',ev,'prize_pool',(select jsonb_build_object('total_fc',b.base_fc+b.bonus_fc,'total_diamonds',f.diamond_signup_gross-round(f.diamond_signup_gross*(dfc_private.tournament_payout_effective_z40(ev,'diamonds')->>'admin_pct')::numeric/100,3)) from public.dfc_z37_tournament_funds f cross join lateral dfc_private.tournament_prize_budget(ev) b where f.tournament_id=ev),
+    select jsonb_build_object('id',ev,'result_timing_v2',true,'prize_pool',(select jsonb_build_object('total_fc',b.base_fc+b.bonus_fc,'total_diamonds',f.diamond_signup_gross-round(f.diamond_signup_gross*(dfc_private.tournament_payout_effective_z40(ev,'diamonds')->>'admin_pct')::numeric/100,3)) from public.dfc_z37_tournament_funds f cross join lateral dfc_private.tournament_prize_budget(ev) b where f.tournament_id=ev),
       'rebuy_wait',(select jsonb_build_object('count',count(*),'deadline',max(p.rebuy_deadline))
         from public.dfc_z37_tournament_players p where p.tournament_id=ev and p.seat_table_id=seat_table
         and p.status='rebuy_window' and p.rebuy_deadline>clock_timestamp()),
@@ -210,5 +214,81 @@ begin
   ));
 end;
 $function$
+
+CREATE OR REPLACE FUNCTION dfc_private.domino_result_waiting_candidate(h bigint, at_time timestamp with time zone)
+ RETURNS boolean
+ LANGUAGE plpgsql
+ STABLE
+ SET search_path TO ''
+AS $function$
+DECLARE hand public.rf_domino_hands%rowtype; deadline interval; total int; pending int; tournament boolean;
+BEGIN
+ SELECT * INTO hand FROM public.rf_domino_hands WHERE id=h;
+ IF NOT FOUND OR hand.status<>'settled' THEN RETURN false; END IF;
+ IF hand.settled_at IS NULL OR at_time IS NULL THEN RETURN true;END IF;
+ tournament:=EXISTS(SELECT 1 FROM public.dfc_z39_tournament_tables WHERE engine_table_id=hand.table_id);
+ deadline:=CASE WHEN tournament THEN interval '20 seconds' WHEN coalesce(hand.winner_reason,'') ILIKE '%TRANQUE%' THEN interval '30 seconds' ELSE interval '25 seconds' END;
+ IF at_time>=hand.settled_at+deadline THEN RETURN false;END IF;
+ -- Minimum presentation window, even if a modified client sends an early acknowledgement.
+ IF NOT tournament AND at_time<hand.settled_at+interval '8 seconds' THEN RETURN true;END IF;
+ SELECT count(*),count(*) FILTER(WHERE a.user_id IS NULL) INTO total,pending
+ FROM dfc_private.domino_result_viewers_candidate(h,at_time) v
+ LEFT JOIN dfc_private.domino_result_ack_candidate a ON a.hand_id=h AND a.user_id=v.user_id;
+ IF tournament THEN
+   IF total=0 THEN RETURN at_time<hand.settled_at+interval '2 seconds'; END IF;
+   IF at_time<hand.settled_at+interval '3 seconds' THEN RETURN true; END IF;
+ ELSE
+   IF total=0 THEN RETURN at_time<hand.settled_at+interval '18 seconds';END IF;
+ END IF;
+ RETURN pending>0;
+END $function$
+
+CREATE OR REPLACE FUNCTION public.dfc_acknowledge_domino_result(p_table_id bigint, p_hand_id bigint)
+ RETURNS boolean
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+DECLARE uid uuid:=auth.uid(); cfg smallint; hand public.rf_domino_hands%rowtype; ev uuid;
+BEGIN
+ IF uid IS NULL OR p_table_id IS NULL OR p_hand_id IS NULL THEN RETURN false;END IF;
+ SELECT config_id INTO cfg FROM public.rf_domino_tables WHERE id=p_table_id;
+ IF NOT FOUND THEN RETURN false;END IF;
+ IF NOT pg_try_advisory_xact_lock(1242990000::bigint+cfg) OR NOT pg_try_advisory_xact_lock(1242900000::bigint+p_table_id) THEN RETURN false;END IF;
+ SELECT * INTO hand FROM public.rf_domino_hands WHERE id=p_hand_id AND table_id=p_table_id AND status='settled';
+ IF NOT FOUND OR hand.settled_at IS NULL OR clock_timestamp()<hand.settled_at+case when exists(select 1 from public.dfc_z39_tournament_tables where engine_table_id=p_table_id) then interval '3 seconds' else interval '8 seconds' end
+ OR p_hand_id IS DISTINCT FROM (SELECT max(id) FROM public.rf_domino_hands WHERE table_id=p_table_id)
+ OR NOT EXISTS(SELECT 1 FROM dfc_private.domino_result_viewers_candidate(p_hand_id,clock_timestamp()) v WHERE v.user_id=uid)
+ THEN RETURN false;END IF;
+ INSERT INTO dfc_private.domino_result_ack_candidate(hand_id,user_id) VALUES(p_hand_id,uid) ON CONFLICT DO NOTHING;
+ IF NOT dfc_private.domino_result_waiting_candidate(p_hand_id,clock_timestamp()) THEN
+  BEGIN
+   SELECT t.tournament_id INTO ev FROM public.dfc_z39_tournament_tables t JOIN dfc_private.tournament_finals f ON f.tournament_id=t.tournament_id
+   WHERE t.engine_table_id=p_table_id AND f.hand_id=p_hand_id;
+   IF FOUND THEN PERFORM dfc_private.advance_tournament_final(ev);
+   ELSE PERFORM public.rf_domino_try_start_v189(p_table_id);END IF;
+  EXCEPTION WHEN others THEN RAISE WARNING 'Reintento de barajeo tras importe % [%]',p_table_id,SQLSTATE;
+  END;
+ END IF;
+ RETURN true;
+END $function$
+
+
+-- Realtime invalidation for rebuy entry/confirmation; no per-client poll storm.
+create or replace function dfc_private.tournament_visual_notify_r28()
+returns trigger language plpgsql set search_path to '' as $fn$
+declare tb bigint;
+begin
+ if (new.status is distinct from old.status and (new.status in ('rebuy_window','eliminated') or old.status='rebuy_window'))
+    or new.rebuys_used is distinct from old.rebuys_used then
+  select engine_table_id into tb from public.dfc_z39_tournament_tables where id=new.seat_table_id and tournament_id=new.tournament_id;
+  if tb is not null then insert into public.rf_domino_events(table_id) values(tb); end if;
+ end if;
+ return new;
+end $fn$;
+revoke all on function dfc_private.tournament_visual_notify_r28() from public,anon,authenticated;
+drop trigger if exists dfc_tournament_visual_notify_r28 on public.dfc_z37_tournament_players;
+create trigger dfc_tournament_visual_notify_r28 after update of status,rebuys_used on public.dfc_z37_tournament_players
+ for each row execute function dfc_private.tournament_visual_notify_r28();
 
 commit;
