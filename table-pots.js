@@ -124,9 +124,10 @@
    chip.setAttribute('aria-label',chip.title);
   }
  }
- function schedule(){if(displayKey&&!frame)frame=root.requestAnimationFrame(paintBalances);}
+ function schedule(){if(observed&&displayKey&&!frame)frame=root.requestAnimationFrame(paintBalances);}
  root.addEventListener('resize',schedule);
  let observed=null;
+ function releaseSeatsObserver(){observer.disconnect();observed=null;if(frame){root.cancelAnimationFrame(frame);frame=0;}}
  function stopEffects(){
   current?.abort();current=null;playingEvent=null;queue=[];seen.clear();
   doc.querySelectorAll('.dfc-tg45-flight').forEach(el=>el.remove());
@@ -205,6 +206,7 @@
   if(fresh){stopEffects();resetSeats();displayKey=key;handKey='';}
   candidateImports=!!key&&authoritative;guardLegacy();
   balances=tournament?d.balances||{}:{};
+  if(!tournament)releaseSeatsObserver();
   if(!key)return;
   const seats=byId('dominoSeats');
   if(tournament&&seats&&observed!==seats){observer.disconnect();observer.observe(seats,{childList:true,subtree:true,attributes:true,attributeFilter:['data-seat-user']});observed=seats;}
@@ -223,7 +225,7 @@
  }
  root.dfcCopaImportQueue=Object.freeze({pending(id,hand){return String(id)===String(table)&&[playingEvent,...queue].some(p=>p&&String(p.hand)===String(hand));}});
  const observer=new MutationObserver(schedule);
- doc.addEventListener('visibilitychange',()=>{if(doc.hidden){stopEffects();displayKey='';candidateImports=false;resetSeats();balances={};}});
+ doc.addEventListener('visibilitychange',()=>{if(doc.hidden){releaseSeatsObserver();stopEffects();displayKey='';candidateImports=false;resetSeats();balances={};}});
  function key(id,uid){return String(uid||'')+':'+String(id||0);}
  function setContext(id,uid){
   const k=key(id,uid);if(k===context)return;
@@ -315,7 +317,12 @@
   box.onchange=()=>sync(box.checked);sync();
  }
  const scan=()=>document.querySelectorAll('#mfBots17Panel select.mf19-count:not([data-solo])').forEach(mount);
- function init(){const p=document.getElementById('mfBots17Panel');new MutationObserver(scan).observe(p||document.body,{childList:true,subtree:true});scan()}
+ function init(){
+  let panel=null;const watcher=new MutationObserver(scan);
+  const discover=new MutationObserver(()=>bind());
+  function bind(){const next=document.getElementById('mfBots17Panel');if(next===panel&&panel)return;watcher.disconnect();panel=next;if(panel){discover.disconnect();watcher.observe(panel,{childList:true,subtree:true});scan();}else discover.observe(document.body,{childList:true,subtree:true});}
+  bind();
+ }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 })();
 
@@ -323,10 +330,12 @@
 ;(()=>{
  if(typeof document==='undefined')return;
  const doc=document,seen=new Set(),active=new Set();
- let context='',waiting=null,ranking=null,rankKey='',stageRef=null,flightKey='';
+ let context='',waiting=null,ranking=null,rankKey='',stageRef=null,flightKey='',waitTimer=0,rankTimer=0;
  const now=()=>typeof mfDominoNow==='function'?mfDominoNow():Date.now();
  const fmt=new Intl.NumberFormat('es-DO',{maximumFractionDigits:3});
- const clean=()=>{for(const el of active)el.remove();active.clear();flightKey='';waiting=null;ranking?.remove();ranking=null;const v=doc.querySelector('#dfcUnifiedPots .dfc-pot-hand-value');if(v?.dataset.flightHand){v.textContent=v.dataset.finalTotal;delete v.dataset.flightHand;}};
+ const stopWait=()=>{if(waitTimer){clearInterval(waitTimer);waitTimer=0;}};
+ const stopRank=()=>{if(rankTimer){clearTimeout(rankTimer);rankTimer=0;}};
+ const clean=()=>{stopWait();stopRank();for(const el of active)el.remove();active.clear();flightKey='';waiting=null;ranking?.remove();ranking=null;const v=doc.querySelector('#dfcUnifiedPots .dfc-pot-hand-value');if(v?.dataset.flightHand){v.textContent=v.dataset.finalTotal;delete v.dataset.flightHand;}};
  function orb(label,detail,large=false){
   const host=doc.createElement('div');host.dataset.dfcTemporalOrb=large?'wait':'contribution';host.style.cssText='position:fixed;pointer-events:none;z-index:1800;width:'+(large?'clamp(120px,30vmin,210px)':'clamp(48px,13vmin,90px)')+';aspect-ratio:1;left:50%;top:50%;transform:translate(-50%,-50%)';
   const root=host.attachShadow({mode:'open'});
@@ -362,7 +371,7 @@
   if(!waiting)return;const left=Math.max(0,Math.ceil((waiting.deadline-now())/1000));
   const label=Math.floor(left/60)+':'+String(left%60).padStart(2,'0');const clock=waiting.el.shadowRoot.querySelector('b');if(clock.textContent!==label)clock.textContent=label;
   waiting.el.style.setProperty('--arc',Math.min(360,360*left/30)+'deg');
-  if(!left){remove(waiting.el);waiting=null;}
+  if(!left){remove(waiting.el);waiting=null;stopWait();}
   if(ranking&&now()>=ranking.until){ranking.remove();ranking=null;}
  }
  function sync(s,id,uid){
@@ -375,22 +384,21 @@
   if(p&&String(p.hand_id)===String(s.hand?.id)&&!t.is_tiebreak)animateCharges(s,p,key+':'+p.hand_id);
   const pending=t.rebuy_wait,until=Date.parse(pending?.deadline);
   if(Number(pending?.count)>0&&until>now()&&!s.hand){
-   if(!waiting){const el=orb('','',true);waiting={el,deadline:until};}
+   if(!waiting){const el=orb('','',true);waiting={el,deadline:until};waitTimer=setInterval(timer,250);}
    waiting.deadline=until;const detail=waiting.el.shadowRoot.querySelector('.detail'),label='Esperando '+pending.count+' recompra(s)';if(detail.textContent!==label)detail.textContent=label;timer();
-  }else if(waiting){remove(waiting.el);waiting=null;}
+  }else if(waiting){remove(waiting.el);waiting=null;stopWait();}
   const tr=t.round_transition,deadline=Date.parse(tr?.until);
   if(tr?.hand_id&&deadline>now()&&Array.isArray(tr.eliminated)&&tr.eliminated.length&&!s.hand){
    const rk=key+':'+tr.hand_id;
    if(rankKey!==rk){
-    ranking?.remove();rankKey=rk;ranking=doc.createElement('section');ranking.setAttribute('role','status');ranking.dataset.dfcTemporalRanking='';ranking.style.cssText='position:fixed;z-index:1800;left:50%;top:50%;transform:translate(-50%,-50%);width:min(84vw,360px);max-height:70vh;overflow:auto;background:#201a35;color:white;border:1px solid #9579cd;border-radius:18px;padding:12px;pointer-events:none;text-align:center';
+    stopRank();ranking?.remove();rankKey=rk;ranking=doc.createElement('section');ranking.setAttribute('role','status');ranking.dataset.dfcTemporalRanking='';ranking.style.cssText='position:fixed;z-index:1800;left:50%;top:50%;transform:translate(-50%,-50%);width:min(84vw,360px);max-height:70vh;overflow:auto;background:#201a35;color:white;border:1px solid #9579cd;border-radius:18px;padding:12px;pointer-events:none;text-align:center';
     const title=doc.createElement('strong');title.textContent='Eliminaciones del torneo';ranking.append(title);
     for(const player of tr.eliminated){const row=doc.createElement('p');row.textContent=(player.name||'Jugador')+(player.level!=null?' · Nivel '+player.level:'')+' · Eliminado';ranking.append(row);}
-    ranking.until=deadline;doc.body.append(ranking);setTimeout(()=>{if(rankKey===rk){ranking?.remove();ranking=null;}},Math.max(0,deadline-now()));
+    ranking.until=deadline;doc.body.append(ranking);rankTimer=setTimeout(()=>{rankTimer=0;if(rankKey===rk){ranking?.remove();ranking=null;}},Math.max(0,deadline-now()));
    }
-  }else if(ranking){ranking.remove();ranking=null;}
+  }else if(ranking){stopRank();ranking.remove();ranking=null;}
  }
- // One light visual timer only; it performs no network calls.
- setInterval(()=>{if(waiting)timer();},250);
+ // The visual clock exists only during a real rebuy wait; no network calls.
  doc.addEventListener('visibilitychange',()=>{if(doc.hidden)clean();});
  window.dfcTournamentTemporal={sync,clear:()=>{clean();context='';}};
 })();
