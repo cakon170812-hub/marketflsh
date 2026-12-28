@@ -243,7 +243,7 @@
  }
  function rpc(fn,args={}){const c=db();if(!c)return Promise.resolve({data:null,error:{message:'Supabase no disponible'}});return c.rpc(fn,args)}
  let pointIds=[];
- async function refresh(mode,screen){
+ async function refresh(mode,screen,preferredTournament=null){
    const isPoints=mode==='points';
    let result;
    try{
@@ -264,7 +264,7 @@
      state.pointTables=items.filter(row=>(row.terms?.scoring_mode||'unido')===state.pointsMode).map(row=>({...row.terms,id:row.id,name:row.name,terms:row.terms}));
      drawPoints();
    }else{
-     const visibleId=state.items[state.slide]?.id;
+     const visibleId=preferredTournament||state.items[state.slide]?.id;
      state.items=items.map(t=>({...t,clockOffset:Date.parse(t.server_now)-Date.now()}));
      const confirmed=state.items.find(t=>t.entry_confirmed_at&&!t.entry_missed&&!t.entry_eliminated_at&&!t.entry_engine_table_id&&['open','locked','running'].includes(t.state));
      if(confirmed)startEntryCountdown(confirmed,accountId());
@@ -278,7 +278,7 @@
      }
      else {
        drawSlide();
-       const assigned=state.items.find(t=>t.entry_engine_table_id&&!t.playing_auto);
+       const assigned=state.items.find(t=>(!preferredTournament||t.id===preferredTournament)&&t.entry_engine_table_id&&!t.playing_auto);
        await openAssignedTournamentTable(assigned,screen);
      }
    }
@@ -1854,7 +1854,7 @@ dialog.dfc-rule-amount[open]{position:fixed;inset:0;margin:auto;width:min(94vw,4
     }
   },1000);
  }
- function open(mode){
+ function open(mode,preferredTournament=null){
    state.catalogStatus='loading';
    state.pendingSlide=false;
    state.items=[];
@@ -1867,7 +1867,7 @@ dialog.dfc-rule-amount[open]{position:fixed;inset:0;margin:auto;width:min(94vw,4
      return refresh('points',state.screen);
    }
    showTournament();
-   return refresh('tournament',state.screen);
+   return refresh('tournament',state.screen,preferredTournament);
  }
 
  // Tournament invitations are scoped to the signed-in player and only appear during the entry window.
