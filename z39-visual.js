@@ -479,13 +479,13 @@
     : 'No informada';
   let coinNoticeOwner = null;
   // One canonical identifier per reward; external links only select a detail.
-  const noticeKey = card => card.kind==='refund'?'refund:'+card.id:card.kind==='terms'?'terms:'+card.revision_id:card.kind==='copa'?'copa:'+card.tournament_id:card.kind==='flash'?'flash:'+card.gift_id:
+  const noticeKey = card => card.kind==='countdown'?'countdown:'+card.id:card.kind==='refund'?'refund:'+card.id:card.kind==='terms'?'terms:'+card.revision_id:card.kind==='copa'?'copa:'+card.tournament_id:card.kind==='flash'?'flash:'+card.gift_id:
     card.kind==='transfer'?'transfer:'+card.notification_id:
     card.prize_id?'prize:'+card.prize_id:'daily:'+card.created_on;
   const noticeDb = () => ['sb','dfcSupabase','supabaseClient','rfSupabase'].map(k=>window[k])
     .find(s=>typeof s?.rpc==='function'&&typeof s?.auth?.getSession==='function');
   const validOwner = value => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
-  const validRewardKey = value => /^(flash|prize|refund|terms|copa):[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)||/^daily:\d{4}-\d{2}-\d{2}$/.test(value)||/^transfer:[1-9]\d*$/.test(value);
+  const validRewardKey = value => /^(flash|prize|refund|terms|copa|countdown):[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)||/^daily:\d{4}-\d{2}-\d{2}$/.test(value)||/^transfer:[1-9]\d*$/.test(value);
   async function clearRewardNotification(owner,key){
     if(!validOwner(owner)||!validRewardKey(key))return;
     try{
@@ -616,9 +616,46 @@
     detail.addEventListener('close',()=>{detail.remove();if(trigger.isConnected)trigger.focus({preventScroll:true});if(incomingReward)void openIncomingReward();},{once:true});
     document.body.append(detail);detail.showModal();
   }
+  // Avisos de calendario: lecturas y navegación, nunca inscriben ni debitan.
+  const countdownRemaining=card=>{const now=Date.parse(card.server_now)||Date.now();const remaining=Math.max(0,Math.ceil((Date.parse(card.starts_at)-now)/60000));return remaining===0?'El torneo comienza ahora':remaining===1?'Falta 1 minuto':'Faltan '+remaining+' minutos';};
+  const countdownTableActive=()=>!!document.querySelector('#dominoTablePanel.active');
+  async function markCountdown(card,owner){
+    const db=noticeDb(),session=await db?.auth.getSession();
+    if(session?.data?.session?.user?.id!==owner)throw Error('La sesión ha cambiado');
+    const r=await db.rpc('dfc_tournament_countdown_read_r24',{p_event:card.id});
+    if(r.error)throw r.error;
+    if(r.data!==true)throw Error('El aviso ya cambió o venció. Actualiza el listado.');
+    settleNotice(owner,noticeKey(card));
+  }
+  async function goCountdown(card,owner){
+    if(countdownTableActive())throw Error('Estás en una mesa. Finaliza tu partida antes de abrir el torneo.');
+    if(!window.dfcZ37UI?.open)throw Error('El catálogo aún no ha cargado. Vuelve a intentar.');
+    await markCountdown(card,owner);
+    if(countdownTableActive())throw Error('Estás en una mesa. Abre el torneo desde Inicio al terminar.');
+    coinNoticeDialog?.close();
+    await window.dfcZ37UI.open('tournament',card.tournament_id);
+  }
+  function openCountdownNoticeDetail(card,trigger){
+    const owner=coinNoticeOwner,detail=document.createElement('dialog');detail.className='dfc39-notice-detail';
+    detail.setAttribute('aria-label','Aviso de torneo');
+    const title=document.createElement('h2'),name=document.createElement('p'),time=document.createElement('strong'),status=document.createElement('p');
+    title.textContent='🏆 Aviso de torneo';name.textContent=card.tournament_name||'Torneo';
+    time.textContent=countdownRemaining(card)+' · Inicio: '+coinNoticeDate(card.starts_at);status.setAttribute('role','status');
+    const actions=document.createElement('div');actions.className='dfc39-open-actions';let busy=false;
+    const close=button('Salir',()=>{if(!busy)detail.close();});
+    const mark=button('Entendido',()=>void act(false));const view=button('Ver torneo',()=>void act(true),'dfc39-primary');
+    async function act(navigate){if(busy)return;busy=true;close.disabled=mark.disabled=view.disabled=true;
+      try{if(navigate)await goCountdown(card,owner);else await markCountdown(card,owner);detail.close();if(coinNoticeDialog?.open)void refreshCoinNotices();}
+      catch(err){status.textContent=err.message||'No se completó';}
+      finally{busy=false;close.disabled=mark.disabled=view.disabled=false;}
+    }
+    actions.append(view,mark,close);detail.append(title,name,time,status,actions);document.body.append(detail);
+    detail.addEventListener('cancel',ev=>{if(busy)ev.preventDefault();});detail.addEventListener('close',()=>{detail.remove();if(trigger.isConnected)trigger.focus({preventScroll:true});},{once:true});detail.showModal();
+  }
   // Las transferencias ya acreditadas solo se marcan leídas.
   function openCoinNoticeDetail(card, trigger) {
     if (!coinNoticeDialog?.open || !coinNoticeOwner || document.querySelector('.dfc39-notice-detail[open]')) return;
+    if(card.kind==='countdown')return openCountdownNoticeDetail(card,trigger);
     if(['refund','terms','copa'].includes(card.kind))return openTournamentNoticeDetail(card,trigger);
     const detail=document.createElement('dialog');
     detail.className='dfc39-notice-detail';
@@ -810,7 +847,7 @@
       rows('dfc_gifts_with_origin','dfc_z32_gift_pending_dates'),
       rows('dfc_diamond_flashcards_pending_v1'),
       rows('dfc_z37_diamond_prizes_pending'),
-      transfers(),optionalRows('dfc_web_tournament_refunds_candidate'),optionalRows('dfc_web_pending_tournament_terms_candidate'),optionalRows('dfc_web_copa_notices_candidate')
+      transfers(),optionalRows('dfc_web_tournament_refunds_candidate'),optionalRows('dfc_web_pending_tournament_terms_candidate'),optionalRows('dfc_web_copa_notices_candidate'),optionalRows('dfc_tournament_countdown_notices_r24')
     ]);
     // Los dos RPC antiguos tienen un LIMIT 100; no afirmar ausencia si se alcanzó.
     for(const i of [0,1])if(sources[i].status==='fulfilled'&&sources[i].value.length>=100)sources[i].value.partial=true;
@@ -821,6 +858,7 @@
     const unique=new Map();
     sources.forEach((source,i)=>{
       if(source.status!=='fulfilled')return;
+      if(i===7){for(const x of source.value){if(!validOwner(String(x?.id||''))||!validOwner(String(x?.tournament_id||''))||!Number.isFinite(Date.parse(x?.starts_at))||!Number.isFinite(Date.parse(x?.expires_at)))continue;unique.set('countdown:'+x.id,{...x,kind:'countdown'});}return;}
       if(i>=4){for(const x of source.value){if(!x)continue;const id=i===4?x.id:i===5?x.revision_id:x.tournament_id;if(!validOwner(String(id||'')))continue;if(i===4&&(!['fc','diamonds'].includes(x.currency)||!(Number(x.amount)>0)))continue;if(i===5&&!x.proposed_terms)continue;if(i===6&&(!/^-?[1-9][0-9]*$/.test(String(x.net_points))))continue;const kind=i===4?'refund':i===5?'terms':'copa';unique.set(kind+':'+id,{...x,kind,created_at:x.created_at||x.confirm_until,expires_at:i===5?x.confirm_until:null});}return;}
       source.value.filter(x=>x&&Number.isFinite(Number(x.amount))&&Number(x.amount)>0).forEach(x=>{
         const id=i===0?x.gift_id:i===1?(x.card_id??x.created_on):i===2?x.prize_id:x.notification_id;
@@ -845,7 +883,7 @@
         if(!notice.tag?.startsWith(prefix)||!Number.isFinite(notice.timestamp)||notice.timestamp>=startedAt)continue;
         const key=notice.tag.slice(prefix.length);
         if(!validRewardKey(key)||pending.has(key))continue;
-        const i=key.startsWith('flash:')?0:key.startsWith('daily:')?1:key.startsWith('prize:')?2:key.startsWith('refund:')?4:key.startsWith('terms:')?5:key.startsWith('copa:')?6:3;
+        const i=key.startsWith('flash:')?0:key.startsWith('daily:')?1:key.startsWith('prize:')?2:key.startsWith('refund:')?4:key.startsWith('terms:')?5:key.startsWith('copa:')?6:key.startsWith('countdown:')?7:3;
         if(sources[i].status==='fulfilled'&&!sources[i].value.partial)notice.close();
       }
     }catch(_){}
@@ -901,14 +939,14 @@
         const copy=document.createElement('div');
         copy.className='dfc39-notice-copy';
         const label=document.createElement('strong');
-        label.textContent=card.kind==='refund'?'Devolución de torneo':card.kind==='terms'?'Nuevas condiciones del torneo':card.kind==='copa'?(String(card.net_points).startsWith('-')?'Descuento de Copa':'Puntos de torneo ganados'):card.is_refund?'Devolución de torneo':card.kind==='diamond'?'Cofre de diamantes':card.kind==='transfer'?'Flash Coin recibido':'Cofre Flash Coin';
+        label.textContent=card.kind==='countdown'?'🏆 '+(card.tournament_name||'Torneo'):card.kind==='refund'?'Devolución de torneo':card.kind==='terms'?'Nuevas condiciones del torneo':card.kind==='copa'?(String(card.net_points).startsWith('-')?'Descuento de Copa':'Puntos de torneo ganados'):card.is_refund?'Devolución de torneo':card.kind==='diamond'?'Cofre de diamantes':card.kind==='transfer'?'Flash Coin recibido':'Cofre Flash Coin';
         if(card.kind==='transfer') art.textContent='⚡';
         if(card.kind==='refund')art.textContent=card.currency==='fc'?'↩ ⚡':'↩ 💎';
         if(card.kind==='terms')art.textContent='▤';
-        if(card.kind==='copa')art.textContent='🏆';
+        if(card.kind==='copa'||card.kind==='countdown')art.textContent='🏆';
         const value=document.createElement('span');
         value.className='dfc39-notice-amount';
-        value.textContent=card.kind==='terms'?'Confirmar o cancelar':card.kind==='copa'?signedPoints(card.net_points):card.kind==='refund'?amount.format(Number(card.amount))+(card.currency==='diamonds'?' 💎':' FC'):(card.kind==='transfer'?'+':'')+amount.format(Number(card.amount))+(card.kind==='diamond'?' 💎':' FC');
+        value.textContent=card.kind==='countdown'?countdownRemaining(card):card.kind==='terms'?'Confirmar o cancelar':card.kind==='copa'?signedPoints(card.net_points):card.kind==='refund'?amount.format(Number(card.amount))+(card.currency==='diamonds'?' 💎':' FC'):(card.kind==='transfer'?'+':'')+amount.format(Number(card.amount))+(card.kind==='diamond'?' 💎':' FC');
         if(card.kind==='copa')value.style.color=String(card.net_points).startsWith('-')?'#ff9393':'#9ef4a6';
         const date=document.createElement('small');
         date.style.display='block';
@@ -917,7 +955,7 @@
         expires.style.display='block';
         expires.textContent=expiredNoticeCard(card)?'Vencido · Solo consulta · '+coinNoticeDate(card.expires_at):card.expires_at===null?'Sin vencimiento':'Caducidad: '+coinNoticeDate(card.expires_at);
         copy.append(label,value,date);
-        if(card.kind!=='transfer') copy.append(expires);
+        if(card.kind==='countdown'){expires.textContent='Inicio: '+coinNoticeDate(card.starts_at);copy.append(expires);}else if(card.kind!=='transfer') copy.append(expires);
         const access=document.createElement('button');
         access.type='button';access.className='dfc39-notice-open';
         access.setAttribute('aria-label','Ver detalle: '+label.textContent+' · '+value.textContent);
@@ -931,13 +969,15 @@
       coinNoticeList.replaceChildren(fragment);
       coinNoticeList.scrollTop=scrollPosition;
       if(incomingReward?.owner===uid&&targetDetail&&!document.querySelector('.dfc39-notice-detail[open]')){
-        incomingReward=null;openCoinNoticeDetail(targetDetail.card,targetDetail.access);
+        incomingReward=null;
+        if(targetDetail.card.kind==='countdown'&&!countdownTableActive()&&window.dfcZ37UI?.open){void goCountdown(targetDetail.card,uid).catch(()=>{if(coinNoticeDialog?.open&&targetDetail.access.isConnected)openCoinNoticeDetail(targetDetail.card,targetDetail.access);});}
+        else openCoinNoticeDetail(targetDetail.card,targetDetail.access);
       }
       const incomplete=sources.some(s=>s.status==='rejected'||s.value?.partial);
       const activeCount=cards.filter(card=>!expiredNoticeCard(card)).length;
       coinNoticeStatus.textContent=(activeCount?activeCount+' '+(activeCount===1?'aviso disponible':'avisos disponibles'):incomplete?'Sin resultados confirmados.':'No tienes avisos pendientes.')+(cards.length>activeCount?' · '+(cards.length-activeCount)+' vencidos (solo consulta)':'')+(incomplete?' · Consulta parcial; vuelve a abrir para reintentar.':'');
       if(incomingReward?.owner===uid&&!targetDetail&&!incomplete){
-        incomingReward=null;coinNoticeStatus.textContent='Este importe ya no está pendiente. Consulta tus cofres o historial.';
+        incomingReward=null;coinNoticeStatus.textContent='Este aviso ya no está pendiente o fue actualizado. Consulta tus avisos o torneos.';
       }
     } catch(e) {
       if (request===coinNoticeRequest && coinNoticeDialog.open) { coinNoticeList.replaceChildren(); coinNoticeOwner=null; coinNoticeStatus.textContent=e.message || 'No se pudieron consultar los avisos.'; }
