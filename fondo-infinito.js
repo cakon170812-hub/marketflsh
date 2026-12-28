@@ -47,15 +47,15 @@ sphere.innerHTML=`<link rel="stylesheet" href="./orbita-art.css"><style>
 const label=document.createElement('p');label.id='dfcInfiniteFcLabel';label.textContent=title;
 
 box.innerHTML=`<p role="status" aria-live="polite"></p>
-<div class="card"><h3>Límite de envíos</h3><label>Modo <select data-f="mode"><option value="paused">En pausa</option><option value="daily">Tope diario</option><option value="manual">Cupo manual</option></select></label>
+<div class="card"><h3>Límite de envíos</h3><label>Modo <select data-f="mode"><option value="paused">En pausa</option><option value="daily">Tope diario</option><option value="manual">Cupo manual</option><option value="unlimited">Envíos ilimitados</option></select></label>
 <label data-f="capline">Tope diario en FC <input data-f="cap" inputmode="decimal" placeholder="Ej. 100"></label>
 <button type="button" class="action" data-f="config">Guardar modo</button>
 <div data-f="grantline"><label>FC adicionales <input data-f="grantamount" inputmode="decimal" placeholder="Ej. 100"></label>
 <button type="button" class="action" data-f="grant">Habilitar cupo adicional</button></div></div>
-<div class="card"><h3>Nuevo envío</h3><label>Destino <select data-f="destination"><option value="user">Usuario por ID</option><option value="admin">Cartera administrativa</option></select></label>
-<label data-f="idline">ID del usuario <input data-f="id" inputmode="numeric" autocomplete="off" maxlength="6"></label>
+<div class="card"><h3>Enviar Flash Coin</h3><label>Destino <select data-f="destination"><option value="user">Usuario o cartera por ID</option><option value="admin">Cartera administrativa</option></select></label>
+<label data-f="idline">ID del destinatario <input data-f="id" inputmode="numeric" autocomplete="off" maxlength="6"></label>
 <label>Importe en FC <input data-f="amount" inputmode="decimal"></label>
-<button type="button" class="action green" data-f="send">Confirmar envío</button></div>
+<button type="button" class="action green" data-f="send">Enviar Flash Coin</button></div>
 <div class="card"><h3>Historial del Fondo Infinito</h3><ol></ol><button type="button" class="action" data-f="more">Ver anteriores</button></div>
 <button type="button" class="action" data-f="retry" hidden>Comprobar o reintentar operación pendiente</button>`;
 const heading=root.querySelector(':scope > h2');
@@ -63,13 +63,13 @@ if(heading)heading.after(btn,label,box);
 else root.prepend(btn,label,box);
 const q=k=>box.querySelector('[data-f="'+k+'"]'), msg=t=>{box.querySelector('[role=status]').textContent=t};
 const entries=box.querySelector('ol');let ready=false,busy=false,state=null,cursor=null,pending=null,pendingKey=null;
-const modeText={paused:'En pausa',daily:'Tope diario',manual:'Cupo manual'};
+const modeText={paused:'En pausa',daily:'Tope diario',manual:'Cupo manual',unlimited:'Envíos ilimitados'};
 function controls(){
  q('capline').hidden=q('mode').value!=='daily';
  q('grantline').hidden=state?.mode!=='manual';
  q('idline').hidden=q('destination').value!=='user';
  for(const k of ['config','grant','send','more'])q(k).disabled=busy||!ready||!!pending;
- q('send').disabled||=state?.mode==='paused'||Number(state?.available||0)<=0;
+ q('send').disabled||=state?.mode==='paused'||(state?.mode!=='unlimited'&&Number(state?.available||0)<=0);
  q('more').disabled||=!cursor;
  q('retry').hidden=!pending;q('retry').disabled=busy;
 }
@@ -79,8 +79,8 @@ function bindPending(){
  try{if(k)pending=JSON.parse(localStorage.getItem(k)||'null');}catch(_){}
 }
 function setPending(value){
- pending=value;
- try{if(pendingKey){if(value)localStorage.setItem(pendingKey,JSON.stringify(value));else localStorage.removeItem(pendingKey);}}catch(_){}
+ if(value){if(!pendingKey)throw Error('Sesión administrativa no confirmada.');localStorage.setItem(pendingKey,JSON.stringify(value));pending=value;}
+ else{pending=null;try{if(pendingKey)localStorage.removeItem(pendingKey);}catch(_){}}
 }
 async function rpc(name,params){const {data,error}=await sb.rpc(name,params);if(error)throw error;return data;}
 function rows(s,append){
@@ -99,7 +99,7 @@ async function read(append=false){
  const s=await rpc('dfc_infinite_fc_status',{p_before:append?cursor:null});
  if(!append){
   state=s;ready=true;q('mode').value=s.mode;q('cap').value=s.daily_cap||'';
-  msg((modeText[s.mode]||s.mode)+' · Disponible: '+s.available+' FC · Enviado hoy: '+s.today_used+' FC (hora dominicana).'+(pending?' Hay una operación pendiente de confirmar.':''));
+  msg((modeText[s.mode]||s.mode)+' · Disponible: '+(s.unlimited?'Sin límite diario':s.available+' FC')+' · Enviado hoy: '+s.today_used+' FC (hora dominicana).'+(pending?' Hay una operación pendiente de confirmar.':''));
  }
  rows(s,append);
 }
@@ -120,8 +120,9 @@ async function execute(payload){
   msg(e.message||'No se pudo confirmar la operación. Comprueba el historial antes de intentar otra.');
  }finally{busy=false;controls();}
 }
-function action(k){
+async function action(k){
  if(!ready||busy||pending)return;
+ busy=true;controls();
  try{
   const p={p_action:k,p_request:crypto.randomUUID()};
   let confirmation;
@@ -130,10 +131,11 @@ function action(k){
   if(k==='send'){
    p.p_amount=amount('amount');p.p_destination=q('destination').value;
    if(p.p_destination==='user'){p.p_public_id=q('id').value.trim();if(!/^\d{6}$/.test(p.p_public_id))throw Error('Escribe el ID de seis dígitos del usuario.');}
-   confirmation='¿Enviar '+p.p_amount+' FC del Fondo Infinito a '+(p.p_public_id?'usuario '+p.p_public_id:'la cartera administrativa')+'?';
+   const target=p.p_public_id?await rpc('dfc_infinite_fund_target_r22',{p_currency:'fc',p_public_id:p.p_public_id}):{name:'Cartera administrativa'};
+   confirmation='¿Enviar '+p.p_amount+' FC del Fondo Infinito a '+target.name+(p.p_public_id?' (ID '+p.p_public_id+')':'')+'?';
   }
-  if(!confirm(confirmation))return;setPending(p);void execute(p);
- }catch(e){msg(e.message);}
+  if(!confirm(confirmation))return;setPending(p);await execute(p);
+ }catch(e){msg(e.message);}finally{busy=false;controls();}
 }
 btn.onclick=async()=>{
  box.hidden=!box.hidden;btn.setAttribute('aria-expanded',String(!box.hidden));
@@ -407,6 +409,45 @@ function mountDiamondFundReview(box, adapter) {
     };
   }
 
+  // La emisión directa no usa la reserva de premios de los torneos.
+  const direct=make('div'), directTitle=make('h3','Enviar diamantes'), directForm=make('form'), directMessage=make('p'), directHistory=make('ol');
+  direct.className='card';directMessage.setAttribute('role','status');directMessage.setAttribute('aria-live','polite');
+  directForm.innerHTML='<label>ID del destinatario <input name="id" type="text" inputmode="numeric" autocomplete="off" maxlength="6" pattern="[0-9]{6}" required></label><label>Cantidad de diamantes <input name="amount" type="number" inputmode="decimal" min="0.001" max="1000000" step="0.001" required></label><button class="action green" type="submit">Enviar diamantes</button>';
+  direct.append(directTitle,make('p','Emisión directa sin tope diario; no descuenta de tus diamantes ni de los premios de torneo.'),directForm,directMessage,make('h4','Últimos envíos directos'),directHistory);panel.prepend(direct);
+  const targetInput=directForm.elements.namedItem('id'),amountInput=directForm.elements.namedItem('amount'),directButton=directForm.querySelector('button');
+  let directPending=null,directBusy=false;
+  const directKey=()=>adapter.owner()?'dfc-infinite-diamonds-r22:'+adapter.owner():null;
+  function directControls(){targetInput.readOnly=amountInput.readOnly=!!directPending||directBusy;directButton.disabled=directBusy;directButton.textContent=directPending?'Reintentar confirmación':'Enviar diamantes';}
+  async function directRpc(name,params={}){if(!adapter.owner())throw Error('Solo Administración');const r=await sb.rpc(name,params);if(r.error)throw r.error;return r.data;}
+  async function directRead(){try{const data=await directRpc('dfc_infinite_diamond_history_r22');directHistory.replaceChildren(...data.map(r=>make('li',new Date(r.created_at).toLocaleString('es-DO')+' · '+r.destination_name+' ('+r.public_id+') · '+r.amount+' 💎 · Ref. '+r.request_id)));if(!data.length)directHistory.append(make('li','No hay envíos.'));}catch(e){directMessage.textContent='No se pudo consultar el historial: '+(e.message||'');}}
+  diamonds.addEventListener('click',()=>queueMicrotask(()=>{
+   if(panel.hidden||directBusy)return;
+   const k=directKey();if(!k)return;
+   try{directPending=JSON.parse(localStorage.getItem(k)||'null');}catch{directPending=null;}
+   if(directPending){targetInput.value=directPending.id;amountInput.value=directPending.amount;directMessage.textContent='Hay un envío sin confirmar. Reintenta la misma referencia.';}
+   directControls();void directRead();
+  }));
+  directForm.onsubmit=async ev=>{
+   ev.preventDefault();const k=directKey();if(!k||directBusy)return;
+   directBusy=true;directControls();
+   try{
+    if(!directPending){
+     const id=targetInput.value.trim(),amount=amountInput.valueAsNumber;
+     if(!/^\d{6}$/.test(id)||!Number.isFinite(amount)||amount<0.001||amount>1000000||Math.abs(amount*1000-Math.round(amount*1000))>1e-6)throw Error('Revisa ID e importe (hasta 1,000,000 por envío).');
+     const target=await directRpc('dfc_infinite_fund_target_r22',{p_currency:'diamonds',p_public_id:id});
+     if(!confirm('¿Emitir '+amount+' diamantes desde el Fondo Infinito a '+target.name+' (ID '+id+')?'))return;
+     const p={id,amount,request:crypto.randomUUID()};localStorage.setItem(k,JSON.stringify(p));directPending=p;directControls();
+    }
+    const p=directPending;directMessage.textContent='Confirmando envío…';
+    const r=await directRpc('dfc_infinite_diamond_send_r22',{p_public_id:p.id,p_amount:p.amount,p_request:p.request});
+    if(!r?.ok)throw Error('Envío no confirmado.');
+    localStorage.removeItem(k);directPending=null;targetInput.value=amountInput.value='';
+    directMessage.textContent='Envío confirmado: '+r.amount+' 💎 a '+r.destination_name+'.';await directRead();
+   }catch(err){
+    if(directPending&&/^(P0001|42501|22[0-9A-Z]{3}|23[0-9A-Z]{3})$/.test(err.code||'')){localStorage.removeItem(k);directPending=null;}
+    directMessage.textContent=(err.message||'Envío no confirmado')+(directPending?' · Reintenta sin cambiar la referencia.':'');
+   }finally{directBusy=false;directControls();}
+  };
   let seq=0, ready=false, busy=false;
   const controls=()=>{fixed.disabled=cap.disabled=save.disabled=!ready||busy;tour.disabled=busy};
   async function openSelection(){
@@ -461,4 +502,17 @@ async function call(action,id,values){
  if(error)throw error;return data;
 }
 mountDiamondFundReview(box,{list:()=>call('list'),read:id=>call('read',id),save:(id,values)=>call('save',id,values),status:()=>call('status'),grant:(fixed,request)=>call('grant',null,{fixed,request}),owner:()=>typeof me!=='undefined'&&me?.role==='leader'?String(me.id||''):null});
+})();
+
+/* Accesos visibles desde Administración, sin recargar ni enviar al tocar. */
+(()=>{
+ const open=document.getElementById('dfcSendModulesOpen'),shell=document.getElementById('dfcSendModules');
+ if(!open||!shell||document.getElementById('dfcInfiniteQuickR22'))return;
+ const row=document.createElement('div');row.id='dfcInfiniteQuickR22';row.style.cssText='display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;max-width:640px;margin:8px auto';
+ for(const [id,text,color,bg] of [['dfcInfiniteFc','🪙 Enviar Flash Coin · Fondo Infinito','#ffe499','#563c15'],['dfcInfiniteDiamond','💎 Enviar diamantes · Fondo Infinito','#a5edff','#124361']]){
+  const b=document.createElement('button');b.type='button';b.className='action';b.textContent=text;b.style.cssText='min-height:44px;white-space:normal;border:1px solid '+color+';color:'+color+';background:'+bg+';border-radius:12px';
+  b.onclick=()=>{if(typeof me==='undefined'||me?.role!=='leader')return;if(shell.hidden)open.click();const orb=document.getElementById(id+'Open'),box=document.getElementById(id+'Box');if(box?.hidden)orb?.click();box?.scrollIntoView({block:'nearest',behavior:'instant'});};
+  row.append(b);
+ }
+ open.after(row);
 })();
