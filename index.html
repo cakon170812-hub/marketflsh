@@ -27,7 +27,7 @@
 
 <!-- Domino Flash Coin 1.6.1 · REPARACION DE RECARGAS AUTOMATICAS -->
 <!-- Base: HTML 1.0.1_SONIDO. Conserva lo existente y agrega únicamente las funciones aprobadas. -->
-<html class="dfc-z29-boot-pending dfc-z40-visual-pending" data-app-build="0.12Z.41" data-web-revision="0.12Z.47" lang="es">
+<html class="dfc-z29-boot-pending dfc-z40-visual-pending" data-app-build="0.12Z.41" data-web-revision="0.12Z.48" lang="es">
 <head>
 <script></script>
 <script src="./tournament-identity.js?v=40.34"></script>
@@ -2982,17 +2982,15 @@ html.dfc-android-native,html.dfc-android-native body{
 html.dfc-android-native #dominoTablePanel{
  box-sizing:border-box!important;width:100vw!important;max-width:100vw!important;
  min-height:100dvh!important;
- padding:max(4px,env(safe-area-inset-top,0px))
-         max(6px,env(safe-area-inset-right,0px))
-         max(4px,env(safe-area-inset-bottom,0px))
-         max(6px,env(safe-area-inset-left,0px))!important;
+ /* El escenario ya aplica las zonas seguras. No reservarlas dos veces. */
+ padding:0!important;
 }
 @media (orientation:landscape) and (max-height:540px){
  html.dfc-android-native #dominoTablePanel .domino-game-panel{
    max-width:100%!important;min-width:0!important;
  }
  html.dfc-android-native #dominoTablePanel .domino-stage{
-   max-width:100%!important;max-height:calc(100dvh - 42px)!important;
+   max-width:100%!important;max-height:none!important;
  }
 }
 </style>
@@ -6479,7 +6477,8 @@ function dfcMoveHandTile(from,to,hand){
   order.forEach(i=>{const node=nodes.get(i);if(node)hand.appendChild(node)});
   return true;
 }
-function dfcClearDragGhost(d){if(!d)return;d.ghost?.remove();if(d.el){if(d.originOpacity)d.el.style.setProperty('opacity',d.originOpacity,d.originPriority);else d.el.style.removeProperty('opacity');}}
+function dfcCancelDragFrame(d){if(d?.frame){cancelAnimationFrame(d.frame);d.frame=0;}}
+function dfcClearDragGhost(d){if(!d)return;dfcCancelDragFrame(d);d.ghost?.remove();if(d.el){if(d.originOpacity)d.el.style.setProperty('opacity',d.originOpacity,d.originPriority);else d.el.style.removeProperty('opacity');}}
 function dominoBindHandInteractions(){
   const hand=$('dominoHand');if(!hand)return;
   const canPlay=()=>{const h=dominoState?.hand;return !!(h&&h.status==='playing'&&String(h.turn_user_id)===String(dominoState?.me)&&!mfDominoPlayPending)};
@@ -6504,7 +6503,7 @@ function dominoBindHandInteractions(){
       try{piece.setPointerCapture(e.pointerId)}catch(_){ }
       const rect=piece.getBoundingClientRect(),board=$('dominoBoard');
       const geometry={board:board?.getBoundingClientRect(),left:board?.querySelector('.domino-end-left')?.getBoundingClientRect(),right:board?.querySelector('.domino-end-right')?.getBoundingClientRect()};
-      const ghost=piece.cloneNode(true);ghost.removeAttribute('id');ghost.removeAttribute('data-domino-tile');ghost.removeAttribute('data-domino-key');ghost.classList.remove('selected','dragging');ghost.setAttribute('aria-hidden','true');
+      const ghost=piece.cloneNode(true);ghost.removeAttribute('id');ghost.removeAttribute('data-domino-tile');ghost.removeAttribute('data-domino-key');ghost.classList.remove('selected','dragging');ghost.classList.add('dfc-z48-drag-ghost');ghost.setAttribute('aria-hidden','true');
       ghost.style.cssText='position:fixed!important;left:0!important;top:0!important;width:'+rect.width+'px!important;height:'+rect.height+'px!important;box-sizing:border-box!important;z-index:2147483645!important;pointer-events:none!important;scale:1!important;rotate:none!important;translate:none!important;margin:0!important;transition:none!important;animation:none!important;will-change:transform;transform:translate3d('+rect.left+'px,'+rect.top+'px,0)!important;';
       document.body.append(ghost);
       dominoDragState={active:true,moved:false,pointerId:e.pointerId,idx,startX:e.clientX,startY:e.clientY,el:piece,dx:0,dy:0,allowed,rect,geometry,ghost,handId:String(dominoState.hand.id),tileKey:JSON.stringify(tile),originOpacity:piece.style.getPropertyValue('opacity'),originPriority:piece.style.getPropertyPriority('opacity')};
@@ -6516,15 +6515,18 @@ function dominoBindHandInteractions(){
       const dx=e.clientX-d.startX,dy=e.clientY-d.startY;d.dx=dx;d.dy=dy;
       if(Math.hypot(dx,dy)>4)d.moved=true;
       if(!d.moved)return;
-      // Respuesta visual local: no espera RPC, polling ni una transición CSS.
-      d.ghost.style.setProperty('transform',`translate3d(${d.rect.left+dx}px,${d.rect.top+dy}px,0)`,'important');
-      const hover=d.allowed&&canPlay()?dominoSideAtPoint(e.clientX,e.clientY,d.idx,d.geometry):null;
-      // Sólo cambiar resaltados al entrar o salir de un extremo.
-      if(hover!==d.hoverSide){d.hoverSide=hover;if(d.allowed&&canPlay())dominoSetDropZones(d.idx,hover);} 
+      // Última coordenada del puntero: una escritura por frame, sin esperar al servidor.
+      d.x=e.clientX;d.y=e.clientY;
+      if(!d.frame)d.frame=requestAnimationFrame(()=>{
+        d.frame=0;if(!d.active||dominoDragState!==d||!d.ghost.isConnected)return;
+        d.ghost.style.setProperty('transform',`translate3d(${d.rect.left+d.dx}px,${d.rect.top+d.dy}px,0)`,'important');
+        const hover=d.allowed&&canPlay()?dominoSideAtPoint(d.x,d.y,d.idx,d.geometry):null;
+        if(hover!==d.hoverSide){d.hoverSide=hover;if(d.allowed&&canPlay())dominoSetDropZones(d.idx,hover);}
+      });
     });
     const finish=async e=>{
       const d=dominoDragState;if(!d?.active||d.pointerId!==e.pointerId||d.el!==piece)return;
-      d.active=false;piece.classList.remove('dragging');
+      d.active=false;dfcCancelDragFrame(d);piece.classList.remove('dragging');
       const dx=e.clientX-d.startX,dy=e.clientY-d.startY;d.moved=d.moved||Math.hypot(dx,dy)>4;
       d.ghost.style.setProperty('transform',`translate3d(${d.rect.left+dx}px,${d.rect.top+dy}px,0)`,'important');
       try{piece.releasePointerCapture(e.pointerId)}catch(_){}
@@ -7101,12 +7103,18 @@ function renderDominoState(st){
 let mfDominoStateLoading=false,mfDominoStateRefreshQueued=false;
 let dfcZ12LastQueuedRefresh=0;
 let dfcZ13TimeoutUntil=0,dfcZ13TimeoutCount=0;
-function dfcReadDominoState(tableId, spectator = false){
+async function dfcReadDominoState(tableId, spectator = false){
   const legacy = spectator ? 'rf_domino_012z8_spectate_state' : 'rf_domino_get_state_v160';
-  return sb.rpc('dfc_domino_styled_state', {p_table_id:tableId, p_spectator:spectator})
-    .then(result => result.error?.code === 'PGRST202'
-      ? sb.rpc(legacy, {p_table_id:tableId})
-      : result);
+  const read=async(name,args)=>{
+    const controller=new AbortController();let timer;
+    try {
+      const req=sb.rpc(name,args);
+      return await Promise.race([typeof req.abortSignal==='function'?req.abortSignal(controller.signal):req,
+        new Promise(resolve=>{timer=setTimeout(()=>{resolve({error:{message:'Lectura de mesa agotada'}});controller.abort();},12000);})]);
+    } catch(error){return {error};} finally{clearTimeout(timer);}
+  };
+  const result=await read('dfc_domino_styled_state',{p_table_id:tableId,p_spectator:spectator});
+  return result.error?.code==='PGRST202'?read(legacy,{p_table_id:tableId}):result;
 }
 async function loadDominoState(force,skipTick=false){
   if(!dominoCurrentTableId)return;
@@ -12296,11 +12304,12 @@ function mixing(st,id,begin){
  const title=text('BARAJANDO FICHAS');
  const tiles=Array.from({length:28},(_,i)=>back(30+i%7*6,27+Math.floor(i/7)*11));
  const bounds=surface()?.getBoundingClientRect();const width=bounds?.width||1,height=bounds?.height||1;
- for(const t of tiles)t.style.transition='transform 460ms ease-in-out';
+ for(const t of tiles){t.style.transition='transform 460ms ease-in-out';t.style.willChange='transform';}
  let step=0;
  function animate(){
    if(phase!=='mix'||current!==id)return;
    // Si la confirmación tarda, conserva la mezcla visual sin repetir sonido.
+   if(document.hidden)return;
    if(Date.now()<begin+7000)window.dfc012jSound?.('shuffle');
    for(const [i,t] of tiles.entries()){
      const x=(21+Math.random()*58-parseFloat(t.style.left))*width/100,y=(19+Math.random()*60-parseFloat(t.style.top))*height/100;
@@ -12308,7 +12317,7 @@ function mixing(st,id,begin){
    }
    step++;
    const remaining=Math.max(0,Math.ceil((begin+7000-Date.now())/1000));
-   title.textContent=remaining?'BARAJANDO FICHAS · '+remaining+' S':'BARAJANDO FICHAS · CONFIRMANDO';
+   const label=remaining?'BARAJANDO FICHAS · '+remaining+' S':'BARAJANDO FICHAS · CONFIRMANDO';if(title.textContent!==label)title.textContent=label;
  }
  animate();loop=setInterval(animate,550);
  let attempts=0;
@@ -12347,7 +12356,7 @@ function dealing(st,id,end){
    const flight=piece.animate?.([{transform:starts[i],opacity:1},{transform:'translate3d('+dx+'px,'+dy+'px,0) scale(.8)',opacity:1,offset:.8},{transform:'translate3d('+dx+'px,'+dy+'px,0) scale(.8)',opacity:0}],{duration:Math.min(300,Math.max(125,step*1.4)),easing:'linear',fill:'forwards'});
    if(flight)flight.finished.then(()=>piece.remove(),()=>{});else{piece.style.transform='translate3d('+dx+'px,'+dy+'px,0)';schedule(()=>piece.remove(),180);}
    // La mano real muestra cada ficha entregada; no usar copias temporales que luego desaparecen.
-   title.textContent='REPARTIENDO FICHAS · '+(Math.floor(i/n)+1)+'/7';
+   const label='REPARTIENDO FICHAS · '+(Math.floor(i/n)+1)+'/7';if(title.textContent!==label)title.textContent=label;
  },i*step);
  schedule(()=>{
    if(current!==id||phase!=='deal')return;
@@ -22134,8 +22143,8 @@ html body #dfcLabGiftOverlay008 .dfc-z32-card-date{
   }
 }
 </style>
-<link rel="stylesheet" href="./domino-table-styles.css?v=dfc-seat-chain-20261225-r10">
-<script src="./domino-table-styles.js?v=dfc-visual-centro-20261225-r9" defer></script>
+<link rel="stylesheet" href="./domino-table-styles.css?v=dfc-z48-android">
+<script src="./domino-table-styles.js?v=dfc-z48-android" defer></script>
 <script src="./chain-fix.js?v=dfc-seat-chain-20261225-r10" defer></script>
 <style id="dfc-admin-skins">
 @layer dfcAdminDesign {

@@ -122,7 +122,12 @@
     if(!stage||!artwork?.naturalWidth||!artwork?.naturalHeight)return;
     const w=stage.clientWidth,h=stage.clientHeight,a=artwork.naturalWidth/artwork.naturalHeight;
     if(w<=0||h<=0){stage.removeAttribute('data-gallery-room');return;}
-    const sw=Math.min(w,h*a),sh=sw/a;
+    // En Android horizontal, expandir solamente el arte estático cuando la diferencia
+    // de aspecto es moderada; las fichas mantienen sus dimensiones independientes.
+    const nativeLandscape=document.documentElement.classList.contains('dfc-android-native')&&w>h;
+    const aspectFactor=(w/h)/a;
+    const compact=nativeLandscape&&aspectFactor>=.77&&aspectFactor<=1.30;
+    const sw=compact?w:Math.min(w,h*a),sh=compact?h:sw/a;
     if(!(sw>1&&sh>1)){stage.removeAttribute('data-gallery-room');return;}
     const set=(name,value)=>{if(scene.style.getPropertyValue(name)!==value)scene.style.setProperty(name,value);if(stage.style.getPropertyValue(name)!==value)stage.style.setProperty(name,value);};
     set('--dfc-scene-width',sw+'px');set('--dfc-scene-height',sh+'px');

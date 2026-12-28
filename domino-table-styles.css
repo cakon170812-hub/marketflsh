@@ -840,3 +840,21 @@ body.domino-spectating #dominoTablePanel #dominoVoiceBtn { display: none; }
 }
 /* No single out-of-bounds frame while a brand new path is being measured. */
 #dominoTablePanel #dominoStage[data-dfc-felt-fit]:is([data-table-room],[data-gallery-room]) :is(#dominoBoard,#dfcClosingBoard) .domino-board-path:not([data-dfc-fitted]) {visibility:hidden!important;}
+
+/* Z48: viewport Android real, sin doble margen; la zona segura de cada
+   control se mantiene. Capa de fondo estática, sin blur de pantalla completa. */
+@media(orientation:landscape){
+ html.dfc-android-native #dominoTablePanel.overlay #dominoStage.domino-stage[data-table-room][data-gallery-room]::before{
+   background:linear-gradient(#111a2626,#111a264d),var(--dfc-scene-image) center/cover no-repeat!important;
+   filter:none!important;transform:none!important;
+ }
+ html.dfc-android-native #dominoTablePanel #dfc012c-scene .mix-tile{
+   box-shadow:0 2px 4px #0009,inset 0 0 0 2px #476b7b!important;
+   will-change:transform;backface-visibility:hidden;
+ }
+}
+html.dfc-android-native .dfc-z48-drag-ghost{
+  filter:none!important;backdrop-filter:none!important;
+  box-shadow:0 2px 5px #0008,inset 0 1px 1px #fff!important;
+  backface-visibility:hidden;touch-action:none!important;
+}
