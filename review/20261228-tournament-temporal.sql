@@ -157,7 +157,7 @@ begin
 exception when lock_not_available then
   return true;
 end;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION public.dfc_domino_styled_state(p_table_id bigint, p_spectator boolean)
  RETURNS jsonb
@@ -213,7 +213,7 @@ begin
     p_table_id, (snapshot #>> '{hand,id}')::bigint, (snapshot #>> '{last_result,id}')::bigint
   ));
 end;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION dfc_private.domino_result_waiting_candidate(h bigint, at_time timestamp with time zone)
  RETURNS boolean
@@ -241,7 +241,7 @@ BEGIN
    IF total=0 THEN RETURN at_time<hand.settled_at+interval '18 seconds';END IF;
  END IF;
  RETURN pending>0;
-END $function$
+END $function$;
 
 CREATE OR REPLACE FUNCTION public.dfc_acknowledge_domino_result(p_table_id bigint, p_hand_id bigint)
  RETURNS boolean
@@ -271,7 +271,7 @@ BEGIN
   END;
  END IF;
  RETURN true;
-END $function$
+END $function$;
 
 
 -- Realtime invalidation for rebuy entry/confirmation; no per-client poll storm.
