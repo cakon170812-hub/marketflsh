@@ -21,7 +21,7 @@
 
 'use strict';
 
-const DFC_SW_REVISION = '0.12Z.41-r25-tournament-rewards';
+const DFC_SW_REVISION = '0.12Z.41-r28-notice-art';
 const DFC_OFFLINE_CACHE='dfc-offline-practice-z40-4';
 const DFC_OFFLINE_URL=new URL('offline.html',self.registration.scope).href;
 const DFC_OFFLINE_ART=new URL('images2/mesa-azul-marino-dorada.webp',self.registration.scope).href;
@@ -194,10 +194,22 @@ console.info(
 */
 
 // Las notificaciones de recompensa son informativas: no acreditan en el SW.
+const DFC_NOTICE_ICON = new URL('icons/icon-192.png',self.registration.scope).href;
+const DFC_NOTICE_ART = Object.freeze({
+ flash:'images2/z39/paquete-flash-coin-c.webp',
+ prize:'images2/z39/paquete-diamantes-d.webp',
+ daily:'images2/z39/paquete-diamantes-d.webp',
+ copa:'icons/notice-copa.png',
+ countdown:'icons/notice-orbita.png'
+});
+function dfcNoticeStyle(key){
+ const type=String(key).split(':')[0],art=DFC_NOTICE_ART[type];
+ return {icon:DFC_NOTICE_ICON,...(art?{image:new URL(art,self.registration.scope).href}:{})};
+}
 function dfcRewardRoute(data) {
   const key=String(data?.key||''), owner=String(data?.owner||'');
-  if(!/^[0-9a-f-]{36}$/i.test(owner))return null;
-  if(!/^(flash|prize|copa|countdown):[0-9a-f-]{36}$/i.test(key)&&!/^daily:\d{4}-\d{2}-\d{2}$/.test(key)&&!/^transfer:\d+$/.test(key))return null;
+  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(owner))return null;
+  if(!/^(flash|prize|copa|countdown):[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(key)&&!/^daily:\d{4}-\d{2}-\d{2}$/.test(key)&&!/^transfer:\d+$/.test(key))return null;
   return {key,owner};
 }
 self.addEventListener('push',event=>{
@@ -212,13 +224,13 @@ self.addEventListener('push',event=>{
     const minutes=Math.max(0,Math.ceil((start-Date.now())/60000));
     const name=String(c.name||'Torneo').slice(0,160);
     const body=minutes===0?'El torneo comienza ahora.':minutes===1?'Falta 1 minuto para iniciar.':'Faltan '+minutes+' minutos para iniciar.';
-    event.waitUntil(self.registration.showNotification('🏆 '+name,{body:body+' Toca para ver el torneo.',tag:'dfc-reward:'+route.owner+':'+route.key,data:route,renotify:false}));
+    event.waitUntil(self.registration.showNotification('🏆 '+name,{...dfcNoticeStyle(route.key),body:body+' Toca para ver el torneo.',tag:'dfc-reward:'+route.owner+':'+route.key,data:route,renotify:false}));
     return;
   }
   // Evitar mostrar valores no verificados en la pantalla bloqueada.
-  const title=route.key.startsWith('transfer:')?'Flash Coin recibido':route.key.startsWith('copa:')?'Puntos de Copa del torneo':route.key.startsWith('prize:')?'Tienes un cofre de diamantes':route.key.startsWith('flash:')?'Tienes un cofre Flash Coin':'Tienes una recompensa';
+  const title=route.key.startsWith('transfer:')?'Flash Coin recibido':route.key.startsWith('copa:')?'Puntos de Copa del torneo':(route.key.startsWith('prize:')||route.key.startsWith('daily:'))?'Tienes un cofre de diamantes':route.key.startsWith('flash:')?'Tienes un cofre Flash Coin':'Tienes una recompensa';
   event.waitUntil(self.registration.showNotification('DOMINÓ FLASH COIN',{
-    body:title+'. Toca para ver el importe.',tag:'dfc-reward:'+route.owner+':'+route.key,
+    ...dfcNoticeStyle(route.key),body:title+'. Toca para ver el importe.',tag:'dfc-reward:'+route.owner+':'+route.key,
     data:route,renotify:false
   }));
 });
