@@ -1006,7 +1006,11 @@ function show(table,template=null){
    const currencies=t.entry_mode==='either'?[['fc','Flash Coin'],['diamonds','Diamantes']]:[[t.entry_mode,currencyLabels[t.entry_mode]||'Sin definir']];
    const config=wrap(field('max_bots','Cantidad máxima de bots','number',t.max_bots??0,'min="0" step="1"')+sel('bot_currency','Moneda de inscripción',currencies)+'<button type="button" data-save-plan>Guardar cupos de bots</button>');
    detail.append(config);input(config,'bot_currency').value=t.currency||currencies[0][0];
-   const save=config.querySelector('[data-save-plan]');save.disabled=!t.editable;
+   const save=config.querySelector('[data-save-plan]');save.disabled=!t.editable||!t.max_players;
+   if(!t.max_players){
+    const cap=e('button',{type:'button'},'Configurar cupo total y metas VIP');cap.onclick=()=>goVip(t.id);config.append(cap);
+    config.append(e('p',{role:'status',style:'width:100%'},'Primero define el máximo de participantes. Si ya hay inscritos, confirma las nuevas condiciones con ellos.'));
+   }
    save.onclick=ev=>action(ev.currentTarget,()=>{const n=Number(input(config,'max_bots').value);if(!Number.isInteger(n)||n<0||t.max_players==null||n>Number(t.max_players))throw Error('Define primero el cupo total y una cantidad de bots válida.');return rpc('dfc_web_admin_tournament_bot_plan_candidate',{p_event:t.id,p_max:n,p_currency:input(config,'bot_currency').value});});
    const assign=wrap(sel('bot_to_add','Bot',[['','Seleccionar'],...profiles.filter(p=>p.enabled&&!(t.bots||[]).some(i=>i.profile===p.id)).map(p=>[p.id,p.name])])+'<label><input name="allow_rebuy" type="checkbox"> Permitir recompra a este bot</label>'+field('rebuy_limit','Máximo de recompras','number','0','min="0" step="1"')+'<button type="button" data-enroll>Inscribir bot</button>');
    detail.append(assign);
@@ -1017,7 +1021,7 @@ function show(table,template=null){
    const reasons=[];
    if(t.state==='draft')reasons.push('El torneo está en borrador: abre inscripciones desde Torneos después de verificar metas, fechas y fondo.');
    if(!t.editable||t.state!=='open')reasons.push('La inscripción debe estar abierta y sin revisión pendiente.');
-   if(!t.ready){reasons.push('Configura las metas VIP del torneo; si ya está abierto, usa el procedimiento de confirmación de condiciones.');const vip=e('button',{type:'button'},'Configurar metas VIP del torneo');vip.onclick=()=>goVip(t.id);detail.append(vip);}
+   if(!t.ready){reasons.push('Configura las metas VIP del torneo; si ya está abierto, usa el procedimiento de confirmación de condiciones.');if(t.max_players){const vip=e('button',{type:'button'},'Configurar metas VIP del torneo');vip.onclick=()=>goVip(t.id);detail.append(vip);}}
    if(!t.max_players)reasons.push('Define el cupo total en Administración → Torneos.');
    if(!t.currency||!(Number(t.max_bots)>0))reasons.push('Guarda la cantidad máxima de bots y su moneda de inscripción.');
    if(!data.available_identities)reasons.push('No quedan identidades dedicadas; prepara nuevas identidades.');
@@ -1027,7 +1031,8 @@ function show(table,template=null){
    if(t.max_players&&t.registered>=Number(t.max_players))reasons.push('El torneo está lleno.');
    if(!profiles.some(p=>p.enabled&&!(t.bots||[]).some(i=>i.profile===p.id)))reasons.push('Crea o habilita otro perfil de bot.');
    if(reasons.length){add.disabled=true;const why=e('ul',{'aria-label':'Requisitos de inscripción'});for(const reason of reasons)why.append(e('li',{},reason));detail.append(why);}
-   const eligible=!add.disabled;const syncEnroll=()=>{add.disabled=!eligible||!botSelect.value;};botSelect.addEventListener('change',syncEnroll);syncEnroll();
+   const eligibility=e('p',{role:'status','aria-live':'polite',style:'width:100%'});assign.append(eligibility);
+   const eligible=!add.disabled;const syncEnroll=()=>{add.disabled=!eligible||!botSelect.value;eligibility.textContent=!eligible?'Inscripción pendiente de los requisitos indicados.':!botSelect.value?'Selecciona el bot que deseas inscribir.':'Bot seleccionado. Puedes inscribirlo.';};botSelect.addEventListener('change',syncEnroll);syncEnroll();
    let request=null;
    add.onclick=ev=>action(ev.currentTarget,()=>{
     if(!input(assign,'bot_to_add').value)throw Error('Selecciona un bot.');
@@ -1047,10 +1052,17 @@ function show(table,template=null){
  }
  async function render(tab){
   if(!view)return;const owner=view,ticket=++tabEpoch;activeTab=tab;
-  const previous=owner.querySelector('#z37-admin-body');const host=e('div',{id:'z37-admin-body'});
-  previous.replaceWith(host);owner.scrollTop=0;const preferred=preferredVip;preferredVip='';
-  // Each tab has its own node so delayed responses cannot overwrite another tab.
-  host.setAttribute('aria-busy','true');
+  const previous=owner.querySelector('#z37-admin-body');
+  owner.querySelector('[data-dfc-admin-staging]')?.remove();
+  let loading=owner.querySelector('[data-dfc-admin-loading]');
+  if(!loading){loading=e('p',{'data-dfc-admin-loading':'',role:'status','aria-live':'polite'});previous.before(loading);}
+  loading.textContent='Consultando…';
+  previous.inert=true;
+  const host=e('div',{'data-dfc-admin-staging':'',hidden:'', 'aria-busy':'true'});
+  previous.after(host);const preferred=preferredVip;preferredVip='';
+  // Keep the previous panel painted while the next tab loads in an attached, hidden host.
+  // Each tab owns its request; a late response cannot replace a more recent selection.
+  try{
   if(tab==='tournaments'){
    await renderTournaments(host);
   }else if(tab==='points'){
@@ -1084,7 +1096,12 @@ function show(table,template=null){
      host.innerHTML='<h3>Borradores de torneos: '+(t?.length||0)+'</h3><ul>'+t.map(x=>'<li>'+esc(x.name)+' — '+esc(x.state)+'</li>').join('')+'</ul><h3>Mesas por puntos: '+(p?.length||0)+'</h3><ul>'+p.map(x=>'<li>'+esc(x.name)+' — '+(x.enabled?'Activa':'Desactivada')+'</li>').join('')+'</ul>'}
    catch(err){host.textContent='No fue posible consultar: '+err.message}
   }
-  if(ticket===tabEpoch&&host.isConnected)host.removeAttribute('aria-busy');
+  }catch(error){if(host.isConnected)host.textContent='No se pudo consultar: '+error.message;}
+  if(ticket===tabEpoch&&host.isConnected&&owner.isConnected){
+   host.removeAttribute('aria-busy');host.removeAttribute('data-dfc-admin-staging');
+   previous.replaceWith(host);host.id='z37-admin-body';host.hidden=false;
+   loading.textContent='';owner.scrollTop=0;
+  }else host.remove();
  }
  function boot(){setup();setInterval(setup,10000)}
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot,{once:true});else boot();

@@ -3,16 +3,55 @@
   'use strict';
   const $ = id => document.getElementById(id);
   const root = document.documentElement;
-  // Medida del área visible para paneles, sin alterar la geometría del tablero.
+  // Keyboard changes the visible panel, not the scale of the page behind it.
+  const textField='input:not([type=hidden],[type=button],[type=submit],[type=reset],[type=checkbox],[type=radio],[type=range],[type=file],[type=color],[type=date],[type=datetime-local],[type=month],[type=week],[type=time]),textarea';
+  const autoKeyboard=new WeakSet();
+  function configureKeyboard(el){
+    if(!el?.matches?.(textField)||el.hasAttribute('inputmode')&&!autoKeyboard.has(el))return;
+    autoKeyboard.add(el);
+    if(el.tagName==='TEXTAREA'){el.inputMode='text';return;}
+    if(el.type==='number'){
+      const step=el.getAttribute('step')||'1',min=el.getAttribute('min')||'0';
+      el.inputMode=step==='any'||(/[.eE]/.test(step)&&!Number.isInteger(Number(step)))||!Number.isInteger(Number(min))?'decimal':'numeric';
+    }else if(el.type==='tel')el.inputMode='tel';
+    else if(el.type==='email')el.inputMode='email';
+    else if(el.type==='url')el.inputMode='url';
+    else if(el.type==='search')el.inputMode='search';
+    else if(el.type==='text'){
+      const p=el.getAttribute('pattern')||'';
+      const key=(el.name||el.id||'').toLowerCase();
+      const publicHint=/^id p[úu]blico(?: de 6 d[íi]gitos)?$/i.test((el.getAttribute('placeholder')||'').trim());
+      el.inputMode=/^(?:\[0-9\]|\\d)(?:\{\d+(?:,\d*)?\}|[+*])$/.test(p)||publicHint||/^(?:recipient|public_?id|recipient_?id|user_?public_?id)$/.test(key)&&el.maxLength===6?'numeric':'text';
+    }
+  }
+  function configureFields(node){if(node.nodeType!==1)return;if(node.matches(textField))configureKeyboard(node);node.querySelectorAll(textField).forEach(configureKeyboard);}
+  configureFields(document.documentElement);
+  new MutationObserver(records=>{for(const record of records)for(const node of record.addedNodes)configureFields(node);}).observe(document.body,{childList:true,subtree:true});
+  let editUntil=0,viewportFrame=0,keyboardRelease=0;
+  const editing=()=>document.activeElement?.matches?.(textField)&&!document.activeElement.readOnly&&!document.activeElement.disabled||Date.now()<editUntil;
+  window.dfc39KeyboardEditing=editing;
+  const setRoot=(k,v)=>{if(root.style.getPropertyValue(k)!==v)root.style.setProperty(k,v);};
   function dfc39VisibleViewport(){
+    viewportFrame=0;
     const v=window.visualViewport;
     const h=Math.round(v?.height||window.innerHeight),w=Math.round(v?.width||window.innerWidth);
-    if(h>0&&root.style.getPropertyValue('--dfc-visible-height')!==h+'px')root.style.setProperty('--dfc-visible-height',h+'px');
-    if(w>0&&root.style.getPropertyValue('--dfc-visible-width')!==w+'px')root.style.setProperty('--dfc-visible-width',w+'px');
+    if(h<=0||w<=0)return;
+    const active=editing();
+    root.classList.toggle('dfc39-keyboard-editing',active);
+    setRoot('--dfc-keyboard-height',h+'px');
+    setRoot('--dfc-keyboard-top',Math.max(0,Math.round(v?.offsetTop||0))+'px');
+    if(!active||!root.style.getPropertyValue('--dfc-visible-height')){
+      setRoot('--dfc-visible-height',h+'px');setRoot('--dfc-visible-width',w+'px');
+    }
   }
+  function queueViewport(){if(!viewportFrame)viewportFrame=requestAnimationFrame(dfc39VisibleViewport);}
+  document.addEventListener('pointerdown',e=>configureKeyboard(e.target),true);
+  document.addEventListener('focusin',e=>{if(e.target.matches?.(textField)){configureKeyboard(e.target);clearTimeout(keyboardRelease);editUntil=0;queueViewport();}},true);
+  document.addEventListener('focusout',e=>{if(e.target.matches?.(textField)){editUntil=Date.now()+400;clearTimeout(keyboardRelease);keyboardRelease=setTimeout(()=>{queueViewport();window.dispatchEvent(new Event('dfc39:keyboard-settled'));},420);queueViewport();}},true);
   dfc39VisibleViewport();
-  window.addEventListener('resize',dfc39VisibleViewport,{passive:true});
-  window.visualViewport?.addEventListener('resize',dfc39VisibleViewport,{passive:true});
+  window.addEventListener('resize',queueViewport,{passive:true});
+  window.visualViewport?.addEventListener('resize',queueViewport,{passive:true});
+  window.visualViewport?.addEventListener('scroll',queueViewport,{passive:true});
   // La selección pertenece al carril, nunca a los clones ni al catálogo anterior.
   const focusedRails=new WeakMap();
   window.dfc39FocusRail=function(rail, preferred){
@@ -1648,7 +1687,7 @@ html.dfc39-electric body #dfc39-coin-notices button[data-dfc39-personality="conf
       [leftRail,'groupBtn','WhatsApp','☎','emerald'],
       [rightRail,'dfcGiftOpen004','Enviar FC','➤','cyan'],
       [rightRail,'copyMyIdBtn','Copiar ID','⧉','purple'],
-      [rightRail,'dfc-z9-open','Tarro','🫙','sapphire'],
+      [rightRail,'dfc-z9-open','Diamantes','💎','sapphire'],
     ]) {
       const access = button(label, () => clickExisting(id),'dfc39-secondary dfc39-shortcut');
       access.dataset.tone = tone;
@@ -1666,7 +1705,7 @@ html.dfc39-electric body #dfc39-coin-notices button[data-dfc39-personality="conf
         access.prepend(symbol);
       }
       if (id === 'dfcGiftOpen004') access.setAttribute('aria-label','Enviar Flash Coin');
-      if (id === 'dfc-z9-open') access.setAttribute('aria-label','Tarro de diamantes');
+      if (id === 'dfc-z9-open') access.setAttribute('aria-label','Abrir diamantes');
       if (id === 'copyMyIdBtn') mirrorText('#myPublicId', source => {
         access.disabled = !/\d/.test(source.textContent);
       });
@@ -1951,6 +1990,7 @@ html.dfc39-electric body .dfc39-notice-detail .dfc-reward-flash[data-dfc39-opene
   }
   function fit(){
    const active=!home.hidden;
+   if(window.dfc39KeyboardEditing?.())return;
    bar.hidden=!active;
    app.style.gridTemplateRows=active&&bar.isConnected?'minmax(0,1fr) auto auto':'minmax(0,1fr) auto';
    scroll.style.overflow=active?'hidden':'auto';
@@ -1971,11 +2011,15 @@ html.dfc39-electric body .dfc39-notice-detail .dfc-reward-flash[data-dfc39-opene
     }
    }
   }
-  let frame;
-  function queue(){cancelAnimationFrame(frame);frame=requestAnimationFrame(fit)}
+  let frame=0,lastLayout='';
+  const layoutKey=()=>[home.hidden,scroll.clientWidth,scroll.clientHeight,content.offsetWidth,content.offsetHeight,content.scrollHeight].join(':');
+  function queue(){
+   if(window.dfc39KeyboardEditing?.()||frame)return;
+   frame=requestAnimationFrame(()=>{frame=0;if(window.dfc39KeyboardEditing?.())return;const next=layoutKey();if(next===lastLayout)return;fit();lastLayout=layoutKey();});
+  }
   const ro=new ResizeObserver(queue);ro.observe(scroll);ro.observe(content);
   new MutationObserver(queue).observe(home,{attributes:true,attributeFilter:['hidden']});
-  window.addEventListener('resize',queue);fit();return true
+  window.addEventListener('resize',queue);window.addEventListener('dfc39:keyboard-settled',()=>{lastLayout='';queue()});fit();lastLayout=layoutKey();return true
  }
  if(!prepare()){const observer=new MutationObserver(()=>{if(prepare())observer.disconnect()});observer.observe(document.body,{childList:true,subtree:true})}
 })();

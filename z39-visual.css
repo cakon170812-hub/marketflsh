@@ -2440,3 +2440,45 @@ html.dfc39-electric body #dfc-z37-screen .dfc-z37-prize-list-dialog .dfc-z39-pri
 html.dfc39-electric body #dfc-z37-screen .dfc-z37-prize-list-dialog .dfc-z39-prize-pool li {
   min-width:0!important;box-sizing:border-box!important;white-space:normal!important;overflow-wrap:anywhere!important;
 }
+
+/* Liquid diamond: the original ledger element remains authoritative. */
+html body :is(#dfc-z9-open,#appView #dfc-z9-home #dfc-z9-open) .dfc-z9-jar,
+html body #dfc39-app #dfc-cup-header-strip [data-kind="diamonds"] .dfc-z9-jar{
+  display:block!important;position:relative!important;isolation:isolate;overflow:hidden!important;
+  width:clamp(35px,5.7vmin,49px)!important;height:clamp(31px,5vmin,43px)!important;
+  min-width:0!important;flex:0 0 auto!important;aspect-ratio:1.14;
+  margin:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;
+  clip-path:polygon(22% 3%,78% 3%,100% 36%,50% 99%,0 36%);
+  background:linear-gradient(150deg,#defaffb0 0%,#4ca7d144 38%,#0b3c6780 100%)!important;
+}
+html body :is(#dfc-z9-open,#appView #dfc-z9-home #dfc-z9-open) .dfc-z9-jar::before,
+html body #dfc39-app #dfc-cup-header-strip [data-kind="diamonds"] .dfc-z9-jar::before{
+  content:""!important;position:absolute!important;inset:0!important;width:auto!important;height:auto!important;border:0!important;border-radius:0!important;
+  background:linear-gradient(120deg,#e2fbff9c 0 24%,transparent 25%),linear-gradient(60deg,transparent 68%,#62cbff5e 69%),linear-gradient(170deg,#fff9 0 3%,transparent 4% 32%,#cff5ff9a 33% 35%,transparent 36%);
+  z-index:2!important;pointer-events:none;
+}
+html body :is(#dfc-z9-open,#appView #dfc-z9-home #dfc-z9-open) .dfc-z9-jar::after,
+html body #dfc39-app #dfc-cup-header-strip [data-kind="diamonds"] .dfc-z9-jar::after{
+  content:""!important;display:block!important;position:absolute!important;inset:0!important;border:0!important;border-radius:0!important;
+  background:linear-gradient(70deg,transparent 37%,#cdf7ffb0 38% 39%,transparent 40%),linear-gradient(110deg,transparent 60%,#cdf7ffb0 61% 62%,transparent 63%);
+  z-index:3!important;pointer-events:none;
+}
+html body :is(#dfc-z9-open,#appView #dfc-z9-home #dfc-z9-open) .dfc-z9-jar :is(.dfc-z9-gem-grid,.dfc-z9-zero-line),
+html body #dfc39-app #dfc-cup-header-strip [data-kind="diamonds"] .dfc-z9-jar :is(.dfc-z9-gem-grid,.dfc-z9-zero-line){display:none!important}
+html body :is(#dfc-z9-open,#appView #dfc-z9-home #dfc-z9-open) .dfc-z9-jar .dfc-z9-gem-liquid,
+html body #dfc39-app #dfc-cup-header-strip [data-kind="diamonds"] .dfc-z9-jar .dfc-z9-gem-liquid{
+  position:absolute!important;inset:auto 0 0!important;min-height:0!important;z-index:1!important;
+  background:linear-gradient(180deg,#b0f8ff 0%,#32d3ff 6%,#078bdc 52%,#125bc2 100%)!important;
+  transition:height .25s ease-out!important;
+}
+html body :is(#dfc-z9-open,#appView #dfc-z9-home #dfc-z9-open) .dfc-z9-jar .dfc-z9-gem-liquid[data-debt="1"],
+html body #dfc39-app #dfc-cup-header-strip [data-kind="diamonds"] .dfc-z9-jar .dfc-z9-gem-liquid[data-debt="1"]{background:linear-gradient(#ff9a9a,#a82247)!important}
+@media(max-width:380px){html body #dfc39-app #dfc-cup-header-strip [data-kind="diamonds"] .dfc-z9-jar{width:30px!important;height:27px!important}}
+/* Keep the app background stable while the visible form alone follows the keyboard. */
+html.dfc39-electric.dfc39-keyboard-editing body :is(#dfc-z37-admin-panel,.overlay.active:not(#dominoTablePanel)){max-height:var(--dfc-keyboard-height,100dvh)!important;scroll-padding-block:16px;}
+html.dfc39-keyboard-editing body #dfc-z9-modal.open{top:var(--dfc-keyboard-top,0px)!important;bottom:auto!important;height:var(--dfc-keyboard-height,100dvh)!important;box-sizing:border-box;overflow-y:auto;align-items:center;}
+html.dfc39-keyboard-editing body #dfc-z9-modal.open .dfc-z9-sheet{max-height:calc(var(--dfc-keyboard-height,100dvh) - 24px)!important;box-sizing:border-box;}
+@media (pointer:coarse){html.dfc39-electric body :is(input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=button],[type=submit]),textarea,select){font-size:16px!important;scroll-margin-block:12px;}}
+#dfc-z37-admin-panel [data-dfc-admin-loading]{min-height:1.2em;color:#b8def5;font-size:12px;}
+#dfc-z37-admin-panel [data-dfc-admin-loading]:empty{display:none;}
+@media(prefers-reduced-motion:reduce){html body :is(#dfc-z9-open,#appView #dfc-z9-home #dfc-z9-open) .dfc-z9-gem-liquid,html body #dfc39-app #dfc-cup-header-strip .dfc-z9-gem-liquid{transition:none!important}}

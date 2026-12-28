@@ -373,16 +373,12 @@ function modernizeBrand(header){
 }
 function syncHeaderAssets(strip){
  const jar=strip.querySelector('[data-kind="diamonds"]');const value=document.getElementById('dfc-z9-total');const source=document.getElementById('dfc-z9-gem-liquid');
- const original=document.querySelector('#dfc-z9-open .dfc-z9-jar');
- if(jar&&original&&!jar.querySelector('.dfc-z9-jar[data-cup-mirror]')){
-  const clone=original.cloneNode(true);clone.removeAttribute('id');clone.querySelectorAll('[id]').forEach(n=>n.removeAttribute('id'));clone.dataset.cupMirror='1';clone.setAttribute('aria-hidden','true');
-  jar.querySelector('.dfc-z9-jar')?.replaceWith(clone);
- }
+ // The diamond is a lightweight mirror of the actual liquid height, not a cloned gem grid.
  const liquid=jar?.querySelector('.dfc-z9-gem-liquid');const percent=cupUid?Math.max(0,Math.min(100,parseFloat(source?.style.height)||0)):0;
  if(liquid){const height=percent+'%';if(liquid.style.height!==height)liquid.style.height=height;attr(liquid,'data-debt',cupUid?(source?.dataset.debt||'0'):'0');attr(liquid,'data-positive',String(percent>0));}
  if(jar){const amount=cupUid&&value?value.textContent.trim():'—';put(jar.querySelector('.dfc-cup-marker-value'),amount);
   put(jar.querySelector('.dfc-cup-marker-detail'),cupUid&&source?(source.dataset.debt==='1'?'Deuda · ':'')+percent.toLocaleString('es-DO',{maximumFractionDigits:3})+' %':'—');
-  attr(jar,'aria-label','Abrir tarro de diamantes · '+amount);
+  attr(jar,'aria-label','Abrir diamantes · '+amount);
  }
  const fc=strip.querySelector('[data-kind="fc"]');const balance=document.getElementById('balanceTop');
  if(fc){const amount=cupUid&&balance?balance.textContent.trim():'—';put(fc.querySelector('.dfc-cup-marker-value'),amount.replace(/\s*FC\s*$/i,''));put(fc.querySelector('.dfc-cup-marker-detail'),'Saldo Flash Coin');attr(fc,'aria-label','Abrir cartera Flash Coin · '+amount);}
