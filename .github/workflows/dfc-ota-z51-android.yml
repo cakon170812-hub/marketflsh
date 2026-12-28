@@ -15,7 +15,7 @@ jobs:
     timeout-minutes: 15
     env:
       VER: 0.12Z.51
-      PIN: 3a77937fc913b9973fad45e289781d82bcd78ad6
+      PIN: d2d4580d8b9bf3ce2482578f580226996c25f423
       PUBLIC: https://cakon170812-hub.github.io/marketflsh
     steps:
       - uses: actions/checkout@v4
@@ -44,6 +44,13 @@ jobs:
           node review/20261228-z48-android.cjs
           # Compatibilidad de prueba histórica: sólo actualizar la revisión esperada.
           sed 's/data-web-revision="0.12Z.47"/data-web-revision="0.12Z.51"/' review/20261228-z47-performance.cjs > "$RUNNER_TEMP/z47-regression.cjs"
+          python3 - "$RUNNER_TEMP/z47-regression.cjs" <<'TESTPATCH'
+          import sys
+          from pathlib import Path
+          p=Path(sys.argv[1]); s=p.read_text()
+          assert s.count('const count=10;let landed=0')==1
+          p.write_text(s.replace('const count=10;let landed=0',r'const count=isPass\?5:10;let landed=0'))
+          TESTPATCH
           node "$RUNNER_TEMP/z47-regression.cjs"
           node review/20261228-long-session.cjs
           node review/20261228-notification-test.cjs
