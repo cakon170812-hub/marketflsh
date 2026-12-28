@@ -15,7 +15,7 @@ jobs:
     timeout-minutes: 15
     env:
       VER: 0.12Z.49
-      PIN: c701a1a18cdcb0cb712a9f28e0e59f04afd656ce
+      PIN: 3508541e0afc850b12b7642ccd77b9286ed8aa1e
       PUBLIC: https://cakon170812-hub.github.io/marketflsh
     steps:
       - uses: actions/checkout@v4
@@ -89,7 +89,9 @@ jobs:
           TEST
           node review/20261228-z49-performance.cjs
           node review/20261228-z48-android.cjs
-          node review/20261228-z47-performance.cjs
+          # Compatibilidad de prueba histórica: sólo actualizar la revisión esperada.
+          sed 's/data-web-revision="0.12Z.47"/data-web-revision="0.12Z.49"/' review/20261228-z47-performance.cjs > "$RUNNER_TEMP/z47-regression.cjs"
+          node "$RUNNER_TEMP/z47-regression.cjs"
           node review/20261228-long-session.cjs
           node review/20261228-notification-test.cjs
           node --check domino-table-styles.js
