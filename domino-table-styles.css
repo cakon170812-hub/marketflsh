@@ -868,3 +868,8 @@ html.dfc-android-native #dominoTablePanel #dfc012c-scene .mix-tile.dfc012m-flyin
   filter:none!important;box-shadow:0 2px 4px #0008!important;backface-visibility:hidden;
 }
 html.dfc-android-native #dfc-z15-control[aria-busy="true"]{opacity:.85;pointer-events:none;}
+
+/* Remote drag: lightweight back of the tile, never a second confirmed board piece. */
+.dfc-z53-remote-drag{position:fixed;left:0;top:0;z-index:2147483644;pointer-events:none;box-sizing:border-box;border:1px solid #e4c985;border-radius:5px;background:linear-gradient(145deg,#353337,#0b1120 70%);box-shadow:0 2px 4px #0008,inset 0 0 0 1px #caa55b66;will-change:transform;transition:transform 125ms linear;backface-visibility:hidden;display:grid;place-items:center;color:#e9bc51;}
+.dfc-z53-remote-drag::before{content:'✦';display:grid;place-items:center;position:absolute;inset:3px;border:1px solid #caa55b80;border-radius:3px;font-size:clamp(10px,2vmin,20px);}
+@media(prefers-reduced-motion:reduce){.dfc-z53-remote-drag{transition:none;}}

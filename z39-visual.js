@@ -7,7 +7,7 @@
   const textField='input:not([type=hidden],[type=button],[type=submit],[type=reset],[type=checkbox],[type=radio],[type=range],[type=file],[type=color],[type=date],[type=datetime-local],[type=month],[type=week],[type=time]),textarea';
   const autoKeyboard=new WeakSet();
   // Board/hand tiles and transient particles never contain navigation or keyboard fields.
-  const gameplayOnly=node=>!!node?.closest?.('#dominoBoard,#dominoHand,.dfc-z48-drag-ghost,.dfc-tg45-flight,.dfc-z40-fc-ball,.dfc-z40-fc-coin');
+  const gameplayOnly=node=>!!node?.closest?.('#dominoBoard,#dominoHand,.dfc-z48-drag-ghost,.dfc-tg45-flight,.dfc-z40-fc-ball,.dfc-z40-fc-coin,.dfc-z53-remote-drag');
   function configureKeyboard(el){
     if(!el?.matches?.(textField)||el.hasAttribute('inputmode')&&!autoKeyboard.has(el))return;
     autoKeyboard.add(el);
