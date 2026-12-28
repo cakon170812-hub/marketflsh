@@ -170,7 +170,7 @@ begin
   perform dfc_private.close_reserve_044(p_tournament);
   update public.dfc_z37_tournaments set state='settled',updated_at=now() where id=p_tournament;
 end;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION public.dfc_push_batch42(candidate jsonb)
  RETURNS jsonb
@@ -214,7 +214,7 @@ begin
  returning ticket,owner,device,reward)
  select jsonb_agg(jsonb_build_object('ticket',c.ticket,'owner',c.owner,'reward',c.reward,'endpoint',d.endpoint,'p256dh',d.p256dh,'auth_key',d.auth_key,'countdown',case when s.event_id is not null then jsonb_build_object('tournament_id',s.tournament_id,'name',s.tournament_name,'starts_at',s.starts_at,'expires_at',s.expires_at,'minutes',s.minutes) end)) into batch from claimed c join devices d on d.device=c.device and d.user_id=c.owner left join stages s on c.reward='countdown:'||s.event_id;
  return jsonb_build_object('publicKey',pub,'privateKey',priv,'jobs',coalesce(batch,'[]'::jsonb));
-end $function$
+end $function$;
 
 
 -- Presentation receipts are separate from monetary claims and may be retried.
