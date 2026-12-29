@@ -1553,7 +1553,7 @@ const dfcRewardPackage=(()=>{
   }
   window.dfcZ32DealRackVisibility=Object.freeze({syncNow(n){expected=n;sync(++generation);},sync:()=>sync(generation)});
   install();
-  setInterval(install,1000);
+  setInterval(()=>{if(!document.hidden)install();},5000);
 })();
 
 
@@ -3561,11 +3561,11 @@ const dfcRewardPackage=(()=>{
    }
  };
  setInterval(()=>{
-   if(current()!==table||!last)return;
+   if(document.hidden||current()!==table||!last)return;
    drawConclusion();
    if(replayState)drawReplay();
    drawTopup();
- },200);
+ },400);
  let table=0,epoch=0,pending=false,retryAfter=0,last=null;
  let shown='',observedClosure='',closureRefreshQueued=false;
  let pointFlow=null;const completedFlows=new Set();
@@ -5018,7 +5018,7 @@ document.addEventListener('dfc:giftRedeemed', event => {
    finally{matchBusy=false;}
  }
  window.dfcZ40SearchSync=p=>{ensureContext();pointState=p;drawSearch();if(!resultBusy())void findReplay(p);};
- function applyHolds(){for(const [uid,n] of holds)dfcR17Text(label(uid),money(n));}
+ function applyHolds(){for(const [uid,n] of holds){const node=label(uid);if(window.dfcZ56Credit)window.dfcZ56Credit.write(node,money(n),true);else dfcR17Text(node,money(n));}}
  function mark(key){seen.add(key);if(seen.size>256)seen.delete(seen.values().next().value);}
  function enqueue(e){
    if(!e?.event_key||seen.has(e.event_key)||!(Number(e.amount)>0))return;
@@ -5099,7 +5099,7 @@ document.addEventListener('dfc:giftRedeemed', event => {
    if(!inFlight)document.body.removeAttribute('data-dfc-z40-fc-motion');
    void fetchEvents();return r;
  };
- setInterval(()=>{ensureContext();if(active()){drawSearch();void fetchEvents();}},1500);
+ setInterval(()=>{if(document.hidden)return;ensureContext();if(active()){drawSearch();void fetchEvents();}},1800);
 })();
 
 
