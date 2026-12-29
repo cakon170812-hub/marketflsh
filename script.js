@@ -5342,6 +5342,7 @@ document.addEventListener('dfc:giftRedeemed', event => {
   const db=window.sb||window.dfcSupabase||(typeof sb!=='undefined'?sb:null);
   return db?.rpc('rf_domino_012r_my_seat');
  },leave:table=>window.dfcLeaveConfirmedTable(table)});
+ window.dfcZ54ReconcileExit=reconcile;
  setInterval(()=>void reconcile(),3000);
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)void reconcile();});
  window.addEventListener('pageshow',()=>void reconcile());
