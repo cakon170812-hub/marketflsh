@@ -873,3 +873,27 @@ html.dfc-android-native #dfc-z15-control[aria-busy="true"]{opacity:.85;pointer-e
 .dfc-z53-remote-drag{position:fixed;left:0;top:0;z-index:2147483644;pointer-events:none;box-sizing:border-box;border:1px solid #e4c985;border-radius:5px;background:linear-gradient(145deg,#353337,#0b1120 70%);box-shadow:0 2px 4px #0008,inset 0 0 0 1px #caa55b66;will-change:transform;transition:transform 105ms linear;backface-visibility:hidden;display:grid;place-items:center;color:#e9bc51;}
 .dfc-z53-remote-drag::before{content:'✦';display:grid;place-items:center;position:absolute;inset:3px;border:1px solid #caa55b80;border-radius:3px;font-size:clamp(10px,2vmin,20px);}
 @media(prefers-reduced-motion:reduce){.dfc-z53-remote-drag{transition:none;}}
+/* Z55: identify the acting player without altering the layout, move or tile. */
+#dominoTablePanel #dominoSeats :is(.dfc-z55-drag-actor,.dfc-z55-play-actor) .domino-avatar{
+  outline:2px solid #ffdf83!important;outline-offset:2px!important;
+}
+#dominoTablePanel #dominoSeats :is(.dfc-z55-drag-actor,.dfc-z55-play-actor) .domino-seat-name{
+  color:#ffe09a!important;text-shadow:0 1px 2px #101320!important;
+}
+#dominoTablePanel #dominoSeats .dfc-z55-play-actor .domino-avatar{
+  outline-color:#7cecff!important;
+}
+#dominoTablePanel .dfc-z55-placed{
+  outline:2px solid #ffdc80!important;outline-offset:1px!important;
+}
+.dfc-z55-drag-name{
+  position:absolute;left:50%;top:100%;transform:translate(-50%,4px);pointer-events:none;
+  display:block;white-space:nowrap;max-width:min(132px,30vw);overflow:hidden;text-overflow:ellipsis;
+  padding:2px 6px;border:1px solid #e7c77a;border-radius:8px;background:#0d1e36;color:#ffe4a1;
+  font:700 clamp(9px,2vmin,12px)/1.25 system-ui,sans-serif;
+}
+.dfc-z55-trace{
+  position:fixed;left:-4px;top:-4px;width:8px;height:8px;border-radius:50%;
+  z-index:2147483643;pointer-events:none;background:#ffe3a1;
+  box-shadow:0 0 5px #ffe4a1;will-change:transform,opacity;
+}

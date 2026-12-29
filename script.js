@@ -1012,7 +1012,7 @@ window.dfcLeaveConfirmedTable=async function(expectedTable){
     entry.render=()=>{
       syncBoardLayout(entry.snapshot);
       revealSeats(entry);
-      if(win)burst(handId,entry.snapshot.querySelector('.dfc-closing-glow'),true);
+      if(win){const target=entry.snapshot.querySelector('.dfc-closing-glow');burst(handId,target,true);try{window.dfcZ55Actor?.closing(handId,entry.winner?.user_id,target,typeof dominoState==='undefined'?null:dominoState);}catch(_){}}
     };
     entry.render();
     if(typeof ResizeObserver==='function'){
@@ -1055,7 +1055,7 @@ window.dfcLeaveConfirmedTable=async function(expectedTable){
     const showLate=async()=>{if(kind==='trancazo')return false;const verified=scene||await request;if(!currentClosure()||!verified||!tileCode(verified.move?.tile))return false;
       const who=verified.rows?.find(r=>String(r.user_id)===String(closure.winner_user_id));
       const badge=document.createElement('aside');badge.setAttribute('role','status');badge.style.cssText='position:absolute;top:17%;left:50%;transform:translateX(-50%);z-index:160;pointer-events:none;display:flex;align-items:center;gap:7px;background:#101f3bee;color:#ffe4a4;padding:5px 10px;border:1px solid #e7c163;border-radius:12px;max-width:62%;';
-      const text=document.createElement('strong');text.textContent=(who?.full_name||who?.name||identity.name||'Ganador')+' · '+(kind==='capicua'?'CAPICÚA':'DOMINÓ');badge.append(text);displayTiles([verified.move.tile],badge);stage.append(badge);setTimeout(()=>badge.remove(),3000);return true;};
+      const text=document.createElement('strong');text.textContent=(who?.full_name||who?.name||identity.name||'Ganador')+' · '+(kind==='capicua'?'CAPICÚA':'DOMINÓ');badge.append(text);displayTiles([verified.move.tile],badge);stage.append(badge);try{window.dfcZ55Actor?.closing(closure.id,closure.winner_user_id,badge,state);}catch(_){}setTimeout(()=>badge.remove(),3000);return true;};
     if(!valid())return await showLate();
     const age=(typeof mfDominoNow==='function'?mfDominoNow():Date.now())-Date.parse(closure.settled_at);
     const fast=state?.tournament?.result_timing_v2===true;
