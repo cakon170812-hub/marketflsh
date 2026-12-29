@@ -192,6 +192,11 @@
     const target=id=>{const s=seatOf(id);return center(p.currency==='points'?s:s?.querySelector('.dfc-tg45,#dfcZ16DiamondChip,.dfc-z163-guest-gems'))||center(s);};
     const src=target(p.from),dst=target(p.to),mid=center(byId('dominoStage'));
     if(!mid)continue;
+    const visualGeneration=root.dfcZ58Visuals?.epoch();
+    const valid=()=>visualGeneration===root.dfcZ58Visuals?.epoch()&&!signal.aborted&&!doc.hidden&&current===ctrl;
+    const release=root.dfcZ58Visuals?await root.dfcZ58Visuals.acquire(p.currency==='points'?'copa':'diamonds',valid):()=>{};
+    if(!release)continue;
+    try{if(!valid())continue;
     const origin=src||center(seatOf(p.from))||mid;
     const points=p.currency==='points',symbol=points?'🏆':'💎';
     const labels={pass:points?'PASE · COPA':'PASE DIAMANTES',last_tile:'ÚLTIMA FICHA',hand:'MANO · COPA',capicua:'CAPICÚA',opening_pass:'30 · PASE DE SALIDA',round_pass:'30 · PASE REDONDO'};
@@ -206,14 +211,15 @@
     root.DFC_Z163Audio?.('gem');
     const motion=!!orb.animate&&!root.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if(motion&&!fast)orb.animate([{transform:shift(origin.x-mid.x,origin.y-mid.y,.45),opacity:.3},{transform:shift(0,0,1.12),offset:.8},{transform:shift(0,0,1)}],{duration:350});
-    await delay(fast?550:queue.length>2?1000:motion?1750:1500);orb.remove();if(signal.aborted||!motion)continue;
+    await delay(fast?550:queue.length>2?1000:motion?1750:1500);orb.remove();if(!valid()||!motion)continue;
     const end=target(p.to)||center(seatOf(p.to));if(!end)continue;
-    for(let j=0;j<(fast?5:16);j++){
+    for(let j=0;j<(root.dfcZ58Visuals?.budget(fast?5:12,fast?3:6)??(fast?5:12));j++){
      const gem=flight('',at.x,at.y);gem.textContent=symbol;
      const a=j*2.39996,r=43+(j%5)*15;
      gem.animate([{transform:shift(0,0,.25),opacity:0},{transform:shift(Math.cos(a)*r,Math.sin(a)*r,1),offset:.34,opacity:1},{transform:shift(end.x-at.x,end.y-at.y,.55),opacity:.6}],{duration:fast?320:710,delay:j*(fast?16:25),fill:'both'}).finished.then(()=>{if(!signal.aborted){const seat=seatOf(p.to);root.dfcZ56Credit?.pulse(points?seat?.querySelector('.dfc-seat-cup-amount'):seat?.querySelector('.dfc-tg45,#dfcZ16DiamondChip,.dfc-z163-guest-gems'));}},()=>{}).finally(()=>gem.remove());
     }
     await delay(fast?400:1100);
+    }finally{release();}
    }
   }finally{if(current===ctrl){current=null;playingEvent=null;}}
  }
@@ -259,15 +265,16 @@
   const seats=byId('dominoSeats');
   if(tournament&&seats&&observed!==seats){observer.disconnect();observer.observe(seats,{childList:true,subtree:true,attributes:true,attributeFilter:['data-seat-user']});observed=seats;}
   if(tournament)schedule();
-  if(handKey!==hand){stopEffects();handKey=hand;}
+  // Keep queued confirmed imports and their event identities across the hand transition.
+  if(handKey!==hand)handKey=hand;
   const records=[];
-  if(authoritative)for(const i of s.diamond_imports)records.push({key:'diamond:'+i.id,from:i.payer,to:i.recipient,paid:i.points,debited:i.debited,kind:i.kind,currency:'diamonds',authoritative:true});
+  if(authoritative)for(const i of s.diamond_imports)records.push({key:'diamond:'+i.id,from:i.payer,to:i.recipient,paid:i.points,debited:i.debited,kind:i.kind,currency:'diamonds',authoritative:true,hand:i.hand_id});
   else if(tournament)for(const i of d.passes||[])records.push({...i,key:'legacy:'+i.key,kind:'pass',currency:'diamonds'});
-  if(copa)for(const i of s.copa_imports)records.push({key:'copa:'+i.id,from:i.payer,to:i.recipient,paid:i.points,debited:i.payer?i.points:0,kind:i.kind,currency:'points',authoritative:true});
+  if(copa)for(const i of s.copa_imports)records.push({key:'copa:'+i.id,from:i.payer,to:i.recipient,paid:i.points,debited:i.payer?i.points:0,kind:i.kind,currency:'points',authoritative:true,hand:i.hand_id});
   for(const p of records){
    if(!p.key||p.key.endsWith(':undefined')||seen.has(p.key)||!p.to||!Number.isFinite(Number(p.paid))||Number(p.paid)<=0)continue;
-   seen.add(p.key);
-   if(!fresh&&!doc.hidden)queue.push({...p,hand,at:Date.now()});
+   seen.add(p.key);if(seen.size>512)seen.delete(seen.values().next().value);
+   if(!fresh&&!doc.hidden)queue.push({...p,hand:p.hand||hand,at:Date.now()});
   }
   void drainPasses();
  }

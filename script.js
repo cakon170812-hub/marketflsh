@@ -760,19 +760,20 @@ window.dfcLeaveConfirmedTable=async function(expectedTable){
     layer.className='dfc-domino-diamond-burst';
     layer.setAttribute('aria-hidden','true');
     const radius=Math.min(125,Math.max(42,Math.min(innerWidth,innerHeight)*.24));
-    for(let i=0;i<(repeat?72:18);i++){
-      const p=document.createElement('span'),angle=i*Math.PI*2/18,d=radius*(.6+(i%3)*.2);
+    const particles=window.dfcZ58Visuals?.budget(18,8)??18;
+    for(let i=0;i<particles;i++){
+      const p=document.createElement('span'),angle=i*Math.PI*2/particles,d=radius*(.6+(i%3)*.2);
       p.style.left=(r.left+r.width/2)+'px';
       p.style.top=(r.top+r.height/2)+'px';
       p.style.setProperty('--dx',Math.round(Math.cos(angle)*d)+'px');
       p.style.setProperty('--dy',Math.round(Math.sin(angle)*d)+'px');
       p.style.setProperty('--rot',(i*41)+'deg');
-      p.style.animationDelay=(Math.floor(i/18)*1050)+'ms';
+      p.style.animationDelay=(i%3)*35+'ms';
       layer.append(p);
     }
     document.body.append(layer);
     burstLayer=layer;
-    burstTimer=setTimeout(clearBurst,repeat?4200:1000);
+    burstTimer=setTimeout(clearBurst,1200);
     return true;
   }
   let active=null, frame=null, trackedTable='', closedHand='', pendingClosure=null;
@@ -3934,7 +3935,7 @@ const dfcRewardPackage=(()=>{
  }
  /* DFC_RESULT_VISUAL_GATE_END */
  function tableImportsPending(id,handId){
-   return stage.hasAttribute('data-dfc-closing-preview')||document.body.hasAttribute('data-dfc-z40-fc-motion')||
+   return stage.hasAttribute('data-dfc-closing-preview')||!!window.dfcZ58Visuals?.pending()||document.body.hasAttribute('data-dfc-z40-fc-motion')||
      !!document.querySelector('.dfc-tg45-flight')||!!window.dfcCopaImportQueue?.pending?.(id,handId);
  }
  function addPanelClose(data,handId,duration){
@@ -4111,12 +4112,12 @@ const dfcRewardPackage=(()=>{
    const accountAtStart=typeof me==='undefined'?null:me?.id;
    const stillCurrent=()=>current()===tableId&&(standardResult.dataset.handKey===resultKey||standardResult.dataset.pendingKey===resultKey)&&
      !panel.hasAttribute('data-dfc-points-mode')&&(typeof me==='undefined'?null:me?.id)===accountAtStart;
+   let detailFrame=0;
    const updateDetails=()=>{
-     if(ready&&!closed&&stillCurrent()){
-       const scrollTop=standardResult.scrollTop;
-       draw();
-       standardResult.scrollTop=scrollTop;beginStandardBurst();
-     }
+     if(!ready||closed||!stillCurrent()||detailFrame)return;
+     detailFrame=requestAnimationFrame(()=>{detailFrame=0;if(!ready||closed||!stillCurrent())return;
+       const scrollTop=standardResult.scrollTop;draw();standardResult.scrollTop=scrollTop;beginStandardBurst();
+     });
    };
    if(client){
      void Promise.resolve(confirmedClosingTile).then(value=>{if(!closingTile&&value&&kind!=='trancazo'){closingTile=value;updateDetails();}}).catch(()=>{});
@@ -4174,6 +4175,7 @@ const dfcRewardPackage=(()=>{
    function close(){
      if(closed||!stillCurrent())return;
      closed=true;
+     if(detailFrame){cancelAnimationFrame(detailFrame);detailFrame=0;}
      clearTimeout(timer);
      standardResult.hidden=true;
      void (async()=>{
@@ -4550,9 +4552,13 @@ const dfcRewardPackage=(()=>{
  const sleepPoints=ms=>new Promise(resolve=>setTimeout(resolve,ms));
  async function burstPoints(total,getTarget,isValid,onArrival,fast=false){
    if(!Number.isSafeInteger(total)||total<=0)return;
-   let ball=null;const coins=new Set();
+   const visualGeneration=window.dfcZ58Visuals?.epoch(),originalValid=isValid;
+   isValid=()=>visualGeneration===window.dfcZ58Visuals?.epoch()&&originalValid();
+   let ball=null,release=null;const coins=new Set();
    try{
-     await sleepPoints(fast?120:1800);if(!isValid())return;
+     await sleepPoints(fast?120:500);if(!isValid())return;
+     release=window.dfcZ58Visuals?await window.dfcZ58Visuals.acquire('points',isValid):()=>{};
+     if(!release||!isValid())return;
      if(reduce()||typeof Element.prototype.animate!=='function'){onArrival(total);return;}
      const rect=stage.getBoundingClientRect(),cx=rect.left+rect.width/2,cy=rect.top+rect.height/2;
      ball=document.createElement('span');ball.className='dfc-z40-point-ball';ball.textContent='+'+total;
@@ -4560,7 +4566,7 @@ const dfcRewardPackage=(()=>{
      await Promise.race([ball.animate([{transform:'translate(-50%,-50%) scale(.45)',opacity:0},{transform:'translate(-50%,-50%) scale(1.17)',opacity:1,offset:.65},{transform:'translate(-50%,-50%) scale(1)',opacity:1}],{duration:fast?280:530,fill:'forwards'}).finished.catch(()=>{}),sleepPoints(fast?350:650)]);
      if(!isValid())return;ball.remove();sound(950,.15);
      // Keep the total exact; group coins to bound DOM/compositor work on mobile.
-     const count=Math.min(total,fast?8:12);let landed=0;
+     const count=Math.min(total,window.dfcZ58Visuals?.budget(fast?8:12,fast?4:6)??(fast?8:12));let landed=0;
      const target=getTarget();if(!isValid()||!target?.getClientRects().length)return;
      const r=target.getBoundingClientRect(),dx=r.left+r.width/2-cx,dy=r.top+r.height/2-cy;
      await Promise.all(Array.from({length:count},async(_,index)=>{
@@ -4576,7 +4582,7 @@ const dfcRewardPackage=(()=>{
        if(isValid()){landed+=batch;onArrival(landed);}
      }));
      if(isValid())onArrival(total);
-   }finally{ball?.remove();for(const coin of coins)coin.remove();}
+   }finally{ball?.remove();for(const coin of coins)coin.remove();release?.();}
  }
  async function animateHandPoints(hand,token){
    const flow=pointFlow;if(!hand?.id||!flow||flow.started||!last||flow.key!==pointKey(last,hand))return;
@@ -5042,8 +5048,12 @@ document.addEventListener('dfc:giftRedeemed', event => {
  function position(el){const r=el?.getBoundingClientRect();return r?.width&&r?.height?{x:r.left+r.width/2,y:r.top+r.height/2}:null;}
  async function animate(e,token){
    const amount=Number(e.amount),targetId=String(e.target_user),sourceId=String(e.source_user||'');
-   const good=()=>token===visualEpoch&&active()&&account()&&tableKey===account()+':'+table();
+   const visualGeneration=window.dfcZ58Visuals?.epoch();
+   const good=()=>visualGeneration===window.dfcZ58Visuals?.epoch()&&token===visualEpoch&&active()&&account()&&tableKey===account()+':'+table();
    const isPass=e.kind==='pass',toSeat=e.destination==='seat';
+   if(!isPass){for(let i=0;i<12&&stage.hasAttribute('data-dfc-closing-preview')&&good();i++)await sleep(250);}
+   const release=window.dfcZ58Visuals?await window.dfcZ58Visuals.acquire('flashcoin',good):()=>{};
+   if(!release)return;if(!good()){release();return;}
    const target=()=>toSeat?label(targetId):seat(targetId);
    const nowBal=uid=>Number(snap?.seats?.find(s=>String(s.user_id)===uid)?.table_balance);
    const end=nowBal(targetId),start=toSeat&&e.targetBefore!==null&&Number.isFinite(e.targetBefore)&&Math.abs(end-e.targetEnd)<.0005?e.targetBefore:null;
@@ -5054,8 +5064,7 @@ document.addEventListener('dfc:giftRedeemed', event => {
    let ball=null;const coins=new Set();
    try{
      // The result/importe is shown before the scatter begins.
-     if(!isPass){for(let i=0;i<6&&stage.hasAttribute('data-dfc-closing-preview')&&good();i++)await sleep(450);}
-     if(!isPass)await sleep(1800);if(!good())return;
+     if(!isPass)await sleep(350);if(!good())return;
      const dest=position(target()),center=position(stage);if(!dest||!center)return;
      document.body.setAttribute('data-dfc-z40-fc-motion','');
      if(holdPayer){holds.set(sourceId,payer);applyHolds();}
@@ -5069,8 +5078,8 @@ document.addEventListener('dfc:giftRedeemed', event => {
      const reduced=matchMedia('(prefers-reduced-motion:reduce)').matches;
      if(reduced||typeof ball.animate!=='function'){await sleep(isPass?550:1500);return;}
      if(!isPass)await Promise.race([ball.animate([{transform:'translate(-50%,-50%) translate('+(origin.x-center.x)+'px,'+(origin.y-center.y)+'px) scale(.48)',opacity:.3},{transform:'translate(-50%,-50%) scale(1.06)',opacity:1}],{duration:550,fill:'both'}).finished.catch(()=>{}),sleep(700)]);
-     if(!good())return;await sleep(isPass?550:1500);if(!good())return;ball.remove();
-     const count=isPass?5:10;let landed=0;
+     if(!good())return;await sleep(isPass?550:850);if(!good())return;ball.remove();
+     const count=window.dfcZ58Visuals?.budget(isPass?5:10,isPass?3:6)??(isPass?5:10);let landed=0;
      await Promise.all(Array.from({length:count},async(_,i)=>{
        if(!good())return;const c=document.createElement('span');c.className='dfc-z40-fc-coin';c.setAttribute('aria-hidden','true');c.style.left=(at.x-14)+'px';c.style.top=(at.y-14)+'px';document.body.append(c);coins.add(c);
        const angle=i*2.39996,r=43+(i%5)*15,dx=dest.x-at.x,dy=dest.y-at.y,delay=i*(isPass?16:28);
@@ -5080,7 +5089,8 @@ document.addEventListener('dfc:giftRedeemed', event => {
      }));
    }finally{
      ball?.remove();for(const c of coins)c.remove();
-     if(token===visualEpoch){holds.delete(sourceId);holds.delete(targetId);for(const uid of [sourceId,targetId]){const n=nowBal(uid);if(Number.isFinite(n)&&label(uid))label(uid).textContent=money(n);}document.body.removeAttribute('data-dfc-z40-fc-motion');}
+     if(token===visualEpoch){holds.delete(sourceId);holds.delete(targetId);for(const uid of [sourceId,targetId]){const n=nowBal(uid);if(Number.isFinite(n)&&label(uid))label(uid).textContent=money(n);}}
+     release();
    }
  }
  async function drain(){

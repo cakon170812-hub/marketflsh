@@ -523,20 +523,24 @@ async function animatePoints(amount,epoch){
  const stage=document.getElementById('dominoStage'),meter=document.getElementById('dfc-cup-table-counter');
  if(!stage||!meter||meter.hidden||!tableActive()||document.hidden||amount<=0)return;
  const tableId=typeof dominoCurrentTableId==='undefined'?null:dominoCurrentTableId;
- const good=()=>epoch===scoreEpoch&&tableActive()&&!document.hidden&&meter.isConnected&&!meter.hidden&&(tableId===null||dominoCurrentTableId===tableId);
+ const visualGeneration=window.dfcZ58Visuals?.epoch();
+ const good=()=>visualGeneration===window.dfcZ58Visuals?.epoch()&&epoch===scoreEpoch&&tableActive()&&!document.hidden&&meter.isConnected&&!meter.hidden&&(tableId===null||dominoCurrentTableId===tableId);
  // Let the existing FC animation finish; no second ball over a pass.
  for(let i=0;i<20&&good()&&document.body.hasAttribute('data-dfc-z40-fc-motion');i++)await sleep(200);
  if(!good()||document.body.hasAttribute('data-dfc-z40-fc-motion'))return;
+ const release=window.dfcZ58Visuals?await window.dfcZ58Visuals.acquire('copa-fallback',good):()=>{};
+ if(!release)return;
+ if(!good()){release();return;}
  const center=stage.getBoundingClientRect(),dest=meter.getBoundingClientRect(),x=center.left+center.width/2,y=center.top+center.height/2;
- if(!center.width||!dest.width)return;
+ if(!center.width||!dest.width){release();return;}
  const ball=el('span',null,'dfc-z40-fc-ball dfc-cup-fx-ball');ball.setAttribute('aria-hidden','true');ball.append(el('b','+'+fmt(amount)+' pts'),el('small','COPA FLASH COIN'));ball.style.left=x+'px';ball.style.top=y+'px';document.body.append(ball);
  const particles=[];try{
   if(matchMedia('(prefers-reduced-motion: reduce)').matches||!ball.animate){await sleep(400);return;}
   await Promise.race([ball.animate([{transform:'translate(-50%,-50%) scale(.3)',opacity:0},{transform:'translate(-50%,-50%) scale(1.06)',opacity:1}],{duration:550,fill:'both'}).finished.catch(()=>{}),sleep(750)]);
   await sleep(1000);if(!good())return;ball.remove();
-  await Promise.all(Array.from({length:12},async(_,i)=>{if(!good())return;const p=el('span','✦','dfc-z40-fc-coin dfc-cup-fx-particle');p.setAttribute('aria-hidden','true');p.style.left=(x-14)+'px';p.style.top=(y-14)+'px';document.body.append(p);particles.push(p);const a=i*2.39996,r=45+(i%5)*12;
+  await Promise.all(Array.from({length:window.dfcZ58Visuals?.budget(12,6)??12},async(_,i)=>{if(!good())return;const p=el('span','✦','dfc-z40-fc-coin dfc-cup-fx-particle');p.setAttribute('aria-hidden','true');p.style.left=(x-14)+'px';p.style.top=(y-14)+'px';document.body.append(p);particles.push(p);const a=i*2.39996,r=45+(i%5)*12;
    await Promise.race([p.animate([{transform:'scale(.2)',opacity:0},{transform:'translate('+Math.cos(a)*r+'px,'+Math.sin(a)*r+'px) scale(1)',opacity:1,offset:.36},{transform:'translate('+(dest.left+dest.width/2-x)+'px,'+(dest.top+dest.height/2-y)+'px) scale(.2)',opacity:1}],{duration:950,delay:i*22,fill:'both'}).finished.catch(()=>{}),sleep(1200+i*22)]);if(good())window.dfcZ56Credit?.pulse(meter.querySelector('.dfc-cup-home-total'));p.remove();}));
- }finally{ball.remove();particles.forEach(p=>p.remove());}
+ }finally{ball.remove();particles.forEach(p=>p.remove());release();}
 }
 let fxQueue=null,fxRunning=false;
 function queuePointsFx(amount,epoch){
@@ -564,7 +568,9 @@ async function syncScore(force=false){
    const delta=changed?Number(data.total_points)-lastTotal:0;
    if(epoch!==scoreEpoch||cupUid!==uid)return;
    cupSnapshot=data;lastTotal=Number(data.total_points)||0;attach();
-   if(delta>0&&tableActive()&&wasTable)queuePointsFx(delta,epoch);
+   // The authoritative per-event cup imports already carry the actual credits. Do not animate a second inferred total.
+   const hasImports=typeof dominoState!=='undefined'&&Array.isArray(dominoState?.copa_imports);
+   if(delta>0&&tableActive()&&wasTable&&!hasImports)queuePointsFx(delta,epoch);
    if(changed){const meter=document.getElementById('dfc-cup-table-counter');if(meter&&!meter.hidden){window.dfcZ56Credit?.pulse(meter.querySelector('.dfc-cup-home-total'));}}
  }catch(error){cupSnapshot=null;attach();}
  finally{scoreBusy=false;scoreNext=Date.now()+(tableActive()?6000:12000);}

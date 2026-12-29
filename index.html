@@ -27,8 +27,31 @@
 
 <!-- Domino Flash Coin 1.6.1 · REPARACION DE RECARGAS AUTOMATICAS -->
 <!-- Base: HTML 1.0.1_SONIDO. Conserva lo existente y agrega únicamente las funciones aprobadas. -->
-<html class="dfc-z29-boot-pending dfc-z40-visual-pending" data-app-build="0.12Z.41" data-web-revision="0.12Z.57" lang="es">
+<html class="dfc-z29-boot-pending dfc-z40-visual-pending" data-app-build="0.12Z.41" data-web-revision="0.12Z.58" lang="es">
 <head>
+<script id="dfc-z58-visual-coordinator">
+/* Presentation only: one amount animation at a time. Never alters the game or ledger. */
+(function(root){
+ let active=null,queue=[],generation=0;
+ const eligible=r=>{try{return !document.hidden&&r.valid();}catch(_){return false;}};
+ function pump(){
+  if(active)return;
+  while(queue.length){
+   const r=queue.shift();if(!eligible(r)){r.resolve(null);continue;}
+   active=r;let released=false;
+   r.resolve(()=>{if(released)return;released=true;if(active===r){active=null;pump();}});return;
+  }
+ }
+ function acquire(kind,valid=()=>true){
+  return new Promise(resolve=>{const r={kind,valid,resolve};if(!eligible(r)){resolve(null);return;}queue.push(r);pump();});
+ }
+ function reset(){generation++;const old=queue;queue=[];for(const r of old)r.resolve(null);/* active owner releases after its bounded cleanup */}
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)reset();});
+ root.addEventListener('pagehide',reset);
+ root.dfcZ58Visuals=Object.freeze({acquire,reset,pending:()=>!!active||queue.length>0,kind:()=>active?.kind||'',epoch:()=>generation,
+  budget:(normal,low)=>document.documentElement.classList.contains('dfc-android-native')||((navigator.hardwareConcurrency||4)<=4)||((navigator.deviceMemory||4)<=3)?low:normal});
+})(window);
+</script>
 <script id="dfc-z57-amount">
 /* Presentación solamente: no redondear a cero una recompensa positiva. */
 (function(root){
@@ -82,7 +105,7 @@
 <script src="./tournament-identity.js?v=40.34"></script>
 <!-- Z40.3: solicitar la visual definitiva en paralelo. -->
 <link id="dfc-z40-visual-style" rel="stylesheet" href="./z39-visual.css?v=dfc-integracion-20261227-r15">
-<link rel="preload" as="script" href="./z39-visual.js?v=dfc-z57-fluidez">
+<link rel="preload" as="script" href="./z39-visual.js?v=dfc-z58-continuidad">
 <link rel="preload" as="image" href="./images2/z39/visual-electrica.jpeg">
 <style id="dfc-z40-visual-gate-style">
 html.dfc-z40-visual-pending,html.dfc-z40-visual-pending body{background:#080e22!important;background-image:none!important}
@@ -6321,6 +6344,7 @@ function dominoInitials(name,id){
 }
 function dominoResetTableEffects(){
   window.dfcZ55Actor?.reset();
+  window.dfcZ58Visuals?.reset();
   window.dfcZ53Drag?.close();
   window.dfcZ56Credit?.flush();
   dominoPreviousTurn=null;
@@ -6526,7 +6550,7 @@ function dfcMoveHandTile(from,to,hand){
 }
 // Z55: identify the actual player without moving or duplicating confirmed tiles.
 window.dfcZ55Actor=(()=>{
-  let dragSeat=null,dragUid='',lastDrag=null,activeSeat=null,placed=null,trace=null,traceAnimation=null,traceTarget=null,clearTimer=0,traceTimer=0;
+  let dragSeat=null,dragUid='',lastDrag=null,activeSeat=null,placed=null,traceAnimation=null,traceTarget=null,clearTimer=0,traceTimer=0;
   const closures=new Set();
   const table=()=>String(typeof dominoCurrentTableId==='undefined'?'':dominoCurrentTableId||'');
   const visible=()=>!document.hidden&&!!document.getElementById('dominoTablePanel')?.classList.contains('active');
@@ -6548,8 +6572,7 @@ window.dfcZ55Actor=(()=>{
   function clearTrace(){
     clearTimeout(traceTimer);traceTimer=0;
     if(traceAnimation){traceAnimation.onfinish=null;try{traceAnimation.cancel();}catch(_){}traceAnimation=null;}
-    if(traceTarget){traceTarget.classList.remove('dfc-z57-flight-target');traceTarget=null;}
-    if(trace){trace.remove();trace=null;}
+    if(traceTarget){traceTarget.classList.remove('dfc-z58-moving-tile');traceTarget=null;}
   }
   function clearConfirmed(){
     clearTimeout(clearTimer);clearTimer=0;
@@ -6558,24 +6581,21 @@ window.dfcZ55Actor=(()=>{
   }
   function reset(){endDrag(dragUid);clearConfirmed();lastDrag=null;}
   function trail(from,to,seat,uid,st){
-    if(!from||!to||!to.matches?.('.board-piece')||window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches)return;
-    const a=from.getBoundingClientRect(),b=to.getBoundingClientRect();
-    if(!a.width||!a.height||!b.width||!b.height)return;
-    const x=a.left+a.width/2,y=a.top+a.height/2,dx=b.left+b.width/2,dy=b.top+b.height/2;
-    if(Math.hypot(dx-x,dy-y)<12)return;
-    // Use the same covered tile and name as the human drag. The move is already confirmed.
-    const node=document.createElement('div');node.className='dfc-z53-remote-drag dfc-z57-bot-flight';node.setAttribute('aria-hidden','true');
-    const w=Math.max(14,Math.min(b.width,76)),h=Math.max(14,Math.min(b.height,76));
-    node.style.width=w+'px';node.style.height=h+'px';node.style.transition='none';
-    const label=document.createElement('span');label.className='dfc-z55-drag-name';label.textContent=nameFor(seat,uid,st);node.append(label);
-    const pose=(px,py,angle,scale)=>'translate3d('+Math.round(px-w/2)+'px,'+Math.round(py-h/2)+'px,0) rotate('+angle+'deg) scale('+scale+')';
-    node.style.transform=pose(x,y,b.width>b.height?-90:0,.8);document.body.append(node);
-    if(typeof node.animate!=='function'){node.remove();return;}
-    trace=node;traceTarget=to;to.classList.add('dfc-z57-flight-target');
+    if(!from||!to||!to.matches?.('.board-piece')||!to.isConnected||typeof to.animate!=='function'||window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches)return;
+    // Animate the confirmed tile itself. No hidden tile, clone, or handoff frame.
+    if(!window.CSS?.supports?.('translate','1px 1px'))return;
+    const a=from.getBoundingClientRect(),b=to.getBoundingClientRect(),parent=to.parentElement,p=parent?.getBoundingClientRect();
+    if(!a.width||!a.height||!b.width||!b.height||!p?.width||!p?.height)return;
+    const sx=p.width/(parent.offsetWidth||p.width),sy=p.height/(parent.offsetHeight||p.height);
+    const dx=(a.left+a.width/2-b.left-b.width/2)/sx,dy=(a.top+a.height/2-b.top-b.height/2)/sy;
+    if(!Number.isFinite(dx)||!Number.isFinite(dy)||Math.hypot(dx,dy)<12)return;
+    const pose=(x,y,r)=>({translate:x+'px '+y+'px',rotate:r+'deg'});
+    traceTarget=to;to.classList.add('dfc-z58-moving-tile');
     try{
-      traceAnimation=node.animate([{transform:pose(x,y,b.width>b.height?-90:0,.8)},{transform:pose(x+(dx-x)*.57,y+(dy-y)*.57,-12,1),offset:.58},{transform:pose(dx,dy,0,1)}],{duration:320,easing:'ease-in-out',fill:'forwards'});
-      traceAnimation.onfinish=()=>{if(trace===node)clearTrace();};
-      traceTimer=setTimeout(()=>{if(trace===node)clearTrace();},420);
+      const animation=to.animate([pose(dx,dy,b.width>b.height?-75:0),{...pose(dx*.42,dy*.42,-10),offset:.58},pose(0,0,0)],{duration:300,easing:'cubic-bezier(.2,.65,.3,1)',fill:'both'});
+      traceAnimation=animation;
+      animation.onfinish=()=>{if(traceAnimation===animation)clearTrace();};
+      traceTimer=setTimeout(()=>{if(traceAnimation===animation)clearTrace();},420);
     }catch(_){clearTrace();}
   }
   function present(uid,target,st,hand){
@@ -8807,7 +8827,7 @@ async function saveDominoAdminCard(card){const id=Number(card.dataset.dominoAdmi
             setTimeout(()=>target.classList.remove('domino-credit-pulse'),550);
             playProfileCreditSound();
           }
-          if(target&&to?.width&&to?.height&&window.dfcClaimFcPassVisual(tableId,mv.id)){
+          if(target&&to?.width&&to?.height&&(!window.dfcZ58Visuals||!mv.recipient_user_id||dfcIsTournamentState(st))&&window.dfcClaimFcPassVisual(tableId,mv.id)){
             if(from?.width&&from?.height&&to.width&&to.height&&
                !window.matchMedia('(prefers-reduced-motion: reduce)').matches){
               const coin=document.createElement('span');
@@ -17264,7 +17284,8 @@ body.domino-spectating #dominoTablePanel #dominoSpectatorNext{display:flex!impor
       const fcTarget=id=>seatNode(id)?.querySelector('.seat-bal');
       const from=fcTarget(sender),to=fcTarget(recipient);
       const id=/^z15-pass:(\d+):table:sender$/.exec(key)?.[1];
-      if(from?.getBoundingClientRect().width&&to?.getBoundingClientRect().width&&
+      const modernFc=id&&window.dfcZ58Visuals&&typeof dominoState!=='undefined'&&String(dominoState?.last_move?.id)===String(id)&&dominoState?.last_move?.recipient_user_id&&!dfcIsTournamentState(dominoState);
+      if(!modernFc&&from?.getBoundingClientRect().width&&to?.getBoundingClientRect().width&&
          (!id||!window.dfcClaimFcPassVisual||window.dfcClaimFcPassVisual(tid,id))){
         flyBetween(from,to,'coin',6);showGem();
       }else showGem();
@@ -17584,9 +17605,9 @@ body.domino-spectating #dominoTablePanel #dominoSpectatorNext{display:flex!impor
 </script>
 <script id="dfc-z27-html-ready-signal">document.dispatchEvent(new Event("dfc-z27-html-ready"));</script>
 <link rel="stylesheet" href="./style.css?v=0.12Z.31">
-<script src="./table-pots.js?v=dfc-z57-fluidez" defer></script>
-<script src="./script.js?v=dfc-z57-fluidez" defer></script>
-<script id="dfc-z40-visual-script" src="./z39-visual.js?v=dfc-z57-fluidez" defer></script>
+<script src="./table-pots.js?v=dfc-z58-continuidad" defer></script>
+<script src="./script.js?v=dfc-z58-continuidad" defer></script>
+<script id="dfc-z40-visual-script" src="./z39-visual.js?v=dfc-z58-continuidad" defer></script>
 <script src="./native-bridge.js?v=0.12Z.41-pantalla" type="module"></script>
 <style id="dfc-z27-shared-home-lobby-wallpaper">
 #appView.bg.dfc09-view,
@@ -22469,7 +22490,7 @@ html body #dfcLabGiftOverlay008 .dfc-z32-card-date{
   }
 }
 </style>
-<link rel="stylesheet" href="./domino-table-styles.css?v=dfc-z57-android">
+<link rel="stylesheet" href="./domino-table-styles.css?v=dfc-z58-android">
 <script src="./domino-table-styles.js?v=dfc-z55-android" defer></script>
 <script src="./chain-fix.js?v=dfc-seat-chain-20261225-r10" defer></script>
 <style id="dfc-admin-skins">
