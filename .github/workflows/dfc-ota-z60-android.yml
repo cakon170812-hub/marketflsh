@@ -1,0 +1,286 @@
+name: Web y Android OTA Z60 - Respuesta táctil y acreditaciones
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/dfc-ota-z60-android.yml']
+permissions:
+  contents: write
+  pages: write
+concurrency:
+  group: dfc-android-ota-release
+  cancel-in-progress: false
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      VER: 0.12Z.60
+      PIN: 490b46d74676541ed93d8409016928c081fddb78
+      PUBLIC: https://cakon170812-hub.github.io/marketflsh
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - name: Aplicar cambios Z60 sobre la versión Z59 comprobada
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = "$PIN"
+          cat > "$RUNNER_TEMP/z60-patch.json" <<'PATCH'
+          {"index.html":[["function dfcZ11FlyTile(source,side){","// Z60: speculative display only. State, turn and all writes stay on the server.\nwindow.dfcZ60LocalDrop=(()=>{\n let pending=null,impact=null;\n const table=()=>String(dominoCurrentTableId||'');\n const tileValues=t=>[Number(t?.a??t?.[0]),Number(t?.b??t?.[1])];\n function waiting(st,p=pending){return !!p&&table()===p.table&&String(st?.hand?.id)===p.hand&&String(st?.hand?.turn_user_id)===p.uid&&(st.hand.board||[]).length===p.count&&JSON.stringify(st.hand.my_tiles?.[p.index])===p.tileKey;}\n function draw(html){const board=$('dominoBoard');if(!board)return false;if(board.dataset.dfcBoardHtml!==html||!board.children.length){board.innerHTML=html;board.dataset.dfcBoardHtml=html;window.dfcFitBoardPath?.(board);}return true;}\n function start(index,side,source,st){\n  if(pending||!st?.hand||!dominoTileSides(st.hand.my_tiles?.[index],st.hand)[side])return null;\n  const hand=st.hand,t=hand.my_tiles[index],chain=hand.board||[];let [a,b]=tileValues(t);\n  if(chain.length){const open=Number(side==='left'?hand.open_left:hand.open_right);if(side==='left'?b!==open:a!==open)[a,b]=[b,a];}\n  const tile={a,b,user_id:st.me};\n  const projected=side==='left'?[tile,...chain]:[...chain,tile];\n  const html=dominoRows(projected,{side},false);\n  const p={table:table(),hand:String(hand.id),uid:String(st.me),index,side,count:chain.length,tileKey:JSON.stringify(t),html,source:$('dominoHand')?.querySelector('.hand-piece[data-domino-tile=\"'+index+'\"]')};\n  if(!draw(html))return null;pending=p;impact={table:p.table,hand:p.hand,uid:p.uid,side,at:performance.now()};\n  hideSource(st);if(source?.classList?.contains('dfc-z48-drag-ghost'))source.remove();\n  playDominoClackSound();return p;\n }\n function hideSource(st){if(!waiting(st))return;const el=$('dominoHand')?.querySelector('.hand-piece[data-domino-tile=\"'+pending.index+'\"]');if(el){if(el!==pending.source)pending.source=el;el.style.setProperty('opacity','0','important');}}\n function projection(st){return waiting(st)?pending.html:null;}\n function consume(uid,side,hand){if(!impact||impact.table!==table()||impact.uid!==String(uid)||impact.side!==side||impact.hand!==String(hand)||performance.now()-impact.at>12000)return false;impact=null;return true;}\n function finish(p){if(!p||pending!==p)return;const st=dominoState,rollback=waiting(st,p);pending=null;p.source?.style?.removeProperty('opacity');if(rollback){impact=null;draw(dominoRows(st.hand.board||[],st.last_move,false));}}\n function reset(){if(pending)pending.source?.style?.removeProperty('opacity');pending=null;impact=null;}\n return {start,projection,hideSource,consume,finish,reset};\n})();\nfunction dfcZ11FlyTile(source,side){"],["const boardHTML=dominoRows(h?.board||[],st?.last_move,false);","const boardHTML=window.dfcZ60LocalDrop?.projection(st)??dominoRows(h?.board||[],st?.last_move,false);"],["mfHand.innerHTML=mfNewHand; mfHand.dataset.mfHandHtml=mfNewHand; dfcApplyHandVisualOrder(mfHand,visibleTiles); dominoBindHandInteractions();\n  }","mfHand.innerHTML=mfNewHand; mfHand.dataset.mfHandHtml=mfNewHand; dfcApplyHandVisualOrder(mfHand,visibleTiles); dominoBindHandInteractions();\n  }\n  window.dfcZ60LocalDrop?.hideSource(st);"],["const flight=dfcZ11FlyTile(sourceEl,side);\n  try{","const flight=dfcZ11FlyTile(sourceEl,side);\n  let localDrop=null;\n  try{\n    localDrop=window.dfcZ60LocalDrop?.start(index,side,sourceEl,dominoState);"],["finally{clearTimeout(dfcZ21SlowPlay);\n    mfDominoPlayPending=false;}","finally{clearTimeout(dfcZ21SlowPlay);\n    window.dfcZ60LocalDrop?.finish(localDrop);\n    mfDominoPlayPending=false;}"],["window.dfcZ55Actor?.reset();\n  window.dfcZ58Visuals?.reset();","window.dfcZ55Actor?.reset();\n  window.dfcZ60LocalDrop?.reset();\n  window.dfcZ58Visuals?.reset();"],["function present(uid,target,st,hand){","function present(uid,target,st,hand,side='right'){"],["if(!flying)playDominoClackSound();","if(!flying&&!window.dfcZ60LocalDrop?.consume(uid,side,hand))playDominoClackSound();"],["const shown=present(mv.user_id,target,st,h?.id||st?.last_result?.id);","const shown=present(mv.user_id,target,st,h?.id||st?.last_result?.id,side);"],["markClosure(hand);return present(uid,target,st,hand);","markClosure(hand);return present(uid,target,st,hand,st?.last_move?.side||'right');"],["const boardHTML=window.dfcZ60LocalDrop?.projection(st)??dominoRows(h?.board||[],st?.last_move,false);","const final=st?.last_result,age=Date.now()-Date.parse(final?.settled_at||'');\n    const keepClosing=!(h?.board||[]).length&&h?.status!=='shuffling'&&!!final?.id&&Number.isFinite(age)&&age>=-1000&&age<15000&&String(domBoard?.dataset.dfcZ60Hand||'')===String(final.id)&&!!domBoard?.children.length;\n    const boardHTML=window.dfcZ60LocalDrop?.projection(st)??(keepClosing?domBoard.dataset.dfcBoardHtml:dominoRows(h?.board||[],st?.last_move,false));\n    if(domBoard&&h?.board?.length)domBoard.dataset.dfcZ60Hand=String(h.id);"],["<script id=\"dfc-z56-credit\">","<script id=\"dfc-z60-credit\">\n/* Confirmed balances only; reserve only an observed increase and release on contact. */\n(function(root){\n const balances=new Map(),events=new Map();\n const key=(currency,uid)=>currency+':'+String(uid);\n function observe(currency,uid,value){\n  if(value==null||!Number.isFinite(Number(value)))return Number(value);\n  const id=key(currency,uid),n=Number(value),old=balances.get(id);\n  let change=old==null?0:Math.max(0,n-old);balances.set(id,n);\n  for(const e of events.values())if(e.id===id&&change>0){const hold=Math.min(change,Math.max(0,e.remaining-e.held));e.held+=hold;change-=hold;}\n  return shown(currency,uid);\n }\n function shown(currency,uid){const id=key(currency,uid),n=balances.get(id);if(n==null)return null;let held=0;for(const e of events.values())if(e.id===id)held+=e.held;return n-held;}\n function reserve(p){\n  if(!p?.key||events.has(p.key)||!p.to||!Number.isFinite(Number(p.paid))||Number(p.paid)<=0)return;\n  events.set(p.key,{id:key(p.currency,p.to),currency:p.currency,uid:String(p.to),hand:String(p.hand),remaining:Number(p.paid),held:0});\n }\n function paint(currency,uid){\n  const n=shown(currency,uid);if(n==null)return;\n  if(currency==='points'){root.dfcCupVIP?.renderSeatCups?.(typeof dominoState==='undefined'?null:dominoState);return;}\n  const seat=Array.from(document.querySelectorAll('#dominoSeats [data-seat-user]')).find(el=>el.dataset.seatUser===String(uid));\n  const el=seat?.querySelector('.dfc-tg45,#dfcZ16TableDiamondAmount,.dfc-z163-guest-gems');\n  if(el){const value=(el.id==='dfcZ16TableDiamondAmount'?'':'💎 ')+(root.dfcZ57Amount?.(n,3)??String(n));root.dfcZ56Credit?.write(el,value,true);}\n }\n function land(id,part){const e=events.get(id);if(!e)return;e.remaining=Math.max(0,e.remaining-part);e.held=Math.min(e.held,e.remaining);paint(e.currency,e.uid);}\n function settle(id){const e=events.get(id);if(!e)return;events.delete(id);paint(e.currency,e.uid);}\n function reset(){events.clear();balances.clear();}\n function retire(hand){for(const [id,e] of [...events])if(e.hand!==String(hand))settle(id);}\n function has(currency,uid){const id=key(currency,uid);return [...events.values()].some(e=>e.id===id);}\n root.dfcZ60Credit=Object.freeze({observe,shown,reserve,land,settle,reset,retire,has});\n})(window);\n</script>\n<script id=\"dfc-z56-credit\">"],["const amount=$('dfcZ16TableDiamondAmount');if(amount)amount.textContent=fmt(data?.table_balance);","const amount=$('dfcZ16TableDiamondAmount');if(amount)amount.textContent=fmt(window.dfcZ60Credit?.observe('diamonds',String(typeof me!=='undefined'?me?.id:''),data?.table_balance)??data?.table_balance);"],["const prev=oldBalances.get(id);\n    if(prev===undefined){el.textContent=(id===userId()?'':'💎 ')+fmt(next)}","const prev=oldBalances.get(id);\n    if(window.dfcZ60Credit){const previous=dfcZ51AmountFrames.get(el);if(previous)cancelAnimationFrame(previous);dfcZ51AmountFrames.delete(el);const shown=window.dfcZ60Credit.observe('diamonds',id,next);el.textContent=(id===userId()?'':'💎 ')+fmt(shown);oldBalances.set(id,next);continue;}\n    if(prev===undefined){el.textContent=(id===userId()?'':'💎 ')+fmt(next)}"],["e.remaining=Math.max(0,e.remaining-part);e.held=Math.min(e.held,e.remaining);","e.remaining=Math.max(0,e.remaining-part);e.held=Math.max(0,Math.min(e.remaining,e.held-part));"],["const el=seat?.querySelector('.dfc-tg45,#dfcZ16TableDiamondAmount,.dfc-z163-guest-gems');\n  if(el){const value=(el.id==='dfcZ16TableDiamondAmount'?'':'💎 ')+(root.dfcZ57Amount?.(n,3)??String(n));root.dfcZ56Credit?.write(el,value,true);}","const el=seat?.querySelector(currency==='flashcoin'?'.seat-bal':'.dfc-tg45,#dfcZ16TableDiamondAmount,.dfc-z163-guest-gems');\n  if(el){const value=currency==='flashcoin'?(typeof mfCash==='function'?mfCash(n):String(n)+' FC'):(el.id==='dfcZ16TableDiamondAmount'?'':'💎 ')+(root.dfcZ57Amount?.(n,3)??String(n));root.dfcZ56Credit?.write(el,value,true);}"],["window.dfcZ60LocalDrop?.reset();\n  window.dfcZ58Visuals?.reset();","window.dfcZ60LocalDrop?.reset();\n  window.dfcZ60Credit?.reset();\n  window.dfcZ58Visuals?.reset();"],["(keepClosing?domBoard.dataset.dfcBoardHtml:dominoRows(h?.board||[],st?.last_move,false))","(keepClosing?(domBoard.dataset.dfcBoardHtml||domBoard.innerHTML):dominoRows(h?.board||[],st?.last_move,false))"],["if(!flying&&!window.dfcZ60LocalDrop?.consume(uid,side,hand))playDominoClackSound();","if(!flying&&!window.dfcZ60LocalDrop?.consume(uid,side,hand))playDominoClackSound();"],["0.12Z.59","0.12Z.60"],["dfc-z59-android","dfc-z60-android"],["href=\"./z39-visual.js?v=dfc-z59-continuidad\"","href=\"./z39-visual.js?v=dfc-z60-continuidad\""],["src=\"./table-pots.js?v=dfc-z59-continuidad\"","src=\"./table-pots.js?v=dfc-z60-continuidad\""],["src=\"./script.js?v=dfc-z59-continuidad\"","src=\"./script.js?v=dfc-z60-continuidad\""],["src=\"./z39-visual.js?v=dfc-z59-continuidad\"","src=\"./z39-visual.js?v=dfc-z60-continuidad\""]],"table-pots.js":[["current?.abort();current=null;playingEvent=null;queue=[];seen.clear();","current?.abort();current=null;playingEvent=null;queue=[];seen.clear();root.dfcZ60Credit?.reset();"],["const message=gems.format(value);","const message=gems.format(root.dfcZ60Credit?.observe('diamonds',uid,value)??value);"],["handKey=hand;queue=queue.filter(p=>String(p.hand)===hand);","handKey=hand;root.dfcZ60Credit?.retire(hand);queue=queue.filter(p=>String(p.hand)===hand);"],["if(!fresh&&!doc.hidden&&String(p.hand||hand)===hand)queue.push({...p,hand:p.hand||hand,at:Date.now()});","if(!fresh&&!doc.hidden&&String(p.hand||hand)===hand){const event={...p,hand:p.hand||hand,at:Date.now()};root.dfcZ60Credit?.reserve(event);queue.push(event);}"],["  void drainPasses();\n }\n root.dfcCopaImportQueue","  for(const v of s?.seat_cups||[])root.dfcZ60Credit?.observe('points',v.user_id,v.points);\n  if(tournament)for(const [uid,value] of Object.entries(balances))root.dfcZ60Credit?.observe('diamonds',uid,value);\n  root.dfcCupVIP?.renderSeatCups?.(s);\n  void drainPasses();\n }\n root.dfcCopaImportQueue"],["const target=id=>{const s=seatOf(id);return center(p.currency==='points'?s:s?.querySelector('.dfc-tg45,#dfcZ16DiamondChip,.dfc-z163-guest-gems'))||center(s);};","const target=id=>{const s=seatOf(id);return center(p.currency==='points'?s?.querySelector('.dfc-seat-cup'):s?.querySelector('.dfc-tg45,#dfcZ16TableDiamondAmount,.dfc-z163-guest-gems'))||center(s);};"],["if(!mid)continue;\n    const visualGeneration","if(!mid){root.dfcZ60Credit?.settle(p.key);continue;}\n    const visualGeneration"],["if(!release)continue;\n    try{if(!valid())continue;","if(!release){root.dfcZ60Credit?.settle(p.key);continue;}\n    try{if(!valid())continue;"],["for(let j=0;j<(root.dfcZ58Visuals?.budget(fast?5:12,fast?3:6)??(fast?5:12));j++){","const count=Math.min(points?Math.max(1,Math.floor(Number(p.paid))):Number.MAX_SAFE_INTEGER,root.dfcZ58Visuals?.budget(fast?8:12,fast?5:8)??12);let landed=0;\n    for(let j=0;j<count;j++){"],["if(!signal.aborted){const seat=seatOf(p.to);root.dfcZ56Credit?.pulse(points?seat?.querySelector('.dfc-seat-cup-amount'):seat?.querySelector('.dfc-tg45,#dfcZ16DiamondChip,.dfc-z163-guest-gems'));}","if(valid()){const amount=Number(p.paid),part=points?Math.floor(amount*(landed+1)/count)-Math.floor(amount*landed/count):(landed===count-1?amount-amount*landed/count:amount/count);landed++;root.dfcZ60Credit?.land(p.key,part);const seat=seatOf(p.to);root.dfcZ56Credit?.pulse(points?seat?.querySelector('.dfc-seat-cup-amount'):seat?.querySelector('.dfc-tg45,#dfcZ16TableDiamondAmount,.dfc-z163-guest-gems'));}"],["await delay(fast?400:900);\n    }finally{release();}","await delay(fast?520:1050);\n    }finally{root.dfcZ60Credit?.settle(p.key);release();}"],["root.dfcTablePots=Object.freeze({syncState,syncPoints,syncCatalog,syncRanking,reset});","function prepareCredit(s,id,uid){\n  if(context!==key(id,uid)||!displayKey||doc.hidden)return;\n  const hand=String(s?.hand?.id??s?.last_result?.id??'');\n  for(const [currency,records] of [['diamonds',s?.diamond_imports],['points',s?.copa_imports]])for(const i of records||[]){const eventKey=(currency==='points'?'copa:':'diamond:')+i.id;if(i.id==null||seen.has(eventKey)||String(i.hand_id??hand)!==hand)continue;root.dfcZ60Credit?.reserve({key:eventKey,currency,to:i.recipient,paid:i.points,hand});}\n }\n root.dfcTablePots=Object.freeze({syncState,syncPoints,syncCatalog,syncRanking,reset,prepareCredit});"]],"cup-vip.js":[["function renderSeatCups(st){","const z60CupMeta=new Map();\nfunction renderSeatCups(st){"],["const points=BigInt(val.points),target=BigInt(val.target);\n  const progress=val.progress==null?points:BigInt(val.progress);const fraction=progress<=0n?0:progress>=target?1:Number(progress*10000n/target)/10000;","const actual=BigInt(val.points),confirmedTarget=BigInt(val.target),confirmedProgress=val.progress==null?actual:BigInt(val.progress);\n  const id=node.dataset.seatUser,key=String(typeof dominoCurrentTableId==='undefined'?'':dominoCurrentTableId)+':'+id;\n  const observed=window.dfcZ60Credit?.observe('points',id,val.points),points=Number.isSafeInteger(observed)?BigInt(observed):actual;\n  let target=confirmedTarget,progress=confirmedProgress-(actual-points),vip=val.vip;\n  const prior=z60CupMeta.get(key);if(prior&&prior.vip===val.vip||!prior||points===actual){z60CupMeta.set(key,{vip:val.vip,points:actual,target:confirmedTarget,progress:confirmedProgress});if(z60CupMeta.size>60)z60CupMeta.delete(z60CupMeta.keys().next().value);}\n  if(prior&&prior.vip!==val.vip&&points<actual-confirmedProgress){vip=prior.vip;target=prior.target;progress=prior.progress+(points-prior.points);}\n  const fraction=progress<=0n?0:progress>=target?1:Number(progress*10000n/target)/10000;"],["const compact=(points>99999n||points<-99999n)?((points>0n?'+':'')+new Intl.NumberFormat('es-DO',{notation:'compact',maximumFractionDigits:1}).format(points)+' pts'):amount;\n  put(cup.querySelector('.dfc-seat-cup-amount'),compact);\n  put(cup.querySelector('.dfc-seat-cup-percent'),(val.vip==null?'':'VIP '+val.vip+' · ')+Math.round(fraction*100)+'%');","if(window.dfcZ60Credit)window.dfcZ56Credit?.write(cup.querySelector('.dfc-seat-cup-amount'),amount,true);else put(cup.querySelector('.dfc-seat-cup-amount'),amount);\n  put(cup.querySelector('.dfc-seat-cup-percent'),(vip==null?'':'VIP '+vip+' · ')+Math.round(fraction*100)+'%');"],["const text='Copa de puntos de esta mesa: '+amount+' de saldo actual · '+(val.vip==null?'':'VIP '+val.vip+' · ')","const text='Copa de puntos de esta mesa: '+amount+' de saldo actual · '+(vip==null?'':'VIP '+vip+' · ')"]],"script.js":[["const r=prior.apply(this,arguments);applyHolds();drawSearch();\n   if(table())window.dfcTablePots?.syncState","if(table())window.dfcTablePots?.prepareCredit?.(st,table(),account());\n   const r=prior.apply(this,arguments);applyHolds();drawSearch();\n   if(table())window.dfcTablePots?.syncState"],["const count=window.dfcZ58Visuals?.budget(isPass?5:10,isPass?3:6)??(isPass?5:10);let landed=0;","const count=window.dfcZ58Visuals?.budget(isPass?8:12,isPass?5:8)??(isPass?8:12);let landed=0;"],["delay=i*(isPass?16:28);","delay=i*(isPass?45:60);"],["if(good()&&start!==null){landed++;holds.set(targetId,start+amount*landed/count);applyHolds();}","if(good()&&start!==null){landed++;holds.set(targetId,landed===count?end:start+amount*landed/count);applyHolds();window.dfcZ56Credit?.pulse(label(targetId));}"],["if(pass&&Date.now()-Date.parse(mv.created_at)<6500&&!seen.has('pass:'+mv.id))document.body.setAttribute('data-dfc-z40-fc-motion','');","if(pass&&Date.now()-Date.parse(mv.created_at)<6500&&!seen.has('pass:'+mv.id)){document.body.setAttribute('data-dfc-z40-fc-motion','');const from=Number(previousSnap?.seats?.find(x=>String(x.user_id)===String(mv.recipient_user_id))?.table_balance),to=Number(st?.seats?.find(x=>String(x.user_id)===String(mv.recipient_user_id))?.table_balance);if(!inFlight&&Number.isFinite(from)&&Number.isFinite(to)&&Math.abs(to-from-Number(mv.amount))<.0005)holds.set(String(mv.recipient_user_id),from);}"],["if(pass&&Date.now()-Date.parse(mv.created_at)<6500&&!seen.has('pass:'+mv.id)){document.body.setAttribute('data-dfc-z40-fc-motion','');const from=Number(previousSnap?.seats?.find(x=>String(x.user_id)===String(mv.recipient_user_id))?.table_balance),to=Number(st?.seats?.find(x=>String(x.user_id)===String(mv.recipient_user_id))?.table_balance);if(!inFlight&&Number.isFinite(from)&&Number.isFinite(to)&&Math.abs(to-from-Number(mv.amount))<.0005)holds.set(String(mv.recipient_user_id),from);}","if(pass&&Date.now()-Date.parse(mv.created_at)<6500&&!seen.has('pass:'+mv.id))document.body.setAttribute('data-dfc-z40-fc-motion','');"],["moveQueue.push(e);if(moveQueue.length>24)moveQueue.shift();document.body.setAttribute('data-dfc-z40-fc-motion','');","if(!inFlight&&e.destination==='seat'&&e.targetBefore!==null)holds.set(String(e.target_user),e.targetBefore);\n   moveQueue.push(e);if(moveQueue.length>24)moveQueue.shift();document.body.setAttribute('data-dfc-z40-fc-motion','');"],["finally{if(token===visualEpoch){inFlight=false;document.body.removeAttribute('data-dfc-z40-fc-motion');drawSearch();}}","finally{if(token===visualEpoch){for(const uid of holds.keys()){const n=Number(snap?.seats?.find(s=>String(s.user_id)===uid)?.table_balance);if(Number.isFinite(n)&&label(uid))label(uid).textContent=money(n);}holds.clear();inFlight=false;document.body.removeAttribute('data-dfc-z40-fc-motion');drawSearch();}}"],["if(table())window.dfcTablePots?.prepareCredit?.(st,table(),account());\n   const r=prior.apply(this,arguments);","if(table())window.dfcTablePots?.prepareCredit?.(st,table(),account());\n   if(pass&&Date.now()-Date.parse(mv.created_at)<6500)enqueue({event_key:'pass:'+mv.id,kind:'pass',source_user:mv.user_id,target_user:mv.recipient_user_id,amount:mv.amount,destination:'seat',occurred_at:mv.created_at,hand_id:st?.hand?.id});\n   const r=prior.apply(this,arguments);"],["   if(pass&&Date.now()-Date.parse(mv.created_at)<6500)enqueue({event_key:'pass:'+mv.id,kind:'pass',source_user:mv.user_id,target_user:mv.recipient_user_id,amount:mv.amount,destination:'seat',occurred_at:mv.created_at,hand_id:st?.hand?.id});\n   if(!inFlight)","   if(!inFlight)"]],"sw.js":[["0.12Z.41-r37-android-z59","0.12Z.41-r37-android-z60"]],"z39-visual.js":[["./cup-vip.js?v=dfc-z59-continuidad","./cup-vip.js?v=dfc-z60-continuidad"]]}
+          PATCH
+          python3 - "$RUNNER_TEMP/z60-patch.json" <<'PY'
+          import json,sys
+          from pathlib import Path
+          for name,changes in json.loads(Path(sys.argv[1]).read_text()).items():
+              file=Path(name);s=file.read_text()
+              for before,after in changes:
+                  assert s.count(before)==1,(name,before[:150],s.count(before))
+                  s=s.replace(before,after)
+              file.write_text(s)
+          PY
+          cat > "$RUNNER_TEMP/z60-test.cjs" <<'Z60TEST'
+          const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+          const html=fs.readFileSync('index.html','utf8'),pots=fs.readFileSync('table-pots.js','utf8'),script=fs.readFileSync('script.js','utf8');
+          const block=id=>{const a=html.indexOf('<script id="'+id+'">');assert.ok(a>=0);return html.slice(html.indexOf('>',a)+1,html.indexOf('</script>',a));};
+          (async()=>{
+           const nodes=new Map(),frames=new Map(),animations=[],arrivals=[],sounds=[],events={};let seq=0,now=100000;
+           function element(){const classes=new Set();return {style:{},dataset:{},children:[],isConnected:true,
+            classList:{toggle(){},add:n=>classes.add(n),remove:n=>classes.delete(n),contains:n=>classes.has(n)},
+            append(e){e.parent=this;e.isConnected=true;this.children.push(e);if(e.id)nodes.set(e.id,e)},remove(){this.isConnected=false;if(this.parent)this.parent.children=this.parent.children.filter(x=>x!==this)},
+            replaceChildren(){for(const x of [...this.children])x.remove()},querySelector(){return null},querySelectorAll(s){return this.children.filter(x=>s==='.'+x.className)},
+            getBoundingClientRect(){return {left:0,top:0,width:800,height:400}},
+            animate(k,o){let resolve;const p=new Promise(r=>resolve=r);const a={k,o,finished:p,currentTime:0,cancel(){this.cancelled=true},end(){this.currentTime=o.duration;resolve();this.onfinish?.()}};animations.push(a);return a}
+           }}
+           for(const id of ['dominoStage','dominoTablePanel','dominoHand'])nodes.set(id,element());
+           const window={dfc012jSound:k=>sounds.push(k),dfcZ32Z31Arrival:{arrive:(...a)=>arrivals.push(a)},matchMedia:()=>({matches:false})};
+           const document={hidden:false,getElementById:id=>nodes.get(id),createElement:element,querySelectorAll:()=>[],addEventListener:(k,f)=>events[k]=f};
+           const ctx={window,document,Date:class extends Date{static now(){return now}},performance:{now:()=>now},getComputedStyle:e=>({transform:e.style.transform||'none'}),setTimeout:()=>++seq,clearTimeout(){},setInterval:()=>++seq,clearInterval(){},requestAnimationFrame:f=>{frames.set(++seq,f);return seq},cancelAnimationFrame:i=>frames.delete(i)};
+           vm.runInNewContext(block('dfc012h-sequence'),ctx);
+           const hand={id:7,status:'shuffling',play_starts_at:new Date(now+14000).toISOString(),my_tiles:[]};
+           const seats=[{user_id:'a',state:'active'},{user_id:'b',state:'active'}];window.dfc012hTest.onState({hand,seats,me:'a'});
+           const scene=nodes.get('dfc012c-scene'),backs=scene.querySelectorAll('.mix-tile');assert.equal(backs.length,28);assert.ok(new Set(backs.map(x=>x.style.left)).size>20);
+           assert.equal(animations.length,28);assert.ok(animations.every(a=>a.o.iterations===Infinity));assert.equal(arrivals.length,0);
+           const assigned={...hand,my_tiles:Array.from({length:7},()=>[1,2])};window.dfc012hTest.onState({hand:assigned,seats,me:'a'});
+           assert.ok(animations.slice(0,28).every(a=>a.cancelled));assert.equal(arrivals.length,0);
+           for(let i=0;i<14;i++){const [k,f]=frames.entries().next().value;frames.delete(k);now+=260;f(now);const anim=animations.at(-1);assert.equal(arrivals.length,i);anim.end();await Promise.resolve();assert.equal(arrivals.length,i+1);assert.equal(arrivals[i][1],i);}
+           assert.equal(sounds.filter(x=>x==='deal').length,14);assert.equal(scene.querySelectorAll('.mix-tile').length,0);assert.equal(frames.size,0);
+           const s=html.indexOf('window.dfcZ55Actor=(()=>'),e=html.indexOf('// Z53:',s),actor=html.slice(s,e);
+           assert.match(actor,/animation\.onfinish=impact/);assert.match(actor,/if\(!flying&&!window\.dfcZ60LocalDrop\?\.consume/);assert.doesNotMatch(actor,/cloneNode|opacity:0/);
+           assert.match(script,/function arrive\(expectedHand,i,playerCount\)/);assert.match(script,/arrived\.has\(i\)/);assert.doesNotMatch(script,/seen\.add\(el\);arrive\(\)/);
+           const start=pots.indexOf(' function syncGems(s){'),end=pots.indexOf(' root.dfcCopaImportQueue=',start);
+           const m={root:{},table:1,context:'u:1',displayKey:'',handKey:'',balances:{},queue:[],seen:new Set(),current:null,playingEvent:null,candidateImports:false,doc:{hidden:false,querySelectorAll:()=>[]},showField(){},stopEffects(){m.queue.length=0;m.seen.clear()},resetSeats(){},guardLegacy(){},releaseSeatsObserver(){},byId(){return null},schedule(){},drainPasses(){},Date};
+           vm.runInNewContext(pots.slice(start,end),m);m.syncGems({hand:{id:1},diamond_imports:[],copa_imports:[]});
+           const d={id:11,payer:'a',recipient:'b',points:'0.001',kind:'pass',hand_id:1},c={id:12,payer:null,recipient:'b',points:30,kind:'hand',hand_id:1};
+           m.syncGems({hand:{id:1},diamond_imports:[d],copa_imports:[c]});assert.equal(m.queue.length,2);
+           m.syncGems({hand:{id:2},diamond_imports:[d],copa_imports:[c,{...c,id:13,hand_id:2}]});assert.equal(m.queue.length,1);assert.equal(m.queue[0].hand,2);assert.equal(m.seen.size,3);
+           assert.match(html,/data-web-revision="0.12Z.60"/);
+           // Z60: prove partial credits, out-of-order events, rollback and no duplicate sound.
+           const w={},doc={querySelectorAll:()=>[]};
+           vm.runInNewContext(block('dfc-z60-credit'),{window:w,document:doc});
+           const credit=w.dfcZ60Credit;
+           assert.equal(credit.observe('diamonds','a',19380),19380);
+           credit.reserve({key:'d',currency:'diamonds',to:'a',paid:10,hand:1});
+           assert.equal(credit.observe('diamonds','a',19390),19380);
+           for(let i=1;i<=10;i++){credit.land('d',1);assert.equal(credit.shown('diamonds','a'),19380+i);}
+           credit.settle('d');assert.equal(credit.shown('diamonds','a'),19390);
+           credit.observe('points','b',100);credit.reserve({key:'p',currency:'points',to:'b',paid:30,hand:1});credit.reserve({key:'q',currency:'points',to:'b',paid:8,hand:1});
+           assert.equal(credit.observe('points','b',138),100);credit.land('p',10);assert.equal(credit.shown('points','b'),110);credit.land('p',20);credit.settle('p');assert.equal(credit.shown('points','b'),130);credit.land('q',8);credit.settle('q');assert.equal(credit.shown('points','b'),138);
+           credit.reserve({key:'late',currency:'points',to:'b',paid:5,hand:2});credit.land('late',5);assert.equal(credit.observe('points','b',143),143);credit.settle('late');
+           const startDrop=html.indexOf('window.dfcZ60LocalDrop=(()=>'),endDrop=html.indexOf('function dfcZ11FlyTile',startDrop);
+           const ghost={classList:{contains:()=>true},remove(){this.removed=true}},src={style:{setProperty(k,v){this[k]=v},removeProperty(k){delete this[k]}}},board={dataset:{},children:[{}],innerHTML:''};
+           const dctx={window:{dfcFitBoardPath(){}},dominoCurrentTableId:1,dominoState:{me:'u',hand:{id:7,turn_user_id:'u',open_left:6,open_right:5,board:[{a:6,b:5}],my_tiles:[{a:2,b:5}]}},$:id=>id==='dominoBoard'?board:{querySelector:()=>src},dominoTileSides:()=>({right:true}),dominoRows:(tiles)=>JSON.stringify(tiles),performance:{now:()=>1},playDominoClackSound(){dctx.sounds++},sounds:0};
+           vm.runInNewContext(html.slice(startDrop,endDrop),dctx);
+           const drop=dctx.window.dfcZ60LocalDrop;
+           const p1=drop.start(0,'right',ghost,dctx.dominoState);assert.ok(p1);assert.equal(dctx.sounds,1);assert.equal(ghost.removed,true);assert.equal(JSON.parse(board.innerHTML).at(-1).a,5);assert.equal(dctx.dominoState.hand.board.length,1);assert.equal(src.style.opacity,'0');assert.equal(drop.projection(dctx.dominoState),board.innerHTML);
+           assert.equal(drop.consume('u','right',7),true);assert.equal(drop.consume('u','right',7),false);drop.finish(p1);assert.equal(JSON.parse(board.innerHTML).length,1);assert.equal(src.style.opacity,undefined);
+           const p2=drop.start(0,'right',ghost,dctx.dominoState);dctx.dominoState.hand.board=[{a:6,b:5},{a:5,b:2}];assert.equal(drop.projection(dctx.dominoState),null);drop.finish(p2);assert.equal(JSON.parse(board.innerHTML).length,2);assert.equal(dctx.sounds,2);
+           console.log('Z60: colocación local sin mutar estado, sonido único, reversión, saldos por llegada y suma exacta.');
+           console.log('Z59: 28 reversos dispersos; mezcla continua; 14 llegadas y sonidos sincronizados; cola asociada a mano; sin duplicar importes.');
+          })().catch(e=>{console.error(e);process.exitCode=1});
+          Z60TEST
+          node "$RUNNER_TEMP/z60-test.cjs"
+          node --check script.js
+          node --check z39-visual.js
+          node --check table-pots.js
+          node --check cup-vip.js
+          node --check sw.js
+          python3 - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+          import tempfile,subprocess
+          class Scripts(HTMLParser):
+              def __init__(self):
+                  super().__init__();self.open=False;self.group=[];self.scripts=[]
+              def handle_starttag(self,tag,attrs):
+                  if tag=='script':
+                      d=dict(attrs);self.open=not d.get('src') and d.get('type','') in ('','module','text/javascript','application/javascript');self.group=[]
+              def handle_data(self,data):
+                  if self.open:self.group.append(data)
+              def handle_endtag(self,tag):
+                  if tag=='script' and self.open:self.scripts.append(''.join(self.group));self.open=False
+          p=Scripts();p.feed(Path('index.html').read_text())
+          with tempfile.TemporaryDirectory() as d:
+              for i,s in enumerate(p.scripts):
+                  file=Path(d)/f'{i}.js';file.write_text(s);subprocess.run(['node','--check',str(file)],check=True)
+          print('Sintaxis verificada:',len(p.scripts),'scripts HTML')
+          PY
+          node dfc-keyboard-diamond.test.cjs
+          node tests/table-pots-unit.js
+          node tests/tournament-identity-unit.js
+          node review/20261228-long-session.cjs
+          node review/20261228-notification-test.cjs
+      - name: Preparar copia de la web R37, conservando el puente nativo firmado
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = "$PIN"
+          t="$RUNNER_TEMP/dfc-z60"
+          mkdir -p "$t"
+          python3 - "$t" <<'PY'
+          import json, hashlib, sys, zipfile, re, subprocess
+          from pathlib import Path, PurePosixPath
+          t=Path(sys.argv[1])
+          root=Path.cwd()
+          manifest=json.loads(Path('android-approved/manifest.json').read_text())
+          start=Path('android-approved/bundles/0.12Z.59.zip')
+          assert manifest['version']=='0.12Z.59'
+          assert hashlib.sha256(start.read_bytes()).hexdigest()==manifest['sha256']=='43946bb25b6b32c25be362bc1e540f7f454216a29fe80cdd3f395654a33cfc22'
+          with zipfile.ZipFile(start) as z:
+            assert z.testzip() is None
+            old={n:z.read(n) for n in z.namelist()}
+          assert len(old)>=129
+          files={n:b for n,b in old.items() if not re.fullmatch(r'juego-z\d+(?:-[a-zA-Z0-9_-]+)?\.html',n)}
+          required={'script.js','style.css','z39-visual.js','z39-visual.css','z37-ui.js','z37-admin.js','cup-vip.js','table-pots.js','chain-fix.js','tournament-identity.js','orbita-art.css','domino-table-styles.js','domino-table-styles.css','domino-table-chat.js','sw.js','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png','icons/notice-copa.png','icons/notice-orbita.png'}
+          tracked=set(subprocess.check_output(['git','ls-files','-z']).decode().strip('\0').split('\0'))
+          assert required<=tracked,sorted(required-tracked)
+          public_ext={'.png','.jpg','.jpeg','.webp','.gif','.svg','.ico','.avif','.mp3','.wav','.ogg','.m4a','.woff','.woff2','.ttf','.json','.webmanifest','.css','.js'}
+          for n in sorted(tracked):
+            p=PurePosixPath(n)
+            if n=='native-bridge.js' or n=='index.html' or p.suffix.lower() not in public_ext: continue
+            if n in required or n in old or (p.parts[0] in {'images2','icons','sounds','audio','fonts'} and p.suffix.lower() not in {'.json','.js'}):
+              files[n]=Path(n).read_bytes()
+          assert required<=files.keys()
+          assert all(files[n]==Path(n).read_bytes() for n in required)
+          # The old bootstrap and native bridge are known compatible with the signed APK.
+          target='juego-z60-android.html'
+          refs=set(re.findall(rb'\./(juego-z59-[a-zA-Z0-9_-]+\.html)',old['index.html']))
+          assert len(refs)==1,refs
+          prior=refs.pop()
+          assert old['index.html'].count(b'./'+prior)==2
+          files['index.html']=old['index.html'].replace(b'./'+prior,b'./'+target.encode())
+          web=Path('index.html').read_text()
+          native=old[prior.decode()].decode()
+          pattern=r'<script\b[^>]*\bsrc=["\'][^"\']*native-bridge\.js[^"\']*["\'][^>]*>\s*</script>'
+          native_tag=re.findall(pattern,native,flags=re.I)
+          assert len(native_tag)==1,native_tag
+          web,count=re.subn(pattern,lambda _:native_tag[0],web,flags=re.I)
+          assert count==1
+          # Do not let a PWA service worker intercept the native updater.
+          marker="if('serviceWorker' in navigator && location.protocol==='https:'){"
+          assert web.count(marker)==1
+          web=web.replace(marker,"if(!window.Capacitor?.isNativePlatform?.() && 'serviceWorker' in navigator && location.protocol==='https:'){")
+          web,count=re.subn(r'<head\b[^>]*>',lambda m:m.group(0)+'<meta name="dfc-report-build" content="Z60 OTA">',web,count=1,flags=re.I)
+          assert count==1
+          files[target]=web.encode()
+          # Explicit HTML assets must all be present.
+          for ref in re.findall(r'(?:src|href)\s*=\s*["\']([^"\']+)["\']',web,flags=re.I):
+            if len(ref)>180 or ref.startswith(('http:','https:','data:','#','${','javascript:','mailto:','tel:')): continue
+            n=ref.split('?')[0].removeprefix('./')
+            if PurePosixPath(n).suffix in public_ext:
+              assert n in files,n
+          assert b'CapacitorUpdater.notifyAppReady()' in files['native-bridge.js']
+          assert b'ASIENTO_O_PARTIDA_ACTIVA' in files['native-bridge.js']
+          assert b'dfc-entry-countdown-r18' in files['z37-ui.js']
+          assert b'0.12Z.41-r37-android-z60' in files['sw.js']
+          assert b'dfc_z39_confirm_tournament_entry' in files['z37-ui.js']
+          assert files['native-bridge.js']==old['native-bridge.js']
+          output=t/'0.12Z.60.zip'
+          with zipfile.ZipFile(output,'w',compression=zipfile.ZIP_DEFLATED,compresslevel=6) as z:
+            for n,b in sorted(files.items()):
+              p=PurePosixPath(n)
+              assert not p.is_absolute() and '..' not in p.parts and not '\\' in n
+              assert p.suffix not in {'.key','.pem','.keystore','.jks','.apk'} and not p.name.startswith('.env')
+              z.writestr(n,b)
+          assert output.stat().st_size<95_000_000
+          with zipfile.ZipFile(output) as z:
+            assert z.testzip() is None and set(z.namelist())==files.keys()
+            assert all(z.read(n)==Path(n).read_bytes() for n in required)
+          print('Z60: archivos',len(files),'bytes',output.stat().st_size,'sha256',hashlib.sha256(output.read_bytes()).hexdigest())
+          PY
+          cat > "$t/test-ota.cjs" <<'DFCTEST'
+          const assert=require('node:assert/strict'), fs=require('node:fs'), vm=require('node:vm'), cp=require('node:child_process'), crypto=require('node:crypto');
+          const zip='0.12Z.60.zip';
+          const asset=n=>cp.execFileSync('unzip',['-p',zip,n],{maxBuffer:10e6}).toString();
+          const manifest={version:'0.12Z.60',sha256:crypto.createHash('sha256').update(fs.readFileSync(zip)).digest('hex'),url:'https://cakon170812-hub.github.io/marketflsh/android-approved/bundles/0.12Z.60.zip'};
+          const html=asset('index.html');const reached=[];
+          vm.runInNewContext(html.match(/<script>([\s\S]+?)<\/script>/)[1],{document:{readyState:'complete',hidden:false,addEventListener(){}},location:{replace:x=>reached.push(x),search:'',hash:''},setTimeout(fn,n){if(n<10000)fn();}});
+          assert.deepEqual(reached,['./juego-z60-android.html']);
+          assert.match(asset('juego-z60-android.html'),/dfc-z60-android/);
+          let active={id:'builtin'},hasSeat=false,openTable=false,mutation=null,sets=0,downloads=0;
+          const nodes=new Map(),st=new Map(),doc={hidden:false,readyState:'complete',getElementById:id=>nodes.get(id),createElement:()=>({style:{setProperty(){}},addEventListener(){}}),addEventListener(){},documentElement:{classList:{add(){}},appendChild(x){nodes.set(x.id,x)}}};
+          nodes.set('dominoTablePanel',{classList:{contains:n=>n==='active'&&openTable}});
+          const window={addEventListener(){},Capacitor:{isNativePlatform:()=>true,getPlatform:()=>'android',Plugins:{App:{addListener(){}},StatusBar:{setOverlaysWebView:async()=>{},hide:async()=>{}},ScreenOrientation:{lock:async()=>{}},CapacitorUpdater:{notifyAppReady:async()=>{},current:async()=>({bundle:active}),download:async arg=>{downloads++;assert.equal(arg.version,manifest.version);assert.equal(arg.url,manifest.url);assert.equal(arg.checksum,manifest.sha256);return {id:'trial-r7'}},set:async({id})=>{assert.equal(id,'trial-r7');sets++;active={id,version:manifest.version}}}}},dfcSupabase:{auth:{getSession:async()=>({data:{session:{access_token:'synthetic'}}})},rpc:async()=>({data:{my_table:hasSeat?7:null,my_state:hasSeat?'playing':null}})}};
+          vm.runInNewContext(asset('native-bridge.js'),{window,document:doc,console:{warn(){},error(...x){throw Error(x.join(' '))}},setTimeout,clearTimeout,setInterval(){},fetch:async()=>({ok:true,json:async()=>manifest}),URL,AbortController,confirm:()=>true,alert(){},MutationObserver:class{constructor(fn){mutation=fn;}observe(){}},sessionStorage:{getItem:k=>st.get(k),setItem:(k,v)=>st.set(k,v),removeItem:k=>st.delete(k)}});
+          (async()=>{
+           await window.dfcOtaCheck();
+           const btn=nodes.get('dfcOTAUserButton');
+           assert.match(btn.textContent,/Actualizar.*Z.60/);assert.equal(btn.hidden,false);assert.equal(downloads,0);
+           await window.dfcInstallApprovedUpdate(); assert.equal(downloads,1);assert.equal(sets,0);assert.match(btn.textContent,/Activar.*Z.60/);
+           openTable=true; await window.dfcInstallApprovedUpdate();assert.equal(sets,0);
+           openTable=false; hasSeat=true;await window.dfcInstallApprovedUpdate();assert.equal(sets,0);
+           hasSeat=false;await window.dfcInstallApprovedUpdate();assert.equal(sets,1);
+           await window.dfcOtaCheck();assert.equal(btn.hidden,true);
+           console.log('Verificado en simulación: aparece, valida el paquete, no activa con partida o asiento, y se oculta tras Z60.');
+          })().catch(err=>{console.error(err);process.exitCode=1});
+          DFCTEST
+          (cd "$t"; node test-ota.cjs)
+      - name: Publicar web y paquete Android en un único commit
+        shell: bash
+        run: |
+          set -euo pipefail
+          t="$RUNNER_TEMP/dfc-z60"
+          dst="android-approved/bundles/$VER.zip"
+          test ! -e "$dst"
+          cp "$t/$VER.zip" "$dst"
+          python3 - <<'PY'
+          import json,os,hashlib
+          from pathlib import Path
+          from datetime import datetime,timezone
+          v=os.environ['VER']
+          package=Path('android-approved/bundles')/(v+'.zip')
+          m={"version":v,"sha":os.environ['GITHUB_SHA'],"url":os.environ['PUBLIC']+'/'+package.as_posix(),"sha256":hashlib.sha256(package.read_bytes()).hexdigest(),"type":"capacitor-web-bundle","created_at":datetime.now(timezone.utc).isoformat()}
+          Path('android-approved/manifest.json').write_text(json.dumps(m,indent=2)+'\n')
+          PY
+          git add -- "$dst" android-approved/manifest.json index.html sw.js domino-table-styles.css script.js table-pots.js cup-vip.js z39-visual.js
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Web y OTA Z60: respuesta táctil y acreditaciones progresivas"
+          git push origin HEAD:main
+      - name: Desplegar el canal OTA
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds"
+      - name: Confirmar manifiesto público y descarga íntegra
+        shell: bash
+        run: |
+          set -euo pipefail
+          t="$RUNNER_TEMP/dfc-z60"
+          for i in {1..24}; do
+            q="?verify=$GITHUB_RUN_ID-$i"
+            if curl -fsS --max-time 10 "$PUBLIC/android-approved/manifest.json$q" -o "$t/live-manifest" &&
+               cmp -s android-approved/manifest.json "$t/live-manifest" &&
+               curl -fsS --max-time 15 "$PUBLIC/index.html$q" -o "$t/live-index" &&
+               cmp -s index.html "$t/live-index" &&
+               curl -fsS --max-time 10 "$PUBLIC/domino-table-styles.js$q" -o "$t/live-styles" && cmp -s domino-table-styles.js "$t/live-styles" &&
+               curl -fsS --max-time 10 "$PUBLIC/domino-table-styles.css$q" -o "$t/live-css" && cmp -s domino-table-styles.css "$t/live-css" &&
+               curl -fsS --max-time 10 "$PUBLIC/script.js$q" -o "$t/live-script" && cmp -s script.js "$t/live-script" &&
+               curl -fsS --max-time 10 "$PUBLIC/cup-vip.js$q" -o "$t/live-cup" && cmp -s cup-vip.js "$t/live-cup" &&
+               curl -fsS --max-time 10 "$PUBLIC/table-pots.js$q" -o "$t/live-pots" && cmp -s table-pots.js "$t/live-pots" &&
+               curl -fsS --max-time 10 "$PUBLIC/z39-visual.js$q" -o "$t/live-visual" && cmp -s z39-visual.js "$t/live-visual" &&
+               curl -fsS --max-time 35 "$PUBLIC/android-approved/bundles/$VER.zip$q" -o "$t/live-zip" &&
+               cmp -s "android-approved/bundles/$VER.zip" "$t/live-zip"; then
+              exit 0
+            fi
+            sleep 10
+          done
+          exit 1
+
