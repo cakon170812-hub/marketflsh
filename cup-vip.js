@@ -337,21 +337,26 @@ function homeTrophy(){
  const suffix=String(++cupArtSerial);icon.innerHTML=icon.innerHTML.replace(/dfcHomeCup(Gold|Glass|Water|Bowl)/g,(_,part)=>'dfcHomeCup'+part+suffix);
  return icon;
 }
+const z60CupMeta=new Map();
 function renderSeatCups(st){
  const values=new Map(Array.isArray(st?.seat_cups)?st.seat_cups.map(x=>[String(x.user_id),x]):[]);
  for(const node of document.querySelectorAll('#dominoSeats .domino-seat')){
   const val=values.get(node.dataset.seatUser),old=node.querySelector('.dfc-seat-cup');
   if(!val||node.classList.contains('empty')||!/^[-]?\d+$/.test(String(val.points))||!/^\d+$/.test(String(val.target))||BigInt(val.target)<=0n){old?.remove();continue;}
   let cup=old;if(!cup){cup=el('span',null,'dfc-seat-cup');const copy=el('span',null,'dfc-seat-cup-copy');copy.append(el('span',null,'dfc-seat-cup-amount'),el('span',null,'dfc-seat-cup-percent'));cup.append(homeTrophy(),copy);node.querySelector('.domino-seat-heading')?.append(cup);}
-  const points=BigInt(val.points),target=BigInt(val.target);
-  const progress=val.progress==null?points:BigInt(val.progress);const fraction=progress<=0n?0:progress>=target?1:Number(progress*10000n/target)/10000;
+  const actual=BigInt(val.points),confirmedTarget=BigInt(val.target),confirmedProgress=val.progress==null?actual:BigInt(val.progress);
+  const id=node.dataset.seatUser,key=String(typeof dominoCurrentTableId==='undefined'?'':dominoCurrentTableId)+':'+id;
+  const observed=window.dfcZ60Credit?.observe('points',id,val.points),points=Number.isSafeInteger(observed)?BigInt(observed):actual;
+  let target=confirmedTarget,progress=confirmedProgress-(actual-points),vip=val.vip;
+  const prior=z60CupMeta.get(key);if(prior&&prior.vip===val.vip||!prior||points===actual){z60CupMeta.set(key,{vip:val.vip,points:actual,target:confirmedTarget,progress:confirmedProgress});if(z60CupMeta.size>60)z60CupMeta.delete(z60CupMeta.keys().next().value);}
+  if(prior&&prior.vip!==val.vip&&points<actual-confirmedProgress){vip=prior.vip;target=prior.target;progress=prior.progress+(points-prior.points);}
+  const fraction=progress<=0n?0:progress>=target?1:Number(progress*10000n/target)/10000;
   const icon=cup.querySelector('.dfc-cup-glass');if(icon.style.getPropertyValue('--dfc-cup-fill')!==String(fraction))icon.style.setProperty('--dfc-cup-fill',String(fraction));
   cup.classList.toggle('negative',points<0n);
   const amount=(points>0n?'+':'')+points.toLocaleString('es-DO')+' pts';
-  const compact=(points>99999n||points<-99999n)?((points>0n?'+':'')+new Intl.NumberFormat('es-DO',{notation:'compact',maximumFractionDigits:1}).format(points)+' pts'):amount;
-  put(cup.querySelector('.dfc-seat-cup-amount'),compact);
-  put(cup.querySelector('.dfc-seat-cup-percent'),(val.vip==null?'':'VIP '+val.vip+' · ')+Math.round(fraction*100)+'%');
-  const text='Copa de puntos de esta mesa: '+amount+' de saldo actual · '+(val.vip==null?'':'VIP '+val.vip+' · ')+progress.toLocaleString('es-DO')+' / '+target.toLocaleString('es-DO')+' · '+Math.round(fraction*100)+'%';
+  if(window.dfcZ60Credit)window.dfcZ56Credit?.write(cup.querySelector('.dfc-seat-cup-amount'),amount,true);else put(cup.querySelector('.dfc-seat-cup-amount'),amount);
+  put(cup.querySelector('.dfc-seat-cup-percent'),(vip==null?'':'VIP '+vip+' · ')+Math.round(fraction*100)+'%');
+  const text='Copa de puntos de esta mesa: '+amount+' de saldo actual · '+(vip==null?'':'VIP '+vip+' · ')+progress.toLocaleString('es-DO')+' / '+target.toLocaleString('es-DO')+' · '+Math.round(fraction*100)+'%';
   attr(cup,'aria-label',text);attr(cup,'title',text);
  }
 }

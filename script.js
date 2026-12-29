@@ -5027,6 +5027,7 @@ document.addEventListener('dfc:giftRedeemed', event => {
    const find=(state,uid)=>Number(state?.seats?.find(s=>String(s.user_id)===String(uid))?.table_balance);
    const end=find(snap,e.target_user),before=find(previousSnap,e.target_user),payer=find(snap,e.source_user),payerBefore=find(previousSnap,e.source_user),amount=Number(e.amount);
    e={...e,visualHand,targetBefore:Number.isFinite(before)&&Number.isFinite(end)&&Math.abs(end-before-amount)<.0005?before:null,targetEnd:end,sourceBefore:Number.isFinite(payerBefore)&&Number.isFinite(payer)&&Math.abs(payerBefore-payer-amount)<.0005?payerBefore:null,sourceEnd:payer};
+   if(!inFlight&&e.destination==='seat'&&e.targetBefore!==null)holds.set(String(e.target_user),e.targetBefore);
    moveQueue.push(e);if(moveQueue.length>24)moveQueue.shift();document.body.setAttribute('data-dfc-z40-fc-motion','');
    drawSearch();void drain();
  }
@@ -5073,13 +5074,13 @@ document.addEventListener('dfc:giftRedeemed', event => {
      if(reduced||typeof ball.animate!=='function'){await sleep(isPass?550:1500);return;}
      if(!isPass)await Promise.race([ball.animate([{transform:'translate(-50%,-50%) translate('+(origin.x-center.x)+'px,'+(origin.y-center.y)+'px) scale(.48)',opacity:.3},{transform:'translate(-50%,-50%) scale(1.06)',opacity:1}],{duration:550,fill:'both'}).finished.catch(()=>{}),sleep(700)]);
      if(!good())return;await sleep(isPass?400:550);if(!good())return;ball.remove();
-     const count=window.dfcZ58Visuals?.budget(isPass?5:10,isPass?3:6)??(isPass?5:10);let landed=0;
+     const count=window.dfcZ58Visuals?.budget(isPass?8:12,isPass?5:8)??(isPass?8:12);let landed=0;
      await Promise.all(Array.from({length:count},async(_,i)=>{
        if(!good())return;const c=document.createElement('span');c.className='dfc-z40-fc-coin';c.setAttribute('aria-hidden','true');c.style.left=(at.x-14)+'px';c.style.top=(at.y-14)+'px';document.body.append(c);coins.add(c);
-       const angle=i*2.39996,r=43+(i%5)*15,dx=dest.x-at.x,dy=dest.y-at.y,delay=i*(isPass?16:28);
+       const angle=i*2.39996,r=43+(i%5)*15,dx=dest.x-at.x,dy=dest.y-at.y,delay=i*(isPass?45:60);
        try{await Promise.race([c.animate([{transform:'scale(.2)',opacity:0},{transform:'translate('+Math.cos(angle)*r+'px,'+Math.sin(angle)*r+'px) scale(1) rotate(120deg)',opacity:1,offset:.36},{transform:'translate('+dx+'px,'+dy+'px) scale(.3) rotate(410deg)',opacity:1}],{duration:isPass?320:950,delay,fill:'both'}).finished.catch(()=>{}),sleep((isPass?400:1100)+delay)]);}
        finally{c.remove();coins.delete(c);}
-       if(good()&&start!==null){landed++;holds.set(targetId,start+amount*landed/count);applyHolds();}
+       if(good()&&start!==null){landed++;holds.set(targetId,landed===count?end:start+amount*landed/count);applyHolds();window.dfcZ56Credit?.pulse(label(targetId));}
      }));
    }finally{
      ball?.remove();for(const c of coins)c.remove();
@@ -5090,16 +5091,17 @@ document.addEventListener('dfc:giftRedeemed', event => {
  async function drain(){
    if(inFlight)return;inFlight=true;const token=visualEpoch;
    try{while(moveQueue.length&&token===visualEpoch&&active()){const e=moveQueue.shift();if(Date.now()-Date.parse(e.occurred_at)>20000||String(snap?.hand?.id||snap?.last_result?.id||'')!==e.visualHand)continue;await animate(e,token);}}
-   finally{if(token===visualEpoch){inFlight=false;document.body.removeAttribute('data-dfc-z40-fc-motion');drawSearch();}}
+   finally{if(token===visualEpoch){for(const uid of holds.keys()){const n=Number(snap?.seats?.find(s=>String(s.user_id)===uid)?.table_balance);if(Number.isFinite(n)&&label(uid))label(uid).textContent=money(n);}holds.clear();inFlight=false;document.body.removeAttribute('data-dfc-z40-fc-motion');drawSearch();}}
  }
  const prior=window.renderDominoState;
  if(typeof prior==='function')window.renderDominoState=function(st){ensureContext();previousSnap=snap;snap=st;const mv=st?.last_move;
    // Ordinary PLAY events already carry the board, and do not need the expensive payment-history query.
    if(st?.hand?.id!==previousSnap?.hand?.id||st?.last_result?.id!==previousSnap?.last_result?.id||(mv?.id!==previousSnap?.last_move?.id&&/PASS/i.test(String(mv?.action||''))&&!mv?.recipient_user_id))nextFetch=0;const pass=!dfcIsTournamentState(st)&&mv?.id&&['PASS','AUTO_PASS','BOT_PASS'].includes(String(mv.action).toUpperCase())&&Number(mv.amount)>0&&mv.recipient_user_id;
    if(pass&&Date.now()-Date.parse(mv.created_at)<6500&&!seen.has('pass:'+mv.id))document.body.setAttribute('data-dfc-z40-fc-motion','');
+   if(table())window.dfcTablePots?.prepareCredit?.(st,table(),account());
+   if(pass&&Date.now()-Date.parse(mv.created_at)<6500)enqueue({event_key:'pass:'+mv.id,kind:'pass',source_user:mv.user_id,target_user:mv.recipient_user_id,amount:mv.amount,destination:'seat',occurred_at:mv.created_at,hand_id:st?.hand?.id});
    const r=prior.apply(this,arguments);applyHolds();drawSearch();
    if(table())window.dfcTablePots?.syncState(st,table(),account(),window.dfc012rIsPointTable?.(table())===true||panel.hasAttribute('data-dfc-points-mode'));else window.dfcTablePots?.reset();
-   if(pass&&Date.now()-Date.parse(mv.created_at)<6500)enqueue({event_key:'pass:'+mv.id,kind:'pass',source_user:mv.user_id,target_user:mv.recipient_user_id,amount:mv.amount,destination:'seat',occurred_at:mv.created_at,hand_id:st?.hand?.id});
    if(!inFlight)document.body.removeAttribute('data-dfc-z40-fc-motion');
    void fetchEvents();return r;
  };

@@ -160,7 +160,7 @@
    if(!uid||!name||value==null||!Number.isFinite(Number(value))){seat.removeAttribute('data-tg41');chip?.remove();continue;}
    if(!seat.hasAttribute('data-tg41'))seat.setAttribute('data-tg41','');
    if(!chip){chip=make('span','dfc-tg45');name.append(chip);}
-   const message=gems.format(value);
+   const message=gems.format(root.dfcZ60Credit?.observe('diamonds',uid,value)??value);
    put(chip,'💎 '+message);
    const title='Saldo de torneo · '+message+' diamantes';
    if(chip.title!==title)chip.title=title;
@@ -172,7 +172,7 @@
  let observed=null;
  function releaseSeatsObserver(){observer.disconnect();observed=null;if(frame){root.cancelAnimationFrame(frame);frame=0;}}
  function stopEffects(){
-  current?.abort();current=null;playingEvent=null;queue=[];seen.clear();
+  current?.abort();current=null;playingEvent=null;queue=[];seen.clear();root.dfcZ60Credit?.reset();
   doc.querySelectorAll('.dfc-tg45-flight').forEach(el=>el.remove());
  }
  const center=n=>{const b=n?.getBoundingClientRect();return b?.width?{x:b.left+b.width/2,y:b.top+b.height/2}:null;};
@@ -189,13 +189,13 @@
     const p=queue.shift();playingEvent=p;
     if(String(p.hand)!==handKey||(!p.authoritative&&Date.now()-p.at>18000))continue;
     if(signal.aborted)break;
-    const target=id=>{const s=seatOf(id);return center(p.currency==='points'?s:s?.querySelector('.dfc-tg45,#dfcZ16DiamondChip,.dfc-z163-guest-gems'))||center(s);};
+    const target=id=>{const s=seatOf(id);return center(p.currency==='points'?s?.querySelector('.dfc-seat-cup'):s?.querySelector('.dfc-tg45,#dfcZ16TableDiamondAmount,.dfc-z163-guest-gems'))||center(s);};
     const src=target(p.from),dst=target(p.to),mid=center(byId('dominoStage'));
-    if(!mid)continue;
+    if(!mid){root.dfcZ60Credit?.settle(p.key);continue;}
     const visualGeneration=root.dfcZ58Visuals?.epoch();
     const valid=()=>visualGeneration===root.dfcZ58Visuals?.epoch()&&!signal.aborted&&!doc.hidden&&current===ctrl&&String(p.hand)===handKey;
     const release=root.dfcZ58Visuals?await root.dfcZ58Visuals.acquire(p.currency==='points'?'copa':'diamonds',valid):()=>{};
-    if(!release)continue;
+    if(!release){root.dfcZ60Credit?.settle(p.key);continue;}
     try{if(!valid())continue;
     const origin=src||center(seatOf(p.from))||mid;
     const points=p.currency==='points',symbol=points?'🏆':'💎';
@@ -213,13 +213,14 @@
     if(motion&&!fast)orb.animate([{transform:shift(origin.x-mid.x,origin.y-mid.y,.45),opacity:.3},{transform:shift(0,0,1.12),offset:.8},{transform:shift(0,0,1)}],{duration:350});
     await delay(fast?400:queue.length>1?550:850);orb.remove();if(!valid()||!motion)continue;
     const end=target(p.to)||center(seatOf(p.to));if(!end)continue;
-    for(let j=0;j<(root.dfcZ58Visuals?.budget(fast?5:12,fast?3:6)??(fast?5:12));j++){
+    const count=Math.min(points?Math.max(1,Math.floor(Number(p.paid))):Number.MAX_SAFE_INTEGER,root.dfcZ58Visuals?.budget(fast?8:12,fast?5:8)??12);let landed=0;
+    for(let j=0;j<count;j++){
      const gem=flight('',at.x,at.y);gem.textContent=symbol;
      const a=j*2.39996,r=43+(j%5)*15;
-     gem.animate([{transform:shift(0,0,.25),opacity:0},{transform:shift(Math.cos(a)*r,Math.sin(a)*r,1),offset:.34,opacity:1},{transform:shift(end.x-at.x,end.y-at.y,.55),opacity:.6}],{duration:fast?320:710,delay:j*(fast?16:25),fill:'both'}).finished.then(()=>{if(!signal.aborted){const seat=seatOf(p.to);root.dfcZ56Credit?.pulse(points?seat?.querySelector('.dfc-seat-cup-amount'):seat?.querySelector('.dfc-tg45,#dfcZ16DiamondChip,.dfc-z163-guest-gems'));}},()=>{}).finally(()=>gem.remove());
+     gem.animate([{transform:shift(0,0,.25),opacity:0},{transform:shift(Math.cos(a)*r,Math.sin(a)*r,1),offset:.34,opacity:1},{transform:shift(end.x-at.x,end.y-at.y,.55),opacity:.6}],{duration:fast?320:710,delay:j*(fast?16:25),fill:'both'}).finished.then(()=>{if(valid()){const amount=Number(p.paid),part=points?Math.floor(amount*(landed+1)/count)-Math.floor(amount*landed/count):(landed===count-1?amount-amount*landed/count:amount/count);landed++;root.dfcZ60Credit?.land(p.key,part);const seat=seatOf(p.to);root.dfcZ56Credit?.pulse(points?seat?.querySelector('.dfc-seat-cup-amount'):seat?.querySelector('.dfc-tg45,#dfcZ16TableDiamondAmount,.dfc-z163-guest-gems'));}},()=>{}).finally(()=>gem.remove());
     }
-    await delay(fast?400:900);
-    }finally{release();}
+    await delay(fast?520:1050);
+    }finally{root.dfcZ60Credit?.settle(p.key);release();}
    }
   }finally{if(current===ctrl){current=null;playingEvent=null;}}
  }
@@ -267,7 +268,7 @@
   if(tournament)schedule();
   // Only present events belonging to the visible hand; authoritative balances remain untouched.
   if(handKey!==hand){
-   handKey=hand;queue=queue.filter(p=>String(p.hand)===hand);
+   handKey=hand;root.dfcZ60Credit?.retire(hand);queue=queue.filter(p=>String(p.hand)===hand);
    if(playingEvent&&String(playingEvent.hand)!==hand){current?.abort();current=null;playingEvent=null;doc.querySelectorAll('.dfc-tg45-flight').forEach(el=>el.remove());}
   }
   const records=[];
@@ -277,8 +278,11 @@
   for(const p of records){
    if(!p.key||p.key.endsWith(':undefined')||seen.has(p.key)||!p.to||!Number.isFinite(Number(p.paid))||Number(p.paid)<=0)continue;
    seen.add(p.key);if(seen.size>512)seen.delete(seen.values().next().value);
-   if(!fresh&&!doc.hidden&&String(p.hand||hand)===hand)queue.push({...p,hand:p.hand||hand,at:Date.now()});
+   if(!fresh&&!doc.hidden&&String(p.hand||hand)===hand){const event={...p,hand:p.hand||hand,at:Date.now()};root.dfcZ60Credit?.reserve(event);queue.push(event);}
   }
+  for(const v of s?.seat_cups||[])root.dfcZ60Credit?.observe('points',v.user_id,v.points);
+  if(tournament)for(const [uid,value] of Object.entries(balances))root.dfcZ60Credit?.observe('diamonds',uid,value);
+  root.dfcCupVIP?.renderSeatCups?.(s);
   void drainPasses();
  }
  root.dfcCopaImportQueue=Object.freeze({pending(id,hand){return String(id)===String(table)&&[playingEvent,...queue].some(p=>p&&String(p.hand)===String(hand));}});
@@ -343,7 +347,12 @@
  }
  function syncRanking(id,data,uid){if(String(uid||'')!==account||String(id)!==String(state?.tournament?.id||'')||!data?.prize_pool)return;pool={...data.prize_pool,id:String(id)};poolAt=Date.now();render();}
  function reset(id=0,uid=''){setContext(id,uid);syncGems(null);render();root.dfcTournamentTemporal?.clear?.();}
- root.dfcTablePots=Object.freeze({syncState,syncPoints,syncCatalog,syncRanking,reset});
+ function prepareCredit(s,id,uid){
+  if(context!==key(id,uid)||!displayKey||doc.hidden)return;
+  const hand=String(s?.hand?.id??s?.last_result?.id??'');
+  for(const [currency,records] of [['diamonds',s?.diamond_imports],['points',s?.copa_imports]])for(const i of records||[]){const eventKey=(currency==='points'?'copa:':'diamond:')+i.id;if(i.id==null||seen.has(eventKey)||String(i.hand_id??hand)!==hand)continue;root.dfcZ60Credit?.reserve({key:eventKey,currency,to:i.recipient,paid:i.points,hand});}
+ }
+ root.dfcTablePots=Object.freeze({syncState,syncPoints,syncCatalog,syncRanking,reset,prepareCredit});
  // Do not keep an old tournament snapshot visibly current after prolonged loss of connection.
  root.setInterval(()=>{if(lastFieldAt&&Date.now()-lastFieldAt>30000)showField(null);if(pool&&Date.now()-poolAt>30000){pool=null;poolAt=0;render();}},5000);
  const panel=byId('dominoTablePanel');
