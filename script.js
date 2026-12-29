@@ -1691,8 +1691,8 @@ const dfcRewardPackage=(()=>{
 (function dfcZ32Z31Arrival(){
  'use strict';
  if(window.dfcZ32Z31Arrival)return;
- let activeHand='',flyCount=0,visible=0,previousTiles=[],observedStage=null,observer=null;
- const seen=new WeakSet();
+ let activeHand='',flyCount=0,visible=0,previousTiles=[];
+ const arrived=new Set();
  const panel=()=>document.getElementById('dominoTablePanel');
  function state(){
    try{return typeof dominoState!=='undefined'&&dominoState ? dominoState : window.dominoState;}
@@ -1703,7 +1703,7 @@ const dfcRewardPackage=(()=>{
  }
  function reset(id){
    if(id===activeHand)return;
-   activeHand=id;flyCount=0;visible=0;previousTiles=[];
+   activeHand=id;flyCount=0;visible=0;previousTiles=[];arrived.clear();
    panel()?.classList.remove('dfc-z32-progressive-deal');
  }
  function tiles(st,actual,original){
@@ -1725,14 +1725,13 @@ const dfcRewardPackage=(()=>{
    }
    return Array.isArray(original)?original:real;
  }
- function arrive(){
+ function arrive(expectedHand,i,playerCount){
    const st=state(),h=st?.hand;
-   if(!h?.id||String(h.status)!=='shuffling')return;
+   if(!h?.id||String(h.status)!=='shuffling'||String(h.id)!==String(expectedHand)||!Number.isInteger(i)||i<0)return;
    const id=String(h.id);
    if(id!==activeHand)reset(id);
-   const playerCount=participants(st);
-   const i=flyCount++;
-   if(i%playerCount!==0||visible>=7)return;
+   if(playerCount!==participants(st)||i%playerCount!==0||visible>=7||arrived.has(i))return;
+   arrived.add(i);
    visible++;
    panel()?.classList.add('dfc-z32-progressive-deal');
    // Only the rack changes during a deal; do not re-render the board, profiles, chat and effects seven times.
@@ -1746,26 +1745,12 @@ const dfcRewardPackage=(()=>{
      document.dispatchEvent(new CustomEvent('dfc:domino:deal-complete',{detail:{handId:id}}));
    }
  }
- function connect(){
-   const stage=document.getElementById('dominoStage');
-   if(!stage||stage===observedStage)return;
-   observer?.disconnect();observedStage=stage;
-   observer=new MutationObserver(records=>{
-     for(const m of records){
-       if(m.type!=='attributes'||m.attributeName!=='class')continue;
-       const el=m.target;
-       if(!el.classList?.contains('mix-tile')||!el.classList.contains('dfc012m-flying')||seen.has(el))continue;
-       seen.add(el);arrive();
-     }
-   });
-   observer.observe(stage,{subtree:true,attributes:true,attributeFilter:['class']});
- }
  const css=document.createElement('style');css.id='dfcZ32Z31ArrivalStyle';
  css.textContent="\n#dominoTablePanel.dfc-z32-progressive-deal #dominoHand,\n#dominoTablePanel.dfc-z32-progressive-deal.dfc011w-clear #dominoHand,\n#dominoTablePanel.dfc-z32-progressive-deal.dfc012a-dealing #dominoHand,\n#dominoTablePanel.dfc-z32-progressive-deal.dfc012c-locked #dominoHand {\n display:flex!important;visibility:visible!important;opacity:1!important;pointer-events:none!important;\n}\n#dominoTablePanel.dfc-z32-progressive-deal #dominoHand .hand-piece {\n visibility:visible!important;opacity:1!important;animation:none!important;transition:none!important;\n}";
- function init(){if(!css.isConnected)document.head.append(css);connect();}
- window.dfcZ32Z31Arrival=Object.freeze({tiles,get visible(){return visible;}});
+ function init(){if(!css.isConnected)document.head.append(css);}
+ window.dfcZ32Z31Arrival=Object.freeze({tiles,arrive,get visible(){return visible;}});
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
- let checks=0;const boot=setInterval(()=>{connect();if(++checks>=180)clearInterval(boot);},1000);
+ 
 })();
 
 
@@ -5026,13 +5011,22 @@ document.addEventListener('dfc:giftRedeemed', event => {
  window.dfcZ40SearchSync=p=>{ensureContext();pointState=p;drawSearch();if(!resultBusy())void findReplay(p);};
  function applyHolds(){for(const [uid,n] of holds){const node=label(uid);if(window.dfcZ56Credit)window.dfcZ56Credit.write(node,money(n),true);else dfcR17Text(node,money(n));}}
  function mark(key){seen.add(key);if(seen.size>256)seen.delete(seen.values().next().value);}
+ function eventHand(e){
+   const current=String(snap?.hand?.id||snap?.last_result?.id||'');
+   const explicit=e.hand_id??e.hand;
+   if(explicit!=null)return String(explicit)===current?current:'';
+   const occurred=Date.parse(e.occurred_at||''),start=Date.parse(snap?.hand?.play_starts_at||'')-14000;
+   if(Number.isFinite(occurred)&&Number.isFinite(start)&&occurred<start-150)return '';
+   return current;
+ }
  function enqueue(e){
    if(!e?.event_key||seen.has(e.event_key)||!(Number(e.amount)>0))return;
    mark(e.event_key);
+   const visualHand=eventHand(e);if(!visualHand)return;
    if(!seat(e.target_user))return; // Never animate money to a nonexistent seat.
    const find=(state,uid)=>Number(state?.seats?.find(s=>String(s.user_id)===String(uid))?.table_balance);
    const end=find(snap,e.target_user),before=find(previousSnap,e.target_user),payer=find(snap,e.source_user),payerBefore=find(previousSnap,e.source_user),amount=Number(e.amount);
-   e={...e,targetBefore:Number.isFinite(before)&&Number.isFinite(end)&&Math.abs(end-before-amount)<.0005?before:null,targetEnd:end,sourceBefore:Number.isFinite(payerBefore)&&Number.isFinite(payer)&&Math.abs(payerBefore-payer-amount)<.0005?payerBefore:null,sourceEnd:payer};
+   e={...e,visualHand,targetBefore:Number.isFinite(before)&&Number.isFinite(end)&&Math.abs(end-before-amount)<.0005?before:null,targetEnd:end,sourceBefore:Number.isFinite(payerBefore)&&Number.isFinite(payer)&&Math.abs(payerBefore-payer-amount)<.0005?payerBefore:null,sourceEnd:payer};
    moveQueue.push(e);if(moveQueue.length>24)moveQueue.shift();document.body.setAttribute('data-dfc-z40-fc-motion','');
    drawSearch();void drain();
  }
@@ -5049,7 +5043,7 @@ document.addEventListener('dfc:giftRedeemed', event => {
  async function animate(e,token){
    const amount=Number(e.amount),targetId=String(e.target_user),sourceId=String(e.source_user||'');
    const visualGeneration=window.dfcZ58Visuals?.epoch();
-   const good=()=>visualGeneration===window.dfcZ58Visuals?.epoch()&&token===visualEpoch&&active()&&account()&&tableKey===account()+':'+table();
+   const good=()=>visualGeneration===window.dfcZ58Visuals?.epoch()&&token===visualEpoch&&active()&&account()&&tableKey===account()+':'+table()&&String(snap?.hand?.id||snap?.last_result?.id||'')===e.visualHand;
    const isPass=e.kind==='pass',toSeat=e.destination==='seat';
    if(!isPass){for(let i=0;i<12&&stage.hasAttribute('data-dfc-closing-preview')&&good();i++)await sleep(250);}
    const release=window.dfcZ58Visuals?await window.dfcZ58Visuals.acquire('flashcoin',good):()=>{};
@@ -5078,7 +5072,7 @@ document.addEventListener('dfc:giftRedeemed', event => {
      const reduced=matchMedia('(prefers-reduced-motion:reduce)').matches;
      if(reduced||typeof ball.animate!=='function'){await sleep(isPass?550:1500);return;}
      if(!isPass)await Promise.race([ball.animate([{transform:'translate(-50%,-50%) translate('+(origin.x-center.x)+'px,'+(origin.y-center.y)+'px) scale(.48)',opacity:.3},{transform:'translate(-50%,-50%) scale(1.06)',opacity:1}],{duration:550,fill:'both'}).finished.catch(()=>{}),sleep(700)]);
-     if(!good())return;await sleep(isPass?550:850);if(!good())return;ball.remove();
+     if(!good())return;await sleep(isPass?400:550);if(!good())return;ball.remove();
      const count=window.dfcZ58Visuals?.budget(isPass?5:10,isPass?3:6)??(isPass?5:10);let landed=0;
      await Promise.all(Array.from({length:count},async(_,i)=>{
        if(!good())return;const c=document.createElement('span');c.className='dfc-z40-fc-coin';c.setAttribute('aria-hidden','true');c.style.left=(at.x-14)+'px';c.style.top=(at.y-14)+'px';document.body.append(c);coins.add(c);
@@ -5095,7 +5089,7 @@ document.addEventListener('dfc:giftRedeemed', event => {
  }
  async function drain(){
    if(inFlight)return;inFlight=true;const token=visualEpoch;
-   try{while(moveQueue.length&&token===visualEpoch&&active()){const e=moveQueue.shift();if(Date.now()-Date.parse(e.occurred_at)>20000)continue;await animate(e,token);}}
+   try{while(moveQueue.length&&token===visualEpoch&&active()){const e=moveQueue.shift();if(Date.now()-Date.parse(e.occurred_at)>20000||String(snap?.hand?.id||snap?.last_result?.id||'')!==e.visualHand)continue;await animate(e,token);}}
    finally{if(token===visualEpoch){inFlight=false;document.body.removeAttribute('data-dfc-z40-fc-motion');drawSearch();}}
  }
  const prior=window.renderDominoState;
@@ -5105,7 +5099,7 @@ document.addEventListener('dfc:giftRedeemed', event => {
    if(pass&&Date.now()-Date.parse(mv.created_at)<6500&&!seen.has('pass:'+mv.id))document.body.setAttribute('data-dfc-z40-fc-motion','');
    const r=prior.apply(this,arguments);applyHolds();drawSearch();
    if(table())window.dfcTablePots?.syncState(st,table(),account(),window.dfc012rIsPointTable?.(table())===true||panel.hasAttribute('data-dfc-points-mode'));else window.dfcTablePots?.reset();
-   if(pass&&Date.now()-Date.parse(mv.created_at)<6500)enqueue({event_key:'pass:'+mv.id,kind:'pass',source_user:mv.user_id,target_user:mv.recipient_user_id,amount:mv.amount,destination:'seat',occurred_at:mv.created_at});
+   if(pass&&Date.now()-Date.parse(mv.created_at)<6500)enqueue({event_key:'pass:'+mv.id,kind:'pass',source_user:mv.user_id,target_user:mv.recipient_user_id,amount:mv.amount,destination:'seat',occurred_at:mv.created_at,hand_id:st?.hand?.id});
    if(!inFlight)document.body.removeAttribute('data-dfc-z40-fc-motion');
    void fetchEvents();return r;
  };

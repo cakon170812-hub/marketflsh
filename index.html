@@ -27,7 +27,7 @@
 
 <!-- Domino Flash Coin 1.6.1 · REPARACION DE RECARGAS AUTOMATICAS -->
 <!-- Base: HTML 1.0.1_SONIDO. Conserva lo existente y agrega únicamente las funciones aprobadas. -->
-<html class="dfc-z29-boot-pending dfc-z40-visual-pending" data-app-build="0.12Z.41" data-web-revision="0.12Z.58" lang="es">
+<html class="dfc-z29-boot-pending dfc-z40-visual-pending" data-app-build="0.12Z.41" data-web-revision="0.12Z.59" lang="es">
 <head>
 <script id="dfc-z58-visual-coordinator">
 /* Presentation only: one amount animation at a time. Never alters the game or ledger. */
@@ -105,7 +105,7 @@
 <script src="./tournament-identity.js?v=40.34"></script>
 <!-- Z40.3: solicitar la visual definitiva en paralelo. -->
 <link id="dfc-z40-visual-style" rel="stylesheet" href="./z39-visual.css?v=dfc-integracion-20261227-r15">
-<link rel="preload" as="script" href="./z39-visual.js?v=dfc-z58-continuidad">
+<link rel="preload" as="script" href="./z39-visual.js?v=dfc-z59-continuidad">
 <link rel="preload" as="image" href="./images2/z39/visual-electrica.jpeg">
 <style id="dfc-z40-visual-gate-style">
 html.dfc-z40-visual-pending,html.dfc-z40-visual-pending body{background:#080e22!important;background-image:none!important}
@@ -6360,10 +6360,10 @@ function playDominoPickSound(){
   playOscTone(920,.032,.028,'triangle',620,0,'domino');playOscTone(1480,.020,.012,'sine',980,.006,'domino');
 }
 function playDominoClackSound(){
-  if(!dominoSoundIsEnabled())return;
+  if(document.hidden||!dominoSoundIsEnabled()||window.dfc012lAudioPrefs?.().effects===false)return;
   if(window.dfc012kClick?.('place'))return;
   const fire=()=>{playOscTone(205,.070,.100,'triangle',78,0,'domino');playOscTone(1350,.032,.042,'square',510,0,'domino');playOscTone(680,.040,.024,'triangle',260,.014,'domino')};
-  if(webAudioRunning())fire();else unlockAudio().then(ok=>{if(ok)fire()}).catch(()=>{});
+  if(webAudioRunning())fire();else void unlockAudio().catch(()=>{}); // no reproducir un golpe atrasado
 }
 function playDominoPassSound(){
   if(!dominoSoundIsEnabled())return;
@@ -6580,7 +6580,7 @@ window.dfcZ55Actor=(()=>{
     activeSeat=null;placed=null;clearTrace();
   }
   function reset(){endDrag(dragUid);clearConfirmed();lastDrag=null;}
-  function trail(from,to,seat,uid,st){
+  function trail(from,to,seat,uid,st,onImpact){
     if(!from||!to||!to.matches?.('.board-piece')||!to.isConnected||typeof to.animate!=='function'||window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches)return;
     // Animate the confirmed tile itself. No hidden tile, clone, or handoff frame.
     if(!window.CSS?.supports?.('translate','1px 1px'))return;
@@ -6592,25 +6592,30 @@ window.dfcZ55Actor=(()=>{
     const pose=(x,y,r)=>({translate:x+'px '+y+'px',rotate:r+'deg'});
     traceTarget=to;to.classList.add('dfc-z58-moving-tile');
     try{
-      const animation=to.animate([pose(dx,dy,b.width>b.height?-75:0),{...pose(dx*.42,dy*.42,-10),offset:.58},pose(0,0,0)],{duration:300,easing:'cubic-bezier(.2,.65,.3,1)',fill:'both'});
+      const animation=to.animate([pose(dx,dy,b.width>b.height?-75:0),pose(0,0,0)],{duration:330,easing:'cubic-bezier(.25,.42,.55,1)',fill:'both'});
       traceAnimation=animation;
-      animation.onfinish=()=>{if(traceAnimation===animation)clearTrace();};
-      traceTimer=setTimeout(()=>{if(traceAnimation===animation)clearTrace();},420);
-    }catch(_){clearTrace();}
+      const impact=()=>{if(traceAnimation!==animation)return;const landed=to.isConnected&&visible();clearTrace();if(landed)onImpact();};
+      animation.onfinish=impact;
+      traceTimer=setTimeout(()=>{if(traceAnimation===animation){if(Number(animation.currentTime)>=330)impact();else clearTrace();}},500);
+      return true;
+    }catch(_){clearTrace();return false;}
   }
   function present(uid,target,st,hand){
-    if(!uid||!visible())return;
-    const seat=seatFor(uid);if(!seat&&!target)return;
+    if(!uid||!visible()||!target)return false;
+    const seat=seatFor(uid);
     const wasDragged=lastDrag&&lastDrag.uid===String(uid)&&lastDrag.table===table()&&lastDrag.hand===String(hand)&&performance.now()-lastDrag.at<1200;
     clearConfirmed();
     if(seat){activeSeat=seat;seat.classList.add('dfc-z55-play-actor');}
     if(target){placed=target;target.classList.add('dfc-z55-placed');}
     // Remote human drag already has its visual; replay only confirmed moves without one (bots, spectators, taps).
+    let flying=false;
     if(String(uid)!==String(st?.me)&&!wasDragged&&target&&seat){
       const rack=seat.dataset.visualSeat&&document.querySelector('#dominoStage .dfc-real-rack[data-rack="'+seat.dataset.visualSeat+'"]');
-      trail(rack||seat.querySelector('.domino-avatar')||seat,target,seat,uid,st);
+      flying=!!trail(rack||seat.querySelector('.domino-avatar')||seat,target,seat,uid,st,playDominoClackSound);
     }
-    clearTimer=setTimeout(clearConfirmed,520);
+    if(!flying)playDominoClackSound();
+    clearTimer=setTimeout(clearConfirmed,580);
+    return true;
   }
   function markClosure(hand){const key=table()+':'+String(hand);closures.add(key);if(closures.size>40)closures.delete(closures.values().next().value);}
   function commit(mv,st){
@@ -6621,16 +6626,16 @@ window.dfcZ55Actor=(()=>{
     const target=ownerMatches?document.querySelector('#dominoBoard .domino-end-'+(side==='left'?'left':'right')):null;
     const final=st?.last_result?.id&&String(st.last_result.winner_user_id)===String(mv.user_id)&&String(st.last_result.id)===String(h?.id||st.last_result.id)&&/CAPICUA|ULTIMA_FICHA/i.test(String(st.last_result.winner_reason||''));
     if(final&&closures.has(table()+':'+String(st.last_result.id)))return false;
-    present(mv.user_id,target,st,h?.id||st?.last_result?.id);
-    if(final)markClosure(st.last_result.id);
-    return true;
+    const shown=present(mv.user_id,target,st,h?.id||st?.last_result?.id);
+    if(final&&shown)markClosure(st.last_result.id);
+    return shown;
   }
   function closing(hand,uid,target,st){
     if(!hand||!uid||!target||!visible())return false;
     const result=st?.last_result;
     if(String(result?.id)!==String(hand)||String(result?.winner_user_id)!==String(uid)||!/CAPICUA|ULTIMA_FICHA/i.test(String(result?.winner_reason||'')))return false;
     if(closures.has(table()+':'+String(hand)))return false;
-    markClosure(hand);present(uid,target,st,hand);playDominoClackSound();return true;
+    markClosure(hand);return present(uid,target,st,hand);
   }
   document.addEventListener('visibilitychange',()=>{if(document.hidden)reset();});
   window.addEventListener('pagehide',reset);
@@ -6875,7 +6880,7 @@ function dominoHandleMoveEffects(st){
 function dfcZ51CommitMoveEffects(effects,st){
   if(!effects?.move)return;
   const mv=effects.move,action=effects.action;
-  if(action.includes('PLAY')){let sound=true;try{if(window.dfcZ55Actor?.commit(mv,st)===false)sound=false;}catch(_){}if(sound)playDominoClackSound();}
+  if(action.includes('PLAY')){try{window.dfcZ55Actor?.commit(mv,st);}catch(_){}}
   else if(action.includes('PASS')){
     playDominoPassSound();window.dfc012qSpeakPass?.(mv,st);
     const uid=String(st?.me||''),recipient=String(mv.recipient_user_id||st?.hand?.last_play_user_id||'');
@@ -12593,9 +12598,9 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 (()=>{'use strict';
 // 0.12G: controlador único de victoria/reparto. La liquidación sigue en Supabase.
 const $=id=>document.getElementById(id),stage=()=>$('dominoStage'),panel=()=>$('dominoTablePanel');
-const allocated=new Set();const rememberAllocation=id=>{allocated.add(id);if(allocated.size>100)allocated.delete(allocated.values().next().value)};let current='',phase='',timers=new Set(),loop=null,latest=null,allocating=false,repairAt=0,dealFrame=0;
+const allocated=new Set();const rememberAllocation=id=>{allocated.add(id);if(allocated.size>100)allocated.delete(allocated.values().next().value)};let current='',phase='',timers=new Set(),loop=null,latest=null,allocating=false,repairAt=0,dealFrame=0,mixAnimations=[],dealAnimations=[];
 const schedule=(fn,ms)=>{const t=setTimeout(()=>{timers.delete(t);fn()},Math.max(0,ms));timers.add(t);return t};
-function stop(){timers.forEach(clearTimeout);timers.clear();if(loop){clearInterval(loop);loop=null}if(dealFrame){cancelAnimationFrame(dealFrame);dealFrame=0}}
+function stop(){timers.forEach(clearTimeout);timers.clear();if(loop){clearInterval(loop);loop=null}if(dealFrame){cancelAnimationFrame(dealFrame);dealFrame=0}for(const anim of [...mixAnimations,...dealAnimations]){try{anim.cancel();}catch(_){}}mixAnimations=[];dealAnimations=[];}
 function surface(){let e=$('dfc012c-scene');if(!e&&stage()){e=document.createElement('div');e.id='dfc012c-scene';stage().append(e)}return e}
 function rack(){let e=$('dfc012c-rack');if(!e&&stage()){e=document.createElement('div');e.id='dfc012c-rack';stage().append(e)}return e}
 function lock(b){panel()?.classList.toggle('dfc012c-locked',!!b)}
@@ -12630,38 +12635,39 @@ function waitingLabel(message){
  }else surface()?.replaceChildren();
  rack()?.replaceChildren();phase='waiting-'+message;lock(true);text(message);
 }
+// Z59: una sola secuencia visual; los reversos nunca se alinean antes de mezclar.
+function scatterBacks(){
+ return Array.from({length:28},()=>{const t=back(25+Math.random()*50,20+Math.random()*54);
+  t.style.transform='rotate('+Math.round(Math.random()*340-170)+'deg)';return t;});
+}
 function mixing(st,id,begin){
  clear();current=id;phase='mix';lock(true);
- const title=text('BARAJANDO FICHAS');
- const tiles=Array.from({length:28},(_,i)=>back(30+i%7*6,27+Math.floor(i/7)*11));
- const bounds=surface()?.getBoundingClientRect();const width=bounds?.width||1,height=bounds?.height||1;
- for(const t of tiles){t.style.transition='transform 460ms ease-in-out';t.style.willChange='transform';}
- let step=0;
- function animate(){
-   if(phase!=='mix'||current!==id)return;
-   // Si la confirmación tarda, conserva la mezcla visual sin repetir sonido.
-   if(document.hidden)return;
-   if(Date.now()>=begin+7000){
-     if(title.textContent!=='CONFIRMANDO REPARTO')title.textContent='CONFIRMANDO REPARTO';
-     if(loop){clearInterval(loop);loop=null}return;
-   }
-   window.dfc012jSound?.('shuffle');
-   for(const [i,t] of tiles.entries()){
-     const x=(21+Math.random()*58-parseFloat(t.style.left))*width/100,y=(19+Math.random()*60-parseFloat(t.style.top))*height/100;
-     t.style.transform='translate3d('+x+'px,'+y+'px,0) rotate('+((i*61+step*78)%520-260)+'deg)';
-   }
-   step++;
-   const remaining=Math.max(0,Math.ceil((begin+7000-Date.now())/1000));
-   const label=remaining?'BARAJANDO FICHAS · '+remaining+' S':'BARAJANDO FICHAS · CONFIRMANDO';if(title.textContent!==label)title.textContent=label;
+ const title=text('BARAJANDO FICHAS'),tiles=scatterBacks();
+ const bounds=surface()?.getBoundingClientRect(),width=bounds?.width||1,height=bounds?.height||1;
+ const reduced=window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+ for(const t of tiles){
+   if(reduced||typeof t.animate!=='function')continue;
+   const x=parseFloat(t.style.left),y=parseFloat(t.style.top),start=t.style.transform;
+   const frames=[{transform:start}];
+   for(let j=0;j<4;j++)frames.push({transform:'translate3d('+((24+Math.random()*52-x)*width/100)+'px,'+((19+Math.random()*56-y)*height/100)+'px,0) rotate('+Math.round(Math.random()*440-220)+'deg)'});
+   frames.push({transform:start});
+   t.style.willChange='transform';
+   mixAnimations.push(t.animate(frames,{duration:1900+Math.random()*650,iterations:Infinity,easing:'linear'}));
  }
- animate();if(Date.now()<begin+7000)loop=setInterval(animate,550);
+ function label(){
+   if(phase!=='mix'||current!==id||document.hidden)return;
+   const remaining=Math.max(0,Math.ceil((begin+7000-Date.now())/1000));
+   const value=remaining?'BARAJANDO FICHAS · '+remaining+' S':'CONFIRMANDO REPARTO';
+   if(title.textContent!==value)title.textContent=value;
+   if(remaining&&!reduced)window.dfc012jSound?.('shuffle');
+ }
+ label();loop=setInterval(label,650);
  let attempts=0;
  async function requestDeal(){
    if(current!==id||phase!=='mix'||document.hidden)return;
    if(allocating){schedule(requestDeal,1000);return;}
-   if(attempts>=2)return; // El worker del servidor y la lectura de respaldo siguen activos.
-   attempts++;repairAt=Date.now();
-   await allocate(id);
+   if(attempts>=2)return;
+   attempts++;repairAt=Date.now();await allocate(id);
    if(current!==id||phase!=='mix')return;
    if(typeof loadDominoState==='function')await loadDominoState(false,true).catch(()=>{});
    if(current===id&&phase==='mix')schedule(requestDeal,3500);
@@ -12670,39 +12676,53 @@ function mixing(st,id,begin){
 }
 function dealing(st,id,end){
  if(current!==id||phase==='deal')return;
- stop();phase='deal';lock(true);
  const center=surface();if(!center)return;
  let tiles=Array.from(center.querySelectorAll('.mix-tile'));
- if(tiles.length<28){for(let i=tiles.length;i<28;i++)tiles.push(back(25+Math.random()*50,20+Math.random()*55));}
+ if(tiles.length!==28){center.replaceChildren();tiles=scatterBacks();}
+ // Capture the live shuffled poses before cancelling the infinite tracks.
+ const starts=tiles.map(piece=>getComputedStyle(piece).transform);
+ tiles.forEach((piece,i)=>{piece.style.transform=starts[i];piece.style.willChange='';});
+ stop();phase='deal';lock(true);
  center.querySelectorAll('.phase-title').forEach(e=>e.remove());rack()?.replaceChildren();
  const title=text('REPARTIENDO FICHAS');
- const n=count(st),total=7*n,duration=3000,step=duration/total;
- const spots=[{x:50,y:85},{x:83,y:50},{x:50,y:15},{x:17,y:50}];
- const bounds=center.getBoundingClientRect(),width=bounds.width,height=bounds.height;
- // Read every initial transform before scheduling flights: no layout reads between moving pieces.
- const starts=tiles.map(piece=>getComputedStyle(piece).transform);
- const started=performance.now();let delivered=0;
+ const n=count(st),total=7*n,duration=Math.max(700,Math.min(3000,end-Date.now()-150)),step=duration/total;
+ const fallback=[{x:50,y:85},{x:83,y:50},{x:50,y:15},{x:17,y:50}];
+ const bounds=center.getBoundingClientRect(),width=bounds.width||1,height=bounds.height||1;
+ const occupied=Array.from(document.querySelectorAll('#dominoSeats [data-seat-user]')).filter(el=>el.dataset.seatUser&&st.seats?.some(s=>String(s.user_id)===el.dataset.seatUser&&s.state!=='empty'));
+ occupied.sort((a,b)=>Number(b.dataset.seatUser===String(st.me))-Number(a.dataset.seatUser===String(st.me))||Number(a.dataset.visualSeat)-Number(b.dataset.visualSeat));
+ const spots=Array.from({length:n},(_,i)=>{const seat=occupied[i];if(!seat)return fallback[i];const target=seat.dataset.seatUser===String(st.me)?$('dominoHand'):stage()?.querySelector('.dfc-real-rack[data-rack="'+seat.dataset.visualSeat+'"]')||seat;const r=target?.getBoundingClientRect();if(!r?.width||!r?.height)return fallback[i];return {x:Math.max(5,Math.min(95,(r.left+r.width/2-bounds.left)*100/width)),y:Math.max(5,Math.min(95,(r.top+r.height/2-bounds.top)*100/height))};});
+ const reduced=window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+ let started=0,launched=0,arrived=0,nextAt=0;
+ const completed=new Set();
+ function finish(i,piece){
+   if(current!==id||phase!=='deal'||!piece.isConnected||completed.has(i))return;
+   completed.add(i);arrived++;piece.remove();
+   window.dfcZ32Z31Arrival?.arrive?.(id,i,n);
+   if(!document.hidden)window.dfc012jSound?.('deal');
+   const label='REPARTIENDO FICHAS · '+Math.min(7,Math.ceil(arrived/n))+'/7';if(title.textContent!==label)title.textContent=label;
+   if(arrived===total){
+     stop();center.replaceChildren();rack()?.replaceChildren();phase='ready-wait';lock(true);
+     text('INICIANDO LA PARTIDA');
+     if(typeof loadDominoState==='function')loadDominoState(false,false).catch(()=>{});
+   }
+ }
  function deliver(i){
    const piece=tiles[i];if(!piece)return;
    const pos=spots[i%n],dx=(pos.x-parseFloat(piece.style.left))*width/100,dy=(pos.y-parseFloat(piece.style.top))*height/100;
    piece.classList.add('dfc012m-flying');piece.style.zIndex='24';piece.style.transition='none';
-   const flight=piece.animate?.([{transform:starts[i],opacity:1},{transform:'translate3d('+dx+'px,'+dy+'px,0) scale(.8)',opacity:1,offset:.8},{transform:'translate3d('+dx+'px,'+dy+'px,0) scale(.8)',opacity:0}],{duration:Math.min(240,Math.max(125,step*1.4)),easing:'linear',fill:'forwards'});
-   if(flight)flight.finished.then(()=>piece.remove(),()=>{});else{piece.style.transform='translate3d('+dx+'px,'+dy+'px,0)';schedule(()=>piece.remove(),180);}
+   const pose='translate3d('+dx+'px,'+dy+'px,0) scale(.8)';
+   if(!reduced&&typeof piece.animate==='function'){
+     const flight=piece.animate([{transform:starts[i],opacity:1},{transform:pose,opacity:1}],{duration:Math.min(240,Math.max(110,step*1.5)),easing:'cubic-bezier(.25,.55,.55,1)',fill:'forwards'});
+     dealAnimations.push(flight);flight.finished.then(()=>finish(i,piece),()=>{});schedule(()=>{if(current===id&&phase==='deal'&&piece.isConnected&&Number(flight.currentTime)>=Math.min(240,Math.max(110,step*1.5)))finish(i,piece);},420);
+   }else{piece.style.transform=pose;schedule(()=>finish(i,piece),reduced?0:110);}
  }
  function frame(stamp){
    dealFrame=0;if(current!==id||phase!=='deal')return;
-   const elapsed=Math.max(0,stamp-started),due=Math.min(total,1+Math.floor(elapsed/step));
-   if(due>delivered&&!document.hidden){
-     window.dfc012jSound?.('deal');
-     while(delivered<due)deliver(delivered++);
-     const label='REPARTIENDO FICHAS · '+Math.ceil(delivered/n)+'/7';if(title.textContent!==label)title.textContent=label;
+   if(!started){started=stamp;nextAt=stamp;}
+   if(!document.hidden&&launched<total&&stamp>=nextAt){
+     deliver(launched++);nextAt=stamp+step;
    }
-   if(elapsed>=duration+60){
-     stop();center.replaceChildren();rack()?.replaceChildren();phase='ready-wait';lock(true);
-     text('INICIANDO LA PARTIDA');
-     if(typeof loadDominoState==='function')loadDominoState(false,false).catch(()=>{});return;
-   }
-   dealFrame=requestAnimationFrame(frame);
+   if(launched<total)dealFrame=requestAnimationFrame(frame);
  }
  dealFrame=requestAnimationFrame(frame);
 }
@@ -12761,6 +12781,7 @@ function onState(st){
 window.dfc11VisibleTiles=(st,tiles)=>tiles;
 window.dfc07VisualUpdate=onState;
 window.dfc012hTest={celebrate:typeof celebrate==='function'?celebrate:undefined,onState,localBoard:typeof localBoard==='function'?localBoard:undefined,renderChain:typeof renderChain==='function'?renderChain:undefined,allocate};
+ document.addEventListener('visibilitychange',()=>{if(document.hidden){clear();current='';}});
 })();
 </script>
 <style id="dfc012f-victory-visibility">
@@ -17605,9 +17626,9 @@ body.domino-spectating #dominoTablePanel #dominoSpectatorNext{display:flex!impor
 </script>
 <script id="dfc-z27-html-ready-signal">document.dispatchEvent(new Event("dfc-z27-html-ready"));</script>
 <link rel="stylesheet" href="./style.css?v=0.12Z.31">
-<script src="./table-pots.js?v=dfc-z58-continuidad" defer></script>
-<script src="./script.js?v=dfc-z58-continuidad" defer></script>
-<script id="dfc-z40-visual-script" src="./z39-visual.js?v=dfc-z58-continuidad" defer></script>
+<script src="./table-pots.js?v=dfc-z59-continuidad" defer></script>
+<script src="./script.js?v=dfc-z59-continuidad" defer></script>
+<script id="dfc-z40-visual-script" src="./z39-visual.js?v=dfc-z59-continuidad" defer></script>
 <script src="./native-bridge.js?v=0.12Z.41-pantalla" type="module"></script>
 <style id="dfc-z27-shared-home-lobby-wallpaper">
 #appView.bg.dfc09-view,
@@ -22490,7 +22511,7 @@ html body #dfcLabGiftOverlay008 .dfc-z32-card-date{
   }
 }
 </style>
-<link rel="stylesheet" href="./domino-table-styles.css?v=dfc-z58-android">
+<link rel="stylesheet" href="./domino-table-styles.css?v=dfc-z59-android">
 <script src="./domino-table-styles.js?v=dfc-z55-android" defer></script>
 <script src="./chain-fix.js?v=dfc-seat-chain-20261225-r10" defer></script>
 <style id="dfc-admin-skins">
