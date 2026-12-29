@@ -666,7 +666,7 @@
     title.textContent=card.is_refund?'Devolución de torneo':card.kind==='flash'?'Cofre Flash Coin':card.kind==='diamond'?(card.prize_id?(card.origin==='Tienda de la copa'?card.origin:'Premio de diamantes'):'Cofre de diamantes'):'Flash Coin recibido';
     const tournamentChest=card.kind==='diamond'&&card.prize_id!=null&&/^Premio (?:extra )?de torneo\s*·/i.test(String(card.origin||''));
     if(tournamentChest)title.textContent='Cofre de diamantes del torneo';
-    const amount=new Intl.NumberFormat('es-DO',{minimumFractionDigits:2,maximumFractionDigits:3}).format(Number(card.amount));
+    const amount=window.dfcZ57Amount?window.dfcZ57Amount(card.amount):new Intl.NumberFormat('es-DO',{minimumFractionDigits:2,maximumFractionDigits:6}).format(Number(card.amount));
     const dates=['Recibido: '+coinNoticeDate(card.created_at)];
     if(card.kind!=='transfer')dates.push(card.expires_at===null?'Sin vencimiento':'Caducidad: '+coinNoticeDate(card.expires_at));
     const receipt=document.createElement('div');
@@ -905,7 +905,7 @@
       if(r.error){if(['PGRST202','42883'].includes(r.error.code))rewardPreviewNext=Date.now()+120000;return;}
       if(!Array.isArray(r.data))return;
       const still=()=>rewardHomeVisible()&&(typeof me==='undefined'||!me?.id||String(me.id)===uid);
-      const money=new Intl.NumberFormat('es-DO',{maximumFractionDigits:3});
+      const money={format:v=>window.dfcZ57Amount?window.dfcZ57Amount(v,0):new Intl.NumberFormat('es-DO',{maximumFractionDigits:6}).format(v)};
       for(const event of r.data){
         if(!still()||!validOwner(event?.tournament_id))break;
         const key=uid+':'+event.tournament_id;
@@ -914,7 +914,7 @@
           for(const item of items){
             if(!still()||(await db.auth.getSession())?.data?.session?.user?.id!==uid)return;
             const node=document.createElement('div');node.dataset.dfcTournamentRewardPreview=item.kind;node.setAttribute('role','status');node.style.cssText='position:fixed;left:50%;top:46%;transform:translate(-50%,-50%);z-index:2147483000;max-width:min(80vw,320px);pointer-events:none;text-align:center';
-            const kind=item.kind,amount=money.format(Number(item.amount))+(kind==='flash'?' FC':' diamantes');
+            const kind=item.kind,amount=money.format(item.amount)+(kind==='flash'?' FC':' diamantes');
             const title='Premio de torneo · Puesto '+event.position+'.º';
             const helper=typeof dfcRewardPackage!=='undefined'?dfcRewardPackage:null;
             if(helper?.receipt)helper.receipt(node,kind,amount,String(event.tournament_name||'Torneo'),title,['Disponible para reclamar']);
@@ -973,7 +973,7 @@
       if(sources.every(s=>s.status==='fulfilled'))paintNoticeCount(cards.filter(card=>!expiredNoticeCard(card)).length,sources.some(s=>s.value.partial));
       const fragment=document.createDocumentFragment();
       let targetDetail=null;
-      const amount = new Intl.NumberFormat('es-DO',{minimumFractionDigits:2,maximumFractionDigits:3});
+      const amount = {format:v=>window.dfcZ57Amount?window.dfcZ57Amount(v):new Intl.NumberFormat('es-DO',{minimumFractionDigits:2,maximumFractionDigits:6}).format(v)};
       for (const card of cards) {
         const li=document.createElement('li');
         li.className='dfc39-notice-card';
@@ -991,7 +991,7 @@
         if(card.kind==='copa'||card.kind==='countdown')art.textContent='🏆';
         const value=document.createElement('span');
         value.className='dfc39-notice-amount';
-        value.textContent=card.kind==='countdown'?countdownRemaining(card):card.kind==='terms'?'Confirmar o cancelar':card.kind==='copa'?signedPoints(card.net_points):card.kind==='refund'?amount.format(Number(card.amount))+(card.currency==='diamonds'?' 💎':' FC'):(card.kind==='transfer'?'+':'')+amount.format(Number(card.amount))+(card.kind==='diamond'?' 💎':' FC');
+        value.textContent=card.kind==='countdown'?countdownRemaining(card):card.kind==='terms'?'Confirmar o cancelar':card.kind==='copa'?signedPoints(card.net_points):card.kind==='refund'?amount.format(card.amount)+(card.currency==='diamonds'?' 💎':' FC'):(card.kind==='transfer'?'+':'')+amount.format(card.amount)+(card.kind==='diamond'?' 💎':' FC');
         if(card.kind==='copa')value.style.color=String(card.net_points).startsWith('-')?'#ff9393':'#9ef4a6';
         const date=document.createElement('small');
         date.style.display='block';

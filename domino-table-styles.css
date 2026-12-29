@@ -897,3 +897,8 @@ html.dfc-android-native #dfc-z15-control[aria-busy="true"]{opacity:.85;pointer-e
   z-index:2147483643;pointer-events:none;background:#ffe3a1;
   box-shadow:0 0 5px #ffe4a1;will-change:transform,opacity;
 }
+
+/* Z57: one covered tile in transit; the confirmed board remains authoritative. */
+#dominoTablePanel #dominoBoard .dfc-z57-flight-target{opacity:0!important;}
+.dfc-z57-bot-flight{transition:none!important;}
+@media(prefers-reduced-motion:reduce){#dominoTablePanel #dominoBoard .dfc-z57-flight-target{opacity:1!important;}.dfc-z57-bot-flight{display:none!important;}}

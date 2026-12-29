@@ -75,8 +75,8 @@
  #dfcUnifiedPots .dfc-pot-hand-value{color:#9de9ff!important;font:900 clamp(11px,2.5vmin,16px)/1.1 system-ui}
  #dfcUnifiedPots .dfc-pot-hand-fee{color:#cbe6f8;font:700 clamp(8px,1.8vmin,11px)/1.1 system-ui}
  `;
- const fmt=new Intl.NumberFormat('es-DO',{minimumFractionDigits:2,maximumFractionDigits:3});
- const gems=new Intl.NumberFormat('es-DO',{maximumFractionDigits:3});
+ const fmt={format:v=>root.dfcZ57Amount?root.dfcZ57Amount(v):new Intl.NumberFormat('es-DO',{minimumFractionDigits:2,maximumFractionDigits:6}).format(v)};
+ const gems={format:v=>root.dfcZ57Amount?root.dfcZ57Amount(v,0):new Intl.NumberFormat('es-DO',{maximumFractionDigits:6}).format(v)};
  const make=(tag,cls,text)=>{const n=doc.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n;};
  const put=(el,value)=>{if(root.dfcZ56Credit)root.dfcZ56Credit.write(el,value);else if(el.textContent!==value)el.textContent=value;};
  let context='',state=null,points=null,pointHint=false,pool=null,poolAt=0,account='',table=0,view=null;
@@ -380,7 +380,7 @@
  const doc=document,seen=new Set(),active=new Set();
  let context='',waiting=null,ranking=null,rankKey='',stageRef=null,flightKey='',waitTimer=0,rankTimer=0;
  const now=()=>typeof mfDominoNow==='function'?mfDominoNow():Date.now();
- const fmt=new Intl.NumberFormat('es-DO',{maximumFractionDigits:3});
+ const fmt=new Intl.NumberFormat('es-DO',{maximumFractionDigits:6});
  const stopWait=()=>{if(waitTimer){clearInterval(waitTimer);waitTimer=0;}};
  const stopRank=()=>{if(rankTimer){clearTimeout(rankTimer);rankTimer=0;}};
  const clean=()=>{stopWait();stopRank();for(const el of active)el.remove();active.clear();flightKey='';waiting=null;ranking?.remove();ranking=null;const v=doc.querySelector('#dfcUnifiedPots .dfc-pot-hand-value');if(v?.dataset.flightHand){v.textContent=v.dataset.finalTotal;delete v.dataset.flightHand;}};

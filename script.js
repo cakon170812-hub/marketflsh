@@ -2343,7 +2343,7 @@ const dfcRewardPackage=(()=>{
 (function dfcShowGiftCardTimes() {
   'use strict';
   const giftByDate = new WeakMap();
-  const chestAmount = new Intl.NumberFormat('en-US',{minimumFractionDigits:2,maximumFractionDigits:3});
+  const chestAmount = {format:v=>window.dfcZ57Amount?window.dfcZ57Amount(v,2,'en-US'):new Intl.NumberFormat('en-US',{minimumFractionDigits:2,maximumFractionDigits:6}).format(v)};
   const chestDate = new Intl.DateTimeFormat('es-DO',{
     timeZone:'America/Santo_Domingo',day:'2-digit',month:'2-digit',year:'numeric',
     hour:'2-digit',minute:'2-digit',hourCycle:'h23'
@@ -2604,7 +2604,7 @@ const dfcRewardPackage=(()=>{
   const status = panel.querySelector('[role="status"]');
   const cards = panel.querySelector('[data-cards]');
   const clear = panel.querySelector('[data-clear]');
-  const amounts = new Intl.NumberFormat('es-DO',{maximumFractionDigits:3});
+  const amounts = {format:v=>window.dfcZ57Amount?window.dfcZ57Amount(v,0):new Intl.NumberFormat('es-DO',{maximumFractionDigits:6}).format(v)};
   let loadId = 0;
   async function loadTrash() {
     const request = ++loadId;
@@ -2763,7 +2763,7 @@ const dfcRewardPackage=(()=>{
   document.head.append(style);
   const dates = window.dfcZ32GiftDates;
   const giftByDate = new WeakMap();
-  const chestAmount = new Intl.NumberFormat('en-US',{minimumFractionDigits:2,maximumFractionDigits:3});
+  const chestAmount = {format:v=>window.dfcZ57Amount?window.dfcZ57Amount(v,2,'en-US'):new Intl.NumberFormat('en-US',{minimumFractionDigits:2,maximumFractionDigits:6}).format(v)};
   const chestDate = new Intl.DateTimeFormat('es-DO',{
     timeZone:'America/Santo_Domingo',day:'2-digit',month:'2-digit',year:'numeric',
     hour:'2-digit',minute:'2-digit',hourCycle:'h23'
@@ -4774,7 +4774,7 @@ const dfcRewardPackage=(()=>{
  };
  document.addEventListener('dfc:closing-preview-end',refreshAfterClose);
  new MutationObserver(()=>void update()).observe(panel,{attributes:true,attributeFilter:['class']});
- setInterval(()=>void update(),1800);
+ setInterval(()=>{if(!document.hidden&&navigator.onLine!==false&&panel.classList.contains('active'))void update();},1800);
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)void update();});
 })();
 
@@ -4789,7 +4789,7 @@ const dfcRewardPackage=(()=>{
    balance.hidden=true;
    balance.style.cssText='margin:6px 0;text-align:center;font-weight:700';
    cards.before(balance);
-   const format=new Intl.NumberFormat('es-DO',{minimumFractionDigits:2,maximumFractionDigits:3});
+   const format={format:v=>window.dfcZ57Amount?window.dfcZ57Amount(v):new Intl.NumberFormat('es-DO',{minimumFractionDigits:2,maximumFractionDigits:6}).format(v)};
    let version=0,expiryTimer;
    async function refresh(){
      const request=++version;
@@ -5099,7 +5099,7 @@ document.addEventListener('dfc:giftRedeemed', event => {
    if(!inFlight)document.body.removeAttribute('data-dfc-z40-fc-motion');
    void fetchEvents();return r;
  };
- setInterval(()=>{if(document.hidden)return;ensureContext();if(active()){drawSearch();void fetchEvents();}},1800);
+ setInterval(()=>{if(document.hidden||navigator.onLine===false)return;ensureContext();if(active()){drawSearch();void fetchEvents();}},1800);
 })();
 
 
@@ -5321,7 +5321,7 @@ document.addEventListener('dfc:giftRedeemed', event => {
    try{
     const result=await check();
     const fresh=context();
-    if(!fresh||fresh.account!==c.account||fresh.table!==c.table||!fresh.visible||fresh.spectating)return false;
+    if(!fresh||fresh.account!==c.account||fresh.table!==c.table||!fresh.visible||fresh.spectating||!fresh.needsCheck)return false;
     if(result?.error||result?.data?.ok!==true||result.data.state!=='free'||Number(result.data.table_id||0)||Number(result.data.waiting_table_id||0))return false;
     await leave(c.table);return true;
    }catch(error){return false;}finally{inflight=false;}

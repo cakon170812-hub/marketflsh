@@ -4,7 +4,7 @@ if(window.dfcCupVIP)return;
 const db=()=>[window.sb,window.dfcSupabase,window.supabaseClient,window.rfSupabase].find(x=>x?.rpc&&x?.auth?.getSession);
 const rpc=async(name,args={})=>{const c=db();if(!c)throw Error('Sin conexión');const {data,error}=await c.rpc(name,args);if(error)throw Object.assign(Error(error.message),{code:error.code});return data;};
 const rewardLabel=(amount,currency)=>fmt(amount)+(currency==='fc'?' Flash Coin':currency==='fc_chest'?' Flash Coin en cofre':' diamantes');
-const fmt=n=>Number(n||0).toLocaleString('es-DO',{maximumFractionDigits:3});
+const fmt=n=>Number(n||0).toLocaleString('es-DO',{maximumFractionDigits:6});
 const el=(tag,txt,cls)=>{const e=document.createElement(tag);if(txt!=null)e.textContent=txt;if(cls)e.className=cls;return e;};
 const btn=(txt,fn)=>{const e=el('button',txt,'dfc-cup-btn');e.type='button';e.onclick=fn;if(txt==='× Salir')e.classList.add('dfc-cup-exit');return e;};
 const style=el('style');style.textContent=`
