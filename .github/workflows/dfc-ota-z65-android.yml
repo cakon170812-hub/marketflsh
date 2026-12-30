@@ -15,7 +15,7 @@ jobs:
     timeout-minutes: 15
     env:
       VER: 0.12Z.65
-      PIN: 93e5c25411a5511362b14eb79a4f34f52f4d6987
+      PIN: 1e41811c08ad892384ad4dcf3ae19d3755146de0
       PUBLIC: https://cakon170812-hub.github.io/marketflsh
     steps:
       - uses: actions/checkout@v4
@@ -234,7 +234,7 @@ jobs:
             const data=await x;assert.equal(data.data.length,1);chat.dfcZ65ApplyBlocked(data.blocked);assert.equal(chat.dfcBlockedUsers.has('b'),true);
             const old=fetch(),fresh=fetch(true,1);assert.notEqual(old,fresh);assert.equal(calls.length,3);
             pending.shift()({data:{messages:[],blocked:[]}});pending.shift()({data:{messages:[],blocked:['a']}});await Promise.all([old,fresh]);
-            const fallback=fetch();pending.shift()({error:{code:'PGRST202'}});await Promise.resolve();await Promise.resolve();
+            const fallback=fetch();pending.shift()({error:{code:'PGRST202'}});await new Promise(resolve=>setImmediate(resolve));
             assert.deepEqual(calls.slice(-2),['rf_domino_chat_list_v150','dfc_mod_blocked_list_v002']);pending.shift()({data:[]});pending.shift()({error:{message:'blocked unavailable'}});assert.ok((await fallback).error);
             assert.match(html,/blockEpoch===dfcZ65BlockEpoch/);
             let tableReads=0,wait=[];const catalog={me:{id:'a'},console,byTable:{},loadedAt:0,loading:null,dfcZ65CatalogAccount:'',sb:{rpc:()=>{tableReads++;return new Promise(r=>wait.push(r));}}};
@@ -249,13 +249,13 @@ jobs:
           mkdir -p review
           cat > review/20261229-z65-chat-snapshot.sql <<'Z65SQL'
           create function public.dfc_z65_chat_snapshot(p_table_id bigint,p_limit integer default 40)
-          returns jsonb language sql stable security invoker set search_path='' as $
+          returns jsonb language sql stable security invoker set search_path='' as $$
             select jsonb_build_object(
               'messages',coalesce((select jsonb_agg(to_jsonb(m) order by m.created_at,m.message_id)
                 from public.rf_domino_chat_list_v150(p_table_id,p_limit) m),'[]'::jsonb),
               'blocked',to_jsonb(public.dfc_mod_blocked_list_v002())
             )
-          $;
+          $$;
           revoke all on function public.dfc_z65_chat_snapshot(bigint,integer) from public,anon,authenticated,service_role;
           grant execute on function public.dfc_z65_chat_snapshot(bigint,integer) to authenticated;
           notify pgrst,'reload schema';
