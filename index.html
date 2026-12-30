@@ -27,7 +27,7 @@
 
 <!-- Domino Flash Coin 1.6.1 · REPARACION DE RECARGAS AUTOMATICAS -->
 <!-- Base: HTML 1.0.1_SONIDO. Conserva lo existente y agrega únicamente las funciones aprobadas. -->
-<html class="dfc-z29-boot-pending dfc-z40-visual-pending" data-app-build="0.12Z.41" data-web-revision="0.12Z.63" lang="es">
+<html class="dfc-z29-boot-pending dfc-z40-visual-pending" data-app-build="0.12Z.41" data-web-revision="0.12Z.64" lang="es">
 <head>
 <script id="dfc-z62-performance">
 /* Local performance hints only: no game state, money, or remote telemetry. */
@@ -6359,9 +6359,14 @@ $('dominoConfirmJoinBtn').onclick=async()=>{
 };
 // Distribución clásica fija: el 6 SIEMPRE conserva tres puntos arriba y tres abajo.
 const DOMINO_PIPS=Object.freeze({0:[],1:[5],2:[1,9],3:[1,5,9],4:[1,3,7,9],5:[1,3,5,7,9],6:[1,3,4,6,7,9]});
+const dfcZ64FaceCache=[];
 function dominoFace(value){
-  const n=Math.max(0,Math.min(6,Number(value)||0)),on=new Set(DOMINO_PIPS[n]||[]);
-  return `<span class="domino-face" aria-hidden="true">${Array.from({length:9},(_,i)=>`<i class="domino-pip p${i+1} ${on.has(i+1)?'on':''}"></i>`).join('')}</span>`;
+  const n=Math.max(0,Math.min(6,Number(value)||0));
+  if(Number.isInteger(n)&&dfcZ64FaceCache[n]!==undefined)return dfcZ64FaceCache[n];
+  const on=new Set(DOMINO_PIPS[n]||[]);
+  const html=`<span class="domino-face" aria-hidden="true">${Array.from({length:9},(_,i)=>`<i class="domino-pip p${i+1} ${on.has(i+1)?'on':''}"></i>`).join('')}</span>`;
+  if(Number.isInteger(n))dfcZ64FaceCache[n]=html;
+  return html;
 }
 function dominoPiece(tile,idx,playable=false,board=false,extraClass=''){
   const a=Number(tile?.a??tile?.[0]??0),b=Number(tile?.b??tile?.[1]??0),dbl=a===b;
@@ -6420,6 +6425,8 @@ function dominoInitials(name,id){
   return String(id||'FC').slice(-2).toUpperCase();
 }
 function dominoResetTableEffects(){
+  dfcZ64BoardCache.clear();dfcZ64HandKey='';dfcZ64HandHTML='';dfcZ64ChatRead=null;
+  dominoTurnRingUpdate(null,NaN,0);
   window.dfcZ62Perf?.stop();
   window.dfcZ55Actor?.reset();
   window.dfcZ60LocalDrop?.reset();
@@ -6472,12 +6479,29 @@ function playDominoWinSound(){
   };
   if(webAudioRunning())fire();else unlockAudio().then(ok=>{if(ok)fire()}).catch(()=>{});
 }
+const dfcZ64BoardCache=new Map();
+let dfcZ64HandKey='',dfcZ64HandHTML='';
+function dfcZ64TileKey(tiles){
+  return tiles.map(t=>String(Number(t?.a??t?.[0]??0))+','+String(Number(t?.b??t?.[1]??0))).join(';');
+}
+function dfcZ64HandMarkup(tiles,myTurn,h){
+  // The data attributes depend on the live hand's open ends, not only on the tiles.
+  const actual=dominoState?.hand;
+  const context=hand=>hand?[(hand.board||[]).length>0,Number(hand.open_left),Number(hand.open_right)].join(','):'none';
+  const key=[!!myTurn,context(h),context(actual),dfcZ64TileKey(tiles),tiles.map(t=>{const l=dominoTileSides(t,actual),p=myTurn&&dominoTileLegal(t,h);return (l.left?1:0)+(l.right?2:0)+(p?4:0)}).join('')].join('|');
+  if(key===dfcZ64HandKey)return dfcZ64HandHTML;
+  dfcZ64HandHTML=tiles.map((t,i)=>dominoPiece(t,i,myTurn&&dominoTileLegal(t,h),false,'')).join('');
+  dfcZ64HandKey=key;
+  return dfcZ64HandHTML;
+}
 function dominoRows(board,lastMove,animateMove){
   if(!board?.length)return '';
   // BASE OFICIAL: cadena continua, centrada y pegada.
   // En horizontal se acerca al borde útil de la mesa antes de doblar.
   const compact=window.matchMedia?.('(max-width:620px)').matches;
   const perRow=compact?8:10;
+  const key=[perRow,animateMove?(lastMove?.side==='left'?'L':'R'):'S',dfcZ64TileKey(board)].join('|');
+  if(dfcZ64BoardCache.has(key))return dfcZ64BoardCache.get(key);
   const rows=[];
   for(let i=0;i<board.length;i+=perRow){
     const rowNo=rows.length;
@@ -6498,7 +6522,10 @@ function dominoRows(board,lastMove,animateMove){
     }).join('');
     rows.push(`<div class="domino-board-row ${directionClass} ${turnClass}" data-domino-row="${rowNo}">${html}</div>`);
   }
-  return rows.join('');
+  const html=rows.join('');
+  if(dfcZ64BoardCache.size>=4)dfcZ64BoardCache.delete(dfcZ64BoardCache.keys().next().value);
+  dfcZ64BoardCache.set(key,html);
+  return html;
 }
 
 let dfcZ11RemoteMoveShown='';
@@ -7050,6 +7077,17 @@ function renderDominoMiniChat(rows){
   dfcR17Text(count,String(Math.min(99,texts.length)));
 }
 let dfcZ50ChatEpoch=0,dfcZ50ChatBusy=false;
+let dfcZ64ChatRead=null;
+function dfcZ64ReadChatRows(table,epoch,force=false){
+  const key=[table,epoch,String(me?.id||dominoState?.me||'')].join('|');
+  const run=()=>sb.rpc('rf_domino_chat_list_v150',{p_table_id:table,p_limit:40});
+  if(force)return run();
+  if(dfcZ64ChatRead?.key===key)return dfcZ64ChatRead.promise;
+  const task={key,promise:null};
+  task.promise=Promise.resolve(run()).finally(()=>{if(dfcZ64ChatRead===task)dfcZ64ChatRead=null;});
+  dfcZ64ChatRead=task;
+  return task.promise;
+}
 async function loadDominoChat(force=false){
   if(!dominoCurrentTableId||!$('dominoChatList'))return;
   if(!force&&(dfcZ50ChatBusy||Date.now()-dominoChatLastLoadAt<2400))return;
@@ -7058,7 +7096,7 @@ async function loadDominoChat(force=false){
   dfcZ50ChatBusy=true;
   try{
   dominoChatLastLoadAt=Date.now();
-  const {data,error}=await sb.rpc('rf_domino_chat_list_v150',{p_table_id:table,p_limit:40});
+  const {data,error}=await dfcZ64ReadChatRows(table,channel,force);
   if(!current())return;
   if(error){
     $('dominoChatList').innerHTML=`<div class="tiny">${esc(errText(error))}</div>`;
@@ -7180,7 +7218,7 @@ async function syncDominoTableMessagesOnce(force,tid,epoch){
   }
   if(!force&&Date.now()-dominoTableMessageCheckAt<4000)return;
   dominoTableMessageCheckAt=Date.now();
-  const {data,error}=await sb.rpc('rf_domino_chat_list_v150',{p_table_id:tid,p_limit:40});
+  const {data,error}=await dfcZ64ReadChatRows(tid,epoch,force);
   if(error||!current())return;
   await dfcReloadBlocked();
   if(!current())return;
@@ -7229,7 +7267,7 @@ function dominoTurnRingUpdate(seat,deadline,totalMs){
   cancelAnimationFrame(dominoTurnRingFrame);dominoTurnRingFrame=0;
   dominoRingSeat=seat;dominoRingDeadline=deadline;dominoRingTotal=totalMs;
   if(!seat||!Number.isFinite(deadline))return;
-  let lastPaint=-Infinity;
+  let lastPaint=-Infinity,lastSecond=null,lastUrgent=null;
   const draw=(stamp)=>{
     dominoTurnRingFrame=0;
     if(!seat.isConnected||!seat.classList.contains('turn'))return;
@@ -7238,8 +7276,9 @@ function dominoTurnRingUpdate(seat,deadline,totalMs){
     if(stamp-lastPaint>=32||remaining===0){
       lastPaint=stamp;
       dfcR17Angle(seat,Math.min(90,remaining/totalMs*90).toFixed(2)+'deg');
-      dfcR17Text(seat.querySelector('.domino-turn-seconds'),String(Math.ceil(remaining/1000)));
-      dfcR17Class(seat,'urgent',remaining<=5000);
+      const second=Math.ceil(remaining/1000),urgent=remaining<=5000;
+      if(second!==lastSecond){lastSecond=second;dfcR17Text(seat.querySelector('.domino-turn-seconds'),String(second));}
+      if(urgent!==lastUrgent){lastUrgent=urgent;dfcR17Class(seat,'urgent',urgent);}
     }
     if(remaining>0)dominoTurnRingFrame=requestAnimationFrame(draw);
   };
@@ -7392,7 +7431,7 @@ function renderDominoState(st){
   const mfHand=$('dominoHand');
   dfcR17Class(mfHand,'dfc-my-active-turn',myTurn);
   const visibleTiles=window.dfc11VisibleTiles?window.dfc11VisibleTiles(st,tiles):tiles;
-  const mfNewHand=visibleTiles.map((t,i)=>dominoPiece(t,i,myTurn&&dominoTileLegal(t,h),false,'')).join('');
+  const mfNewHand=dfcZ64HandMarkup(visibleTiles,myTurn,h);
   if(!dominoDragState?.active && (mfHand.dataset.mfHandHtml!==mfNewHand || mfHand.querySelectorAll('.hand-piece').length!==visibleTiles.length)){
     mfHand.innerHTML=mfNewHand; mfHand.dataset.mfHandHtml=mfNewHand; dfcApplyHandVisualOrder(mfHand,visibleTiles); dominoBindHandInteractions();
   }
@@ -9587,6 +9626,8 @@ body.domino-spectating .domino-seat.mine{box-shadow:none!important}
     if(!board?.length)return '';
     const compact=window.matchMedia?.('(max-width:740px)').matches;
     const W=compact?40:48,H=compact?24:28,MAX=compact?360:528;
+    const cacheKey=['path',W,animateMove?(lastMove?.side==='left'?'L':'R'):'S',dfcZ64TileKey(board)].join('|');
+    if(dfcZ64BoardCache.has(cacheKey))return dfcZ64BoardCache.get(cacheKey);
     const pieces=[];let idx=0,dir=1,cursor=0,y=0,minX=0,maxX=0,minY=0,maxY=H;
     const dims=(tile,vertical=false)=>{const a=Number(tile?.a??tile?.[0]??0),b=Number(tile?.b??tile?.[1]??0),dbl=a===b;return vertical||dbl?{w:H,h:W,dbl}:{w:W,h:H,dbl}};
     const add=(tile,i,x,yy,vertical,reverse)=>{
@@ -9625,7 +9666,10 @@ body.domino-spectating .domino-seat.mine{box-shadow:none!important}
       return piece.replace('<div ',`<div style="${style}" `);
     }).join('');
     const width=Math.max(1,maxX-minX),height=Math.max(H,maxY-minY);
-    return `<div class="domino-board-path" style="width:${width.toFixed(1)}px;height:${height.toFixed(1)}px;--domino-board-tile-w:${W}px;--domino-board-tile-h:${H}px">${html}</div>`;
+    const result=`<div class="domino-board-path" style="width:${width.toFixed(1)}px;height:${height.toFixed(1)}px;--domino-board-tile-w:${W}px;--domino-board-tile-h:${H}px">${html}</div>`;
+    if(dfcZ64BoardCache.size>=4)dfcZ64BoardCache.delete(dfcZ64BoardCache.keys().next().value);
+    dfcZ64BoardCache.set(cacheKey,result);
+    return result;
   };
 
   ensureSpectatorBar();
@@ -22651,7 +22695,7 @@ html body #dfcLabGiftOverlay008 .dfc-z32-card-date{
   }
 }
 </style>
-<link rel="stylesheet" href="./domino-table-styles.css?v=dfc-z63-android">
+<link rel="stylesheet" href="./domino-table-styles.css?v=dfc-z64-android">
 <script src="./domino-table-styles.js?v=dfc-z63-estabilidad" defer></script>
 <script src="./chain-fix.js?v=dfc-seat-chain-20261225-r10" defer></script>
 <style id="dfc-admin-skins">
