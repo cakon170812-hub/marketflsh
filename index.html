@@ -27,7 +27,7 @@
 
 <!-- Domino Flash Coin 1.6.1 · REPARACION DE RECARGAS AUTOMATICAS -->
 <!-- Base: HTML 1.0.1_SONIDO. Conserva lo existente y agrega únicamente las funciones aprobadas. -->
-<html class="dfc-z29-boot-pending dfc-z40-visual-pending" data-app-build="0.12Z.41" data-web-revision="0.12Z.66" lang="es">
+<html class="dfc-z29-boot-pending dfc-z40-visual-pending" data-app-build="0.12Z.41" data-web-revision="0.12Z.67" lang="es">
 <head>
 <script id="dfc-z62-performance">
 /* Local performance hints only: no game state, money, or remote telemetry. */
@@ -6425,7 +6425,7 @@ function dominoInitials(name,id){
   return String(id||'FC').slice(-2).toUpperCase();
 }
 function dominoResetTableEffects(){
-  window.dfcZ66WaitOrb?.clear();window.dfcZ66LiveSnapshot=null;
+  window.dfcZ66WaitOrb?.clear();window.dfcZ66LiveSnapshot=null;window.dfcZ67Feedback?.reset();
   dfcZ64BoardCache.clear();dfcZ64HandKey='';dfcZ64HandHTML='';dfcZ64ChatRead=null;
   dominoTurnRingUpdate(null,NaN,0);
   window.dfcZ62Perf?.stop();
@@ -6444,8 +6444,10 @@ function dominoResetTableEffects(){
   clearTimeout(dominoAutoPassTimer);dominoAutoPassTimer=null;clearTimeout(dominoCameraZoomTimer);dominoCameraZoomTimer=null;$('dominoStage')?.classList.remove('domino-camera-zoom');dominoSuppressTickUntil=0;dominoSkipOwnPlaySoundUntil=0;dominoUrgentTickKey='';
 }
 function playDominoPickSound(){
-  if(!dominoSoundIsEnabled())return;resumeAudioOnGesture();
-  playOscTone(920,.032,.028,'triangle',620,0,'domino');playOscTone(1480,.020,.012,'sine',980,.006,'domino');
+  if(document.hidden||!dominoSoundIsEnabled()||window.dfc012lAudioPrefs?.().effects===false)return;
+  if(!webAudioRunning())return; // do not queue a stale tap during audio unlock
+  if(window.dfc012kClick?.('pick'))return;
+  playOscTone(920,.032,.028,'triangle',620,0,'domino');
 }
 function playDominoClackSound(){
   if(document.hidden||!dominoSoundIsEnabled()||window.dfc012lAudioPrefs?.().effects===false)return;
@@ -6750,6 +6752,55 @@ window.dfcZ55Actor=(()=>{
   window.addEventListener('pagehide',reset);
   return {drag,endDrag,commit,closing,reset};
 })();
+// Z67: local tactile feedback; no timers, network requests, or game writes.
+window.dfcZ67Feedback=(()=>{
+ let previous=null;const alerts=new Set();
+ const reset=()=>{previous=null;alerts.clear();};
+ const visible=()=>!document.hidden&&document.getElementById('dominoTablePanel')?.classList.contains('active')&&!window.dominoSpectatorMode;
+ const prefs=()=>window.dfc012lAudioPrefs?.()||{};
+ const active=()=>!document.body?.classList.contains('dfc-z15-auto-active');
+ function pulse(kind,event){
+  if(!visible()||!active()||prefs().haptics===false||event&& !['touch','pen'].includes(event.pointerType))return false;
+  const ms=kind==='turn'?28:kind==='drop'?16:kind==='reorder'?12:20;
+  const cap=window.Capacitor;
+  const native=!!cap?.isNativePlatform?.();
+  if(!native&&!navigator.maxTouchPoints&&!/Android|iPhone|iPad/i.test(navigator.userAgent||''))return false;
+  const fallback=()=>{try{return navigator.vibrate?.(ms)===true}catch(_){return false}};
+  try{
+   const plugin=cap?.Plugins?.Haptics;
+   if(native&&plugin?.impact&&(!cap.isPluginAvailable||cap.isPluginAvailable('Haptics'))){
+    const at=performance.now();
+    Promise.resolve(plugin.impact({style:kind==='turn'?'MEDIUM':'LIGHT'})).catch(()=>{if(performance.now()-at<80&&visible()&&active()&&prefs().haptics!==false)fallback();});
+    return true;
+   }
+  }catch(_){}
+  return fallback();
+ }
+ function sync(st){
+  const h=st?.hand,uid=String(st?.me||''),tid=String(dominoCurrentTableId||'');
+  if(!visible()||!tid||!uid||navigator.onLine===false){reset();return;}
+  const hand=String(h?.id||''),player=String(h?.turn_user_id||''),phase=h?.status||'';
+  const old=previous,now=performance.now();
+  previous={tid,uid,hand,player,phase,at:now};
+  if(!old||old.tid!==tid||old.uid!==uid||old.hand!==hand||now-old.at>30000||phase!=='playing'||player!==uid||
+    (old.phase==='playing'&&old.player===player)||!['playing','shuffling'].includes(old.phase))return;
+  const seat=st.seats?.find(s=>String(s.user_id)===uid);
+  if(!seat||seat.state!=='active'||h.me_in_hand===false||!active()||[seat.auto_mode,seat.is_auto,seat.auto_enabled].includes(true)||
+   !Number.isFinite(Date.parse(h.turn_deadline))||Date.parse(h.turn_deadline)<=mfDominoNow())return;
+  const key=[tid,hand,player,h.turn_deadline].join(':');
+  if(alerts.has(key))return;
+  alerts.add(key);if(alerts.size>32)alerts.delete(alerts.values().next().value);
+  pulse('turn');
+  if(prefs().effects!==false&&dominoSoundIsEnabled()&&webAudioRunning()){
+   playOscTone(1040,.070,.032,'sine',1200,0,'domino');
+   playOscTone(1560,.075,.018,'sine',1680,.065,'domino');
+  }
+ }
+ document.addEventListener('visibilitychange',reset);
+ window.addEventListener('offline',reset);
+ window.addEventListener('pagehide',reset);
+ return {pulse,sync,reset};
+})();
 // Z53: visual-only handoff and private, ephemeral drag motion. No move or balance RPC.
 window.dfcZ53Drag=(()=>{
   let channel=null,room=0,ready=false,remote=null,pending=null,sequence=0,joinEpoch=0,retryAt=0;
@@ -6781,15 +6832,7 @@ window.dfcZ53Drag=(()=>{
       });
     }).catch(()=>{if(token===joinEpoch){channel=null;ready=false;retryAt=Date.now()+8000;}});
   }
-  function haptic(e,kind='pick'){
-    if(!e||!['touch','pen'].includes(e.pointerType))return;
-    const ms=kind==='drop'?8:12;
-    try{
-      const plugin=window.Capacitor?.Plugins?.Haptics;
-      if(window.Capacitor?.isNativePlatform?.()&&plugin?.impact){Promise.resolve(plugin.impact({style:'LIGHT'})).catch(()=>{try{navigator.vibrate?.(ms);}catch(_){}});return;}
-      navigator.vibrate?.(ms);
-    }catch(_){}
-  }
+  function haptic(e,kind='pick'){return window.dfcZ67Feedback?.pulse(kind,e);}
   function send(d,phase,x,y){
     if(!d?.allowed||!ready||!channel||room!==table()||document.hidden||!seated(state()))return;
     if(channel.state&&channel.state!=='joined')return;
@@ -6886,8 +6929,8 @@ function dominoBindHandInteractions(){
       dominoDragState={active:true,moved:false,pointerId:e.pointerId,idx,startX:e.clientX,startY:e.clientY,el:piece,dx:0,dy:0,startedAt:performance.now(),fastTouch:document.documentElement.classList.contains('dfc-android-native')||/Android/i.test(navigator.userAgent||''),allowed,rect,geometry,ghost,handId:String(dominoState.hand.id),tileKey:JSON.stringify(tile),boardCount:dominoState.hand.board?.length||0,tileCount:dominoState.hand.my_tiles?.length||0,originOpacity:piece.style.getPropertyValue('opacity'),originPriority:piece.style.getPropertyPriority('opacity')};
       piece.style.setProperty('opacity','0','important');
       // Preparar la ficha antes de cualquier trabajo de audio; mantener el gesto válido.
-      resumeAudioOnGesture();window.dfc012mArrange?.('pick');window.dfcZ53Drag?.haptic(e);
-      if(allowed){piece.classList.add('selected');playDominoPickSound();dominoDragState.pickPlayed=true;}
+      resumeAudioOnGesture();window.dfcZ53Drag?.haptic(e);playDominoPickSound();dominoDragState.pickPlayed=true;
+      if(allowed)piece.classList.add('selected');
     });
     // Z61: Android follows the freshest physical touch before any UI or network work.
     const move=e=>{
@@ -6950,13 +6993,13 @@ function dominoBindHandInteractions(){
           const r=el.getBoundingClientRect(),distance=Math.hypot(r.left+r.width/2-e.clientX,r.top+r.height/2-e.clientY);
           return !best||distance<best.distance?{el,distance}:best;
         },null);
-        if(target&&dfcMoveHandTile(d.idx,Number(target.el.dataset.dominoTile),hand))window.dfc012mArrange?.('drop');
+        if(target&&dfcMoveHandTile(d.idx,Number(target.el.dataset.dominoTile),hand)){window.dfcZ53Drag?.haptic(e,'reorder');window.dfc012mArrange?.('drop');}
         dfcClearDragGhost(d);piece.style.removeProperty('transform');resetSelection();return;
       }
       if(moved&&allowed&&side&&dominoTileSides(dominoState?.hand?.my_tiles?.[d.idx],dominoState?.hand)[side]){
         resetSelection();window.dfcZ53Drag?.drop(d,e.clientX,e.clientY);
         // Keep the drag preview visible until the confirmed board takes over in the same render.
-        try{const play=dominoPlayTile(d.idx,side,d.ghost);window.dfcZ53Drag?.haptic(e,'drop');await play;}finally{window.dfcZ53Drag?.finish(d);dfcClearDragGhost(d);}piece.style.removeProperty('transform');return;
+        try{await dominoPlayTile(d.idx,side,d.ghost);}finally{window.dfcZ53Drag?.finish(d);dfcClearDragGhost(d);}piece.style.removeProperty('transform');return;
       }
       // Fuera de turno: se descarta sin sonidos de error ni fichas seleccionadas.
       dfcClearDragGhost(d);if(!allowed)resetSelection();
@@ -7392,11 +7435,7 @@ function dominoRenderSeatsStable(st){
   const turn=activeTurnSeat?{table:dominoCurrentTableId,hand:h.id,player:h.turn_user_id}:null;
   const previous=dominoPreviousTurn;
   dominoPreviousTurn=turn;
-  if(turn&&previous?.table===turn.table&&previous.hand===turn.hand&&previous.player!==turn.player&&
-     deadline>mfDominoNow()&&document.visibilityState==='visible'&&dominoSoundIsEnabled()&&webAudioRunning()){
-    playOscTone(1320,.095,.036,'sine',1320,0,'domino');
-    playOscTone(1975,.065,.012,'sine',1975,.012,'domino');
-  }
+  window.dfcZ67Feedback?.sync(st);
   bindDominoSeatProfiles();dominoBindMessageButtons();window.dfc012rStampPoints?.();window.dfcCupVIP?.renderSeatCups?.(st);
 }
 
@@ -7728,7 +7767,7 @@ async function loadDominoState(force,skipTick=false){
     return;
   }
   if(window.dfc012jReadFailed){
-    window.dfc012jReadFailed=false;
+    window.dfcZ67Feedback?.reset();window.dfc012jReadFailed=false;
     dominoSetSyncState('● En línea · mesa recuperada','ok');
   } else if(!window.dfc012jTickFailed)dominoSetSyncState('● En línea · mesa sincronizada','ok');
   if(dominoDragState?.active&&!force){
@@ -7770,7 +7809,7 @@ window.dfcZ60LocalDrop=(()=>{
   const p={table:table(),hand:String(hand.id),uid:String(st.me),index,side,count:chain.length,tileKey:JSON.stringify(t),html,source:$('dominoHand')?.querySelector('.hand-piece[data-domino-tile="'+index+'"]')};
   if(!draw(html))return null;pending=p;impact={table:p.table,hand:p.hand,uid:p.uid,side,at:performance.now()};
   hideSource(st);if(source?.classList?.contains('dfc-z48-drag-ghost'))source.remove();
-  playDominoClackSound();return p;
+  window.dfcZ67Feedback?.pulse('drop');playDominoClackSound();return p;
  }
  function hideSource(st){if(!waiting(st))return;const el=$('dominoHand')?.querySelector('.hand-piece[data-domino-tile="'+pending.index+'"]');if(el){if(el!==pending.source)pending.source=el;el.style.setProperty('opacity','0','important');}}
  function projection(st){return waiting(st)?pending.html:null;}
@@ -13062,18 +13101,20 @@ function woodClick(kind='deal',delay=0){
    const t=ctx.currentTime+Math.max(0,delay);
    const src=ctx.createBufferSource();src.buffer=woodBuffer;
    const filt=ctx.createBiquadFilter();filt.type='lowpass';filt.frequency.value=kind==='shuffle'?2200:1700;
-   const gain=ctx.createGain();const level=kind==='shuffle'?.085:.115;
+   const gain=ctx.createGain();const level=kind==='pick'?.045:kind==='shuffle'?.085:.115;
    gain.gain.setValueAtTime(.0001,t);gain.gain.linearRampToValueAtTime(level,t+.0015);
    gain.gain.exponentialRampToValueAtTime(.0001,t+.059);
    src.connect(filt);filt.connect(gain);gain.connect(audioOutput());
-   src.start(t);src.stop(t+.07);
+   src.onended=()=>{try{src.disconnect();filt.disconnect();gain.disconnect()}catch(_){}};
+    src.start(t);src.stop(t+.07);
+    if(kind==='pick')return true;
    // El golpe grave natural termina antes de ser percibido como nota.
    const osc=ctx.createOscillator(),body=ctx.createGain();osc.type='triangle';
    osc.frequency.setValueAtTime(kind==='shuffle'?176:142,t);
    osc.frequency.exponentialRampToValueAtTime(75,t+.040);
    body.gain.setValueAtTime(.0001,t);body.gain.linearRampToValueAtTime(.039,t+.002);
    body.gain.exponentialRampToValueAtTime(.0001,t+.042);
-   osc.connect(body);body.connect(audioOutput());osc.start(t);osc.stop(t+.05);
+   osc.connect(body);body.connect(audioOutput());osc.onended=()=>{try{osc.disconnect();body.disconnect()}catch(_){}};osc.start(t);osc.stop(t+.05);
    return true;
  }catch(e){console.warn('Audio de fichas:',e);return false}
 }
@@ -13211,8 +13252,8 @@ window.dfc012jBalanceCheck=function(st){
 (()=>{'use strict';
 // 0.12L: no altera saldos, estado de mano, pagos, turnos ni bot del servidor.
 const MASTER='dominoSoundIsEnabled';
-const KEYS={music:'dfc012l_music',effects:'dfc012l_effects',celebration:'dfc012l_celebration'};
-const prefs={music:false,effects:true,celebration:true};
+const KEYS={music:'dfc012l_music',effects:'dfc012l_effects',celebration:'dfc012l_celebration',haptics:'dfc_z67_haptics'};
+const prefs={music:false,effects:true,celebration:true,haptics:true};
 for(const [key,name] of Object.entries(KEYS)){
   try{const v=localStorage.getItem(name);if(v!==null)prefs[key]=v==='1'}catch(_){ }
 }
@@ -13254,14 +13295,14 @@ function musicTick(){
 function panel(){
  const host=document.querySelector('#dominoMenuPanel .panel');if(!host)return;
  let box=document.getElementById('dfc012l-audio');if(!box){box=document.createElement('div');box.id='dfc012l-audio';
- box.innerHTML='<h3>🎶 Sonido de la mesa</h3><label><span>🎵 Música ambiental moderna</span><input type="checkbox" data-sound="music"></label><label><span>🁫 Fichas, barajamiento y reparto</span><input type="checkbox" data-sound="effects"></label><label><span>🪙 Fiesta, dominó y Flash Coin</span><input type="checkbox" data-sound="celebration"></label><p class="dfc012l-tip">El botón 🔊 de la mesa es el interruptor general. El audio requiere un toque en iPhone y Android. Estos cambios se guardan en este dispositivo.</p>';
+ box.innerHTML='<h3>🎶 Sonido de la mesa</h3><label><span>🎵 Música ambiental moderna</span><input type="checkbox" data-sound="music"></label><label><span>🁫 Fichas, barajamiento y reparto</span><input type="checkbox" data-sound="effects"></label><label><span>Vibración táctil al tocar y en mi turno</span><input type="checkbox" data-sound="haptics"></label><label><span>🪙 Fiesta, dominó y Flash Coin</span><input type="checkbox" data-sound="celebration"></label><p class="dfc012l-tip">El botón 🔊 de la mesa es el interruptor general. El audio requiere un toque en iPhone y Android. Estos cambios se guardan en este dispositivo.</p>';
  const actions=host.querySelector('.domino-menu-actions');host.insertBefore(box,actions||null);
  box.querySelectorAll('input[data-sound]').forEach(input=>input.addEventListener('change',()=>{
    const type=input.dataset.sound;prefs[type]=input.checked;
    try{localStorage.setItem(KEYS[type],prefs[type]?'1':'0')}catch(_){ }
    if(type==='music'){
       if(prefs.music&&typeof armAudioFromGesture==='function')armAudioFromGesture(false);
-      musicTick();
+      syncMusicTimer();
    }
  }));
  }
@@ -13303,10 +13344,19 @@ window.dfc012jSound=function(kind){
  }else party(kind);
 };
 // Heavy animations never block game logic: music can stop and restart cleanly.
-document.addEventListener('visibilitychange',musicTick);
-document.getElementById('dominoSoundBtn')?.addEventListener('click',()=>setTimeout(musicTick,20));
-window.addEventListener('pagehide',stopMusic);
-setInterval(musicTick,2500);
+let tableMusicTimer=0;
+function syncMusicTimer(){
+ const should=master()&&prefs.music&&isTable()&&!document.hidden;
+ if(!should){if(tableMusicTimer)clearInterval(tableMusicTimer);tableMusicTimer=0;stopMusic();return;}
+ musicTick();if(!tableMusicTimer)tableMusicTimer=setInterval(musicTick,2500);
+}
+document.addEventListener('visibilitychange',syncMusicTimer);
+document.getElementById('dominoSoundBtn')?.addEventListener('click',()=>setTimeout(syncMusicTimer,20));
+const musicTable=document.getElementById('dominoTablePanel');
+if(musicTable)new MutationObserver(syncMusicTimer).observe(musicTable,{attributes:true,attributeFilter:['class']});
+document.addEventListener('pointerdown',()=>{if(!tableMusicTimer&&prefs.music&&isTable())syncMusicTimer();},{passive:true});
+window.addEventListener('pagehide',()=>{if(tableMusicTimer)clearInterval(tableMusicTimer);tableMusicTimer=0;stopMusic();});
+syncMusicTimer();
 window.dfc012lAudioPrefs=()=>({...prefs});
 })();
 </script>
@@ -17888,7 +17938,7 @@ body.domino-spectating #dominoTablePanel #dominoSpectatorNext{display:flex!impor
 <script id="dfc-z27-html-ready-signal">document.dispatchEvent(new Event("dfc-z27-html-ready"));</script>
 <link rel="stylesheet" href="./style.css?v=0.12Z.31">
 <script src="./table-pots.js?v=dfc-z63-estabilidad" defer></script>
-<script src="./script.js?v=dfc-z66-estabilidad" defer></script>
+<script src="./script.js?v=dfc-z67-estabilidad" defer></script>
 <script id="dfc-z40-visual-script" src="./z39-visual.js?v=dfc-z60-continuidad" defer></script>
 <script src="./native-bridge.js?v=0.12Z.41-pantalla" type="module"></script>
 <style id="dfc-z27-shared-home-lobby-wallpaper">
@@ -22772,7 +22822,7 @@ html body #dfcLabGiftOverlay008 .dfc-z32-card-date{
   }
 }
 </style>
-<link rel="stylesheet" href="./domino-table-styles.css?v=dfc-z66-android">
+<link rel="stylesheet" href="./domino-table-styles.css?v=dfc-z67-android">
 <script src="./domino-table-styles.js?v=dfc-z63-estabilidad" defer></script>
 <script src="./chain-fix.js?v=dfc-seat-chain-20261225-r10" defer></script>
 <style id="dfc-admin-skins">
