@@ -3590,7 +3590,7 @@ const dfcRewardPackage=(()=>{
    try{
      for(;;){
        const {data,error}=await client.rpc('dfc_domino_history_24h',{p_before_hand:cursor});
-       if(generation!==historyGeneration||pruneInfo()!==account)return;
+       if(generation!==historyGeneration||pruneInfo()!==account||infoPanel.hidden||document.hidden)return;
        if(error||!Array.isArray(data))throw Error(error?.message||'Respuesta de historial inválida');
        for(const hand of data){
          if(!hand?.id||!hand.table_id||collectedIds.has(String(hand.id)))continue;
@@ -3614,11 +3614,25 @@ const dfcRewardPackage=(()=>{
      if(generation===historyGeneration){historyLoading=false;historyRedraw();}
    }
  }
- function pruneInfo(){
+ // Z63: retain the 24-hour history, without cloning unchanged rows on each tick.
+ let lastHistoryPrune=-Infinity;
+ function pruneInfo(force=false){
    const account=typeof me==='undefined'?'':String(me?.id||'');
-   if(account!==infoAccount){infoHistory.clear();infoVisits.clear();serverHistory.clear();historyLoaded=false;historyLoading=false;historyError='';lastHistoryFetch=0;historyGeneration++;infoAccount=account;}
-   const cutoff=Date.now()-infoTTL;
-   for(const [key,hands] of serverHistory){const remaining=hands.map(h=>({...h,moves:(h.moves||[]).filter(m=>Date.parse(m.created_at)>cutoff)})).filter(h=>Date.parse(h.created_at)>cutoff||Date.parse(h.settled_at)>cutoff||h.moves.length);if(remaining.length)serverHistory.set(key,remaining);else serverHistory.delete(key);}
+   if(account!==infoAccount){infoHistory.clear();infoVisits.clear();serverHistory.clear();historyLoaded=false;historyLoading=false;historyError='';lastHistoryFetch=0;historyGeneration++;infoAccount=account;lastHistoryPrune=-Infinity;}
+   const now=Date.now();
+   if(!force&&now>=lastHistoryPrune&&now-lastHistoryPrune<60000)return account;
+   if(!force&&window.dfcZ61TouchBusy?.())return account;
+   lastHistoryPrune=now;const cutoff=now-infoTTL;
+   for(const [key,hands] of serverHistory){
+     let changed=false;const remaining=[];
+     for(const h of hands){
+       const moves=h.moves||[],expired=moves.some(m=>!(Date.parse(m.created_at)>cutoff));
+       const kept=expired?moves.filter(m=>Date.parse(m.created_at)>cutoff):moves;
+       if(!(Date.parse(h.created_at)>cutoff||Date.parse(h.settled_at)>cutoff||kept.length)){changed=true;continue;}
+       if(expired){changed=true;remaining.push({...h,moves:kept});}else remaining.push(h);
+     }
+     if(!remaining.length)serverHistory.delete(key);else if(changed)serverHistory.set(key,remaining);
+   }
    for(const [key,entry] of infoHistory){
      for(const [id,hand] of entry.hands)if((hand.observedAt||0)<cutoff)entry.hands.delete(id);
      if(!entry.hands.size&&(entry.observedAt||0)<cutoff){infoHistory.delete(key);infoVisits.delete(key);}
@@ -3743,7 +3757,7 @@ const dfcRewardPackage=(()=>{
    drawInfo();infoPanel.hidden=false;void loadHistory();
  };
  homeInfo.onclick=()=>{
-   if(!pruneInfo())return;
+   if(!pruneInfo(true))return;
    infoTable=Number(serverHistory.keys().next().value||[...infoHistory.keys()].at(-1)||0);
    document.body.append(infoPanel);infoPanel.style.position='fixed';drawInfo();infoPanel.hidden=false;void loadHistory();
  };
@@ -3755,6 +3769,8 @@ const dfcRewardPackage=(()=>{
    if(!mv?.id||!handId||!st.hand)return;
    const age=Date.parse(mv.created_at);
    if(!Number.isFinite(age)||age<infoVisits.get(key)-3000)return;
+   // A repeated authoritative snapshot must not rebuild the same history row.
+   if(infoHistory.get(key)?.hands.get(String(handId))?.moves?.has(String(mv.id)))return;
    recordInfo(id,null,null,st.seats);
    const entry=infoHistory.get(key);if(!entry)return;
    const hk=String(handId),hand=entry.hands.get(hk)||{id:hk,observedAt:Date.now(),moves:new Map()};
@@ -3772,7 +3788,7 @@ const dfcRewardPackage=(()=>{
    const renderHistoryOriginal=renderDominoState;
    renderDominoState=function(st){const value=renderHistoryOriginal.apply(this,arguments);captureHistoryMove(st);return value;};
  }
- setInterval(()=>{const account=pruneInfo();homeInfo.hidden=!account||Boolean(current());if(!account){infoPanel.hidden=true;return;}if(!infoPanel.hidden&&Date.now()-lastHistoryFetch>30000)void loadHistory();},1000);
+ setInterval(()=>{const account=pruneInfo();const hidden=!account||Boolean(current());if(homeInfo.hidden!==hidden)homeInfo.hidden=hidden;if(!account){if(!infoPanel.hidden)infoPanel.hidden=true;return;}if(!document.hidden&&!infoPanel.hidden&&Date.now()-lastHistoryFetch>30000)void loadHistory();},1000);
  window.addEventListener('online',()=>{if(!infoPanel.hidden)void loadHistory();});
  function celebrateThirty(key,kind){
    if(document.hidden||!current()||bonusPlayed.has(key))return;

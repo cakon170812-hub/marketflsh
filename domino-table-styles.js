@@ -136,6 +136,10 @@
   }
   const artworkByStyle = new Map();
   const artworkRetryAfter = new Map();
+  // Z63: retain the current style and a few recent decoded images, not every visited style.
+  const memoryBound=()=>/Android/i.test(navigator.userAgent||'')||document.documentElement.classList.contains('dfc-android-native')?3:6;
+  function trimArtwork(current){for(const id of artworkByStyle.keys()){if(artworkByStyle.size<=memoryBound())break;if(id!==current)artworkByStyle.delete(id);}}
+  function touchArtwork(style,artwork){artworkByStyle.delete(style);artworkByStyle.set(style,artwork);trimArtwork(style);}
   function paintStyle(key) {
     const style = labels.has(key) ? key : original;
     if (!stage) return;
@@ -151,13 +155,15 @@
     }
     let artwork = artworkByStyle.get(style);
     if (artwork) {
+      touchArtwork(style,artwork);
       if (artwork.complete && artwork.naturalWidth && (changed || (style!==original&&!stage.hasAttribute('data-gallery-room')))) renderScene(style, artwork);
       return;
     }
     if (Date.now() < (artworkRetryAfter.get(style) || 0)) return;
     artwork = new Image();
-    artworkByStyle.set(style, artwork);
+    touchArtwork(style,artwork);
     artwork.addEventListener('load', () => {
+      if(artworkByStyle.get(style)!==artwork)return;
       artworkRetryAfter.delete(style);
       renderScene(style, artwork);
     }, {once:true});
@@ -186,7 +192,7 @@
   if(stage&&typeof ResizeObserver==='function')new ResizeObserver(queueGallery).observe(stage);
   window.addEventListener('resize',queueGallery,{passive:true});
   window.visualViewport?.addEventListener('resize',queueGallery,{passive:true});
-  window.dfcTableStyles = {paint:paintStyle};
+  window.dfcTableStyles = {paint:paintStyle,cacheSize:()=>artworkByStyle.size};
   paintStyle(original);
 
   const seats = document.getElementById('dominoSeats');

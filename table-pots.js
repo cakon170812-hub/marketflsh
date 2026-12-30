@@ -173,7 +173,7 @@
  function releaseSeatsObserver(){observer.disconnect();observed=null;if(frame){root.cancelAnimationFrame(frame);frame=0;}}
  function stopEffects(){
   current?.abort();current=null;playingEvent=null;queue=[];seen.clear();root.dfcZ60Credit?.reset();
-  doc.querySelectorAll('.dfc-tg45-flight').forEach(el=>el.remove());
+  doc.querySelectorAll('.dfc-tg45-flight').forEach(el=>{for(const a of el.getAnimations?.()||[])try{a.cancel();}catch(_){}el.remove();});
  }
  const center=n=>{const b=n?.getBoundingClientRect();return b?.width?{x:b.left+b.width/2,y:b.top+b.height/2}:null;};
  function flight(cls,x,y){
@@ -187,7 +187,7 @@
   try{
    while(queue.length&&!signal.aborted){
     const p=queue.shift();playingEvent=p;
-    if(String(p.hand)!==handKey||(!p.authoritative&&Date.now()-p.at>18000))continue;
+    if(String(p.hand)!==handKey||(!p.authoritative&&Date.now()-p.at>18000)){root.dfcZ60Credit?.settle(p.key);continue;}
     if(signal.aborted)break;
     const target=id=>{const s=seatOf(id);return center(p.currency==='points'?s?.querySelector('.dfc-seat-cup'):s?.querySelector('.dfc-tg45,#dfcZ16TableDiamondAmount,.dfc-z163-guest-gems'))||center(s);};
     const src=target(p.from),dst=target(p.to),mid=center(byId('dominoStage'));
