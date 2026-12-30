@@ -1,0 +1,308 @@
+name: Web y Android OTA Z61 - Arrastre directo Android y fluidez
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/dfc-ota-z61-android.yml']
+permissions:
+  contents: write
+  pages: write
+concurrency:
+  group: dfc-android-ota-release
+  cancel-in-progress: false
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      VER: 0.12Z.61
+      PIN: d3449d38bb79ceac750b4a7277dfbae57388b9a2
+      PUBLIC: https://cakon170812-hub.github.io/marketflsh
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - name: Aplicar cambios Z61 sobre la versión Z60 comprobada
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = "$PIN"
+          cat > "$RUNNER_TEMP/z61-patch.json" <<'PATCH'
+          {"index.html":[["    piece.addEventListener('pointermove',e=>{\n      const d=dominoDragState;if(!d?.active||d.pointerId!==e.pointerId||d.el!==piece)return;\n      const dx=e.clientX-d.startX,dy=e.clientY-d.startY;d.dx=dx;d.dy=dy;\n      if(Math.hypot(dx,dy)>4)d.moved=true;\n      if(!d.moved)return;\n      if(d.allowed&&canPlay()&&!d.actorUid){d.actorUid=String(dominoState.me);window.dfcZ55Actor?.drag(d.actorUid,null,dominoState);}\n      // Última coordenada del puntero: una escritura por frame, sin esperar al servidor.\n      d.x=e.clientX;d.y=e.clientY;\n      if(!d.frame){const frameAt=performance.now();d.frame=requestAnimationFrame(()=>{\n        dfcZ54Measure('touch',performance.now()-frameAt);d.frame=0;if(!d.active||dominoDragState!==d||!d.ghost.isConnected)return;\n        d.ghost.style.setProperty('transform',`translate3d(${d.rect.left+d.dx}px,${d.rect.top+d.dy}px,0)`,'important');\n        const hover=d.allowed&&canPlay()?dominoSideAtPoint(d.x,d.y,d.idx,d.geometry):null;\n        if(hover!==d.hoverSide){d.hoverSide=hover;if(d.allowed&&canPlay())dominoSetDropZones(d.idx,hover);}\n        if(d.allowed&&canPlay())window.dfcZ53Drag?.move(d,d.x,d.y);\n      });}\n    });\n","    // Z61: Android follows the freshest physical touch before any UI or network work.\n    const move=e=>{\n      const d=dominoDragState;if(!d?.active||d.pointerId!==e.pointerId||d.el!==piece)return;\n      const raw=!!d.fastTouch;\n      let sample=e;\n      if(raw&&typeof e.getCoalescedEvents==='function'){const list=e.getCoalescedEvents();if(list.length)sample=list[list.length-1];}\n      if(raw&&Number.isFinite(sample.timeStamp)&&sample.timeStamp<(d.inputStamp??-1))return;\n      if(raw)d.inputStamp=sample.timeStamp;\n      const x=sample.clientX,y=sample.clientY;\n      if(!Number.isFinite(x)||!Number.isFinite(y)||(x===d.x&&y===d.y))return;\n      d.x=x;d.y=y;d.dx=x-d.startX;d.dy=y-d.startY;\n      if(d.dx*d.dx+d.dy*d.dy>16)d.moved=true;\n      if(raw)d.ghost.style.setProperty('transform',`translate3d(${d.rect.left+d.dx}px,${d.rect.top+d.dy}px,0)`,'important');\n      if(!d.moved&&!raw)return;\n      // iOS keeps its existing frame path. Android's visual is already positioned.\n      if(!d.frame){const frameAt=performance.now();d.frame=requestAnimationFrame(()=>{\n        dfcZ54Measure('touch',performance.now()-frameAt);d.frame=0;if(!d.active||dominoDragState!==d||!d.ghost.isConnected)return;\n        if(!raw)d.ghost.style.setProperty('transform',`translate3d(${d.rect.left+d.dx}px,${d.rect.top+d.dy}px,0)`,'important');\n        if(!d.moved)return;\n        const playable=d.allowed&&canPlay();\n        if(playable&&!d.actorUid){d.actorUid=String(dominoState.me);window.dfcZ55Actor?.drag(d.actorUid,null,dominoState);}\n        const hover=playable?dominoSideAtPoint(d.x,d.y,d.idx,d.geometry):null;\n        if(hover!==d.hoverSide){d.hoverSide=hover;if(playable)dominoSetDropZones(d.idx,hover);}\n        if(playable)window.dfcZ53Drag?.move(d,d.x,d.y);\n      });}\n    };\n    piece.addEventListener('pointermove',move);\n    // Optional high-frequency events; pointermove remains the universal fallback.\n    if('onpointerrawupdate' in window)piece.addEventListener('pointerrawupdate',e=>{if(dominoDragState?.fastTouch)move(e);},{passive:true});\n"],["dominoDragState={active:true,moved:false,pointerId:e.pointerId,idx,startX:e.clientX,startY:e.clientY,el:piece,dx:0,dy:0,allowed,rect,geometry,ghost,","dominoDragState={active:true,moved:false,pointerId:e.pointerId,idx,startX:e.clientX,startY:e.clientY,el:piece,dx:0,dy:0,startedAt:performance.now(),fastTouch:document.documentElement.classList.contains('dfc-android-native')||/Android/i.test(navigator.userAgent||''),allowed,rect,geometry,ghost,"],["resetSelection();window.dfcZ53Drag?.haptic(e,'drop');window.dfcZ53Drag?.drop(d,e.clientX,e.clientY);","resetSelection();window.dfcZ53Drag?.drop(d,e.clientX,e.clientY);"],["try{await dominoPlayTile(d.idx,side,d.ghost);}finally{","try{const play=dominoPlayTile(d.idx,side,d.ghost);window.dfcZ53Drag?.haptic(e,'drop');await play;}finally{"],["const q=remote;const now=performance.now();if(m.phase==='move'&&q.seq&&now-q.last<45)return;q.seq=m.n;q.last=now;","const q=remote;const now=performance.now();if(m.phase==='move'&&q.seq&&now-q.last<45)return;\n    // Match compositor travel to actual packet cadence; no additional network traffic.\n    const gap=q.seq?now-q.last:125;q.seq=m.n;q.last=now;q.node.style.transitionDuration=(m.phase==='drop'?75:Math.round(clamp(gap+18,125,215)))+'ms';"],["Math.round(x-q.w/2)+'px,'+Math.round(y-q.h/2)","(x-q.w/2).toFixed(2)+'px,'+(y-q.h/2).toFixed(2)"],["function dominoStartPolling(){","// Z61: bounded deferral of nonessential work only; game state and heartbeat never pause.\nwindow.dfcZ61TouchBusy=()=>{const d=dominoDragState;return !!(d?.active&&d.fastTouch&&performance.now()-d.startedAt<5000);};\nfunction dominoStartPolling(){"],["    syncDominoTableMessages().catch(()=>{});\n    dominoHeartbeat(false).catch(()=>{});","    if(!window.dfcZ61TouchBusy())syncDominoTableMessages().catch(()=>{});\n    dominoHeartbeat(false).catch(()=>{});"],["0.12Z.60","0.12Z.61"],["dfc-z60-android","dfc-z61-android"]],"domino-table-styles.css":[["backface-visibility:hidden;touch-action:none!important;","backface-visibility:hidden;touch-action:none!important;contain:layout style;transform-origin:0 0;"]],"script.js":[["setInterval(()=>{if(document.hidden||navigator.onLine===false)return;ensureContext();if(active()){drawSearch();void fetchEvents();}},1800);","setInterval(()=>{if(document.hidden||navigator.onLine===false||window.dfcZ61TouchBusy?.())return;ensureContext();if(active()){drawSearch();void fetchEvents();}},1800);"]],"sw.js":[["0.12Z.41-r37-android-z60","0.12Z.41-r37-android-z61"]]}
+          PATCH
+          python3 - "$RUNNER_TEMP/z61-patch.json" <<'PY'
+          import json,sys
+          from pathlib import Path
+          for name,changes in json.loads(Path(sys.argv[1]).read_text()).items():
+              file=Path(name);s=file.read_text()
+              for before,after in changes:
+                  assert s.count(before)==1,(name,before[:150],s.count(before))
+                  s=s.replace(before,after)
+              file.write_text(s)
+          PY
+          cat > "$RUNNER_TEMP/z61-test.cjs" <<'Z61TEST'
+          const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+          const html=fs.readFileSync('index.html','utf8'),pots=fs.readFileSync('table-pots.js','utf8'),script=fs.readFileSync('script.js','utf8');
+          const block=id=>{const a=html.indexOf('<script id="'+id+'">');assert.ok(a>=0);return html.slice(html.indexOf('>',a)+1,html.indexOf('</script>',a));};
+          (async()=>{
+           const nodes=new Map(),frames=new Map(),animations=[],arrivals=[],sounds=[],events={};let seq=0,now=100000;
+           function element(){const classes=new Set();return {style:{},dataset:{},children:[],isConnected:true,
+            classList:{toggle(){},add:n=>classes.add(n),remove:n=>classes.delete(n),contains:n=>classes.has(n)},
+            append(e){e.parent=this;e.isConnected=true;this.children.push(e);if(e.id)nodes.set(e.id,e)},remove(){this.isConnected=false;if(this.parent)this.parent.children=this.parent.children.filter(x=>x!==this)},
+            replaceChildren(){for(const x of [...this.children])x.remove()},querySelector(){return null},querySelectorAll(s){return this.children.filter(x=>s==='.'+x.className)},
+            getBoundingClientRect(){return {left:0,top:0,width:800,height:400}},
+            animate(k,o){let resolve;const p=new Promise(r=>resolve=r);const a={k,o,finished:p,currentTime:0,cancel(){this.cancelled=true},end(){this.currentTime=o.duration;resolve();this.onfinish?.()}};animations.push(a);return a}
+           }}
+           for(const id of ['dominoStage','dominoTablePanel','dominoHand'])nodes.set(id,element());
+           const window={dfc012jSound:k=>sounds.push(k),dfcZ32Z31Arrival:{arrive:(...a)=>arrivals.push(a)},matchMedia:()=>({matches:false})};
+           const document={hidden:false,getElementById:id=>nodes.get(id),createElement:element,querySelectorAll:()=>[],addEventListener:(k,f)=>events[k]=f};
+           const ctx={window,document,Date:class extends Date{static now(){return now}},performance:{now:()=>now},getComputedStyle:e=>({transform:e.style.transform||'none'}),setTimeout:()=>++seq,clearTimeout(){},setInterval:()=>++seq,clearInterval(){},requestAnimationFrame:f=>{frames.set(++seq,f);return seq},cancelAnimationFrame:i=>frames.delete(i)};
+           vm.runInNewContext(block('dfc012h-sequence'),ctx);
+           const hand={id:7,status:'shuffling',play_starts_at:new Date(now+14000).toISOString(),my_tiles:[]};
+           const seats=[{user_id:'a',state:'active'},{user_id:'b',state:'active'}];window.dfc012hTest.onState({hand,seats,me:'a'});
+           const scene=nodes.get('dfc012c-scene'),backs=scene.querySelectorAll('.mix-tile');assert.equal(backs.length,28);assert.ok(new Set(backs.map(x=>x.style.left)).size>20);
+           assert.equal(animations.length,28);assert.ok(animations.every(a=>a.o.iterations===Infinity));assert.equal(arrivals.length,0);
+           const assigned={...hand,my_tiles:Array.from({length:7},()=>[1,2])};window.dfc012hTest.onState({hand:assigned,seats,me:'a'});
+           assert.ok(animations.slice(0,28).every(a=>a.cancelled));assert.equal(arrivals.length,0);
+           for(let i=0;i<14;i++){const [k,f]=frames.entries().next().value;frames.delete(k);now+=260;f(now);const anim=animations.at(-1);assert.equal(arrivals.length,i);anim.end();await Promise.resolve();assert.equal(arrivals.length,i+1);assert.equal(arrivals[i][1],i);}
+           assert.equal(sounds.filter(x=>x==='deal').length,14);assert.equal(scene.querySelectorAll('.mix-tile').length,0);assert.equal(frames.size,0);
+           const s=html.indexOf('window.dfcZ55Actor=(()=>'),e=html.indexOf('// Z53:',s),actor=html.slice(s,e);
+           assert.match(actor,/animation\.onfinish=impact/);assert.match(actor,/if\(!flying&&!window\.dfcZ60LocalDrop\?\.consume/);assert.doesNotMatch(actor,/cloneNode|opacity:0/);
+           assert.match(script,/function arrive\(expectedHand,i,playerCount\)/);assert.match(script,/arrived\.has\(i\)/);assert.doesNotMatch(script,/seen\.add\(el\);arrive\(\)/);
+           const start=pots.indexOf(' function syncGems(s){'),end=pots.indexOf(' root.dfcCopaImportQueue=',start);
+           const m={root:{},table:1,context:'u:1',displayKey:'',handKey:'',balances:{},queue:[],seen:new Set(),current:null,playingEvent:null,candidateImports:false,doc:{hidden:false,querySelectorAll:()=>[]},showField(){},stopEffects(){m.queue.length=0;m.seen.clear()},resetSeats(){},guardLegacy(){},releaseSeatsObserver(){},byId(){return null},schedule(){},drainPasses(){},Date};
+           vm.runInNewContext(pots.slice(start,end),m);m.syncGems({hand:{id:1},diamond_imports:[],copa_imports:[]});
+           const d={id:11,payer:'a',recipient:'b',points:'0.001',kind:'pass',hand_id:1},c={id:12,payer:null,recipient:'b',points:30,kind:'hand',hand_id:1};
+           m.syncGems({hand:{id:1},diamond_imports:[d],copa_imports:[c]});assert.equal(m.queue.length,2);
+           m.syncGems({hand:{id:2},diamond_imports:[d],copa_imports:[c,{...c,id:13,hand_id:2}]});assert.equal(m.queue.length,1);assert.equal(m.queue[0].hand,2);assert.equal(m.seen.size,3);
+           assert.match(html,/data-web-revision="0.12Z.61"/);
+           // Z61: prove partial credits, out-of-order events, rollback and no duplicate sound.
+           const w={},doc={querySelectorAll:()=>[]};
+           vm.runInNewContext(block('dfc-z60-credit'),{window:w,document:doc});
+           const credit=w.dfcZ60Credit;
+           assert.equal(credit.observe('diamonds','a',19380),19380);
+           credit.reserve({key:'d',currency:'diamonds',to:'a',paid:10,hand:1});
+           assert.equal(credit.observe('diamonds','a',19390),19380);
+           for(let i=1;i<=10;i++){credit.land('d',1);assert.equal(credit.shown('diamonds','a'),19380+i);}
+           credit.settle('d');assert.equal(credit.shown('diamonds','a'),19390);
+           credit.observe('points','b',100);credit.reserve({key:'p',currency:'points',to:'b',paid:30,hand:1});credit.reserve({key:'q',currency:'points',to:'b',paid:8,hand:1});
+           assert.equal(credit.observe('points','b',138),100);credit.land('p',10);assert.equal(credit.shown('points','b'),110);credit.land('p',20);credit.settle('p');assert.equal(credit.shown('points','b'),130);credit.land('q',8);credit.settle('q');assert.equal(credit.shown('points','b'),138);
+           credit.reserve({key:'late',currency:'points',to:'b',paid:5,hand:2});credit.land('late',5);assert.equal(credit.observe('points','b',143),143);credit.settle('late');
+           const startDrop=html.indexOf('window.dfcZ60LocalDrop=(()=>'),endDrop=html.indexOf('function dfcZ11FlyTile',startDrop);
+           const ghost={classList:{contains:()=>true},remove(){this.removed=true}},src={style:{setProperty(k,v){this[k]=v},removeProperty(k){delete this[k]}}},board={dataset:{},children:[{}],innerHTML:''};
+           const dctx={window:{dfcFitBoardPath(){}},dominoCurrentTableId:1,dominoState:{me:'u',hand:{id:7,turn_user_id:'u',open_left:6,open_right:5,board:[{a:6,b:5}],my_tiles:[{a:2,b:5}]}},$:id=>id==='dominoBoard'?board:{querySelector:()=>src},dominoTileSides:()=>({right:true}),dominoRows:(tiles)=>JSON.stringify(tiles),performance:{now:()=>1},playDominoClackSound(){dctx.sounds++},sounds:0};
+           vm.runInNewContext(html.slice(startDrop,endDrop),dctx);
+           const drop=dctx.window.dfcZ60LocalDrop;
+           const p1=drop.start(0,'right',ghost,dctx.dominoState);assert.ok(p1);assert.equal(dctx.sounds,1);assert.equal(ghost.removed,true);assert.equal(JSON.parse(board.innerHTML).at(-1).a,5);assert.equal(dctx.dominoState.hand.board.length,1);assert.equal(src.style.opacity,'0');assert.equal(drop.projection(dctx.dominoState),board.innerHTML);
+           assert.equal(drop.consume('u','right',7),true);assert.equal(drop.consume('u','right',7),false);drop.finish(p1);assert.equal(JSON.parse(board.innerHTML).length,1);assert.equal(src.style.opacity,undefined);
+           const p2=drop.start(0,'right',ghost,dctx.dominoState);dctx.dominoState.hand.board=[{a:6,b:5},{a:5,b:2}];assert.equal(drop.projection(dctx.dominoState),null);drop.finish(p2);assert.equal(JSON.parse(board.innerHTML).length,2);assert.equal(dctx.sounds,2);
+            // Z61: exercise the actual pointer listener with Android, fallback iOS and a cancelled frame.
+            const bind=html.slice(html.indexOf('function dominoBindHandInteractions(){'),html.indexOf('async function dominoPlaySelectedSide'));
+            const handlers={},queued=new Map(),transforms=[],calls=[];let id=0,nowTouch=0;
+            const mkStyle=()=>({setProperty(k,v){if(k==='transform')transforms.push(v);this[k]=v},getPropertyValue(){return ''},getPropertyPriority(){return ''},removeProperty(k){delete this[k]}});
+            const cls={contains:()=>true,add(){},remove(){}};
+            const ghostNode={style:mkStyle(),classList:cls,removeAttribute(){},setAttribute(){},isConnected:true,remove(){this.isConnected=false}};
+            const el={dataset:{dominoTile:'0'},classList:cls,style:mkStyle(),addEventListener(k,f){handlers[k]=f},setPointerCapture(){},releasePointerCapture(){},getBoundingClientRect:()=>({left:10,top:20,width:25,height:50}),cloneNode(){ghostNode.isConnected=true;return ghostNode}};
+            const handEl={querySelectorAll:()=>[el]}, boardEl={querySelector:()=>null,getBoundingClientRect:()=>({left:0,top:0,width:100,height:100})};
+            const dc={window:{onpointerrawupdate:null,dfcZ53Drag:{move(){calls.push('net')},haptic(){},cancel(){}},dfcZ55Actor:{drag(){calls.push('actor')}}},navigator:{userAgent:'Android'},document:{documentElement:{classList:{contains:()=>false}},body:{append(){}}},dominoState:{me:'u',hand:{id:8,status:'playing',turn_user_id:'u',my_tiles:[[1,2]],board:[]}},dominoDragState:null,mfDominoPlayPending:false,$:k=>k==='dominoHand'?handEl:boardEl,dominoHideDropZones(){},dominoSetDropZones(){calls.push('highlight')},dominoSideAtPoint(){calls.push('hit');return 'right'},resumeAudioOnGesture(){},playDominoPickSound(){},dfcZ54Measure(){},performance:{now:()=>nowTouch},requestAnimationFrame:f=>{queued.set(++id,f);return id},cancelAnimationFrame:i=>queued.delete(i),dfcCancelDragFrame:d=>{queued.delete(d.frame);d.frame=0},dfcClearDragGhost:d=>{dc.dfcCancelDragFrame(d);d.ghost.remove()},Date};
+            vm.runInNewContext(bind,dc);dc.dominoBindHandInteractions();
+            const ev=(x,y,ts)=>({pointerId:1,pointerType:'touch',clientX:x,clientY:y,timeStamp:ts,preventDefault(){}});
+            handlers.pointerdown(ev(12,22,0));
+            handlers.pointerrawupdate({...ev(30,40,2),getCoalescedEvents:()=>[ev(31,41,3),ev(35,45,4)]});
+            assert.equal(transforms.at(-1),'translate3d(33px,43px,0)');assert.equal(calls.length,0);assert.equal(queued.size,1);
+            handlers.pointermove(ev(30,40,2));assert.equal(transforms.at(-1),'translate3d(33px,43px,0)');
+            handlers.pointermove(ev(45,55,5));assert.equal(transforms.at(-1),'translate3d(43px,53px,0)');assert.equal(calls.length,0);
+            let [frameId,frame]=queued.entries().next().value;queued.delete(frameId);frame();assert.deepEqual(calls,['actor','hit','highlight','net']);
+            handlers.pointermove(ev(46,56,6));assert.equal(queued.size,1);handlers.pointercancel(ev(46,56,7));assert.equal(queued.size,0);assert.equal(dc.dominoDragState,null);
+            dc.navigator.userAgent='iPhone';handlers.pointerdown(ev(12,22,10));const oldTransforms=transforms.length;handlers.pointermove(ev(30,40,11));assert.equal(transforms.length,oldTransforms);[frameId,frame]=queued.entries().next().value;queued.delete(frameId);frame();assert.equal(transforms.at(-1),'translate3d(28px,38px,0)');handlers.pointercancel(ev(30,40,12));
+            assert.match(html,/transitionDuration=\(m\.phase==='drop'\?75:Math\.round\(clamp\(gap\+18,125,215\)\)\)/);
+            assert.match(html,/if\(!window\.dfcZ61TouchBusy\(\)\)syncDominoTableMessages/);
+            console.log('Z61: coordenada física inmediata y coalescida, eventos atrasados descartados, trabajo por frame, cancelación, ruta iOS conservada.');
+           console.log('Z60: colocación local sin mutar estado, sonido único, reversión, saldos por llegada y suma exacta.');
+           console.log('Z59: 28 reversos dispersos; mezcla continua; 14 llegadas y sonidos sincronizados; cola asociada a mano; sin duplicar importes.');
+          })().catch(e=>{console.error(e);process.exitCode=1});
+          Z61TEST
+          node "$RUNNER_TEMP/z61-test.cjs"
+          node --check script.js
+          node --check z39-visual.js
+          node --check table-pots.js
+          node --check cup-vip.js
+          node --check sw.js
+          python3 - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+          import tempfile,subprocess
+          class Scripts(HTMLParser):
+              def __init__(self):
+                  super().__init__();self.open=False;self.group=[];self.scripts=[]
+              def handle_starttag(self,tag,attrs):
+                  if tag=='script':
+                      d=dict(attrs);self.open=not d.get('src') and d.get('type','') in ('','module','text/javascript','application/javascript');self.group=[]
+              def handle_data(self,data):
+                  if self.open:self.group.append(data)
+              def handle_endtag(self,tag):
+                  if tag=='script' and self.open:self.scripts.append(''.join(self.group));self.open=False
+          p=Scripts();p.feed(Path('index.html').read_text())
+          with tempfile.TemporaryDirectory() as d:
+              for i,s in enumerate(p.scripts):
+                  file=Path(d)/f'{i}.js';file.write_text(s);subprocess.run(['node','--check',str(file)],check=True)
+          print('Sintaxis verificada:',len(p.scripts),'scripts HTML')
+          PY
+          node dfc-keyboard-diamond.test.cjs
+          node tests/table-pots-unit.js
+          node tests/tournament-identity-unit.js
+          node review/20261228-long-session.cjs
+          node review/20261228-notification-test.cjs
+      - name: Preparar copia de la web R37, conservando el puente nativo firmado
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = "$PIN"
+          t="$RUNNER_TEMP/dfc-z61"
+          mkdir -p "$t"
+          python3 - "$t" <<'PY'
+          import json, hashlib, sys, zipfile, re, subprocess
+          from pathlib import Path, PurePosixPath
+          t=Path(sys.argv[1])
+          root=Path.cwd()
+          manifest=json.loads(Path('android-approved/manifest.json').read_text())
+          start=Path('android-approved/bundles/0.12Z.60.zip')
+          assert manifest['version']=='0.12Z.60'
+          assert hashlib.sha256(start.read_bytes()).hexdigest()==manifest['sha256']=='821a119c4a7d394d5c226fb7814316706fb9abeed19e75f036c8dacfca0cafb5'
+          with zipfile.ZipFile(start) as z:
+            assert z.testzip() is None
+            old={n:z.read(n) for n in z.namelist()}
+          assert len(old)>=129
+          files={n:b for n,b in old.items() if not re.fullmatch(r'juego-z\d+(?:-[a-zA-Z0-9_-]+)?\.html',n)}
+          required={'script.js','style.css','z39-visual.js','z39-visual.css','z37-ui.js','z37-admin.js','cup-vip.js','table-pots.js','chain-fix.js','tournament-identity.js','orbita-art.css','domino-table-styles.js','domino-table-styles.css','domino-table-chat.js','sw.js','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png','icons/notice-copa.png','icons/notice-orbita.png'}
+          tracked=set(subprocess.check_output(['git','ls-files','-z']).decode().strip('\0').split('\0'))
+          assert required<=tracked,sorted(required-tracked)
+          public_ext={'.png','.jpg','.jpeg','.webp','.gif','.svg','.ico','.avif','.mp3','.wav','.ogg','.m4a','.woff','.woff2','.ttf','.json','.webmanifest','.css','.js'}
+          for n in sorted(tracked):
+            p=PurePosixPath(n)
+            if n=='native-bridge.js' or n=='index.html' or p.suffix.lower() not in public_ext: continue
+            if n in required or n in old or (p.parts[0] in {'images2','icons','sounds','audio','fonts'} and p.suffix.lower() not in {'.json','.js'}):
+              files[n]=Path(n).read_bytes()
+          assert required<=files.keys()
+          assert all(files[n]==Path(n).read_bytes() for n in required)
+          # The old bootstrap and native bridge are known compatible with the signed APK.
+          target='juego-z61-android.html'
+          refs=set(re.findall(rb'\./(juego-z60-[a-zA-Z0-9_-]+\.html)',old['index.html']))
+          assert len(refs)==1,refs
+          prior=refs.pop()
+          assert old['index.html'].count(b'./'+prior)==2
+          files['index.html']=old['index.html'].replace(b'./'+prior,b'./'+target.encode())
+          web=Path('index.html').read_text()
+          native=old[prior.decode()].decode()
+          pattern=r'<script\b[^>]*\bsrc=["\'][^"\']*native-bridge\.js[^"\']*["\'][^>]*>\s*</script>'
+          native_tag=re.findall(pattern,native,flags=re.I)
+          assert len(native_tag)==1,native_tag
+          web,count=re.subn(pattern,lambda _:native_tag[0],web,flags=re.I)
+          assert count==1
+          # Do not let a PWA service worker intercept the native updater.
+          marker="if('serviceWorker' in navigator && location.protocol==='https:'){"
+          assert web.count(marker)==1
+          web=web.replace(marker,"if(!window.Capacitor?.isNativePlatform?.() && 'serviceWorker' in navigator && location.protocol==='https:'){")
+          web,count=re.subn(r'<head\b[^>]*>',lambda m:m.group(0)+'<meta name="dfc-report-build" content="Z61 OTA">',web,count=1,flags=re.I)
+          assert count==1
+          files[target]=web.encode()
+          # Explicit HTML assets must all be present.
+          for ref in re.findall(r'(?:src|href)\s*=\s*["\']([^"\']+)["\']',web,flags=re.I):
+            if len(ref)>180 or ref.startswith(('http:','https:','data:','#','${','javascript:','mailto:','tel:')): continue
+            n=ref.split('?')[0].removeprefix('./')
+            if PurePosixPath(n).suffix in public_ext:
+              assert n in files,n
+          assert b'CapacitorUpdater.notifyAppReady()' in files['native-bridge.js']
+          assert b'ASIENTO_O_PARTIDA_ACTIVA' in files['native-bridge.js']
+          assert b'dfc-entry-countdown-r18' in files['z37-ui.js']
+          assert b'0.12Z.41-r37-android-z61' in files['sw.js']
+          assert b'dfc_z39_confirm_tournament_entry' in files['z37-ui.js']
+          assert files['native-bridge.js']==old['native-bridge.js']
+          output=t/'0.12Z.61.zip'
+          with zipfile.ZipFile(output,'w',compression=zipfile.ZIP_DEFLATED,compresslevel=6) as z:
+            for n,b in sorted(files.items()):
+              p=PurePosixPath(n)
+              assert not p.is_absolute() and '..' not in p.parts and not '\\' in n
+              assert p.suffix not in {'.key','.pem','.keystore','.jks','.apk'} and not p.name.startswith('.env')
+              z.writestr(n,b)
+          assert output.stat().st_size<95_000_000
+          with zipfile.ZipFile(output) as z:
+            assert z.testzip() is None and set(z.namelist())==files.keys()
+            assert all(z.read(n)==Path(n).read_bytes() for n in required)
+          print('Z61: archivos',len(files),'bytes',output.stat().st_size,'sha256',hashlib.sha256(output.read_bytes()).hexdigest())
+          PY
+          cat > "$t/test-ota.cjs" <<'DFCTEST'
+          const assert=require('node:assert/strict'), fs=require('node:fs'), vm=require('node:vm'), cp=require('node:child_process'), crypto=require('node:crypto');
+          const zip='0.12Z.61.zip';
+          const asset=n=>cp.execFileSync('unzip',['-p',zip,n],{maxBuffer:10e6}).toString();
+          const manifest={version:'0.12Z.61',sha256:crypto.createHash('sha256').update(fs.readFileSync(zip)).digest('hex'),url:'https://cakon170812-hub.github.io/marketflsh/android-approved/bundles/0.12Z.61.zip'};
+          const html=asset('index.html');const reached=[];
+          vm.runInNewContext(html.match(/<script>([\s\S]+?)<\/script>/)[1],{document:{readyState:'complete',hidden:false,addEventListener(){}},location:{replace:x=>reached.push(x),search:'',hash:''},setTimeout(fn,n){if(n<10000)fn();}});
+          assert.deepEqual(reached,['./juego-z61-android.html']);
+          assert.match(asset('juego-z61-android.html'),/dfc-z61-android/);
+          let active={id:'builtin'},hasSeat=false,openTable=false,mutation=null,sets=0,downloads=0;
+          const nodes=new Map(),st=new Map(),doc={hidden:false,readyState:'complete',getElementById:id=>nodes.get(id),createElement:()=>({style:{setProperty(){}},addEventListener(){}}),addEventListener(){},documentElement:{classList:{add(){}},appendChild(x){nodes.set(x.id,x)}}};
+          nodes.set('dominoTablePanel',{classList:{contains:n=>n==='active'&&openTable}});
+          const window={addEventListener(){},Capacitor:{isNativePlatform:()=>true,getPlatform:()=>'android',Plugins:{App:{addListener(){}},StatusBar:{setOverlaysWebView:async()=>{},hide:async()=>{}},ScreenOrientation:{lock:async()=>{}},CapacitorUpdater:{notifyAppReady:async()=>{},current:async()=>({bundle:active}),download:async arg=>{downloads++;assert.equal(arg.version,manifest.version);assert.equal(arg.url,manifest.url);assert.equal(arg.checksum,manifest.sha256);return {id:'trial-r7'}},set:async({id})=>{assert.equal(id,'trial-r7');sets++;active={id,version:manifest.version}}}}},dfcSupabase:{auth:{getSession:async()=>({data:{session:{access_token:'synthetic'}}})},rpc:async()=>({data:{my_table:hasSeat?7:null,my_state:hasSeat?'playing':null}})}};
+          vm.runInNewContext(asset('native-bridge.js'),{window,document:doc,console:{warn(){},error(...x){throw Error(x.join(' '))}},setTimeout,clearTimeout,setInterval(){},fetch:async()=>({ok:true,json:async()=>manifest}),URL,AbortController,confirm:()=>true,alert(){},MutationObserver:class{constructor(fn){mutation=fn;}observe(){}},sessionStorage:{getItem:k=>st.get(k),setItem:(k,v)=>st.set(k,v),removeItem:k=>st.delete(k)}});
+          (async()=>{
+           await window.dfcOtaCheck();
+           const btn=nodes.get('dfcOTAUserButton');
+           assert.match(btn.textContent,/Actualizar.*Z.61/);assert.equal(btn.hidden,false);assert.equal(downloads,0);
+           await window.dfcInstallApprovedUpdate(); assert.equal(downloads,1);assert.equal(sets,0);assert.match(btn.textContent,/Activar.*Z.61/);
+           openTable=true; await window.dfcInstallApprovedUpdate();assert.equal(sets,0);
+           openTable=false; hasSeat=true;await window.dfcInstallApprovedUpdate();assert.equal(sets,0);
+           hasSeat=false;await window.dfcInstallApprovedUpdate();assert.equal(sets,1);
+           await window.dfcOtaCheck();assert.equal(btn.hidden,true);
+           console.log('Verificado en simulación: aparece, valida el paquete, no activa con partida o asiento, y se oculta tras Z61.');
+          })().catch(err=>{console.error(err);process.exitCode=1});
+          DFCTEST
+          (cd "$t"; node test-ota.cjs)
+      - name: Publicar web y paquete Android en un único commit
+        shell: bash
+        run: |
+          set -euo pipefail
+          t="$RUNNER_TEMP/dfc-z61"
+          dst="android-approved/bundles/$VER.zip"
+          test ! -e "$dst"
+          cp "$t/$VER.zip" "$dst"
+          python3 - <<'PY'
+          import json,os,hashlib
+          from pathlib import Path
+          from datetime import datetime,timezone
+          v=os.environ['VER']
+          package=Path('android-approved/bundles')/(v+'.zip')
+          m={"version":v,"sha":os.environ['GITHUB_SHA'],"url":os.environ['PUBLIC']+'/'+package.as_posix(),"sha256":hashlib.sha256(package.read_bytes()).hexdigest(),"type":"capacitor-web-bundle","created_at":datetime.now(timezone.utc).isoformat()}
+          Path('android-approved/manifest.json').write_text(json.dumps(m,indent=2)+'\n')
+          PY
+          git add -- "$dst" android-approved/manifest.json index.html sw.js domino-table-styles.css script.js table-pots.js cup-vip.js z39-visual.js
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Web y OTA Z61: arrastre Android directo y trabajo visual separado"
+          git push origin HEAD:main
+      - name: Desplegar el canal OTA
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds"
+      - name: Confirmar manifiesto público y descarga íntegra
+        shell: bash
+        run: |
+          set -euo pipefail
+          t="$RUNNER_TEMP/dfc-z61"
+          for i in {1..24}; do
+            q="?verify=$GITHUB_RUN_ID-$i"
+            if curl -fsS --max-time 10 "$PUBLIC/android-approved/manifest.json$q" -o "$t/live-manifest" &&
+               cmp -s android-approved/manifest.json "$t/live-manifest" &&
+               curl -fsS --max-time 15 "$PUBLIC/index.html$q" -o "$t/live-index" &&
+               cmp -s index.html "$t/live-index" &&
+               curl -fsS --max-time 10 "$PUBLIC/domino-table-styles.js$q" -o "$t/live-styles" && cmp -s domino-table-styles.js "$t/live-styles" &&
+               curl -fsS --max-time 10 "$PUBLIC/domino-table-styles.css$q" -o "$t/live-css" && cmp -s domino-table-styles.css "$t/live-css" &&
+               curl -fsS --max-time 10 "$PUBLIC/script.js$q" -o "$t/live-script" && cmp -s script.js "$t/live-script" &&
+               curl -fsS --max-time 10 "$PUBLIC/cup-vip.js$q" -o "$t/live-cup" && cmp -s cup-vip.js "$t/live-cup" &&
+               curl -fsS --max-time 10 "$PUBLIC/table-pots.js$q" -o "$t/live-pots" && cmp -s table-pots.js "$t/live-pots" &&
+               curl -fsS --max-time 10 "$PUBLIC/z39-visual.js$q" -o "$t/live-visual" && cmp -s z39-visual.js "$t/live-visual" &&
+               curl -fsS --max-time 35 "$PUBLIC/android-approved/bundles/$VER.zip$q" -o "$t/live-zip" &&
+               cmp -s "android-approved/bundles/$VER.zip" "$t/live-zip"; then
+              exit 0
+            fi
+            sleep 10
+          done
+          exit 1
+
