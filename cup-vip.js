@@ -564,9 +564,9 @@ async function syncScore(force=false){
    if(authError||!uid){clearScore();return;}
    if(uid!==cupUid){clearScore();cupUid=uid;}
    const epoch=scoreEpoch;
-   const {data,error}=await c.rpc('dfc_cup_score_status');
+   const {data,error}=await (window.dfcZ71Read?.(c,'dfc_cup_score_status',{})??c.rpc('dfc_cup_score_status'));
    if(epoch!==scoreEpoch||cupUid!==uid)return;
-   if(error||!data){cupSnapshot=null;attach();return;}
+   if(error||!data){if(error?.code!=='DFC_READ_TIMEOUT')cupSnapshot=null;attach();return;}
    const changed=lastTotal!==null&&Number(data.total_points)>lastTotal;
    if(data.available_points==null&&cupSnapshot?.available_points!=null)data.available_points=cupSnapshot.available_points;
    if(epoch!==scoreEpoch||cupUid!==uid)return;

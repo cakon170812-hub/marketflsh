@@ -285,7 +285,14 @@
   root.dfcCupVIP?.renderSeatCups?.(s);
   void drainPasses();
  }
- root.dfcCopaImportQueue=Object.freeze({pending(id,hand){return String(id)===String(table)&&[playingEvent,...queue].some(p=>p&&String(p.hand)===String(hand));}});
+ root.dfcCopaImportQueue=Object.freeze({pending(id,hand){return String(id)===String(table)&&[playingEvent,...queue].some(p=>p&&String(p.hand)===String(hand));},recover(id,hand){
+  if(String(id)!==String(table)||String(hand)!==handKey)return;
+  const events=[playingEvent,...queue].filter(p=>p&&String(p.hand)===String(hand));
+  current?.abort();current=null;playingEvent=null;queue=queue.filter(p=>String(p.hand)!==String(hand));
+  for(const p of events)root.dfcZ60Credit?.settle(p.key);
+  doc.querySelectorAll('.dfc-tg45-flight').forEach(el=>{for(const a of el.getAnimations?.()||[])try{a.cancel()}catch(_){}el.remove();});
+  void drainPasses();
+ }});
  const observer=new MutationObserver(schedule);
  doc.addEventListener('visibilitychange',()=>{if(doc.hidden){releaseSeatsObserver();stopEffects();displayKey='';candidateImports=false;resetSeats();balances={};}});
  function key(id,uid){return String(uid||'')+':'+String(id||0);}

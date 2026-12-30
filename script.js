@@ -1459,7 +1459,7 @@ const dfcRewardPackage=(()=>{
       window.dfcZ32Audio?.play('flashcoin');
       document.dispatchEvent(new CustomEvent('dfc:flashcoin:explode',{detail:{source:'z32-gift-announcement'}}));
       const animation=btn.animate?.([{transform:'scale(1)',opacity:1},{transform:'scale(1.12)',opacity:1,offset:.3},{transform:'scale(.15) translateY(-100px)',opacity:0}],{duration:550,easing:'ease-in',fill:'forwards'});
-      if(animation)await animation.finished.catch(()=>{});
+      if(animation)await Promise.race([animation.finished.catch(()=>{}),new Promise(resolve=>setTimeout(resolve,900))]);
       finish();
     },{once:true});
   }
@@ -1472,11 +1472,13 @@ const dfcRewardPackage=(()=>{
       const uid=auth?.data?.session?.user?.id;
       if(!uid){lastUser='';known.clear();queue=[];return;}
       if(uid!==lastUser){lastUser=uid;readSeen(uid);queue=[];origins.clear();}
-      const {data,error}=await db.rpc('dfc_z32_gift_pending_dates');
+      const {data,error}=await (window.dfcZ71Read?.(db,'dfc_z32_gift_pending_dates',{})??db.rpc('dfc_z32_gift_pending_dates'));
       if(error)throw error;
       if(!Array.isArray(data))return;
       const pending=data.filter(x=>x?.gift_id && Number(x.amount)>0&&!known.has(String(x.gift_id))&&(!x.expires_at||!Number.isFinite(Date.parse(x.expires_at))||Date.parse(x.expires_at)>Date.now()));
       const nowIds=new Set(pending.map(x=>String(x.gift_id)));
+      // Origins are visual-only; do not evict the seen IDs of unclaimed gifts.
+      for(const id of origins.keys())if(!nowIds.has(id))origins.delete(id);
       queue=queue.filter(x=>nowIds.has(String(x.gift_id)));
       if(current && !nowIds.has(String(current.gift_id))) {
         document.getElementById('dfcZ32GiftFullScreen')?.remove();
@@ -1492,7 +1494,7 @@ const dfcRewardPackage=(()=>{
           const created=Date.parse(card.created_at);
           return !card.origin_name&&!origins.has(String(card.gift_id))&&created>=closure.settledAt-3000&&created<=closure.settledAt+30000;
         }).slice(0,8).map(async card=>{
-          const {data:details,error:originError}=await db.rpc('dfc_gift_card_details_v1',{p_gift_id:card.gift_id});
+          const {data:details,error:originError}=await (window.dfcZ71Read?.(db,'dfc_gift_card_details_v1',{p_gift_id:card.gift_id})??db.rpc('dfc_gift_card_details_v1',{p_gift_id:card.gift_id}));
           if(!originError&&lastUser===uid)origins.set(String(card.gift_id),details?.[0]||null);
         }));
         if(closure===hand)showNext();
@@ -3988,7 +3990,15 @@ const dfcRewardPackage=(()=>{
          try{await window.dfcZ32UniversalGiftAnnouncement?.finishHand(table,handId);}catch(_){}
          const valid=()=>token===epoch&&current()===table&&last?.match_id===data.match_id&&!document.hidden&&!window.dominoSpectatorMode;
          const ready=await waitForResultVisuals({valid,pending:()=>pointFlow?.key===String(data.match_id)+':'+String(handId)||tableImportsPending(table,handId)});
-         if(!ready){if(valid())throw Error('Los importes todavía se están mostrando.');return;}
+         if(!ready){if(!valid())return;
+           window.dfcZ62Perf?.note('visualGateRecovered');
+           window.dfcZ58Visuals?.reset();
+           if(pointFlow?.key===String(data.match_id)+':'+String(handId))releasePointFlow(pointFlow);
+           window.dfcCopaImportQueue?.recover?.(table,handId);
+           window.dfcZ71RecoverFC?.(table,handId);
+           // Clear visual preview for this confirmed hand, never change an award or replay a write.
+           window.dfcClosingPreview?.finish?.(handId);
+         }
        }
        const {data:accepted,error}=await client.rpc('dfc_points_close_panel',{
          p_match_id:data.match_id,p_hand_id:handId,p_phase:'hand'
@@ -4627,7 +4637,7 @@ const dfcRewardPackage=(()=>{
    pending=true;const token=epoch;
    const requestStarted=Date.now();
    try{
-     const {data,error}=await client.rpc('dfc_points_scoreboard_victory',{p_table_id:id});
+     const {data,error}=await (window.dfcZ71Read?.(client,'dfc_points_scoreboard_victory',{p_table_id:id})??client.rpc('dfc_points_scoreboard_victory',{p_table_id:id}));
      if(token!==epoch||current()!==id||stage.hasAttribute('data-tournament'))return;
      if(error){console.warn('[Z40 puntos] No se pudo actualizar el marcador:',error.message||error);retryAfter=Date.now()+1000;return;}
      if(!data){
@@ -5122,6 +5132,13 @@ document.addEventListener('dfc:giftRedeemed', event => {
      release();
    }
  }
+ window.dfcZ71RecoverFC=(id,hand)=>{
+   if(Number(id)!==table()||String(snap?.hand?.id||snap?.last_result?.id||'')!==String(hand))return;
+   visualEpoch++;moveQueue=[];inFlight=false;
+   for(const uid of holds.keys()){const n=Number(snap?.seats?.find(s=>String(s.user_id)===uid)?.table_balance);if(Number.isFinite(n)&&label(uid))label(uid).textContent=money(n);}
+   holds.clear();document.body.removeAttribute('data-dfc-z40-fc-motion');
+   document.querySelectorAll('.dfc-z40-fc-ball,.dfc-z40-fc-coin').forEach(n=>{for(const a of n.getAnimations?.()||[])try{a.cancel()}catch(_){}n.remove()});
+ };
  async function drain(){
    if(inFlight)return;inFlight=true;const token=visualEpoch;
    try{while(moveQueue.length&&token===visualEpoch&&active()){const e=moveQueue.shift();if(Date.now()-Date.parse(e.occurred_at)>20000||String(snap?.hand?.id||snap?.last_result?.id||'')!==e.visualHand)continue;await animate(e,token);}}
