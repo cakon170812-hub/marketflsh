@@ -856,7 +856,7 @@ body.domino-spectating #dominoTablePanel #dominoVoiceBtn { display: none; }
 html.dfc-android-native .dfc-z48-drag-ghost{
   filter:none!important;backdrop-filter:none!important;
   box-shadow:0 2px 5px #0008,inset 0 1px 1px #fff!important;
-  backface-visibility:hidden;touch-action:none!important;
+  backface-visibility:hidden;touch-action:none!important;contain:layout style;transform-origin:0 0;
 }
 
 /* Z49: la ficha final y su brillo, sin filtros recalculados en cada fotograma Android. */

@@ -27,7 +27,7 @@
 
 <!-- Domino Flash Coin 1.6.1 · REPARACION DE RECARGAS AUTOMATICAS -->
 <!-- Base: HTML 1.0.1_SONIDO. Conserva lo existente y agrega únicamente las funciones aprobadas. -->
-<html class="dfc-z29-boot-pending dfc-z40-visual-pending" data-app-build="0.12Z.41" data-web-revision="0.12Z.60" lang="es">
+<html class="dfc-z29-boot-pending dfc-z40-visual-pending" data-app-build="0.12Z.41" data-web-revision="0.12Z.61" lang="es">
 <head>
 <script id="dfc-z58-visual-coordinator">
 /* Presentation only: one amount animation at a time. Never alters the game or ledger. */
@@ -5970,6 +5970,8 @@ async function dfcZ12SyncClock(force=false){
   try{await mfDominoSyncClock()}catch(e){console.warn('Reloj Dominó:',e)}
   finally{dfcZ12ClockBusy=false}
 }
+// Z61: bounded deferral of nonessential work only; game state and heartbeat never pause.
+window.dfcZ61TouchBusy=()=>{const d=dominoDragState;return !!(d?.active&&d.fastTouch&&performance.now()-d.startedAt<5000);};
 function dominoStartPolling(){
   dfcZ12SyncClock(true).catch(()=>{});
   clearInterval(dominoPollTimer);
@@ -5977,7 +5979,7 @@ function dominoStartPolling(){
   dominoHeartbeat(true).catch(()=>{});
   dominoPollTimer=setInterval(()=>{
     if(!dominoCurrentTableId||document.hidden||navigator.onLine===false)return;
-    syncDominoTableMessages().catch(()=>{});
+    if(!window.dfcZ61TouchBusy())syncDominoTableMessages().catch(()=>{});
     dominoHeartbeat(false).catch(()=>{});
     dfcZ12SyncClock().catch(()=>{});
     if(!mfDominoPlayPending && !mfDominoStateLoading){
@@ -6750,10 +6752,12 @@ window.dfcZ53Drag=(()=>{
       document.body.append(node);
       remote={id:m.id,seq:0,k:m.k,uid:String(m.uid),node,ox:r.left+r.width/2,oy:r.top+r.height/2,w:width,h:height,timer:0,last:0};
     }
-    const q=remote;const now=performance.now();if(m.phase==='move'&&q.seq&&now-q.last<45)return;q.seq=m.n;q.last=now;
+    const q=remote;const now=performance.now();if(m.phase==='move'&&q.seq&&now-q.last<45)return;
+    // Match compositor travel to actual packet cadence; no additional network traffic.
+    const gap=q.seq?now-q.last:125;q.seq=m.n;q.last=now;q.node.style.transitionDuration=(m.phase==='drop'?75:Math.round(clamp(gap+18,125,215)))+'ms';
     window.dfcZ55Actor?.drag(q.uid,q.node,s);
     const x=clamp(q.ox+(board.left+board.width*m.x-q.ox)*m.p,q.w/2,window.innerWidth-q.w/2),y=clamp(q.oy+(board.top+board.height*m.y-q.oy)*m.p,q.h/2,window.innerHeight-q.h/2);
-    q.node.style.transform='translate3d('+Math.round(x-q.w/2)+'px,'+Math.round(y-q.h/2)+'px,0)';
+    q.node.style.transform='translate3d('+(x-q.w/2).toFixed(2)+'px,'+(y-q.h/2).toFixed(2)+'px,0)';
     clearTimeout(q.timer);q.timer=setTimeout(()=>{if(remote===q)clearRemote();},m.phase==='drop'?1400:3500);
   }
   function drop(d,x,y){d.released=true;pending=d;send(d,'drop',x,y);}
@@ -6806,28 +6810,41 @@ function dominoBindHandInteractions(){
       const ghost=piece.cloneNode(true);ghost.removeAttribute('id');ghost.removeAttribute('data-domino-tile');ghost.removeAttribute('data-domino-key');ghost.classList.remove('selected','dragging');ghost.classList.add('dfc-z48-drag-ghost');ghost.setAttribute('aria-hidden','true');
       ghost.style.cssText='position:fixed!important;left:0!important;top:0!important;width:'+rect.width+'px!important;height:'+rect.height+'px!important;box-sizing:border-box!important;z-index:2147483645!important;pointer-events:none!important;scale:1!important;rotate:none!important;translate:none!important;margin:0!important;transition:none!important;animation:none!important;will-change:transform;transform:translate3d('+rect.left+'px,'+rect.top+'px,0)!important;';
       document.body.append(ghost);
-      dominoDragState={active:true,moved:false,pointerId:e.pointerId,idx,startX:e.clientX,startY:e.clientY,el:piece,dx:0,dy:0,allowed,rect,geometry,ghost,handId:String(dominoState.hand.id),tileKey:JSON.stringify(tile),boardCount:dominoState.hand.board?.length||0,tileCount:dominoState.hand.my_tiles?.length||0,originOpacity:piece.style.getPropertyValue('opacity'),originPriority:piece.style.getPropertyPriority('opacity')};
+      dominoDragState={active:true,moved:false,pointerId:e.pointerId,idx,startX:e.clientX,startY:e.clientY,el:piece,dx:0,dy:0,startedAt:performance.now(),fastTouch:document.documentElement.classList.contains('dfc-android-native')||/Android/i.test(navigator.userAgent||''),allowed,rect,geometry,ghost,handId:String(dominoState.hand.id),tileKey:JSON.stringify(tile),boardCount:dominoState.hand.board?.length||0,tileCount:dominoState.hand.my_tiles?.length||0,originOpacity:piece.style.getPropertyValue('opacity'),originPriority:piece.style.getPropertyPriority('opacity')};
       piece.style.setProperty('opacity','0','important');
       // Preparar la ficha antes de cualquier trabajo de audio; mantener el gesto válido.
       resumeAudioOnGesture();window.dfc012mArrange?.('pick');window.dfcZ53Drag?.haptic(e);
       if(allowed){piece.classList.add('selected');playDominoPickSound();dominoDragState.pickPlayed=true;}
     });
-    piece.addEventListener('pointermove',e=>{
+    // Z61: Android follows the freshest physical touch before any UI or network work.
+    const move=e=>{
       const d=dominoDragState;if(!d?.active||d.pointerId!==e.pointerId||d.el!==piece)return;
-      const dx=e.clientX-d.startX,dy=e.clientY-d.startY;d.dx=dx;d.dy=dy;
-      if(Math.hypot(dx,dy)>4)d.moved=true;
-      if(!d.moved)return;
-      if(d.allowed&&canPlay()&&!d.actorUid){d.actorUid=String(dominoState.me);window.dfcZ55Actor?.drag(d.actorUid,null,dominoState);}
-      // Última coordenada del puntero: una escritura por frame, sin esperar al servidor.
-      d.x=e.clientX;d.y=e.clientY;
+      const raw=!!d.fastTouch;
+      let sample=e;
+      if(raw&&typeof e.getCoalescedEvents==='function'){const list=e.getCoalescedEvents();if(list.length)sample=list[list.length-1];}
+      if(raw&&Number.isFinite(sample.timeStamp)&&sample.timeStamp<(d.inputStamp??-1))return;
+      if(raw)d.inputStamp=sample.timeStamp;
+      const x=sample.clientX,y=sample.clientY;
+      if(!Number.isFinite(x)||!Number.isFinite(y)||(x===d.x&&y===d.y))return;
+      d.x=x;d.y=y;d.dx=x-d.startX;d.dy=y-d.startY;
+      if(d.dx*d.dx+d.dy*d.dy>16)d.moved=true;
+      if(raw)d.ghost.style.setProperty('transform',`translate3d(${d.rect.left+d.dx}px,${d.rect.top+d.dy}px,0)`,'important');
+      if(!d.moved&&!raw)return;
+      // iOS keeps its existing frame path. Android's visual is already positioned.
       if(!d.frame){const frameAt=performance.now();d.frame=requestAnimationFrame(()=>{
         dfcZ54Measure('touch',performance.now()-frameAt);d.frame=0;if(!d.active||dominoDragState!==d||!d.ghost.isConnected)return;
-        d.ghost.style.setProperty('transform',`translate3d(${d.rect.left+d.dx}px,${d.rect.top+d.dy}px,0)`,'important');
-        const hover=d.allowed&&canPlay()?dominoSideAtPoint(d.x,d.y,d.idx,d.geometry):null;
-        if(hover!==d.hoverSide){d.hoverSide=hover;if(d.allowed&&canPlay())dominoSetDropZones(d.idx,hover);}
-        if(d.allowed&&canPlay())window.dfcZ53Drag?.move(d,d.x,d.y);
+        if(!raw)d.ghost.style.setProperty('transform',`translate3d(${d.rect.left+d.dx}px,${d.rect.top+d.dy}px,0)`,'important');
+        if(!d.moved)return;
+        const playable=d.allowed&&canPlay();
+        if(playable&&!d.actorUid){d.actorUid=String(dominoState.me);window.dfcZ55Actor?.drag(d.actorUid,null,dominoState);}
+        const hover=playable?dominoSideAtPoint(d.x,d.y,d.idx,d.geometry):null;
+        if(hover!==d.hoverSide){d.hoverSide=hover;if(playable)dominoSetDropZones(d.idx,hover);}
+        if(playable)window.dfcZ53Drag?.move(d,d.x,d.y);
       });}
-    });
+    };
+    piece.addEventListener('pointermove',move);
+    // Optional high-frequency events; pointermove remains the universal fallback.
+    if('onpointerrawupdate' in window)piece.addEventListener('pointerrawupdate',e=>{if(dominoDragState?.fastTouch)move(e);},{passive:true});
     const finish=async e=>{
       const d=dominoDragState;if(!d?.active||d.pointerId!==e.pointerId||d.el!==piece)return;
       d.active=false;dfcCancelDragFrame(d);piece.classList.remove('dragging');
@@ -6864,9 +6881,9 @@ function dominoBindHandInteractions(){
         dfcClearDragGhost(d);piece.style.removeProperty('transform');resetSelection();return;
       }
       if(moved&&allowed&&side&&dominoTileSides(dominoState?.hand?.my_tiles?.[d.idx],dominoState?.hand)[side]){
-        resetSelection();window.dfcZ53Drag?.haptic(e,'drop');window.dfcZ53Drag?.drop(d,e.clientX,e.clientY);
+        resetSelection();window.dfcZ53Drag?.drop(d,e.clientX,e.clientY);
         // Keep the drag preview visible until the confirmed board takes over in the same render.
-        try{await dominoPlayTile(d.idx,side,d.ghost);}finally{window.dfcZ53Drag?.finish(d);dfcClearDragGhost(d);}piece.style.removeProperty('transform');return;
+        try{const play=dominoPlayTile(d.idx,side,d.ghost);window.dfcZ53Drag?.haptic(e,'drop');await play;}finally{window.dfcZ53Drag?.finish(d);dfcClearDragGhost(d);}piece.style.removeProperty('transform');return;
       }
       // Fuera de turno: se descarta sin sonidos de error ni fichas seleccionadas.
       dfcClearDragGhost(d);if(!allowed)resetSelection();
@@ -22579,7 +22596,7 @@ html body #dfcLabGiftOverlay008 .dfc-z32-card-date{
   }
 }
 </style>
-<link rel="stylesheet" href="./domino-table-styles.css?v=dfc-z60-android">
+<link rel="stylesheet" href="./domino-table-styles.css?v=dfc-z61-android">
 <script src="./domino-table-styles.js?v=dfc-z55-android" defer></script>
 <script src="./chain-fix.js?v=dfc-seat-chain-20261225-r10" defer></script>
 <style id="dfc-admin-skins">

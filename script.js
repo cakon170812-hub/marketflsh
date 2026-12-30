@@ -5105,7 +5105,7 @@ document.addEventListener('dfc:giftRedeemed', event => {
    if(!inFlight)document.body.removeAttribute('data-dfc-z40-fc-motion');
    void fetchEvents();return r;
  };
- setInterval(()=>{if(document.hidden||navigator.onLine===false)return;ensureContext();if(active()){drawSearch();void fetchEvents();}},1800);
+ setInterval(()=>{if(document.hidden||navigator.onLine===false||window.dfcZ61TouchBusy?.())return;ensureContext();if(active()){drawSearch();void fetchEvents();}},1800);
 })();
 
 
