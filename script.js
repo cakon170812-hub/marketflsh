@@ -1,3 +1,7 @@
+/* Z65: admin widgets react only to their own container appearing or changing. */
+function dfcZ65RelevantMutation(records,selector){
+ return records.some(r=>r.target?.closest?.(selector)||Array.from(r.addedNodes||[]).some(n=>n.nodeType===1&&(n.matches?.(selector)||n.querySelector?.(selector))));
+}
 /* DFC web review: confirmed tournament hand pot */
 (()=>{
 // Review-only presentation; values come from a confirmed hand charge, never from visible seats.
@@ -1793,7 +1797,7 @@ const dfcRewardPackage=(()=>{
   field.style.minWidth='0';
   field.style.flex='1 1 auto';
  }
- const observer=new MutationObserver(attach);
+ const observer=new MutationObserver(records=>{if(dfcZ65RelevantMutation(records,'#'+modalId))attach();});
  function start(){attach();observer.observe(document.body,{childList:true,subtree:true});}
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
  window.dfcZ32PasteRecipientId=Object.freeze({attach});
@@ -1856,7 +1860,7 @@ const dfcRewardPackage=(()=>{
   });
   body.append(caption,input,save,status);section.append(heading,body);target.prepend(section);
  }
- const observer=new MutationObserver(attach);
+ const observer=new MutationObserver(records=>{if(dfcZ65RelevantMutation(records,'#dfcZ31GiftsModal'))attach();});
  function start(){attach();observer.observe(document.body,{childList:true,subtree:true});}
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
  window.dfcZ32DominoCardTariffAdmin=Object.freeze({attach});
@@ -1944,7 +1948,7 @@ const dfcRewardPackage=(()=>{
   btn.addEventListener('click',()=>{if(!opener)opener=create();if(opener)void opener();});
   host.prepend(btn);
  }
- function init(){attach();new MutationObserver(attach).observe(document.body,{childList:true,subtree:true});}
+ function init(){attach();new MutationObserver(records=>{if(dfcZ65RelevantMutation(records,'#leaderPanel'))attach();}).observe(document.body,{childList:true,subtree:true});}
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
  window.dfcZ32RewardAdmin={open:()=>{if(!opener)opener=create();if(opener)return opener();}};
 })();

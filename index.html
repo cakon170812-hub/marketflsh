@@ -27,7 +27,7 @@
 
 <!-- Domino Flash Coin 1.6.1 · REPARACION DE RECARGAS AUTOMATICAS -->
 <!-- Base: HTML 1.0.1_SONIDO. Conserva lo existente y agrega únicamente las funciones aprobadas. -->
-<html class="dfc-z29-boot-pending dfc-z40-visual-pending" data-app-build="0.12Z.41" data-web-revision="0.12Z.64" lang="es">
+<html class="dfc-z29-boot-pending dfc-z40-visual-pending" data-app-build="0.12Z.41" data-web-revision="0.12Z.65" lang="es">
 <head>
 <script id="dfc-z62-performance">
 /* Local performance hints only: no game state, money, or remote telemetry. */
@@ -4908,7 +4908,7 @@ function renderOnline(){
  const humanIds=new Set((onlineUsers||[]).map(x=>String(x.user_id||'')).filter(Boolean));
  const bots=Array.isArray(window.mf197ActiveBotRows)?window.mf197ActiveBotRows:[];
  const total=humanIds.size+bots.filter(b=>!humanIds.has(String(b.user_id||''))).length;
- [$('onlinePublic'),$('promOnline'),$('adminOnline')].forEach(el=>{if(el)el.textContent=String(total)});
+ [$('onlinePublic'),$('promOnline'),$('adminOnline')].forEach(el=>{if(el&&el.textContent!==String(total))el.textContent=String(total)});
 }
 
 let mfActivityTimer=null;
@@ -6622,7 +6622,8 @@ function dominoSideAtPoint(x,y,tileIndex,geometry=null){
 }
 function dominoBindBoardEndInteractions(){
   const board=$('dominoBoard');if(!board)return;
-  board.onclick=async e=>{
+  if(board.__dfcZ65EndHandler&&board.onclick===board.__dfcZ65EndHandler)return;
+  board.onclick=board.__dfcZ65EndHandler=async e=>{
     if(dominoSelectedTile===null||!dominoState?.hand)return;
     if(!(dominoState.hand.board||[]).length){
       await dominoPlaySelectedSide('right');return;
@@ -7012,9 +7013,11 @@ function dfcZ51CommitMoveEffects(effects,st){
 
 
 // CHAT PROTEGIDO 0.02: no altera el motor de juego ni la ruleta.
-let dfcBlockedUsers=new Set();
+let dfcBlockedUsers=new Set(),dfcZ65BlockEpoch=0;
 async function dfcReloadBlocked(){
+  const account=String(me?.id||''),generation=dfcZ65BlockEpoch;
   const {data,error}=await sb.rpc('dfc_mod_blocked_list_v002');
+  if(account!==String(me?.id||'')||generation!==dfcZ65BlockEpoch)return false;
   if(error){console.warn('No se pudieron cargar los bloqueos',error);return false;}
   dfcBlockedUsers=new Set((data||[]).map(v=>String(v)));
   return true;
@@ -7039,9 +7042,11 @@ async function dfcReportUser(userId){
 }
 async function dfcBlockUser(userId){
   if(!window.confirm('¿Bloquear a este usuario? Dejarás de ver sus mensajes en el chat.'))return;
+  const account=String(me?.id||'');
   const {error}=await sb.rpc('dfc_mod_block_user_v002',{p_target_user:userId});
+  if(account!==String(me?.id||''))return;
   if(error){dfcModerationFeedback('Error: '+errText(error));return;}
-  dfcBlockedUsers.add(String(userId));
+  ++dfcZ65BlockEpoch;dfcBlockedUsers.add(String(userId));
   dfcModerationFeedback('Usuario bloqueado. Sus mensajes quedarán ocultos.');
   await loadDominoChat(true);
 }
@@ -7078,9 +7083,9 @@ function renderDominoMiniChat(rows){
 }
 let dfcZ50ChatEpoch=0,dfcZ50ChatBusy=false;
 let dfcZ64ChatRead=null;
-function dfcZ64ReadChatRows(table,epoch,force=false){
-  const key=[table,epoch,String(me?.id||dominoState?.me||'')].join('|');
-  const run=()=>sb.rpc('rf_domino_chat_list_v150',{p_table_id:table,p_limit:40});
+function dfcZ64ReadChatRows(table,epoch,force=false,read=null,revision=0){
+  const key=[table,epoch,String(me?.id||dominoState?.me||''),read?'snapshot':'legacy',revision].join('|');
+  const run=()=>read?read(table):sb.rpc('rf_domino_chat_list_v150',{p_table_id:table,p_limit:40});
   if(force)return run();
   if(dfcZ64ChatRead?.key===key)return dfcZ64ChatRead.promise;
   const task={key,promise:null};
@@ -7088,22 +7093,35 @@ function dfcZ64ReadChatRows(table,epoch,force=false){
   dfcZ64ChatRead=task;
   return task.promise;
 }
+async function dfcZ65ChatSnapshot(table){
+  const result=await sb.rpc('dfc_z65_chat_snapshot',{p_table_id:table,p_limit:40});
+  if(!result.error){
+    if(!Array.isArray(result.data?.messages)||!Array.isArray(result.data?.blocked))return {error:{message:'Respuesta de chat inválida'}};
+    return {data:result.data.messages,blocked:result.data.blocked};
+  }
+  if(!['PGRST202','42883'].includes(String(result.error.code)))return result;
+  // Compatible con una reversión de esquema; nunca mostrar chat sin lista de bloqueos.
+  const [messages,blocks]=await Promise.all([sb.rpc('rf_domino_chat_list_v150',{p_table_id:table,p_limit:40}),sb.rpc('dfc_mod_blocked_list_v002')]);
+  if(messages.error||blocks.error)return {error:messages.error||blocks.error};
+  return {data:messages.data||[],blocked:blocks.data||[]};
+}
+function dfcZ65ApplyBlocked(blocked){dfcBlockedUsers=new Set(blocked.map(String));}
 async function loadDominoChat(force=false){
   if(!dominoCurrentTableId||!$('dominoChatList'))return;
   if(!force&&(dfcZ50ChatBusy||Date.now()-dominoChatLastLoadAt<2400))return;
   const table=Number(dominoCurrentTableId), channel=dfcChannelEpoch, request=++dfcZ50ChatEpoch;
-  const current=()=>request===dfcZ50ChatEpoch&&table===Number(dominoCurrentTableId)&&channel===dfcChannelEpoch;
+  const account=String(me?.id||''),blockEpoch=dfcZ65BlockEpoch;
+  const current=()=>request===dfcZ50ChatEpoch&&table===Number(dominoCurrentTableId)&&channel===dfcChannelEpoch&&account===String(me?.id||'')&&blockEpoch===dfcZ65BlockEpoch;
   dfcZ50ChatBusy=true;
   try{
   dominoChatLastLoadAt=Date.now();
-  const {data,error}=await dfcZ64ReadChatRows(table,channel,force);
+  const {data,error,blocked}=await dfcZ64ReadChatRows(table,channel,force,dfcZ65ChatSnapshot,blockEpoch);
   if(!current())return;
   if(error){
     $('dominoChatList').innerHTML=`<div class="tiny">${esc(errText(error))}</div>`;
     return;
   }
-  await dfcReloadBlocked();
-  if(!current())return;
+  dfcZ65ApplyBlocked(blocked);
   const rows=dfcZ28ActiveMessages(dfcVisibleMessages(data||[]));
   renderDominoMiniChat(rows);
   rows.forEach(r=>{if(String(r.kind||'text')==='text'&&String(r.message||'').trim())dfcZ63RememberMessage(r)});
@@ -7207,7 +7225,8 @@ function syncDominoTableMessages(force=false){
   return task.promise;
 }
 async function syncDominoTableMessagesOnce(force,tid,epoch){
-  const current=()=>Number(dominoCurrentTableId)===tid&&dfcChannelEpoch===epoch&&$('dominoTablePanel')?.classList.contains('active')&&!document.hidden;
+  const account=String(me?.id||''),blockEpoch=dfcZ65BlockEpoch;
+  const current=()=>Number(dominoCurrentTableId)===tid&&dfcChannelEpoch===epoch&&account===String(me?.id||'')&&blockEpoch===dfcZ65BlockEpoch&&$('dominoTablePanel')?.classList.contains('active')&&!document.hidden;
   // Las notificaciones son exclusivas de cada mesa y cada sesión de visualización.
   if(dfcZ28SeenReactionTable!==tid){
     dfcZ28SeenReactionTable=tid;
@@ -7218,10 +7237,9 @@ async function syncDominoTableMessagesOnce(force,tid,epoch){
   }
   if(!force&&Date.now()-dominoTableMessageCheckAt<4000)return;
   dominoTableMessageCheckAt=Date.now();
-  const {data,error}=await dfcZ64ReadChatRows(tid,epoch,force);
+  const {data,error,blocked}=await dfcZ64ReadChatRows(tid,epoch,force,dfcZ65ChatSnapshot,blockEpoch);
   if(error||!current())return;
-  await dfcReloadBlocked();
-  if(!current())return;
+  dfcZ65ApplyBlocked(blocked);
   const rows=dfcZ28ActiveMessages(dfcVisibleMessages(data||[]));
   renderDominoMiniChat(rows);
   rows.forEach(r=>{if(String(r.kind||'text')==='text'&&String(r.message||'').trim())dfcZ63RememberMessage(r)});
@@ -7469,7 +7487,7 @@ function renderDominoState(st){
   window.dfc012jBalanceCheck?.(st);
   if(window.dfc11AfterRender)window.dfc11AfterRender(st);
   if(window.dfc011dCelebrate)window.dfc011dCelebrate(st);
-  syncDominoTableMessages().catch(()=>{});
+  if(!window.dfcZ61TouchBusy())syncDominoTableMessages().catch(()=>{});
   if($('dominoChatPanel')?.classList.contains('active'))loadDominoChat().catch(()=>{});
   // Una celebracion por mano y usuario, sin repetir un premio viejo al reconectar.
   const lr=st?.last_result;
@@ -10183,7 +10201,7 @@ button:active,button.mf195-touched,.num:active,.domino-piece.hand-piece:active,[
  const errText=e=>String(e?.message||e||'Error de conexión');
  const ready=()=>typeof me!=='undefined'&&!!me&&typeof sb!=='undefined'&&!!sb;
  const leader=()=>ready()&&me.role==='leader';
- let onlineBots=[],enabledTables=[],botsBusy=false,botUnavailable=false,lastFetch=0,activeLoop=false;
+ let onlineBots=[],enabledTables=[],botsBusy=false,botUnavailable=false,lastFetch=0,activeLoop=false,dfcZ65BotMap=new Map();
  let adminState=null,tableList=[];
  async function rpc(fn,params={}){const {data,error}=await sb.rpc(fn,params);if(error)throw error;return data;}
  function status(s,bad=false){const el=q('mf18Status');if(el){el.textContent=s;el.style.color=bad?'#ffbcbc':'#b7ffe3';}if(bad&&window.mf19Toast)window.mf19Toast(s,'error');}
@@ -10197,6 +10215,7 @@ button:active,button.mf195-touched,.num:active,.domino-piece.hand-piece:active,[
   try{
    const [pub,tables]=await Promise.all([rpc('rf_domino_bot_online_v197'),rpc('rf_domino_bot_active_tables_v18')]);
    onlineBots=Array.isArray(pub)?pub:[];
+   dfcZ65BotMap=new Map(onlineBots.map(b=>[String(b.user_id),b]));
    window.mf197ActiveBotRows=onlineBots.slice();
    enabledTables=Array.isArray(tables)?tables.map(Number):[];
    markBots();
@@ -10205,28 +10224,28 @@ button:active,button.mf195-touched,.num:active,.domino-piece.hand-piece:active,[
    else window.dfcZ62Perf?.note('activityDeferred');
   }catch(e){
    // Ante un error de red o permisos NO dejar bots falsamente "en línea".
-   onlineBots=[];window.mf197ActiveBotRows=[];
+   onlineBots=[];dfcZ65BotMap.clear();window.mf197ActiveBotRows=[];markBots();
    if(typeof renderOnline==='function')renderOnline();
    if(/not found|does not exist|schema cache/i.test(errText(e)))botUnavailable=true;
   }
  }
  function markBots(){
-  const mp=new Map(onlineBots.map(b=>[String(b.user_id),b]));
+  const mp=dfcZ65BotMap;
   document.querySelectorAll('#dominoSeats .domino-seat[data-seat-user]').forEach(node=>{
     const b=mp.get(String(node.dataset.seatUser));
     const avatar=node.querySelector('.domino-avatar-wrap');
     let label=avatar?.querySelector('.mf17-auto-indicator');
     if(!b){label?.remove();return;}
     if(!label&&avatar){label=document.createElement('span');label.className='mf17-auto-indicator';avatar.append(label);}
-    if(label)label.textContent='AUTO';
-    const name=node.querySelector('.domino-seat-name');if(name)name.title=(b.name||'Jugador')+' · Jugador automático';
+    if(label&&label.textContent!=='AUTO')label.textContent='AUTO';
+    const name=node.querySelector('.domino-seat-name'),title=(b.name||'Jugador')+' · Jugador automático';if(name&&name.title!==title)name.title=title;
   });
  }
  const renderOld=window.renderDominoState;
  if(typeof renderOld==='function')window.renderDominoState=function(...args){
   const state=args[0];
   if(state&&Array.isArray(state.seats)&&onlineBots.length){
-    const byUser=new Map(onlineBots.map(b=>[String(b.user_id),b]));
+    const byUser=dfcZ65BotMap;
     state.seats=state.seats.map(s=>{
       const bot=byUser.get(String(s.user_id));
       if(!bot)return s;
@@ -10702,7 +10721,7 @@ button:active,button.mf195-touched,.num:active,.domino-piece.hand-piece:active,[
   dash.append(b);b.addEventListener('click',()=>{if(!leader())return;hide('leaderPanel');mf192ShowPage(null);show('mfBots17Panel');loadAdmin();});
  }
  async function backgroundTick(){
-  if(activeLoop||botUnavailable||document.hidden||!ready())return;activeLoop=true;
+  if(activeLoop||botUnavailable||document.hidden||!ready()||q('dominoTablePanel')?.classList.contains('active'))return;activeLoop=true;
   try{
    await publicRefresh();
    // La ejecución del motor corre en el servidor (SQL Cron), no aquí.
@@ -13568,16 +13587,25 @@ window.dfc012nGetMode=()=>latestMode;
 const get=id=>document.getElementById(id);
 const htmlEsc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const artworks={"classic":"data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20220%2090%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20stop-color%3D%22%23055a41%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%230b3229%22%2F%3E%3C%2FlinearGradient%3E%3CradialGradient%20id%3D%22r%22%3E%3Cstop%20stop-color%3D%22%23b6f7ca%22%20stop-opacity%3D%22.55%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%230b3229%22%20stop-opacity%3D%220%22%2F%3E%3C%2FradialGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%22220%22%20height%3D%2290%22%20rx%3D%2212%22%20fill%3D%22url%28%23g%29%22%2F%3E%3Cellipse%20cx%3D%22110%22%20cy%3D%2241%22%20rx%3D%2299%22%20ry%3D%2237%22%20fill%3D%22url%28%23r%29%22%2F%3E%3Cpath%20d%3D%22M12%2028%20L87%2012%20L188%2031%20L112%2062%20Z%22%20fill%3D%22%23055a41%22%20stroke%3D%22%23eac07b%22%20stroke-width%3D%224%22%2F%3E%3Cpath%20d%3D%22M22%2037Q110%2057%20194%2040%22%20fill%3D%22none%22%20stroke%3D%22%23eac07b%22%20stroke-opacity%3D%22.35%22%20stroke-width%3D%222%22%2F%3E%3Cg%20opacity%3D%22.92%22%20transform%3D%22translate%2818%2024%29%22%3E%3Crect%20x%3D%220%22%20y%3D%220%22%20width%3D%2228%22%20height%3D%2215%22%20rx%3D%223%22%20fill%3D%22%23fffae7%22%20stroke%3D%22%23cfaa65%22%20stroke-width%3D%221.4%22%2F%3E%3Cpath%20d%3D%22M14%200v15%22%20stroke%3D%22%23564937%22%2F%3E%3Ccircle%20cx%3D%227%22%20cy%3D%227.5%22%20r%3D%222%22%20fill%3D%22%23383234%22%2F%3E%3Ccircle%20cx%3D%2221%22%20cy%3D%227.5%22%20r%3D%222%22%20fill%3D%22%23383234%22%2F%3E%3C%2Fg%3E%3Cg%20transform%3D%22translate%2868%2032%29%20rotate%28-14%29%22%3E%3Crect%20x%3D%220%22%20y%3D%220%22%20width%3D%2226%22%20height%3D%2215%22%20rx%3D%222%22%20fill%3D%22%23fff9e2%22%20stroke%3D%22%23c6a56c%22%2F%3E%3Cpath%20d%3D%22M13%200v15%22%20stroke%3D%22%2344332c%22%2F%3E%3Ccircle%20cx%3D%226%22%20cy%3D%225%22%20r%3D%221.7%22%20fill%3D%22%233d332e%22%2F%3E%3Ccircle%20cx%3D%2219%22%20cy%3D%229%22%20r%3D%221.7%22%20fill%3D%22%233d332e%22%2F%3E%3C%2Fg%3E%3Cg%20transform%3D%22translate%28125%2020%29%20rotate%2810%29%22%3E%3Crect%20x%3D%220%22%20y%3D%220%22%20width%3D%2226%22%20height%3D%2215%22%20rx%3D%222%22%20fill%3D%22%23fff8db%22%20stroke%3D%22%23b59a61%22%2F%3E%3Cpath%20d%3D%22M13%200v15%22%20stroke%3D%22%23332a23%22%2F%3E%3Ccircle%20cx%3D%226%22%20cy%3D%227%22%20r%3D%222%22%20fill%3D%22%2328272e%22%2F%3E%3Ccircle%20cx%3D%2219%22%20cy%3D%227%22%20r%3D%222%22%20fill%3D%22%2328272e%22%2F%3E%3C%2Fg%3E%3Ccircle%20cx%3D%22194%22%20cy%3D%2269%22%20r%3D%2212%22%20fill%3D%22%23eac07b%22%20opacity%3D%22.9%22%2F%3E%3Ctext%20x%3D%22194%22%20y%3D%2274%22%20font-size%3D%2215%22%20font-family%3D%22sans-serif%22%20font-weight%3D%22bold%22%20fill%3D%22%230b3229%22%20text-anchor%3D%22middle%22%3E%E2%98%98%3C%2Ftext%3E%3C%2Fsvg%3E","diamond":"data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20220%2090%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20stop-color%3D%22%232f165d%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23130e3b%22%2F%3E%3C%2FlinearGradient%3E%3CradialGradient%20id%3D%22r%22%3E%3Cstop%20stop-color%3D%22%2380e5ff%22%20stop-opacity%3D%22.55%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23130e3b%22%20stop-opacity%3D%220%22%2F%3E%3C%2FradialGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%22220%22%20height%3D%2290%22%20rx%3D%2212%22%20fill%3D%22url%28%23g%29%22%2F%3E%3Cellipse%20cx%3D%22110%22%20cy%3D%2241%22%20rx%3D%2299%22%20ry%3D%2237%22%20fill%3D%22url%28%23r%29%22%2F%3E%3Cpath%20d%3D%22M8%2018%20L115%204%20L203%2024%20L96%2066%20Z%22%20fill%3D%22%232f165d%22%20stroke%3D%22%23b686ff%22%20stroke-width%3D%224%22%2F%3E%3Cpath%20d%3D%22M22%2037Q110%2057%20194%2040%22%20fill%3D%22none%22%20stroke%3D%22%23b686ff%22%20stroke-opacity%3D%22.35%22%20stroke-width%3D%222%22%2F%3E%3Cg%20opacity%3D%22.92%22%20transform%3D%22translate%2818%2024%29%22%3E%3Crect%20x%3D%220%22%20y%3D%220%22%20width%3D%2228%22%20height%3D%2215%22%20rx%3D%223%22%20fill%3D%22%23fffae7%22%20stroke%3D%22%23cfaa65%22%20stroke-width%3D%221.4%22%2F%3E%3Cpath%20d%3D%22M14%200v15%22%20stroke%3D%22%23564937%22%2F%3E%3Ccircle%20cx%3D%227%22%20cy%3D%227.5%22%20r%3D%222%22%20fill%3D%22%23383234%22%2F%3E%3Ccircle%20cx%3D%2221%22%20cy%3D%227.5%22%20r%3D%222%22%20fill%3D%22%23383234%22%2F%3E%3C%2Fg%3E%3Cg%20transform%3D%22translate%2868%2032%29%20rotate%28-14%29%22%3E%3Crect%20x%3D%220%22%20y%3D%220%22%20width%3D%2226%22%20height%3D%2215%22%20rx%3D%222%22%20fill%3D%22%23fff9e2%22%20stroke%3D%22%23c6a56c%22%2F%3E%3Cpath%20d%3D%22M13%200v15%22%20stroke%3D%22%2344332c%22%2F%3E%3Ccircle%20cx%3D%226%22%20cy%3D%225%22%20r%3D%221.7%22%20fill%3D%22%233d332e%22%2F%3E%3Ccircle%20cx%3D%2219%22%20cy%3D%229%22%20r%3D%221.7%22%20fill%3D%22%233d332e%22%2F%3E%3C%2Fg%3E%3Cg%20transform%3D%22translate%28125%2020%29%20rotate%2810%29%22%3E%3Crect%20x%3D%220%22%20y%3D%220%22%20width%3D%2226%22%20height%3D%2215%22%20rx%3D%222%22%20fill%3D%22%23fff8db%22%20stroke%3D%22%23b59a61%22%2F%3E%3Cpath%20d%3D%22M13%200v15%22%20stroke%3D%22%23332a23%22%2F%3E%3Ccircle%20cx%3D%226%22%20cy%3D%227%22%20r%3D%222%22%20fill%3D%22%2328272e%22%2F%3E%3Ccircle%20cx%3D%2219%22%20cy%3D%227%22%20r%3D%222%22%20fill%3D%22%2328272e%22%2F%3E%3C%2Fg%3E%3Ccircle%20cx%3D%22194%22%20cy%3D%2269%22%20r%3D%2212%22%20fill%3D%22%23b686ff%22%20opacity%3D%22.9%22%2F%3E%3Ctext%20x%3D%22194%22%20y%3D%2274%22%20font-size%3D%2215%22%20font-family%3D%22sans-serif%22%20font-weight%3D%22bold%22%20fill%3D%22%23130e3b%22%20text-anchor%3D%22middle%22%3E%E2%97%86%3C%2Ftext%3E%3C%2Fsvg%3E","gold":"data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20220%2090%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20stop-color%3D%22%234a2d0a%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%2318100a%22%2F%3E%3C%2FlinearGradient%3E%3CradialGradient%20id%3D%22r%22%3E%3Cstop%20stop-color%3D%22%23ffddaa%22%20stop-opacity%3D%22.55%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%2318100a%22%20stop-opacity%3D%220%22%2F%3E%3C%2FradialGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%22220%22%20height%3D%2290%22%20rx%3D%2212%22%20fill%3D%22url%28%23g%29%22%2F%3E%3Cellipse%20cx%3D%22110%22%20cy%3D%2241%22%20rx%3D%2299%22%20ry%3D%2237%22%20fill%3D%22url%28%23r%29%22%2F%3E%3Cpath%20d%3D%22M10%2027%20L104%206%20L209%2027%20L109%2068%20Z%22%20fill%3D%22%234a2d0a%22%20stroke%3D%22%23ffd27b%22%20stroke-width%3D%224%22%2F%3E%3Cpath%20d%3D%22M22%2037Q110%2057%20194%2040%22%20fill%3D%22none%22%20stroke%3D%22%23ffd27b%22%20stroke-opacity%3D%22.35%22%20stroke-width%3D%222%22%2F%3E%3Cg%20opacity%3D%22.92%22%20transform%3D%22translate%2818%2024%29%22%3E%3Crect%20x%3D%220%22%20y%3D%220%22%20width%3D%2228%22%20height%3D%2215%22%20rx%3D%223%22%20fill%3D%22%23fffae7%22%20stroke%3D%22%23cfaa65%22%20stroke-width%3D%221.4%22%2F%3E%3Cpath%20d%3D%22M14%200v15%22%20stroke%3D%22%23564937%22%2F%3E%3Ccircle%20cx%3D%227%22%20cy%3D%227.5%22%20r%3D%222%22%20fill%3D%22%23383234%22%2F%3E%3Ccircle%20cx%3D%2221%22%20cy%3D%227.5%22%20r%3D%222%22%20fill%3D%22%23383234%22%2F%3E%3C%2Fg%3E%3Cg%20transform%3D%22translate%2868%2032%29%20rotate%28-14%29%22%3E%3Crect%20x%3D%220%22%20y%3D%220%22%20width%3D%2226%22%20height%3D%2215%22%20rx%3D%222%22%20fill%3D%22%23fff9e2%22%20stroke%3D%22%23c6a56c%22%2F%3E%3Cpath%20d%3D%22M13%200v15%22%20stroke%3D%22%2344332c%22%2F%3E%3Ccircle%20cx%3D%226%22%20cy%3D%225%22%20r%3D%221.7%22%20fill%3D%22%233d332e%22%2F%3E%3Ccircle%20cx%3D%2219%22%20cy%3D%229%22%20r%3D%221.7%22%20fill%3D%22%233d332e%22%2F%3E%3C%2Fg%3E%3Cg%20transform%3D%22translate%28125%2020%29%20rotate%2810%29%22%3E%3Crect%20x%3D%220%22%20y%3D%220%22%20width%3D%2226%22%20height%3D%2215%22%20rx%3D%222%22%20fill%3D%22%23fff8db%22%20stroke%3D%22%23b59a61%22%2F%3E%3Cpath%20d%3D%22M13%200v15%22%20stroke%3D%22%23332a23%22%2F%3E%3Ccircle%20cx%3D%226%22%20cy%3D%227%22%20r%3D%222%22%20fill%3D%22%2328272e%22%2F%3E%3Ccircle%20cx%3D%2219%22%20cy%3D%227%22%20r%3D%222%22%20fill%3D%22%2328272e%22%2F%3E%3C%2Fg%3E%3Ccircle%20cx%3D%22194%22%20cy%3D%2269%22%20r%3D%2212%22%20fill%3D%22%23ffd27b%22%20opacity%3D%22.9%22%2F%3E%3Ctext%20x%3D%22194%22%20y%3D%2274%22%20font-size%3D%2215%22%20font-family%3D%22sans-serif%22%20font-weight%3D%22bold%22%20fill%3D%22%2318100a%22%20text-anchor%3D%22middle%22%3E%E2%9C%A6%3C%2Ftext%3E%3C%2Fsvg%3E"};
-let byTable={},loadedAt=0,targetTable=0,lastTable=0,loading=false;
+let byTable={},loadedAt=0,targetTable=0,lastTable=0,loading=null,dfcZ65CatalogAccount='';
 const tableId=()=>Number(typeof dominoCurrentTableId==='undefined'?0:dominoCurrentTableId)||0;
 const configRows=()=>Array.isArray(dominoLobbyData?.configs)?dominoLobbyData.configs:[];
 const physicalRows=()=>Array.isArray(dominoLobbyData?.tables)?dominoLobbyData.tables:[];
-async function fetchTableModes(force=false){
- if(loading)return byTable;if(!force&&Date.now()-loadedAt<3500)return byTable;
- loading=true;try{const {data,error}=await sb.rpc('rf_domino_012o_table_list');if(error)throw error;
-  byTable=Object.fromEntries((Array.isArray(data)?data:[]).map(x=>[Number(x.table_id),x]));loadedAt=Date.now();
- }catch(e){console.warn('Configuración individual de mesa: ',e.message||e)}finally{loading=false;}
- return byTable;
+function fetchTableModes(force=false){
+ const account=String(me?.id||'');
+ if(account!==dfcZ65CatalogAccount){dfcZ65CatalogAccount=account;byTable={};loadedAt=0;loading=null;}
+ if(!force&&loading)return loading.promise;
+ if(!force&&loadedAt&&Date.now()-loadedAt<3500)return Promise.resolve(byTable);
+ const task={promise:null};loading=task;
+ task.promise=(async()=>{
+  try{const {data,error}=await sb.rpc('rf_domino_012o_table_list');if(error)throw error;
+   if(loading===task&&account===String(me?.id||'')){
+    byTable=Object.fromEntries((Array.isArray(data)?data:[]).map(x=>[Number(x.table_id),x]));loadedAt=Date.now();
+   }
+  }catch(e){console.warn('Configuración individual de mesa: ',e.message||e)}finally{if(loading===task)loading=null;}
+  return account===String(me?.id||'')?byTable:{};
+ })();
+ return task.promise;
 }
 const kind=t=>t?.game_mode==='points'?'diamond':t?.game_mode==='paid_pass'||t?.paid_pass?'gold':'classic';
 window.dfc012rIsPointTable=tid=>byTable[Number(tid)]?.game_mode==='points';
@@ -13667,7 +13695,7 @@ function buildPhysicalLobby(){
 const oldRender=typeof renderDominoLobby==='function'?renderDominoLobby:null;
 if(oldRender)renderDominoLobby=function(...args){const r=oldRender.apply(this,args);buildPhysicalLobby();return r;};
 const oldOpen=typeof openDominoLobby==='function'?openDominoLobby:null;
-if(oldOpen)openDominoLobby=async function(...args){await fetchTableModes(true);const r=await oldOpen.apply(this,args);buildPhysicalLobby();return r;};
+if(oldOpen)openDominoLobby=async function(...args){await fetchTableModes(false);const r=await oldOpen.apply(this,args);buildPhysicalLobby();return r;};
 window.openDominoLobby=openDominoLobby;
 const joinButton=get('dominoConfirmJoinBtn');const baseJoin=joinButton?.onclick;
 if(joinButton)joinButton.onclick=async function(...args){
@@ -17811,7 +17839,7 @@ body.domino-spectating #dominoTablePanel #dominoSpectatorNext{display:flex!impor
 <script id="dfc-z27-html-ready-signal">document.dispatchEvent(new Event("dfc-z27-html-ready"));</script>
 <link rel="stylesheet" href="./style.css?v=0.12Z.31">
 <script src="./table-pots.js?v=dfc-z63-estabilidad" defer></script>
-<script src="./script.js?v=dfc-z63-estabilidad" defer></script>
+<script src="./script.js?v=dfc-z65-estabilidad" defer></script>
 <script id="dfc-z40-visual-script" src="./z39-visual.js?v=dfc-z60-continuidad" defer></script>
 <script src="./native-bridge.js?v=0.12Z.41-pantalla" type="module"></script>
 <style id="dfc-z27-shared-home-lobby-wallpaper">
@@ -22695,7 +22723,7 @@ html body #dfcLabGiftOverlay008 .dfc-z32-card-date{
   }
 }
 </style>
-<link rel="stylesheet" href="./domino-table-styles.css?v=dfc-z64-android">
+<link rel="stylesheet" href="./domino-table-styles.css?v=dfc-z65-android">
 <script src="./domino-table-styles.js?v=dfc-z63-estabilidad" defer></script>
 <script src="./chain-fix.js?v=dfc-seat-chain-20261225-r10" defer></script>
 <style id="dfc-admin-skins">
