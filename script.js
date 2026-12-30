@@ -631,10 +631,19 @@ window.dfcLeaveConfirmedTable=async function(expectedTable){
     tone(f,0.34,0.012,'sine');
     if (melodyIndex%4===1) tone(f/2,0.42,0.006,'triangle');
   }
+  function syncHomeMusic(){
+    const should=screenIsHome()&&enabled&&!!ctx;
+    if(!should&&musicTimer){clearInterval(musicTimer);musicTimer=null;}
+    if(should&&!musicTimer)musicTimer=window.setInterval(musicTick,420);
+  }
   function bootMusic() {
     if (!startAudio()) return;
-    if (!musicTimer) musicTimer=window.setInterval(musicTick,420);
+    syncHomeMusic();
   }
+  const homeWatch=new MutationObserver(syncHomeMusic);
+  for(const id of ['dominoTablePanel','dominoLobbyPanel','appView']){const el=document.getElementById(id);if(el)homeWatch.observe(el,{attributes:true,attributeFilter:['class','hidden']});}
+  document.addEventListener('visibilitychange',syncHomeMusic);
+  window.addEventListener('pagehide',()=>{if(musicTimer)clearInterval(musicTimer);musicTimer=null;});
   function classify(el) {
     const text=((el?.innerText||el?.textContent||'')+' '+(el?.id||'')+' '+(el?.className?.baseVal||el?.className||'')).toLowerCase();
     if (/explosi[oó]n|explode|burst|estallar|monedas/.test(text)) return 'explode';
@@ -679,7 +688,7 @@ window.dfcLeaveConfirmedTable=async function(expectedTable){
   document.addEventListener('dfc:sound',(event)=>{bootMusic();effect(event.detail?.kind||'tap');});
   window.dfcZ32Audio=Object.freeze({
     play:effect,
-    enable(value){enabled=!!value;if(enabled)bootMusic();else stopScheduledTones();},
+    enable(value){enabled=!!value;if(enabled)bootMusic();else {stopScheduledTones();syncHomeMusic();}},
     get enabled(){return enabled;},
     get requiresInteraction(){return !ctx || ctx.state!=='running';}
   });
@@ -3552,9 +3561,10 @@ const dfcRewardPackage=(()=>{
  };
  setInterval(()=>{
    if(document.hidden||current()!==table||!last)return;
-   drawConclusion();
+   if(last.state==='settled')drawConclusion();
    if(replayState)drawReplay();
-   drawTopup();
+   const available=Boolean(last.state==='playing'&&last.my_table_funding&&result.hidden&&!window.dominoSpectatorMode);
+   if(!topup.hidden||addBalance.hidden===available)drawTopup();
  },400);
  let table=0,epoch=0,pending=false,retryAfter=0,last=null;
  let shown='',observedClosure='',closureRefreshQueued=false;
@@ -4950,7 +4960,7 @@ document.addEventListener('dfc:giftRedeemed', event => {
  const search=document.createElement('section');search.id='dfcZ40Search';search.hidden=true;search.setAttribute('role','status');
  search.innerHTML='<h3>BUSCANDO JUGADORES</h3><div class="dfc-z40-orbit" aria-hidden="true"><div class="dfc-z40-tiles"><b><span>⚂</span><span>⚄</span></b><b><span>⚃</span><span>⚁</span></b></div></div><div><b data-count>0/4</b><div data-copy>Esperando jugadores</div></div><div><button type="button" aria-label="Cancelar búsqueda">×</button><small>Cancelar</small></div>';
  stage.append(search);const cancel=search.querySelector('button'),copy=search.querySelector('[data-copy]'),seatCount=search.querySelector('[data-count]');
- let pointState=null,matchBusy=false,nextMatch=0,tableKey='',snap=null,previousSnap=null,fetchBusy=false,nextFetch=0,lastFetchAt=0,moveQueue=[],inFlight=false,visualEpoch=0;
+ let pointState=null,matchBusy=false,nextMatch=0,tableKey='',snap=null,previousSnap=null,fetchBusy=false,nextFetch=0,lastFetchAt=0,moveQueue=[],inFlight=false,visualEpoch=0,dfcZ66VisualDemand=0;
  const seen=new Set(),holds=new Map(),resultSeen=new Set();
  const table=()=>panel.classList.contains('active')&&typeof dominoCurrentTableId!=='undefined'?Number(dominoCurrentTableId)||0:0;
  const account=()=>typeof me==='undefined'?'':String(me?.id||'');
@@ -5053,11 +5063,11 @@ document.addEventListener('dfc:giftRedeemed', event => {
  }
  async function fetchEvents(){
    ensureContext();const now=Date.now();if(!active()||!account()||!snap||fetchBusy||now<nextFetch||now-lastFetchAt<1800||!db()?.rpc||dfcIsTournamentState(snap))return;
-   fetchBusy=true;lastFetchAt=now;nextFetch=now+5000;const key=tableKey,id=table();
+   fetchBusy=true;lastFetchAt=now;nextFetch=now+5000;const key=tableKey,id=table(),demand=dfcZ66VisualDemand;
    let timer;const controller=new AbortController();
    try{const rpc=db().rpc('dfc_z40_fc_visual_events',{p_table_id:id});const {data,error}=await Promise.race([typeof rpc.abortSignal==='function'?rpc.abortSignal(controller.signal):rpc,new Promise(resolve=>{timer=setTimeout(()=>{resolve({error:{message:'Importes visuales pendientes'}});controller.abort();},6500)})]);if(error)throw error;
      if(key!==tableKey||id!==table())return;for(const e of data||[])enqueue(e);
-     if(!data?.length)nextFetch=Math.max(nextFetch,Date.now()+5000);
+     if(!data?.length&&demand===dfcZ66VisualDemand)nextFetch=Math.max(nextFetch,Date.now()+5000);
    }catch(error){if(key===tableKey)nextFetch=Date.now()+6500;console.warn('[Z40 visual FC]',error?.message||error);}finally{clearTimeout(timer);fetchBusy=false;}
  }
  function position(el){const r=el?.getBoundingClientRect();return r?.width&&r?.height?{x:r.left+r.width/2,y:r.top+r.height/2}:null;}
@@ -5116,7 +5126,7 @@ document.addEventListener('dfc:giftRedeemed', event => {
  const prior=window.renderDominoState;
  if(typeof prior==='function')window.renderDominoState=function(st){ensureContext();previousSnap=snap;snap=st;const mv=st?.last_move;
    // Ordinary PLAY events already carry the board, and do not need the expensive payment-history query.
-   if(st?.hand?.id!==previousSnap?.hand?.id||st?.last_result?.id!==previousSnap?.last_result?.id||(mv?.id!==previousSnap?.last_move?.id&&/PASS/i.test(String(mv?.action||''))&&!mv?.recipient_user_id))nextFetch=0;const pass=!dfcIsTournamentState(st)&&mv?.id&&['PASS','AUTO_PASS','BOT_PASS'].includes(String(mv.action).toUpperCase())&&Number(mv.amount)>0&&mv.recipient_user_id;
+   if(st?.hand?.id!==previousSnap?.hand?.id||st?.last_result?.id!==previousSnap?.last_result?.id||(mv?.id!==previousSnap?.last_move?.id&&/PASS|WIN/i.test(String(mv?.action||''))&&!mv?.recipient_user_id)){++dfcZ66VisualDemand;nextFetch=0;}const pass=!dfcIsTournamentState(st)&&mv?.id&&['PASS','AUTO_PASS','BOT_PASS'].includes(String(mv.action).toUpperCase())&&Number(mv.amount)>0&&mv.recipient_user_id;
    if(pass&&Date.now()-Date.parse(mv.created_at)<6500&&!seen.has('pass:'+mv.id))document.body.setAttribute('data-dfc-z40-fc-motion','');
    if(table())window.dfcTablePots?.prepareCredit?.(st,table(),account());
    if(pass&&Date.now()-Date.parse(mv.created_at)<6500)enqueue({event_key:'pass:'+mv.id,kind:'pass',source_user:mv.user_id,target_user:mv.recipient_user_id,amount:mv.amount,destination:'seat',occurred_at:mv.created_at,hand_id:st?.hand?.id});

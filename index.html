@@ -27,7 +27,7 @@
 
 <!-- Domino Flash Coin 1.6.1 · REPARACION DE RECARGAS AUTOMATICAS -->
 <!-- Base: HTML 1.0.1_SONIDO. Conserva lo existente y agrega únicamente las funciones aprobadas. -->
-<html class="dfc-z29-boot-pending dfc-z40-visual-pending" data-app-build="0.12Z.41" data-web-revision="0.12Z.65" lang="es">
+<html class="dfc-z29-boot-pending dfc-z40-visual-pending" data-app-build="0.12Z.41" data-web-revision="0.12Z.66" lang="es">
 <head>
 <script id="dfc-z62-performance">
 /* Local performance hints only: no game state, money, or remote telemetry. */
@@ -4039,17 +4039,17 @@ function syncRouletteModernButtons(){
   const repeat=$('repeatSwitch'),fixed=$('fixedStakeSwitch'),flash=$('flashSwitch');
   const saveBtn=$('repeatActionBtn'),fixedBtn=$('fixedStakeActionBtn'),flashBtn=$('flashActionBtn');
   if(saveBtn&&repeat){
-    const on=!!repeat.checked;saveBtn.classList.toggle('active',on);saveBtn.setAttribute('aria-pressed',String(on));
-    saveBtn.innerHTML=`<span class="roulette-save-icon">💾</span><span>${on?'Jugadas guardadas':'Guardar jugadas'}</span>`;
+    const on=!!repeat.checked;dfcR17Class(saveBtn,'active',on);dfcR17Attr(saveBtn,'aria-pressed',String(on));
+    const markup=`<span class="roulette-save-icon">💾</span><span>${on?'Jugadas guardadas':'Guardar jugadas'}</span>`;if(saveBtn.innerHTML!==markup)saveBtn.innerHTML=markup;
   }
-  if(fixedBtn&&fixed){const on=!!fixed.checked;fixedBtn.classList.toggle('active',on);fixedBtn.setAttribute('aria-pressed',String(on));fixedBtn.querySelector('span').textContent=on?'Monto fijado':'Fijar monto';}
-  if(flashBtn&&flash){const on=!!flash.checked;flashBtn.classList.toggle('active',on);flashBtn.setAttribute('aria-pressed',String(on));flashBtn.querySelector('span').textContent=on?'Destello activo':'Destello apagado';}
+  if(fixedBtn&&fixed){const on=!!fixed.checked;dfcR17Class(fixedBtn,'active',on);dfcR17Attr(fixedBtn,'aria-pressed',String(on));dfcR17Text(fixedBtn.querySelector('span'),on?'Monto fijado':'Fijar monto');}
+  if(flashBtn&&flash){const on=!!flash.checked;dfcR17Class(flashBtn,'active',on);dfcR17Attr(flashBtn,'aria-pressed',String(on));dfcR17Text(flashBtn.querySelector('span'),on?'Destello activo':'Destello apagado');}
 }
 function renderMe(){
   if(!me)return;
   if(!balanceAnimating&&!balanceHoldActive)setBalanceDisplay(me.balance);
-  $('myPublicId').textContent=me.public_id;
-  $('balancePublicId').textContent=me.public_id;
+  dfcR17Text($('myPublicId'),String(me.public_id));
+  dfcR17Text($('balancePublicId'),String(me.public_id));
   $('repeatSwitch').checked=!!me.auto_repeat;
   $('fixedStakeSwitch').checked=!!me.fixed_stake_enabled;
   loadScopedSoundPreferences();
@@ -4059,10 +4059,10 @@ function renderMe(){
   if(me.fixed_stake_enabled&&Number(me.fixed_stake_amount)>0&&document.activeElement!==$('stakeInput'))$('stakeInput').value=money(Math.max(Number(me.fixed_stake_amount),Number(settings?.min_bet||0)));
   $('promoterBtn').classList.toggle('hidden',me.role!=='promoter');
   $('leaderBtn').classList.toggle('hidden',me.role!=='leader');
-  $('editFirst').value=me.first_name||'';
-  $('editLast').value=me.last_name||'';
+  if($('editFirst').value!==String(me.first_name||''))$('editFirst').value=me.first_name||'';
+  if($('editLast').value!==String(me.last_name||''))$('editLast').value=me.last_name||'';
   if(document.activeElement!==$('promWhatsApp'))$('promWhatsApp').value=me.whatsapp||'';
-  $('whatsappPreview').textContent=me.whatsapp?('Guardado: +'+String(me.whatsapp).replace(/^\+/,'')):'Aún no has confirmado un número.';
+  dfcR17Text($('whatsappPreview'),me.whatsapp?('Guardado: +'+String(me.whatsapp).replace(/^\+/,'')):'Aún no has confirmado un número.');
 }
 
 function renderSettings(){
@@ -6425,6 +6425,7 @@ function dominoInitials(name,id){
   return String(id||'FC').slice(-2).toUpperCase();
 }
 function dominoResetTableEffects(){
+  window.dfcZ66WaitOrb?.clear();window.dfcZ66LiveSnapshot=null;
   dfcZ64BoardCache.clear();dfcZ64HandKey='';dfcZ64HandHTML='';dfcZ64ChatRead=null;
   dominoTurnRingUpdate(null,NaN,0);
   window.dfcZ62Perf?.stop();
@@ -7399,11 +7400,56 @@ function dominoRenderSeatsStable(st){
   bindDominoSeatProfiles();dominoBindMessageButtons();window.dfc012rStampPoints?.();window.dfcCupVIP?.renderSeatCups?.(st);
 }
 
+// Z66: aviso local de espera, con el mismo arte del reloj de entrada de torneo.
+window.dfcZ66WaitOrb=(()=>{
+ let key='',began=0,timer=0,host=null;
+ const byId=id=>document.getElementById(id);
+ const table=()=>String(dominoCurrentTableId||'');
+ function waitingKey(st){
+  const hand=st?.hand,uid=String(st?.me||'');
+  if(!table()||!uid||document.hidden||window.dominoSpectatorMode||document.body.classList.contains('domino-spectating')||!byId('dominoTablePanel')?.classList.contains('active')||
+    hand?.status!=='playing'||hand.me_in_hand!==false||!st.seats?.some(seat=>String(seat.user_id)===uid&&seat.state!=='leave_after_hand'))return '';
+  return [table(),uid,hand.id].join(':');
+ }
+ function clear(){clearTimeout(timer);timer=0;host?.remove();host=null;key='';began=0;}
+ function create(stage){
+  const node=document.createElement('div');node.id='dfc-z66-next-hand-orb';
+  node.style.cssText='position:absolute;left:29%;top:9%;z-index:1750;pointer-events:none;transform:translateX(-50%);width:clamp(72px,21vmin,132px);aspect-ratio:1';
+  const root=node.attachShadow({mode:'open'});
+  root.innerHTML=`<link rel="stylesheet" href="./orbita-art.css"><style>
+ :host([hidden]){display:none!important}:host{color:#fff;font:700 16px system-ui;contain:layout style}*{box-sizing:border-box}
+ .ball{position:relative;isolation:isolate;display:grid;align-content:center;justify-items:center;text-align:center;gap:4px;width:100%;aspect-ratio:1;border:2px solid #ffe3a4;border-radius:50%;overflow:hidden;background:radial-gradient(circle at 30% 20%,#54659c,#100b2d 55%,#050d20);box-shadow:0 0 24px #c086ff99,inset 0 0 25px #ffda8155;text-shadow:0 2px 7px #000;padding:6px;animation:dfcWaitPresence 5s linear both}
+ .astro{position:absolute;inset:0;border-radius:50%;mix-blend-mode:screen;z-index:-1;opacity:.83}
+ .ball:after{content:"";position:absolute;inset:3%;border-radius:50%;background:conic-gradient(#ffdf86 360deg,#ffffff20 0);mask:radial-gradient(closest-side,transparent 94%,#000 96%);-webkit-mask:radial-gradient(closest-side,transparent 94%,#000 96%)}
+ .label{font-size:clamp(9px,2.3vmin,13px);color:#ffe8ad}.name{font-size:clamp(10px,2.7vmin,16px);max-width:90%;line-height:1.12}
+ @keyframes dfcWaitPresence{0%{opacity:0;transform:scale(.92)}4%{opacity:1;transform:scale(1)}96%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(.96)}}
+ @media(prefers-reduced-motion:reduce){.ball{animation:none}}
+ </style><div class="ball" role="status" aria-live="off" aria-label="Esperando la próxima partida"><div class="astro"></div><span class="label">ESPERANDO</span><b class="name">Próxima partida</b></div>`;
+  stage.append(node);return node;
+ }
+ function tick(){
+  timer=0;
+  if(!key||waitingKey(dominoState)!==key||!host?.isConnected){clear();return;}
+  const phase=((Date.now()-began)%10000+10000)%10000,visible=phase<5000;
+  if(host.hidden===visible)host.hidden=!visible;
+  timer=setTimeout(tick,Math.max(1,(visible?5000:10000)-phase));
+ }
+ function sync(st){
+  const next=waitingKey(st),stage=byId('dominoStage');
+  if(!next||!stage){clear();return false;}
+  if(next===key&&host?.isConnected)return true;
+  clear();key=next;began=Date.now();host=create(stage);tick();return true;
+ }
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)clear();});
+ const panel=byId('dominoTablePanel');
+ if(panel)new MutationObserver(()=>{if(!panel.classList.contains('active'))clear();}).observe(panel,{attributes:true,attributeFilter:['class']});
+ return {sync,clear};
+})();
 function renderDominoState(st){
   window.dfcZ62Perf?.sample();
   window.dfcTableStyles?.paint(st?.table_style);
   window.DFC_Z15?.onState(st);
-  dominoState=st;window.dfcRefreshPointsOnClosure?.(st);setSoundSwitchUI();const h=st?.hand,c=st?.config||{},seats=st?.seats||[],uid=st?.me,effects=dominoHandleMoveEffects(st);
+  dominoState=st;const nextHandOrb=window.dfcZ66WaitOrb?.sync(st);window.dfcRefreshPointsOnClosure?.(st);setSoundSwitchUI();const h=st?.hand,c=st?.config||{},seats=st?.seats||[],uid=st?.me,effects=dominoHandleMoveEffects(st);
   const closure=st?.last_result;
   const age=mfDominoNow()-Date.parse(closure?.settled_at);
   if(closure?.winner_reason==='ULTIMA_FICHA'&&age>=-3000&&age<7000&&String(h?.id)===String(closure.id)&&h.board?.length){
@@ -7467,7 +7513,7 @@ function renderDominoState(st){
     status=`<div class="domino-spinner"></div><span class="domino-wait-title">Esperando jugadores...</span><span class="domino-wait-sub">Con dos jugadores comienza automáticamente</span>`;
   }else if(h?.status==='playing'){
     if(!h.me_in_hand){
-      status='Esperando que termine la mano actual · participarás en el próximo reparto';
+      status=nextHandOrb?'':'Esperando que termine la mano actual · participarás en el próximo reparto';
     }else{
       const sec=Math.max(0,Math.ceil((new Date(h.turn_deadline)-mfDominoNow())/1000));
       dominoUrgentTick(h,sec);
@@ -7693,6 +7739,7 @@ async function loadDominoState(force,skipTick=false){
 
   try{
     if(dfcZ54Older(stateResult.data,expected,epoch))return dominoState;
+    window.dfcZ66LiveSnapshot={table:Number(expected),epoch,status:stateResult.data?.hand?.status,at:Date.now()};
     renderDominoState(stateResult.data);
     return stateResult.data;
   }catch(e){
@@ -11000,7 +11047,7 @@ button:active,button.mf195-touched,.num:active,.domino-piece.hand-piece:active,[
   const originalRenderMe=window.renderMe;
   window.renderMe=function(){
    if(privacyUserId!==me?.id){clearPrivatePanels();privacyUserId=me?.id||null}
-   if(me?.role!=='leader'){adminReadSequence++;byId('dfcDeletionAdminList').replaceChildren();closePanel('dfcDeletionAdminPanel')}
+   if(me?.role!=='leader'){adminReadSequence++;const list=byId('dfcDeletionAdminList');if(list?.childNodes.length)list.replaceChildren();closePanel('dfcDeletionAdminPanel')}
    const value=originalRenderMe.apply(this,arguments);byId('dfcDeletionAdminBtn').classList.toggle('hidden',me?.role!=='leader');return value
   };
   privacyUserId=me?.id||null;
@@ -14583,6 +14630,8 @@ let lastHumanStatus='';void (()=>{return;/* Voz humana desactivada 0.12Z.10 */
    const tid=table(),stage=document.getElementById('dominoTablePanel');
    if(!tid||!stage?.classList.contains('active')||document.hidden||
      document.body.classList.contains('domino-spectating')||working||Date.now()-last<3200)return;
+   const live=window.dfcZ66LiveSnapshot;
+   if(live?.table===tid&&live.epoch===dfcChannelEpoch&&['playing','shuffling'].includes(live.status)&&Date.now()-live.at<12000&&!window.dfc012jReadFailed)return;
    working=true;last=Date.now();
    try{
      const {data,error}=await sb.rpc('rf_domino_try_start_v189',{p_table_id:tid});
@@ -17839,7 +17888,7 @@ body.domino-spectating #dominoTablePanel #dominoSpectatorNext{display:flex!impor
 <script id="dfc-z27-html-ready-signal">document.dispatchEvent(new Event("dfc-z27-html-ready"));</script>
 <link rel="stylesheet" href="./style.css?v=0.12Z.31">
 <script src="./table-pots.js?v=dfc-z63-estabilidad" defer></script>
-<script src="./script.js?v=dfc-z65-estabilidad" defer></script>
+<script src="./script.js?v=dfc-z66-estabilidad" defer></script>
 <script id="dfc-z40-visual-script" src="./z39-visual.js?v=dfc-z60-continuidad" defer></script>
 <script src="./native-bridge.js?v=0.12Z.41-pantalla" type="module"></script>
 <style id="dfc-z27-shared-home-lobby-wallpaper">
@@ -22723,7 +22772,7 @@ html body #dfcLabGiftOverlay008 .dfc-z32-card-date{
   }
 }
 </style>
-<link rel="stylesheet" href="./domino-table-styles.css?v=dfc-z65-android">
+<link rel="stylesheet" href="./domino-table-styles.css?v=dfc-z66-android">
 <script src="./domino-table-styles.js?v=dfc-z63-estabilidad" defer></script>
 <script src="./chain-fix.js?v=dfc-seat-chain-20261225-r10" defer></script>
 <style id="dfc-admin-skins">
