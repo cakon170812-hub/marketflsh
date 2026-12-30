@@ -1521,7 +1521,7 @@ const dfcRewardPackage=(()=>{
 (function dfcZ32DealRackVisibility(){
   'use strict';
   if(window.dfcZ32DealRackVisibility)return;
-  let expected=null, activeHand='', generation=0;
+  let expected=null, activeHand='', generation=0, syncFrame=0;
   const selectors='#dominoHand .hand-piece';
   function sync(gen){
     if(gen!==generation)return;
@@ -1532,8 +1532,8 @@ const dfcRewardPackage=(()=>{
           piece.dataset.dfcZ32RackSuppressed='1';
           piece.dataset.dfcZ32RackOriginalVisibility=piece.style.visibility||'';
         }
-        piece.style.setProperty('visibility','hidden','important');
-        piece.style.setProperty('pointer-events','none','important');
+        if(piece.style.getPropertyValue?.('visibility')!=='hidden'||piece.style.getPropertyPriority?.('visibility')!=='important')piece.style.setProperty('visibility','hidden','important');
+        if(piece.style.getPropertyValue?.('pointer-events')!=='none'||piece.style.getPropertyPriority?.('pointer-events')!=='important')piece.style.setProperty('pointer-events','none','important');
       }else if(piece.dataset.dfcZ32RackSuppressed==='1'){
         piece.style.visibility=piece.dataset.dfcZ32RackOriginalVisibility||'';
         piece.style.removeProperty('pointer-events');
@@ -1544,14 +1544,16 @@ const dfcRewardPackage=(()=>{
   }
   function apply(st,shown){
     const h=st?.hand, id=String(h?.id||''), status=String(h?.status||'');
+    const wasExpected=expected;
     if(id!==activeHand){activeHand=id;expected=null;}
     const isEmptyOrDealing=!!id&&(status==='shuffling'||
       (status==='playing'&&document.getElementById('dominoTablePanel')?.classList.contains('dfc-z32-progressive-deal')));
     expected=isEmptyOrDealing?shown.length:null;
+    if(expected===null&&wasExpected===null){window.dfcZ62Perf?.note('dealGuardIdle');return;}
     const gen=++generation;
-    // Sincronizar en el mismo ciclo de render; no esperar a que termine el reparto.
     sync(gen);
-    requestAnimationFrame(()=>sync(gen));
+    if(syncFrame&&typeof cancelAnimationFrame==='function')cancelAnimationFrame(syncFrame);
+    syncFrame=requestAnimationFrame(()=>{syncFrame=0;sync(gen);});
   }
   function install(){
     const current=window.dfc11VisibleTiles;
@@ -1733,7 +1735,7 @@ const dfcRewardPackage=(()=>{
    }
    if(phase==='playing'){
      flyCount=0;visible=0;previousTiles=[];
-     panel()?.classList.remove('dfc-z32-progressive-deal');
+     const el=panel();if(el?.classList.contains('dfc-z32-progressive-deal'))el.classList.remove('dfc-z32-progressive-deal');
      return real;
    }
    return Array.isArray(original)?original:real;

@@ -21,7 +21,7 @@
 
 'use strict';
 
-const DFC_SW_REVISION = '0.12Z.41-r37-android-z68';
+const DFC_SW_REVISION = '0.12Z.41-r37-android-z69';
 const DFC_OFFLINE_CACHE='dfc-offline-practice-z40-4';
 const DFC_OFFLINE_URL=new URL('offline.html',self.registration.scope).href;
 const DFC_OFFLINE_ART=new URL('images2/mesa-azul-marino-dorada.webp',self.registration.scope).href;
