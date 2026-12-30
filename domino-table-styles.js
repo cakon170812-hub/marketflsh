@@ -203,22 +203,36 @@
     nearRack.setAttribute('aria-hidden', 'true');
     nearRack.style.display = 'none';
     stage.append(nearRack);
-    let nearCount = 0;
+    let nearCount = 0, nearSpectator=false;
     const updateNearRack = () => {
-      const count = seats.querySelector('.domino-seat.s1:not(.empty) .domino-tile-count:not([hidden])');
-      const total = window.dominoSpectatorMode && stage.hasAttribute('data-table-room')
-        ? count?.querySelectorAll('.domino-seat-back-tile').length || 0 : 0;
-      if (total === nearCount) return;
-      nearCount = total;
-      nearRack.replaceChildren(...Array.from({length:total}, () => {
-        const tile = document.createElement('span');
-        tile.className = 'dfc-standing-back';
-        return tile;
-      }));
-      nearRack.style.display = total ? 'flex' : 'none';
+      nearSpectator=!!window.dominoSpectatorMode && stage.hasAttribute('data-table-room');
+      const total=nearSpectator?(seats.querySelector('.domino-seat.s1:not(.empty) .domino-tile-count:not([hidden])')?.querySelectorAll('.domino-seat-back-tile').length||0):0;
+      if(total===nearCount)return;
+      nearCount=total;
+      window.dfcZ62Perf?.note('nearRackUpdate');
+      while(nearRack.children.length>total)nearRack.lastElementChild.remove();
+      while(nearRack.children.length<total){
+        const tile=document.createElement('span');tile.className='dfc-standing-back';nearRack.appendChild(tile);
+      }
+      const display=total?'flex':'none';if(nearRack.style.display!==display)nearRack.style.display=display;
     };
-    new MutationObserver(updateNearRack).observe(seats, {childList:true,subtree:true,attributes:true,attributeFilter:['hidden','class']});
+    const dfcZ70NearRelevant=records=>{
+      if(nearSpectator!==(!!window.dominoSpectatorMode&&stage.hasAttribute('data-table-room')))return true;
+      if(!nearSpectator)return false;
+      return records.some(r=>{
+        const t=r.target;
+        if(r.type==='attributes'){
+          if(t.matches?.('.domino-seat.s1 .domino-tile-count'))return r.attributeName==='hidden';
+          if(t.matches?.('.domino-seat.s1')&&r.attributeName==='class')return String(r.oldValue||'').split(/\s+/).includes('empty')!==t.classList.contains('empty');
+          return false;
+        }
+        if(t===seats||t.matches?.('.domino-seat.s1')||t.closest?.('.domino-seat.s1 .domino-tile-count'))return true;
+        return [...r.addedNodes,...r.removedNodes].some(n=>n.nodeType===1&&(n.matches?.('.domino-seat.s1,.domino-seat.s1 .domino-tile-count')||n.querySelector?.('.domino-seat.s1,.domino-seat.s1 .domino-tile-count')));
+      });
+    };
+    new MutationObserver(records=>{if(dfcZ70NearRelevant(records))updateNearRack();else window.dfcZ62Perf?.note('nearRackIgnored');}).observe(seats,{childList:true,subtree:true,attributes:true,attributeOldValue:true,attributeFilter:['hidden','class']});
     new MutationObserver(updateNearRack).observe(stage, {attributes:true,attributeFilter:['data-table-room']});
+    updateNearRack();
   }
 
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');

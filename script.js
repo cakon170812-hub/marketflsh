@@ -4854,9 +4854,8 @@ const dfcRewardPackage=(()=>{
     if(document.hidden)return;
     const hand = dominoState?.hand;
     const tableId = dominoCurrentTableId;
-    const phase = stage.querySelector('#dfc012c-scene .phase-title');
-    if (!tableId || !hand?.id || !hand.me_in_hand || hand.status !== 'shuffling' ||
-        (completedHand !== String(hand.id) && phase?.textContent !== 'INICIANDO LA PARTIDA')) return;
+    if (!tableId || !hand?.id || !hand.me_in_hand || hand.status !== 'shuffling'){window.dfcZ62Perf?.note('dealCheckIdle');return;}
+    if(completedHand !== String(hand.id) && stage.querySelector('#dfc012c-scene .phase-title')?.textContent !== 'INICIANDO LA PARTIDA')return;
     const key = String(tableId) + ':' + String(hand.id);
     if (pendingHand === key || (lastAttemptKey===key&&Date.now()<nextAttemptAt)) return;
     pendingHand = key;
