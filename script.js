@@ -4977,7 +4977,7 @@ document.addEventListener('dfc:giftRedeemed', event => {
    const status=navigator.onLine===false||window.dfc012jReadFailed?null:waiting();
    const visible=status?.msg==='Esperando jugadores';
    if(search.hidden===visible)search.hidden=!visible;
-   panel.toggleAttribute('data-dfc-z40-search',visible);
+   if(panel.hasAttribute('data-dfc-z40-search')!==visible)panel.toggleAttribute('data-dfc-z40-search',visible);
    if(cancel.parentElement.hidden)cancel.parentElement.hidden=false;
    if(!status)return;
    const value=status.n+'/'+status.capacity;

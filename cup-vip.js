@@ -600,6 +600,7 @@ function relevantCupMutation(r){
 function cupVisualTick(){
  if(document.hidden)return;
  const inTable=tableActive();if(inTable!==wasTable){wasTable=inTable;scoreNext=0;}
+ if(inTable&&window.dfcZ61TouchBusy?.()){window.dfcZ62Perf?.note('cupDeferred');return;}
  scheduleAttach();void syncScore();void pollCopaVisuals();
 }
 attach();
