@@ -27,7 +27,7 @@
 
 <!-- Domino Flash Coin 1.6.1 · REPARACION DE RECARGAS AUTOMATICAS -->
 <!-- Base: HTML 1.0.1_SONIDO. Conserva lo existente y agrega únicamente las funciones aprobadas. -->
-<html class="dfc-z29-boot-pending dfc-z40-visual-pending" data-app-build="0.12Z.41" data-web-revision="0.12Z.67" lang="es">
+<html class="dfc-z29-boot-pending dfc-z40-visual-pending" data-app-build="0.12Z.41" data-web-revision="0.12Z.68" lang="es">
 <head>
 <script id="dfc-z62-performance">
 /* Local performance hints only: no game state, money, or remote telemetry. */
@@ -6115,7 +6115,7 @@ async function dominoStartRealtime(retry=false){
         dfcZ21RealtimeDebounce=null;
         if(!current()||document.hidden||!dirty)return;
         dirty=false;reading=true;
-        try{window.dfc012qRequestPoints?.();await loadDominoState(false,true);}
+        try{await loadDominoState(false,true);}
         catch(e){if(current())dominoSetSyncState('Reconectando…','warn');}
         finally{reading=false;if(dirty&&current())scheduleRead();}
       },20);
@@ -6425,7 +6425,7 @@ function dominoInitials(name,id){
   return String(id||'FC').slice(-2).toUpperCase();
 }
 function dominoResetTableEffects(){
-  window.dfcZ66WaitOrb?.clear();window.dfcZ66LiveSnapshot=null;window.dfcZ67Feedback?.reset();
+  window.dfcZ66WaitOrb?.clear();window.dfcZ66LiveSnapshot=null;window.dfcZ67Feedback?.reset();window.dfcZ68Local?.reset();
   dfcZ64BoardCache.clear();dfcZ64HandKey='';dfcZ64HandHTML='';dfcZ64ChatRead=null;
   dominoTurnRingUpdate(null,NaN,0);
   window.dfcZ62Perf?.stop();
@@ -7439,6 +7439,37 @@ function dominoRenderSeatsStable(st){
   bindDominoSeatProfiles();dominoBindMessageButtons();window.dfc012rStampPoints?.();window.dfcCupVIP?.renderSeatCups?.(st);
 }
 
+// Z68: confirmed snapshots drive local auxiliary work, without new RPCs.
+window.dfcZ68Local=(()=>{
+ let entry=null,notice=0;
+ const listeners=new Set();
+ const context=()=>[Number(dominoCurrentTableId)||0,dfcChannelEpoch,String(dominoState?.me||''),Boolean(window.dominoSpectatorMode)].join(':');
+ function reset(){entry=null;clearTimeout(notice);notice=0;}
+ function info(tid){
+  if(!entry||entry.key!==context()||entry.tid!==Number(tid)||document.hidden||!document.getElementById('dominoTablePanel')?.classList.contains('active')||window.dfc012jReadFailed||Date.now()-entry.at>12000)return null;
+  return entry;
+ }
+ function observe(st){
+  const tid=Number(dominoCurrentTableId)||0;
+  if(!tid||!st?.me||document.hidden){reset();return;}
+  const key=context(),h=st.hand,m=st.last_move,old=entry?.key===key?entry:null;
+  const roster=(st.seats||[]).map(x=>[String(x.user_id),x.state,x.table_balance]).sort((a,b)=>a[0].localeCompare(b[0]));
+  const structure=JSON.stringify([h?.id,h?.status,st.last_result?.id,st.config?.id,st.config?.mode,Boolean(st.tournament),roster.map(x=>x.slice(0,2))]);
+  const shape=JSON.stringify([structure,roster]);
+  const important=shape!==old?.shape||Boolean(/PASS|WIN/i.test(String(m?.action||''))&&m?.id!==old?.move);
+  entry={key,tid,at:Date.now(),shape,structure,structuralRevision:(old?.structuralRevision||0)+(structure!==old?.structure?1:0),move:m?.id,revision:(old?.revision||0)+(important?1:0),playing:h?.status==='playing',seated:!window.dominoSpectatorMode&&(st.seats||[]).some(x=>String(x.user_id)===String(st.me)&&x.state==='active'),mode:old?.mode||null,modeAt:old?.modeAt||0};
+  if(!important)return;
+  clearTimeout(notice);
+  notice=setTimeout(()=>{notice=0;const e=info(tid);if(!e||e.key!==key)return;for(const fn of listeners)try{fn(e);}catch(_){}},0);
+ }
+ function noteMode(tid,mode){const e=info(tid);if(e&&['normal','paid_pass','points'].includes(mode)){e.mode=mode;e.modeAt=Date.now();}}
+ const nonPoints=tid=>{const e=info(tid);return !!e&&['normal','paid_pass'].includes(e.mode)&&Date.now()-e.modeAt<30000;};
+ const quiet=tid=>{const e=info(tid);return !!e&&e.playing;};
+ function subscribe(fn){listeners.add(fn);return ()=>listeners.delete(fn);}
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)reset();});
+ window.addEventListener('offline',reset);window.addEventListener('pagehide',reset);
+ return {observe,info,noteMode,nonPoints,quiet,subscribe,reset};
+})();
 // Z66: aviso local de espera, con el mismo arte del reloj de entrada de torneo.
 window.dfcZ66WaitOrb=(()=>{
  let key='',began=0,timer=0,host=null;
@@ -7488,7 +7519,7 @@ function renderDominoState(st){
   window.dfcZ62Perf?.sample();
   window.dfcTableStyles?.paint(st?.table_style);
   window.DFC_Z15?.onState(st);
-  dominoState=st;const nextHandOrb=window.dfcZ66WaitOrb?.sync(st);window.dfcRefreshPointsOnClosure?.(st);setSoundSwitchUI();const h=st?.hand,c=st?.config||{},seats=st?.seats||[],uid=st?.me,effects=dominoHandleMoveEffects(st);
+  dominoState=st;window.dfcZ68Local?.observe(st);const nextHandOrb=window.dfcZ66WaitOrb?.sync(st);window.dfcRefreshPointsOnClosure?.(st);setSoundSwitchUI();const h=st?.hand,c=st?.config||{},seats=st?.seats||[],uid=st?.me,effects=dominoHandleMoveEffects(st);
   const closure=st?.last_result;
   const age=mfDominoNow()-Date.parse(closure?.settled_at);
   if(closure?.winner_reason==='ULTIMA_FICHA'&&age>=-3000&&age<7000&&String(h?.id)===String(closure.id)&&h.board?.length){
@@ -13517,17 +13548,19 @@ function sprayGems(points,side){
   else{gem.remove();}
  }
 }
-let dfcZ47LegacyPointTable=0,dfcZ47LegacyPointAt=0;
+let dfcZ47LegacyPointTable=0,dfcZ47LegacyPointAt=0,dfcZ68LegacyRevision='',dfcZ68LegacyPending=false;
 async function pollPoints(){
  const tid=getCurrentTable();if(!tid||pollWorking||document.hidden||!el('dominoTablePanel')?.classList.contains('active'))return;
  if(el('dominoStage')?.hasAttribute('data-tournament')){if(latestMode!=='normal')syncTheme('normal');lastSeenMatch='';lastSeenEvent=0;return;}
- if(dfcZ47LegacyPointTable===tid&&latestMode!=='points'&&Date.now()-dfcZ47LegacyPointAt<6000)return;
- dfcZ47LegacyPointTable=tid;dfcZ47LegacyPointAt=Date.now();
+ const local=window.dfcZ68Local?.info(tid),ordinary=window.dfcZ68Local?.nonPoints(tid),rev=local?local.key+':'+(ordinary?local.structuralRevision:local.revision):'';
+ if(dfcZ47LegacyPointTable===tid&&dfcZ68LegacyRevision===rev&&Date.now()-dfcZ47LegacyPointAt<(ordinary?20000:latestMode==='points'?3200:6000))return;
+ if(window.dfcZ61TouchBusy?.())return;
+ dfcZ47LegacyPointTable=tid;dfcZ47LegacyPointAt=Date.now();dfcZ68LegacyRevision=rev;
  pollWorking=true;
  try{const {data,error}=await sb.rpc('rf_domino_012n_match_state',{p_table_id:tid});
-  if(getCurrentTable()!==tid||el('dominoStage')?.hasAttribute('data-tournament'))return;
+  if(getCurrentTable()!==tid||el('dominoStage')?.hasAttribute('data-tournament')||(local&&window.dfcZ68Local?.info(tid)?.key!==local.key))return;
   if(error)throw error;
-  const st=data||{},mode=st.mode||'normal';syncTheme(mode);
+  const st=data||{},mode=st.mode||'normal';if(st.mode)window.dfcZ68Local?.noteMode(tid,mode);syncTheme(mode);
   if(mode!=='points'){lastSeenMatch='';lastSeenEvent=0;return;}
   scorePanel(st);window.dfc012rSyncPoints?.(st);
   const key=tid+':'+(st.match_id||0),events=(Array.isArray(st.events)?st.events:[]).slice().sort((a,b)=>Number(a.id)-Number(b.id));
@@ -13539,10 +13572,11 @@ async function pollPoints(){
      showPointToast(String(evt.kind),Number(evt.points)||0);sprayGems(evt.points,Number(evt.team_side));
    }
   }
- }catch(e){console.warn('Marcador de diamantes pendiente:',e)}finally{pollWorking=false;}
+ }catch(e){dfcZ47LegacyPointAt=0;console.warn('Marcador de diamantes pendiente:',e)}finally{pollWorking=false;if(dfcZ68LegacyPending){dfcZ68LegacyPending=false;window.dfc012qRequestPoints?.();}}
 }
 let dfc012qPointsDebounce=null;
-window.dfc012qRequestPoints=function(){if(dfc012qPointsDebounce)return;dfc012qPointsDebounce=setTimeout(()=>{dfc012qPointsDebounce=null;pollPoints().catch(()=>{})},140);};
+window.dfc012qRequestPoints=function(){if(pollWorking){dfcZ68LegacyPending=true;return;}if(dfc012qPointsDebounce)return;dfc012qPointsDebounce=setTimeout(()=>{dfc012qPointsDebounce=null;pollPoints().catch(()=>{})},140);};
+ window.dfcZ68Local?.subscribe(()=>window.dfc012qRequestPoints());
 setInterval(()=>{if(document.hidden)return;pollPoints().catch(()=>{})},4000);
 // Persist no client-side points; server score is the only authority.
 
@@ -14155,7 +14189,7 @@ const request=async(name,args)=>{const r=await sb.rpc(name,args);if(r.error)thro
 function makeTop(){document.getElementById('dfc012r-menu')?.remove()}
 function renderTop(){makeTop()}
 async function seatCheck(force=false){
- makeTop();if(seatBusy||(!force&&Date.now()-lastSeatCheck<13000))return;
+ makeTop();const local=window.dfcZ68Local?.info(Number(dominoCurrentTableId)||0);if(seatBusy||(!force&&Date.now()-lastSeatCheck<(local?.seated&&local.playing?30000:13000)))return;
  if(el('appView')?.classList.contains('hidden')){mySeat=0;renderTop();return;}
  seatBusy=true;lastSeatCheck=Date.now();try{const d=await request('rf_domino_012r_my_seat');
   mySeat=Number(d?.table_id||0);mySeatState=d?.state||'free';
@@ -14574,24 +14608,30 @@ let lastHumanStatus='';void (()=>{return;/* Voz humana desactivada 0.12Z.10 */
 <script id="dfc012y-cierre-30s-y-marcadores">
 (()=>{'use strict';
  const E=id=>document.getElementById(id), table=()=>Number(typeof dominoCurrentTableId!=='undefined'?dominoCurrentTableId:0)||0;
- let current=0,view=null,deadline=null,busy=false,lastPoll=0,lastTick=0,previousKey='';
+ let current=0,view=null,deadline=null,busy=false,lastPoll=0,lastTick=0,previousKey='',clockTimer=0,auxRevision='',auxPending=false;
  const inStage=()=>!!E('dominoTablePanel')?.classList.contains('active')&&!!table();
  const escapeText=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
- function syncClock(){
-  const stage=E('dominoStage'),board=E('dfc012n-scoreboard');
-  if(!stage||!board||!inStage()||current!==table()||!view?.active||
-   Number(view.remaining)!==1||!deadline){board?.querySelector('.dfc012y-abandon')?.remove();return;}
+  function syncClock(){
+   const stage=E('dominoStage'),board=E('dfc012n-scoreboard');
+   const running=!document.hidden&&inStage()&&current===table()&&view?.active&&Number(view.remaining)===1&&!!deadline;
+   if(!running){if(clockTimer)clearInterval(clockTimer);clockTimer=0;board?.querySelector('.dfc012y-abandon')?.remove();return;}
+   if(!clockTimer)clockTimer=setInterval(syncClock,400);
+   if(!stage||!board)return;
   let chip=board.querySelector('.dfc012y-abandon');
   if(!chip){chip=document.createElement('div');chip.className='dfc012y-abandon';chip.setAttribute('role','status');chip.setAttribute('aria-label','Cuenta regresiva por abandono');
    chip.innerHTML='<span>⏳ Abandono · último jugador</span><b>00:30</b>';board.append(chip);}
   const secs=Math.max(0,Math.ceil((deadline-Date.now())/1000));
-  chip.querySelector('b').textContent='00:'+String(secs).padStart(2,'0');
-  chip.dataset.urgent=secs<=10?'yes':'no';
+   const label='00:'+String(secs).padStart(2,'0'),counter=chip.querySelector('b'),urgent=secs<=10?'yes':'no';
+   if(counter.textContent!==label)counter.textContent=label;
+   if(chip.dataset.urgent!==urgent)chip.dataset.urgent=urgent;
  }
  async function poll(force=false){
-  const tid=table();if(!tid||!inStage()||document.hidden||busy)return;
-  if(!force&&Date.now()-lastPoll<3000)return;
-  busy=true;lastPoll=Date.now();
+   const tid=table();if(!tid||!inStage()||document.hidden||busy)return;
+   const local=window.dfcZ68Local?.info(tid),rev=local?local.key+':'+local.structuralRevision:'';
+   const ordinary=window.dfcZ68Local?.nonPoints(tid)&&current===tid&&view?.active===false;
+   if(!force&&current===tid&&auxRevision===rev&&Date.now()-lastPoll<(ordinary?20000:3000))return;
+   if(!force&&window.dfcZ61TouchBusy?.()&&view?.remaining!==1)return;
+   busy=true;lastPoll=Date.now();auxRevision=rev;
   try{
    const {data,error}=await sb.rpc('rf_domino_012y_status',{p_table_id:tid});
    if(error)throw error;
@@ -14607,12 +14647,13 @@ let lastHumanStatus='';void (()=>{return;/* Voz humana desactivada 0.12Z.10 */
      if(typeof loadDominoState==='function')loadDominoState(false,true).catch(()=>{});
     }
    }
-  }catch(e){console.warn('Reloj por abandono 0.12Y:',e?.message||e)}finally{busy=false;syncClock();}
+  }catch(e){lastPoll=0;console.warn('Reloj por abandono 0.12Y:',e?.message||e)}finally{busy=false;syncClock();if(auxPending){auxPending=false;void poll();}}
  }
  // Mostrar cuenta regresiva del servidor, no del teléfono (el cliente sólo pinta).
- setInterval(syncClock,400);
- setInterval(()=>{poll().catch(()=>{})},3200);
- document.addEventListener('visibilitychange',()=>{if(!document.hidden){lastPoll=0;poll(true).catch(()=>{})}});
+  setInterval(()=>{poll().catch(()=>{})},3200);
+  window.dfcZ68Local?.subscribe(()=>{if(busy)auxPending=true;else void poll();});
+  const departurePanel=E('dominoTablePanel');if(departurePanel)new MutationObserver(syncClock).observe(departurePanel,{attributes:true,attributeFilter:['class']});
+  document.addEventListener('visibilitychange',()=>{syncClock();if(!document.hidden){lastPoll=0;poll(true).catch(()=>{})}});
  // Si alguien sale por «Salir definitivamente», resolver 0 personas enseguida;
  // la tarea programada de servidor también resuelve aunque todos cierren la app.
  // La salida real ya invoca el RPC antiguo y nunca se cambia su contabilidad.
@@ -17938,7 +17979,7 @@ body.domino-spectating #dominoTablePanel #dominoSpectatorNext{display:flex!impor
 <script id="dfc-z27-html-ready-signal">document.dispatchEvent(new Event("dfc-z27-html-ready"));</script>
 <link rel="stylesheet" href="./style.css?v=0.12Z.31">
 <script src="./table-pots.js?v=dfc-z63-estabilidad" defer></script>
-<script src="./script.js?v=dfc-z67-estabilidad" defer></script>
+<script src="./script.js?v=dfc-z68-estabilidad" defer></script>
 <script id="dfc-z40-visual-script" src="./z39-visual.js?v=dfc-z60-continuidad" defer></script>
 <script src="./native-bridge.js?v=0.12Z.41-pantalla" type="module"></script>
 <style id="dfc-z27-shared-home-lobby-wallpaper">
@@ -22822,7 +22863,7 @@ html body #dfcLabGiftOverlay008 .dfc-z32-card-date{
   }
 }
 </style>
-<link rel="stylesheet" href="./domino-table-styles.css?v=dfc-z67-android">
+<link rel="stylesheet" href="./domino-table-styles.css?v=dfc-z68-android">
 <script src="./domino-table-styles.js?v=dfc-z63-estabilidad" defer></script>
 <script src="./chain-fix.js?v=dfc-seat-chain-20261225-r10" defer></script>
 <style id="dfc-admin-skins">
