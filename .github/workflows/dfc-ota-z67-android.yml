@@ -15,7 +15,7 @@ jobs:
     timeout-minutes: 15
     env:
       VER: 0.12Z.67
-      PIN: 614d98b0010fbf15b2e18c46147582d0c1928693
+      PIN: 39ead77b329b302d7f70985dcd1d63b5e8cf79a7
       PUBLIC: https://cakon170812-hub.github.io/marketflsh
     steps:
       - uses: actions/checkout@v4
@@ -74,7 +74,7 @@ jobs:
            const d={id:11,payer:'a',recipient:'b',points:'0.001',kind:'pass',hand_id:1},c={id:12,payer:null,recipient:'b',points:30,kind:'hand',hand_id:1};
            m.syncGems({hand:{id:1},diamond_imports:[d],copa_imports:[c]});assert.equal(m.queue.length,2);
            m.syncGems({hand:{id:2},diamond_imports:[d],copa_imports:[c,{...c,id:13,hand_id:2}]});assert.equal(m.queue.length,1);assert.equal(m.queue[0].hand,2);assert.equal(m.seen.size,3);
-           assert.match(html,/data-web-revision="0.12Z.66"/);
+           assert.match(html,/data-web-revision="0.12Z.67"/);
            // Z61: prove partial credits, out-of-order events, rollback and no duplicate sound.
            const w={},doc={querySelectorAll:()=>[]};
            vm.runInNewContext(block('dfc-z60-credit'),{window:w,document:doc});
