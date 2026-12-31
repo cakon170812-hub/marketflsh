@@ -1,0 +1,214 @@
+name: Android OTA Z74 - Paridad web Z71 y diagnóstico nativo
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/dfc-ota-z74-android.yml']
+permissions:
+  contents: write
+  pages: write
+concurrency:
+  group: dfc-android-ota-release
+  cancel-in-progress: false
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      VER: 0.12Z.74
+      PUBLIC: https://cakon170812-hub.github.io/marketflsh
+    steps:
+      - uses: actions/checkout@v4
+      - name: Inspeccionar APK original publicada sin modificarla
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk=Domino-Flash-Coin-Z41-R7.apk
+          if [ -f "$apk" ]; then
+            sha256sum "$apk"
+            python3 - "$apk" <<'PY'
+          import zipfile,json,sys
+          with zipfile.ZipFile(sys.argv[1]) as z:
+            print('APK ZIP entries:',len(z.namelist()))
+            for n in z.namelist():
+              if n.endswith('/capacitor.config.json'):
+                c=json.loads(z.read(n));android=c.get('android',{});server=c.get('server',{})
+                print('Capacitor config:',json.dumps({'androidScheme':server.get('androidScheme'),'webContentsDebuggingEnabled':android.get('webContentsDebuggingEnabled'),'allowMixedContent':android.get('allowMixedContent'),'serverUrlConfigured':bool(server.get('url'))}))
+          PY
+            sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+            analyzer="$(find "$sdk" -name apkanalyzer -type f 2>/dev/null | head -1 || true)"
+            if [ -n "$analyzer" ] && "$analyzer" manifest print "$apk" > "$RUNNER_TEMP/dfc-z74-apk-manifest.xml"; then
+              python3 - "$RUNNER_TEMP/dfc-z74-apk-manifest.xml" <<'PY'
+          import xml.etree.ElementTree as ET,sys,json
+          root=ET.parse(sys.argv[1]).getroot();ns='{http://schemas.android.com/apk/res/android}'
+          app=root.find('application');sdk=root.find('uses-sdk');attrs=lambda e,names:{n:e.get(ns+n) for n in names} if e is not None else {}
+          print('APK manifest audit:',json.dumps({'package':root.get('package'),'sdk':attrs(sdk,['minSdkVersion','targetSdkVersion']),'application':attrs(app,['hardwareAccelerated','largeHeap','debuggable']),'activities':[attrs(x,['name','hardwareAccelerated','screenOrientation','configChanges']) for x in app.findall('activity')] if app is not None else []}))
+          PY
+            else
+              echo 'APK manifest analyzer unavailable; native flags not verified.'
+            fi
+          else
+            echo 'R7 APK not found; native flags not verified.'
+          fi
+      - name: Construir Android a partir de la web Z71 exacta
+        shell: bash
+        run: |
+          set -euo pipefail
+          t="$RUNNER_TEMP/dfc-z74"
+          mkdir -p "$t"
+          python3 - "$t" <<'PY'
+          import json,hashlib,sys,zipfile,re,subprocess
+          from pathlib import Path,PurePosixPath
+          t=Path(sys.argv[1])
+          base=Path('android-approved/bundles/0.12Z.71.zip')
+          current=Path('android-approved/bundles/0.12Z.73.zip')
+          manifest=json.loads(Path('android-approved/manifest.json').read_text())
+          assert manifest['version']=='0.12Z.73'
+          assert hashlib.sha256(current.read_bytes()).hexdigest()==manifest['sha256']=='f5229d64e50514f58deb1847cd4d80dd8ba4f7b4c218fd8e3e18c7465c241b02'
+          assert hashlib.sha256(base.read_bytes()).hexdigest()=='f06cf8f0aa89e9585f382cdec09bd9eb4bcb587f73ed9e4b0f7b8610b31207e7'
+          assert subprocess.check_output(['git','hash-object','index.html']).decode().strip()=='cbed9d57faef520e66a47e181498ac47219ccc4a'
+          with zipfile.ZipFile(base) as z:
+            assert z.testzip() is None
+            old={n:z.read(n) for n in z.namelist()}
+          with zipfile.ZipFile(current) as z:
+            assert z.testzip() is None
+            bridge=z.read('native-bridge.js')
+          files=dict(old)
+          before='juego-z71-android.html';target='juego-z74-android.html'
+          assert files['index.html'].count(b'./'+before.encode())==2
+          files['index.html']=files['index.html'].replace(b'./'+before.encode(),b'./'+target.encode())
+          html=files.pop(before).decode('utf-8')
+          # Prove the Z71 payload is the current public web, except required native boot details.
+          web=Path('index.html').read_text()
+          pattern=r'<script\b[^>]*\bsrc=["\'][^"\']*native-bridge\.js[^"\']*["\'][^>]*>\s*</script>'
+          native_tag=re.findall(pattern,html,flags=re.I)
+          assert len(native_tag)==1
+          expected,count=re.subn(pattern,lambda _:native_tag[0],web,flags=re.I)
+          assert count==1
+          marker="if('serviceWorker' in navigator && location.protocol==='https:'){"
+          assert expected.count(marker)==1
+          expected=expected.replace(marker,"if(!window.Capacitor?.isNativePlatform?.() && 'serviceWorker' in navigator && location.protocol==='https:'){")
+          expected,count=re.subn(r'<head\b[^>]*>',lambda m:m.group(0)+'<meta name="dfc-report-build" content="Z71 OTA">',expected,count=1,flags=re.I)
+          assert count==1 and html==expected,'Z71 game differs from current web'
+          # Report identifiers only: leave gameplay and web-revision untouched.
+          assert html.count('content="Z71 OTA"')==1
+          html=html.replace('content="Z71 OTA"','content="Z74 OTA"')
+          label="'Dominó Flash Coin 0.12Z.71','Perfil: '"
+          assert html.count(label)==1
+          html=html.replace(label,"'Dominó Flash Coin 0.12Z.74 Android OTA Z74 (base web Z71)','Motor: '+navigator.userAgent,'Perfil: '")
+          files[target]=html.encode()
+          # Keep only the already-verified updater bridge, including in-game OTA check suppression.
+          files['native-bridge.js']=bridge
+          assert b'CapacitorUpdater.notifyAppReady()' in bridge and b'ASIENTO_O_PARTIDA_ACTIVA' in bridge
+          assert b'if (tableOpen()) { window.dfcZ62Perf?.note(' in bridge
+          assert b'function dfcZ72PaintBoard' not in files[target]
+          assert b'dfc-z73-android' not in files[target]
+          assert set(files)==(set(old)-{before})|{target}
+          assert all(files[n]==old[n] for n in old if n not in {'index.html',before,'native-bridge.js'})
+          # Check every tracked matching web asset, not just the HTML.
+          tracked=set(subprocess.check_output(['git','ls-files','-z']).decode().strip(chr(0)).split(chr(0)))
+          suffixes={'.js','.css','.webmanifest','.png','.jpg','.jpeg','.webp','.gif','.svg','.ico','.avif','.mp3','.wav','.ogg','.m4a','.woff','.woff2','.ttf'}
+          checked=0
+          for n,b in files.items():
+            if n in tracked and n!='native-bridge.js' and PurePosixPath(n).suffix.lower() in suffixes:
+              assert Path(n).read_bytes()==b,('web asset mismatch',n)
+              checked+=1
+          assert checked>=20,checked
+          print('Verified exact web Z71 gameplay and tracked assets:',checked)
+          out=t/'0.12Z.74.zip'
+          with zipfile.ZipFile(out,'w',compression=zipfile.ZIP_DEFLATED,compresslevel=6) as z:
+            for n,b in sorted(files.items()):
+              q=PurePosixPath(n)
+              assert not q.is_absolute() and '..' not in q.parts and chr(92) not in n
+              assert q.suffix not in {'.key','.pem','.keystore','.jks','.apk'}
+              z.writestr(n,b)
+          assert out.stat().st_size<95_000_000
+          with zipfile.ZipFile(out) as z:
+            assert z.testzip() is None and set(z.namelist())==set(files)
+            assert all(z.read(n)==b for n,b in files.items())
+          (t/'native-bridge.js').write_bytes(bridge)
+          (t/'game.html').write_text(html)
+          print('Z74 package:',len(files),'files',out.stat().st_size,'bytes',hashlib.sha256(out.read_bytes()).hexdigest())
+          PY
+          node --check "$t/native-bridge.js"
+          node - "$t/game.html" <<'JS'
+          const fs=require('node:fs'),vm=require('node:vm');
+          const h=fs.readFileSync(process.argv[2],'utf8');let checked=0;
+          for(const m of h.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)){
+            if(/\bsrc\s*=|type=["'](?:application\/json|module|importmap)/i.test(m[1]))continue;
+            new vm.Script(m[2]);checked++;
+          }
+          if(checked<100)throw Error('scripts missing');
+          console.log('Inline scripts checked',checked);
+          JS
+          cat > "$t/test-ota.cjs" <<'DFCTEST'
+          const assert=require('node:assert/strict'), fs=require('node:fs'), vm=require('node:vm'), cp=require('node:child_process'), crypto=require('node:crypto');
+          const zip='0.12Z.74.zip';
+          const asset=n=>cp.execFileSync('unzip',['-p',zip,n],{maxBuffer:10e6}).toString();
+          const manifest={version:'0.12Z.74',sha256:crypto.createHash('sha256').update(fs.readFileSync(zip)).digest('hex'),url:'https://cakon170812-hub.github.io/marketflsh/android-approved/bundles/0.12Z.74.zip'};
+          const html=asset('index.html');const reached=[];
+          vm.runInNewContext(html.match(/<script>([\s\S]+?)<\/script>/)[1],{document:{readyState:'complete',hidden:false,addEventListener(){}},location:{replace:x=>reached.push(x),search:'',hash:''},setTimeout(fn,n){if(n<10000)fn();}});
+          assert.deepEqual(reached,['./juego-z74-android.html']);
+          assert.match(asset('juego-z74-android.html'),/Android OTA Z74/); assert.doesNotMatch(asset('juego-z74-android.html'),/function dfcZ72PaintBoard/);
+          let checks=0,active={id:'builtin'},hasSeat=false,openTable=false,mutation=null,sets=0,downloads=0;
+          const nodes=new Map(),st=new Map(),doc={hidden:false,readyState:'complete',getElementById:id=>nodes.get(id),createElement:()=>({style:{setProperty(){}},addEventListener(){}}),addEventListener(){},documentElement:{classList:{add(){}},appendChild(x){nodes.set(x.id,x)}}};
+          nodes.set('dominoTablePanel',{classList:{contains:n=>n==='active'&&openTable}});
+          const window={addEventListener(){},Capacitor:{isNativePlatform:()=>true,getPlatform:()=>'android',Plugins:{App:{addListener(){}},StatusBar:{setOverlaysWebView:async()=>{},hide:async()=>{}},ScreenOrientation:{lock:async()=>{}},CapacitorUpdater:{notifyAppReady:async()=>{},current:async()=>({bundle:active}),download:async arg=>{downloads++;assert.equal(arg.version,manifest.version);assert.equal(arg.url,manifest.url);assert.equal(arg.checksum,manifest.sha256);return {id:'trial-r7'}},set:async({id})=>{assert.equal(id,'trial-r7');sets++;active={id,version:manifest.version}}}}},dfcSupabase:{auth:{getSession:async()=>({data:{session:{access_token:'synthetic'}}})},rpc:async()=>({data:{my_table:hasSeat?7:null,my_state:hasSeat?'playing':null}})}};
+          vm.runInNewContext(asset('native-bridge.js'),{window,document:doc,console:{warn(){},error(...x){throw Error(x.join(' '))}},setTimeout,clearTimeout,setInterval(){},fetch:async()=>{checks++;return {ok:true,json:async()=>manifest}},URL,AbortController,confirm:()=>true,alert(){},MutationObserver:class{constructor(fn){mutation=fn;}observe(){}},sessionStorage:{getItem:k=>st.get(k),setItem:(k,v)=>st.set(k,v),removeItem:k=>st.delete(k)}});
+          (async()=>{
+           await window.dfcOtaCheck();
+           const btn=nodes.get('dfcOTAUserButton');
+           assert.match(btn.textContent,/Actualizar.*Z.74/);assert.equal(btn.hidden,false);assert.equal(downloads,0);
+           const seen=checks;openTable=true;await window.dfcOtaCheck();assert.equal(checks,seen,'OTA check during game');openTable=false;await window.dfcOtaCheck();assert.equal(checks,seen+1,'OTA must resume outside game');
+           await window.dfcInstallApprovedUpdate(); assert.equal(downloads,1);assert.equal(sets,0);assert.match(btn.textContent,/Activar.*Z.74/);
+           openTable=true; await window.dfcInstallApprovedUpdate();assert.equal(sets,0);
+           openTable=false; hasSeat=true;await window.dfcInstallApprovedUpdate();assert.equal(sets,0);
+           hasSeat=false;await window.dfcInstallApprovedUpdate();assert.equal(sets,1);
+           await window.dfcOtaCheck();assert.equal(btn.hidden,true);
+           console.log('Verificado en simulación: aparece, valida el paquete, no activa con partida o asiento, y se oculta tras Z74.');
+          })().catch(err=>{console.error(err);process.exitCode=1});
+          DFCTEST
+          (cd "$t"; node test-ota.cjs)
+      - name: Publicar solo el paquete Android y manifiesto
+        shell: bash
+        run: |
+          set -euo pipefail
+          t="$RUNNER_TEMP/dfc-z74"
+          dst="android-approved/bundles/$VER.zip"
+          test ! -e "$dst"
+          cp "$t/$VER.zip" "$dst"
+          python3 - <<'PY'
+          import json,os,hashlib
+          from pathlib import Path
+          from datetime import datetime,timezone
+          v=os.environ['VER']; package=Path('android-approved/bundles')/(v+'.zip')
+          m={"version":v,"sha":os.environ['GITHUB_SHA'],"url":os.environ['PUBLIC']+'/'+package.as_posix(),"sha256":hashlib.sha256(package.read_bytes()).hexdigest(),"type":"capacitor-web-bundle","created_at":datetime.now(timezone.utc).isoformat()}
+          Path('android-approved/manifest.json').write_text(json.dumps(m,indent=2)+'\n')
+          PY
+          git add -- "$dst" android-approved/manifest.json
+          test "$(git diff --cached --name-only | wc -l)" -eq 2
+          git diff --exit-code -- index.html sw.js script.js native-bridge.js
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Android Z74: paridad con web Z71, puente OTA seguro; web intacta"
+          git push origin HEAD:main
+      - name: Desplegar canal Android
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds"
+      - name: Confirmar manifiesto, descarga y web intacta
+        shell: bash
+        run: |
+          set -euo pipefail
+          t="$RUNNER_TEMP/dfc-z74"
+          for i in {1..24}; do
+            q="?verify=$GITHUB_RUN_ID-$i"
+            if curl -fsS --max-time 10 "$PUBLIC/android-approved/manifest.json$q" -o "$t/live-manifest" &&
+               cmp -s android-approved/manifest.json "$t/live-manifest" &&
+               curl -fsS --max-time 15 "$PUBLIC/index.html$q" -o "$t/live-index" &&
+               cmp -s index.html "$t/live-index" &&
+               curl -fsS --max-time 35 "$PUBLIC/android-approved/bundles/$VER.zip$q" -o "$t/live-zip" &&
+               cmp -s "android-approved/bundles/$VER.zip" "$t/live-zip"; then
+              exit 0
+            fi
+            sleep 10
+          done
+          exit 1
