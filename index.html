@@ -27,7 +27,7 @@
 
 <!-- Domino Flash Coin 1.6.1 · REPARACION DE RECARGAS AUTOMATICAS -->
 <!-- Base: HTML 1.0.1_SONIDO. Conserva lo existente y agrega únicamente las funciones aprobadas. -->
-<html class="dfc-z29-boot-pending dfc-z40-visual-pending" data-app-build="0.12Z.41" data-web-revision="0.12Z.71" lang="es">
+<html class="dfc-z29-boot-pending dfc-z40-visual-pending" data-app-build="0.12Z.41" data-web-revision="0.12Z.75" lang="es">
 <head>
 <script id="dfc-z62-performance">
 /* Local performance hints only: no game state, money, or remote telemetry. */
@@ -6963,12 +6963,12 @@ function dominoBindHandInteractions(){
       if(!Number.isFinite(x)||!Number.isFinite(y)||(x===d.x&&y===d.y))return;
       d.x=x;d.y=y;d.dx=x-d.startX;d.dy=y-d.startY;
       if(d.dx*d.dx+d.dy*d.dy>16)d.moved=true;
-      if(raw)d.ghost.style.setProperty('transform',`translate3d(${d.rect.left+d.dx}px,${d.rect.top+d.dy}px,0)`,'important');
+      // Z75 Android: coalesce all raw samples; paint only the latest position per display frame.
       if(!d.moved&&!raw)return;
-      // iOS keeps its existing frame path. Android's visual is already positioned.
+      // iOS retains its frame path; Android now uses the same display cadence.
       if(!d.frame){const frameAt=performance.now();d.frame=requestAnimationFrame(()=>{
         dfcZ54Measure('touch',performance.now()-frameAt);d.frame=0;if(!d.active||dominoDragState!==d||!d.ghost.isConnected)return;
-        if(!raw)d.ghost.style.setProperty('transform',`translate3d(${d.rect.left+d.dx}px,${d.rect.top+d.dy}px,0)`,'important');
+        d.ghost.style.setProperty('transform',`translate3d(${d.rect.left+d.dx}px,${d.rect.top+d.dy}px,0)`,'important');
         if(!d.moved)return;
         const playable=d.allowed&&canPlay();
         if(playable&&!d.actorUid){d.actorUid=String(dominoState.me);window.dfcZ55Actor?.drag(d.actorUid,null,dominoState);}
@@ -13376,7 +13376,7 @@ function dfcZ69Report(){
  const metric=(x)=>x?.samples?x.p95+' ms ('+x.samples+' muestras)':'sin muestras';
  let heap='no disponible';
  try{const n=performance.memory?.usedJSHeapSize;if(Number.isFinite(n))heap=Math.round(n/1048576)+' MiB (solo memoria JS)';}catch(_){}
- return ['Dominó Flash Coin 0.12Z.71','Perfil: '+({light:'ligero',balanced:'equilibrado',normal:'normal'}[perf.profile]||'sin datos'),
+ return ['Dominó Flash Coin 0.12Z.75','Perfil: '+({light:'ligero',balanced:'equilibrado',normal:'normal'}[perf.profile]||'sin datos'),
  'RAM aproximada (API): '+(perf.hints?.memory?perf.hints.memory+' GB':'no disponible'),'Núcleos lógicos: '+(perf.hints?.cores||'no disponible'),
  'Frame p95: '+(perf.frameP95Ms==null?'sin muestras':perf.frameP95Ms+' ms ('+perf.frameSamples+' muestras)'),
  'Espera de frame táctil p95: '+metric(timings.touch),'Render p95: '+metric(timings.render),'Confirmación de red p95: '+metric(timings.rpc),
