@@ -27,7 +27,7 @@
 
 <!-- Domino Flash Coin 1.6.1 · REPARACION DE RECARGAS AUTOMATICAS -->
 <!-- Base: HTML 1.0.1_SONIDO. Conserva lo existente y agrega únicamente las funciones aprobadas. -->
-<html class="dfc-z29-boot-pending dfc-z40-visual-pending" data-app-build="0.12Z.41" data-web-revision="0.12Z.75" lang="es">
+<html class="dfc-z29-boot-pending dfc-z40-visual-pending" data-app-build="0.12Z.41" data-web-revision="0.12Z.76" lang="es">
 <head>
 <script id="dfc-z62-performance">
 /* Local performance hints only: no game state, money, or remote telemetry. */
@@ -6598,16 +6598,19 @@ function dominoSetDropZones(tileIndex=null,hoverSide=null){
   const board=$('dominoBoard'),tile=dominoSelectedTile!==null?dominoState?.hand?.my_tiles?.[dominoSelectedTile]:null;
   const sides=tile?dominoTileSides(tile,dominoState?.hand):{left:false,right:false};
   const empty=!(dominoState?.hand?.board||[]).length,selected=dominoSelectedTile!==null;
+  // Z76: on Android only, avoid writing unchanged classes during polling and hover.
+  const android=document.documentElement.classList.contains('dfc-android-native')||/Android/i.test(navigator.userAgent||'');
+  const toggle=(el,name,on)=>{if(!el)return;if(android)dfcR17Class(el,name,on);else el.classList.toggle(name,on);};
   if(board){
-    board.classList.toggle('empty-drop-active',selected&&empty);
-    board.classList.toggle('empty-drop-hover',selected&&empty&&!!hoverSide);
+    toggle(board,'empty-drop-active',selected&&empty);
+    toggle(board,'empty-drop-hover',selected&&empty&&!!hoverSide);
     const left=board.querySelector('.domino-end-left'),right=board.querySelector('.domino-end-right');
-    left?.classList.toggle('end-allowed-left',selected&&!empty&&sides.left);
-    right?.classList.toggle('end-allowed-right',selected&&!empty&&sides.right);
-    left?.classList.toggle('end-hover-left',selected&&!empty&&hoverSide==='left'&&sides.left);
-    right?.classList.toggle('end-hover-right',selected&&!empty&&hoverSide==='right'&&sides.right);
+    toggle(left,'end-allowed-left',selected&&!empty&&sides.left);
+    toggle(right,'end-allowed-right',selected&&!empty&&sides.right);
+    toggle(left,'end-hover-left',selected&&!empty&&hoverSide==='left'&&sides.left);
+    toggle(right,'end-hover-right',selected&&!empty&&hoverSide==='right'&&sides.right);
   }
-  $('dominoHand')?.querySelectorAll('[data-domino-tile]').forEach(el=>el.classList.toggle('selected',Number(el.dataset.dominoTile)===dominoSelectedTile));
+  $('dominoHand')?.querySelectorAll('[data-domino-tile]').forEach(el=>toggle(el,'selected',Number(el.dataset.dominoTile)===dominoSelectedTile));
 }
 function dominoHideDropZones(){dominoSelectedTile=null;dominoClearEndHighlights();$('dominoHand')?.querySelectorAll('[data-domino-tile]').forEach(el=>el.classList.remove('selected'))}
 function dominoPointNearRect(x,y,rect,pad=34){
@@ -6968,7 +6971,11 @@ function dominoBindHandInteractions(){
       // iOS retains its frame path; Android now uses the same display cadence.
       if(!d.frame){const frameAt=performance.now();d.frame=requestAnimationFrame(()=>{
         dfcZ54Measure('touch',performance.now()-frameAt);d.frame=0;if(!d.active||dominoDragState!==d||!d.ghost.isConnected)return;
-        d.ghost.style.setProperty('transform',`translate3d(${d.rect.left+d.dx}px,${d.rect.top+d.dy}px,0)`,'important');
+        // Z76: a burst may return to the previously painted position. Keep all input and hover logic, but skip that duplicate write on Android.
+        if(!raw||d.paintedX!==d.dx||d.paintedY!==d.dy){
+          d.ghost.style.setProperty('transform',`translate3d(${d.rect.left+d.dx}px,${d.rect.top+d.dy}px,0)`,'important');
+          if(raw){d.paintedX=d.dx;d.paintedY=d.dy;}
+        }
         if(!d.moved)return;
         const playable=d.allowed&&canPlay();
         if(playable&&!d.actorUid){d.actorUid=String(dominoState.me);window.dfcZ55Actor?.drag(d.actorUid,null,dominoState);}
@@ -7342,7 +7349,13 @@ let dominoPreviousTurn=null,dominoRingSeat=null,dominoRingDeadline=0,dominoRingT
 function dfcR17Text(el,value){if(typeof window!=='undefined'&&window.dfcZ56Credit)window.dfcZ56Credit.write(el,value,true);else if(el&&el.textContent!==value)el.textContent=value;}
 function dfcR17Attr(el,name,value){if(el&&el.getAttribute(name)!==value)el.setAttribute(name,value);}
 function dfcR17Class(el,name,on){if(el&&el.classList.contains(name)!==!!on)el.classList.toggle(name,!!on);}
-function dfcR17Angle(el,value){if(el&&el.style.getPropertyValue('--turn-angle')!==value)el.style.setProperty('--turn-angle',value);}
+function dfcR17Angle(el,value){
+  if(!el)return;
+  // Z76: the CSS variable is consumed only by the decorative ring. Do not invalidate the whole seat on Android.
+  const android=document.documentElement.classList.contains('dfc-android-native')||/Android/i.test(navigator.userAgent||'');
+  const target=android?(el.querySelector('.domino-turn-ring')||el):el;
+  if(target.style.getPropertyValue('--turn-angle')!==value)target.style.setProperty('--turn-angle',value);
+}
 function dominoTurnRingUpdate(seat,deadline,totalMs){
   if(seat&&seat===dominoRingSeat&&deadline===dominoRingDeadline&&totalMs===dominoRingTotal&&(dominoTurnRingFrame||deadline<=mfDominoNow()))return;
   cancelAnimationFrame(dominoTurnRingFrame);dominoTurnRingFrame=0;
@@ -7592,7 +7605,12 @@ function renderDominoState(st){
   window.dfcZ60LocalDrop?.hideSource(st);
   if(dominoSelectedTile!==null){
     if(!myTurn||!tiles[dominoSelectedTile]||!dominoTileLegal(tiles[dominoSelectedTile],h))dominoHideDropZones();
-    else dominoSetDropZones(dominoSelectedTile);
+    else {
+      const drag=dominoDragState;
+      // Z76: background state refreshes must not erase the live Android hover.
+      if(drag?.active&&drag.fastTouch&&drag.idx===dominoSelectedTile)dominoSetDropZones(dominoSelectedTile,drag.hoverSide??null);
+      else dominoSetDropZones(dominoSelectedTile);
+    }
   }
   // 0.12Z: ningún flujo exige otra confirmación después de sentarse.
   const mySeatState=seats.find(x=>String(x.user_id)===String(uid));
@@ -13376,7 +13394,7 @@ function dfcZ69Report(){
  const metric=(x)=>x?.samples?x.p95+' ms ('+x.samples+' muestras)':'sin muestras';
  let heap='no disponible';
  try{const n=performance.memory?.usedJSHeapSize;if(Number.isFinite(n))heap=Math.round(n/1048576)+' MiB (solo memoria JS)';}catch(_){}
- return ['Dominó Flash Coin 0.12Z.75','Perfil: '+({light:'ligero',balanced:'equilibrado',normal:'normal'}[perf.profile]||'sin datos'),
+ return ['Dominó Flash Coin 0.12Z.76','Perfil: '+({light:'ligero',balanced:'equilibrado',normal:'normal'}[perf.profile]||'sin datos'),
  'RAM aproximada (API): '+(perf.hints?.memory?perf.hints.memory+' GB':'no disponible'),'Núcleos lógicos: '+(perf.hints?.cores||'no disponible'),
  'Frame p95: '+(perf.frameP95Ms==null?'sin muestras':perf.frameP95Ms+' ms ('+perf.frameSamples+' muestras)'),
  'Espera de frame táctil p95: '+metric(timings.touch),'Render p95: '+metric(timings.render),'Confirmación de red p95: '+metric(timings.rpc),
