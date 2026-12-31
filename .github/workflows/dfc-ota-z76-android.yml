@@ -1,0 +1,245 @@
+name: Web y Android OTA Z76 - Microoptimización visual
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/dfc-ota-z76-android.yml']
+permissions:
+  contents: write
+  pages: write
+concurrency:
+  group: dfc-android-ota-release
+  cancel-in-progress: false
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      VER: 0.12Z.76
+      PUBLIC: https://cakon170812-hub.github.io/marketflsh
+    steps:
+      - uses: actions/checkout@v4
+      - name: Aplicar microoptimización Android a web y OTA
+        shell: bash
+        run: |
+          set -euo pipefail
+          t="$RUNNER_TEMP/dfc-z76"
+          mkdir -p "$t"
+          cat > "$t/patch.json" <<'PATCH'
+          [["function dominoSetDropZones(tileIndex=null,hoverSide=null){\n  dominoSelectedTile=Number.isInteger(tileIndex)?tileIndex:null;\n  const board=$('dominoBoard'),tile=dominoSelectedTile!==null?dominoState?.hand?.my_tiles?.[dominoSelectedTile]:null;\n  const sides=tile?dominoTileSides(tile,dominoState?.hand):{left:false,right:false};\n  const empty=!(dominoState?.hand?.board||[]).length,selected=dominoSelectedTile!==null;\n  if(board){\n    board.classList.toggle('empty-drop-active',selected&&empty);\n    board.classList.toggle('empty-drop-hover',selected&&empty&&!!hoverSide);\n    const left=board.querySelector('.domino-end-left'),right=board.querySelector('.domino-end-right');\n    left?.classList.toggle('end-allowed-left',selected&&!empty&&sides.left);\n    right?.classList.toggle('end-allowed-right',selected&&!empty&&sides.right);\n    left?.classList.toggle('end-hover-left',selected&&!empty&&hoverSide==='left'&&sides.left);\n    right?.classList.toggle('end-hover-right',selected&&!empty&&hoverSide==='right'&&sides.right);\n  }\n  $('dominoHand')?.querySelectorAll('[data-domino-tile]').forEach(el=>el.classList.toggle('selected',Number(el.dataset.dominoTile)===dominoSelectedTile));\n}","function dominoSetDropZones(tileIndex=null,hoverSide=null){\n  dominoSelectedTile=Number.isInteger(tileIndex)?tileIndex:null;\n  const board=$('dominoBoard'),tile=dominoSelectedTile!==null?dominoState?.hand?.my_tiles?.[dominoSelectedTile]:null;\n  const sides=tile?dominoTileSides(tile,dominoState?.hand):{left:false,right:false};\n  const empty=!(dominoState?.hand?.board||[]).length,selected=dominoSelectedTile!==null;\n  // Z76: on Android only, avoid writing unchanged classes during polling and hover.\n  const android=document.documentElement.classList.contains('dfc-android-native')||/Android/i.test(navigator.userAgent||'');\n  const toggle=(el,name,on)=>{if(!el)return;if(android)dfcR17Class(el,name,on);else el.classList.toggle(name,on);};\n  if(board){\n    toggle(board,'empty-drop-active',selected&&empty);\n    toggle(board,'empty-drop-hover',selected&&empty&&!!hoverSide);\n    const left=board.querySelector('.domino-end-left'),right=board.querySelector('.domino-end-right');\n    toggle(left,'end-allowed-left',selected&&!empty&&sides.left);\n    toggle(right,'end-allowed-right',selected&&!empty&&sides.right);\n    toggle(left,'end-hover-left',selected&&!empty&&hoverSide==='left'&&sides.left);\n    toggle(right,'end-hover-right',selected&&!empty&&hoverSide==='right'&&sides.right);\n  }\n  $('dominoHand')?.querySelectorAll('[data-domino-tile]').forEach(el=>toggle(el,'selected',Number(el.dataset.dominoTile)===dominoSelectedTile));\n}"],["function dfcR17Angle(el,value){if(el&&el.style.getPropertyValue('--turn-angle')!==value)el.style.setProperty('--turn-angle',value);}","function dfcR17Angle(el,value){\n  if(!el)return;\n  // Z76: the CSS variable is consumed only by the decorative ring. Do not invalidate the whole seat on Android.\n  const android=document.documentElement.classList.contains('dfc-android-native')||/Android/i.test(navigator.userAgent||'');\n  const target=android?(el.querySelector('.domino-turn-ring')||el):el;\n  if(target.style.getPropertyValue('--turn-angle')!==value)target.style.setProperty('--turn-angle',value);\n}"],["        d.ghost.style.setProperty('transform',`translate3d(${d.rect.left+d.dx}px,${d.rect.top+d.dy}px,0)`,'important');","        // Z76: a burst may return to the previously painted position. Keep all input and hover logic, but skip that duplicate write on Android.\n        if(!raw||d.paintedX!==d.dx||d.paintedY!==d.dy){\n          d.ghost.style.setProperty('transform',`translate3d(${d.rect.left+d.dx}px,${d.rect.top+d.dy}px,0)`,'important');\n          if(raw){d.paintedX=d.dx;d.paintedY=d.dy;}\n        }"],["    else dominoSetDropZones(dominoSelectedTile);","    else {\n      const drag=dominoDragState;\n      // Z76: background state refreshes must not erase the live Android hover.\n      if(drag?.active&&drag.fastTouch&&drag.idx===dominoSelectedTile)dominoSetDropZones(dominoSelectedTile,drag.hoverSide??null);\n      else dominoSetDropZones(dominoSelectedTile);\n    }"]]
+          PATCH
+          python3 - "$t" <<'PY'
+          import json,hashlib,sys,zipfile,re,subprocess
+          from pathlib import Path,PurePosixPath
+          t=Path(sys.argv[1])
+          base=Path('android-approved/bundles/0.12Z.75.zip')
+          manifest=json.loads(Path('android-approved/manifest.json').read_text())
+          assert manifest['version']=='0.12Z.75'
+          assert hashlib.sha256(base.read_bytes()).hexdigest()==manifest['sha256']=='9474b08b88aede04e1912e34c59f03940f0faed6cebdb01ac02f98d14f2d63b3'
+          assert subprocess.check_output(['git','hash-object','index.html']).decode().strip()=='4d8593b1a8d86d48d024c47ec728cf6563388537'
+          assert subprocess.check_output(['git','hash-object','sw.js']).decode().strip()=='b77390dba089449d3a6df0fdd006acc31fc69d08'
+          with zipfile.ZipFile(base) as z:
+            assert z.testzip() is None
+            old={n:z.read(n) for n in z.namelist()}
+          files=dict(old)
+          before='juego-z75-android.html';target='juego-z76-android.html'
+          assert files['index.html'].count(b'./'+before.encode())==2
+          files['index.html']=files['index.html'].replace(b'./'+before.encode(),b'./'+target.encode())
+          native=files.pop(before).decode('utf-8')
+          web=Path('index.html').read_text()
+          patch=json.loads((t/'patch.json').read_text())
+          def replace(src,a,b):
+            assert src.count(a)==1,(a[:100],src.count(a))
+            return src.replace(a,b,1)
+          def apply(src):
+            for a,b in patch:src=replace(src,a,b)
+            return src
+          # Android-only visual optimizations are shared by Chrome and WebView.
+          webnew=apply(web)
+          native=apply(native)
+          webnew=replace(webnew,'data-web-revision="0.12Z.75"','data-web-revision="0.12Z.76"')
+          webnew=replace(webnew,"'Dominó Flash Coin 0.12Z.75','Perfil: '","'Dominó Flash Coin 0.12Z.76','Perfil: '")
+          native=replace(native,'data-web-revision="0.12Z.75"','data-web-revision="0.12Z.76"')
+          native=replace(native,'content="Z75 OTA"','content="Z76 OTA"')
+          native=replace(native,'Dominó Flash Coin 0.12Z.75 Android OTA Z75 (base web Z75)','Dominó Flash Coin 0.12Z.76 Android OTA Z76 (base web Z76)')
+          # Confirm the game code is still identical apart from established native boot/report identifiers.
+          pattern=r'<script\b[^>]*\bsrc=["\'][^"\']*native-bridge\.js[^"\']*["\'][^>]*>\s*</script>'
+          native_tag=re.findall(pattern,native,flags=re.I)
+          assert len(native_tag)==1
+          expected,count=re.subn(pattern,lambda _:native_tag[0],webnew,flags=re.I)
+          assert count==1
+          expected=replace(expected,"if('serviceWorker' in navigator && location.protocol==='https:'){","if(!window.Capacitor?.isNativePlatform?.() && 'serviceWorker' in navigator && location.protocol==='https:'){")
+          expected,count=re.subn(r'<head\b[^>]*>',lambda m:m.group(0)+'<meta name="dfc-report-build" content="Z76 OTA">',expected,count=1,flags=re.I)
+          assert count==1
+          expected=replace(expected,"'Dominó Flash Coin 0.12Z.76','Perfil: '","'Dominó Flash Coin 0.12Z.76 Android OTA Z76 (base web Z76)','Motor: '+navigator.userAgent,'Perfil: '")
+          assert native==expected,'Native and web gameplay mismatch'
+          files[target]=native.encode()
+          assert set(files)==(set(old)-{before})|{target}
+          assert all(files[n]==old[n] for n in old if n not in {'index.html',before})
+          assert b'CapacitorUpdater.notifyAppReady()' in files['native-bridge.js']
+          assert b'ASIENTO_O_PARTIDA_ACTIVA' in files['native-bridge.js']
+          assert b'function dfcZ72PaintBoard' not in files[target]
+          (t/'web-before.html').write_text(web)
+          (t/'web-after.html').write_text(webnew)
+          (t/'game.html').write_text(native)
+          out=t/'0.12Z.76.zip'
+          with zipfile.ZipFile(out,'w',compression=zipfile.ZIP_DEFLATED,compresslevel=6) as z:
+            for n,b in sorted(files.items()):
+              q=PurePosixPath(n)
+              assert not q.is_absolute() and '..' not in q.parts and chr(92) not in n
+              assert q.suffix not in {'.key','.pem','.keystore','.jks','.apk'}
+              z.writestr(n,b)
+          assert out.stat().st_size<95_000_000
+          with zipfile.ZipFile(out) as z:
+            assert z.testzip() is None and set(z.namelist())==set(files)
+            assert all(z.read(n)==b for n,b in files.items())
+          Path('index.html').write_text(webnew)
+          print('Z76 package:',len(files),'files',out.stat().st_size,'bytes',hashlib.sha256(out.read_bytes()).hexdigest())
+          PY
+          node - "$t/web-after.html" "$t/game.html" <<'JS'
+          const fs=require('node:fs'),vm=require('node:vm');
+          for(const filename of process.argv.slice(2)){
+            let checked=0;const h=fs.readFileSync(filename,'utf8');
+            for(const m of h.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)){
+              if(/\bsrc\s*=|type=["'](?:application\/json|module|importmap)/i.test(m[1]))continue;
+              new vm.Script(m[2]);checked++;
+            }
+            if(checked<100)throw Error('scripts missing');
+            console.log(filename,'inline scripts checked',checked);
+          }
+          JS
+          cat > "$t/test-touch.cjs" <<'TOUCH'
+          const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+          function extract(h){const i=h.indexOf('const move=e=>{',h.indexOf('function dominoBindHandInteractions'));const j=h.indexOf("    piece.addEventListener('pointermove',move);",i);assert(i>0&&j>i);return h.slice(i,j);}
+          function simulate(code,fastTouch,testExtra=false){
+           let paints=0,queue=[],piece={},d={active:true,pointerId:1,el:piece,fastTouch,startX:0,startY:0,rect:{left:5,top:10},ghost:{isConnected:true,style:{setProperty(k,v){paints++;this.last=v}}},allowed:false};
+           const context={piece,dominoDragState:d,performance:{now:()=>1},requestAnimationFrame:f=>{queue.push(f);return queue.length;},dfcZ54Measure(){},canPlay:()=>false};
+           vm.createContext(context);vm.runInContext(code+'\nthis.sendMove=move;',context);
+           for(let i=1;i<=100;i++)context.sendMove({pointerId:1,clientX:i,clientY:i*2,timeStamp:i});
+           assert.equal(queue.length,1);const before=paints;queue.shift()();const result={before,total:paints,final:d.ghost.style.last};
+           if(testExtra){
+             context.sendMove({pointerId:1,clientX:110,clientY:220,timeStamp:110,getCoalescedEvents:()=>[{clientX:118,clientY:236,timeStamp:118},{clientX:120,clientY:240,timeStamp:120}]});
+             assert.equal(queue.length,1);context.sendMove({pointerId:1,clientX:90,clientY:180,timeStamp:90});queue.shift()();assert.equal(paints,2);assert.equal(d.ghost.style.last,'translate3d(125px,250px,0)');
+             context.sendMove({pointerId:1,clientX:121,clientY:242,timeStamp:121});context.sendMove({pointerId:1,clientX:120,clientY:240,timeStamp:122});queue.shift()();assert.equal(paints,2,'duplicate transform was repainted');
+             context.sendMove({pointerId:1,clientX:130,clientY:260,timeStamp:130});d.active=false;queue.shift()();assert.equal(paints,2,'cancelled drag was repainted');
+           }
+           return result;
+          }
+          const old=fs.readFileSync('web-before.html','utf8'),web=fs.readFileSync('web-after.html','utf8'),apk=fs.readFileSync('game.html','utf8');
+          assert.equal(simulate(extract(old),true).total,1);
+          const want={before:0,total:1,final:'translate3d(105px,210px,0)'};
+          assert.deepEqual(simulate(extract(web),true,true),want);
+          assert.deepEqual(simulate(extract(apk),true,true),want);
+          assert.deepEqual(simulate(extract(old),false),want);
+          assert.deepEqual(simulate(extract(web),false),want);
+          assert.deepEqual(simulate(extract(apk),false),want);
+          console.log('DFC_Z76_TOUCH_PASS: Android and iPhone keep Z75 cadence; latest coordinates and cancellation verified');
+          TOUCH
+          (cd "$t"; node test-touch.cjs)
+          cat > "$t/test-visual.cjs" <<'VISUAL'
+          const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+          const read=n=>fs.readFileSync(n,'utf8');
+          function checks(h,android,native=false){
+            let writes=0;
+            function node(initial=[]){const classes=new Set(initial),style=new Map();return {classes,style:{getPropertyValue:k=>style.get(k)||'',setProperty:(k,v)=>{style.set(k,v);}},classList:{contains:k=>classes.has(k),toggle(k,on){writes++;if(on)classes.add(k);else classes.delete(k);}},dataset:{}};}
+            const left=node(),right=node(),board=node(),piece=node(),ring=node(),seat=node(),hand={querySelectorAll:()=>[piece]};
+            piece.dataset.dominoTile='0';board.querySelector=s=>s.includes('left')?left:right;seat.querySelector=()=>ring;
+            const state={hand:{board:[{}],my_tiles:[{}]}},map={dominoBoard:board,dominoHand:hand};
+            const ctx={navigator:{userAgent:android&&!native?'Android':'iPhone'},document:{documentElement:node(native?['dfc-android-native']:[])},$:id=>map[id],dominoState:state,dominoSelectedTile:null,dominoTileSides:()=>({left:true,right:true}),dominoTileLegal:()=>true,tiles:state.hand.my_tiles,h:state.hand,myTurn:true,dominoHideDropZones(){throw Error('unexpected hide')}};
+            vm.createContext(ctx);
+            const f=(start,end)=>h.slice(h.indexOf(start),h.indexOf(end,h.indexOf(start)));
+            vm.runInContext(f('function dominoSetDropZones(','function dominoHideDropZones(')+'\n'+f('function dfcR17Class(','function dominoTurnRingUpdate('),ctx);
+            vm.runInContext("dominoSetDropZones(0,'left')",ctx);
+            assert(left.classes.has('end-hover-left'));assert(piece.classes.has('selected'));
+            const first=writes;for(let i=0;i<100;i++)vm.runInContext("dominoSetDropZones(0,'left')",ctx);
+            const repeated=writes-first;
+            vm.runInContext("dominoSetDropZones(0,'right')",ctx);assert(!left.classes.has('end-hover-left'));assert(right.classes.has('end-hover-right'));
+            ctx.dominoDragState={active:true,fastTouch:android||native,idx:0,hoverSide:'right'};
+            const refresh=f('  if(dominoSelectedTile!==null){','  // 0.12Z: ningún flujo exige otra confirmación');
+            vm.runInContext(refresh,ctx);
+            const hover=right.classes.has('end-hover-right');
+            ctx.seat=seat;vm.runInContext("dfcR17Angle(seat,'27deg')",ctx);
+            return {repeated,hover,seat:seat.style.getPropertyValue('--turn-angle'),ring:ring.style.getPropertyValue('--turn-angle')};
+          }
+          const old=read('web-before.html');
+          const previous=checks(old,true),ios=checks(old,false);
+          assert.equal(previous.repeated,700);assert.equal(previous.hover,false);assert.equal(previous.seat,'27deg');
+          for(const f of ['web-after.html','game.html']){
+            const h=read(f);
+            const expected={repeated:0,hover:true,seat:'',ring:'27deg'};
+            assert.deepEqual(checks(h,true),expected);assert.deepEqual(checks(h,false,true),expected);
+            assert.deepEqual(checks(h,false),ios);
+          }
+          console.log('Z76: 700 redundant class calls -> 0 in 100 unchanged refreshes; Android hover and isolated ring verified; iOS identical.');
+          VISUAL
+          (cd "$t"; node test-visual.cjs)
+          cat > "$t/test-ota.cjs" <<'DFCTEST'
+          const assert=require('node:assert/strict'), fs=require('node:fs'), vm=require('node:vm'), cp=require('node:child_process'), crypto=require('node:crypto');
+          const zip='0.12Z.76.zip';
+          const asset=n=>cp.execFileSync('unzip',['-p',zip,n],{maxBuffer:10e6}).toString();
+          const manifest={version:'0.12Z.76',sha256:crypto.createHash('sha256').update(fs.readFileSync(zip)).digest('hex'),url:'https://cakon170812-hub.github.io/marketflsh/android-approved/bundles/0.12Z.76.zip'};
+          const html=asset('index.html');const reached=[];
+          vm.runInNewContext(html.match(/<script>([\s\S]+?)<\/script>/)[1],{document:{readyState:'complete',hidden:false,addEventListener(){}},location:{replace:x=>reached.push(x),search:'',hash:''},setTimeout(fn,n){if(n<10000)fn();}});
+          assert.deepEqual(reached,['./juego-z76-android.html']);
+          assert.match(asset('juego-z76-android.html'),/Android OTA Z76/); assert.doesNotMatch(asset('juego-z76-android.html'),/function dfcZ72PaintBoard/);
+          let checks=0,active={id:'builtin'},hasSeat=false,openTable=false,mutation=null,sets=0,downloads=0;
+          const nodes=new Map(),st=new Map(),doc={hidden:false,readyState:'complete',getElementById:id=>nodes.get(id),createElement:()=>({style:{setProperty(){}},addEventListener(){}}),addEventListener(){},documentElement:{classList:{add(){}},appendChild(x){nodes.set(x.id,x)}}};
+          nodes.set('dominoTablePanel',{classList:{contains:n=>n==='active'&&openTable}});
+          const window={addEventListener(){},Capacitor:{isNativePlatform:()=>true,getPlatform:()=>'android',Plugins:{App:{addListener(){}},StatusBar:{setOverlaysWebView:async()=>{},hide:async()=>{}},ScreenOrientation:{lock:async()=>{}},CapacitorUpdater:{notifyAppReady:async()=>{},current:async()=>({bundle:active}),download:async arg=>{downloads++;assert.equal(arg.version,manifest.version);assert.equal(arg.url,manifest.url);assert.equal(arg.checksum,manifest.sha256);return {id:'trial-r7'}},set:async({id})=>{assert.equal(id,'trial-r7');sets++;active={id,version:manifest.version}}}}},dfcSupabase:{auth:{getSession:async()=>({data:{session:{access_token:'synthetic'}}})},rpc:async()=>({data:{my_table:hasSeat?7:null,my_state:hasSeat?'playing':null}})}};
+          vm.runInNewContext(asset('native-bridge.js'),{window,document:doc,console:{warn(){},error(...x){throw Error(x.join(' '))}},setTimeout,clearTimeout,setInterval(){},fetch:async()=>{checks++;return {ok:true,json:async()=>manifest}},URL,AbortController,confirm:()=>true,alert(){},MutationObserver:class{constructor(fn){mutation=fn;}observe(){}},sessionStorage:{getItem:k=>st.get(k),setItem:(k,v)=>st.set(k,v),removeItem:k=>st.delete(k)}});
+          (async()=>{
+           await window.dfcOtaCheck();
+           const btn=nodes.get('dfcOTAUserButton');
+           assert.match(btn.textContent,/Actualizar.*Z.76/);assert.equal(btn.hidden,false);assert.equal(downloads,0);
+           const seen=checks;openTable=true;await window.dfcOtaCheck();assert.equal(checks,seen,'OTA check during game');openTable=false;await window.dfcOtaCheck();assert.equal(checks,seen+1,'OTA must resume outside game');
+           await window.dfcInstallApprovedUpdate(); assert.equal(downloads,1);assert.equal(sets,0);assert.match(btn.textContent,/Activar.*Z.76/);
+           openTable=true; await window.dfcInstallApprovedUpdate();assert.equal(sets,0);
+           openTable=false; hasSeat=true;await window.dfcInstallApprovedUpdate();assert.equal(sets,0);
+           hasSeat=false;await window.dfcInstallApprovedUpdate();assert.equal(sets,1);
+           await window.dfcOtaCheck();assert.equal(btn.hidden,true);
+           console.log('Verificado en simulación: aparece, valida el paquete, no activa con partida o asiento, y se oculta tras Z76.');
+          })().catch(err=>{console.error(err);process.exitCode=1});
+          DFCTEST
+          (cd "$t"; node test-ota.cjs)
+      - name: Publicar web y paquete Android en un único commit
+        shell: bash
+        run: |
+          set -euo pipefail
+          t="$RUNNER_TEMP/dfc-z76"
+          dst="android-approved/bundles/$VER.zip"
+          test ! -e "$dst"
+          cp "$t/$VER.zip" "$dst"
+          python3 - <<'PY'
+          import json,os,hashlib
+          from pathlib import Path
+          from datetime import datetime,timezone
+          v=os.environ['VER']; package=Path('android-approved/bundles')/(v+'.zip')
+          m={"version":v,"sha":os.environ['GITHUB_SHA'],"url":os.environ['PUBLIC']+'/'+package.as_posix(),"sha256":hashlib.sha256(package.read_bytes()).hexdigest(),"type":"capacitor-web-bundle","created_at":datetime.now(timezone.utc).isoformat()}
+          Path('android-approved/manifest.json').write_text(json.dumps(m,indent=2)+'\n')
+          PY
+          git add -- "$dst" android-approved/manifest.json index.html
+          test "$(git diff --cached --name-only | wc -l)" -eq 3
+          git diff --exit-code -- sw.js script.js native-bridge.js chain-fix.js z39-visual.js cup-vip.js table-pots.js
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Web y Android Z76: evitar escrituras redundantes y preservar hover"
+          git push origin HEAD:main
+      - name: Desplegar web y canal Android
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds"
+      - name: Confirmar web Z76 y paquete Android íntegro
+        shell: bash
+        run: |
+          set -euo pipefail
+          t="$RUNNER_TEMP/dfc-z76"
+          for i in {1..24}; do
+            q="?verify=$GITHUB_RUN_ID-$i"
+            if curl -fsS --max-time 10 "$PUBLIC/android-approved/manifest.json$q" -o "$t/live-manifest" &&
+               cmp -s android-approved/manifest.json "$t/live-manifest" &&
+               curl -fsS --max-time 15 "$PUBLIC/index.html$q" -o "$t/live-index" &&
+               cmp -s index.html "$t/live-index" &&
+               curl -fsS --max-time 35 "$PUBLIC/android-approved/bundles/$VER.zip$q" -o "$t/live-zip" &&
+               cmp -s "android-approved/bundles/$VER.zip" "$t/live-zip"; then
+              exit 0
+            fi
+            sleep 10
+          done
+          exit 1
