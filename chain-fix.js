@@ -4,6 +4,7 @@ const stage=document.getElementById('dominoStage'), live=document.getElementById
 if(!stage||!live||!hand)return;
 stage.setAttribute('data-dfc-felt-fit','');
 let frame=0;
+const android=document.documentElement.classList.contains('dfc-android-native')||/Android/i.test(navigator.userAgent||'');
 const mainArtwork=new Image(),fallbackArtwork=new Image();
 for(const img of [mainArtwork,fallbackArtwork]){img.addEventListener('load',schedule,{once:true});img.addEventListener('error',schedule,{once:true});}
 mainArtwork.src='./images2/mesa-azul-salon-puntos.webp';fallbackArtwork.src='./images2/mesa-azul-salon.webp';
@@ -52,8 +53,9 @@ function felt(){
  if(!(right>left&&bottom>top))return null;
  return {left,top,right,bottom,width:right-left,height:bottom-top};
 }
-function fit(root=live){
- const safe=felt();if(!safe||!root?.isConnected)return;
+function fit(root=live,sharedSafe=undefined){
+ if(android&&!root?.isConnected)return;
+ const safe=android&&sharedSafe!==undefined?sharedSafe:felt();if(!safe||!root?.isConnected)return;
  const path=root.querySelector('.domino-board-path');
  css(root,'left',`${(safe.left+safe.right)/2}px`);css(root,'top',`${(safe.top+safe.bottom)/2}px`);
  css(root,'right','auto');css(root,'bottom','auto');css(root,'width',`${safe.width}px`);css(root,'height',`${safe.height}px`);
@@ -70,7 +72,7 @@ function fit(root=live){
  css(path,'translate','-50% -50%');css(path,'scale','1');css(path,'rotate','none');css(path,'transform-origin','center center');css(path,'transform',`scale(${scale})`);
  path.setAttribute('data-dfc-fitted','');
 }
-function fitHand(){
+function fitHand(sharedSafe=undefined){
  if(typeof dominoDragState!=='undefined'&&dominoDragState?.active)return;
  const sw=stage.clientWidth,sh=stage.clientHeight;if(!(sw>1&&sh>1))return;
  const vals=getComputedStyle(hand),w=Number.parseFloat(vals.getPropertyValue('--domino-board-tile-h'))||28,h=Number.parseFloat(vals.getPropertyValue('--domino-board-tile-w'))||48;
@@ -82,7 +84,7 @@ function fitHand(){
  const rect=e=>{const r=e.getBoundingClientRect();return {left:(r.left-sr.left)/sx,right:(r.right-sr.left)/sx,top:(r.top-sr.top)/sy,bottom:(r.bottom-sr.top)/sy};};
  const visible=e=>{const c=getComputedStyle(e),r=e.getBoundingClientRect();return c.display!=='none'&&c.visibility!=='hidden'&&r.width>0&&r.height>0;};
  const obstacles=[...stage.querySelectorAll(':is(#dominoChatBtn,#dominoEmojiBtn,#dfcLuxMesasBtn,.domino-live-top-controls,#dominoSeats .domino-avatar,#dominoSeats .dfc-seat-cup,.domino-inside-pot)')].filter(visible).map(rect);
- const safe=felt();if(safe)obstacles.push(safe);
+ const safe=android&&sharedSafe!==undefined?sharedSafe:felt();if(safe)obstacles.push(safe);
  const reserve=3;
  for(let scale=limit;scale>=Math.min(.55,limit);scale*=.90){
    css(hand,'--dfc-hand-short',`${w*scale}px`);css(hand,'--dfc-hand-long',`${h*scale}px`);css(hand,'--dfc-hand-gap',`${gap}px`);
@@ -96,13 +98,25 @@ function fitHand(){
    if(shift!==undefined&&r.left>=0&&r.right<=sw){css(hand,'translate',`0px ${shift}px`);return;}
  }
 }
-function run(){frame=0;fit(live);fit(stage.querySelector('#dfcClosingBoard'));fitHand();}
+function run(){
+ frame=0;
+ if(!android){fit(live);fit(stage.querySelector('#dfcClosingBoard'));fitHand();return;}
+ // Z77: all three surfaces use the same measured felt in a single frame.
+ const safe=felt();fit(live,safe);fit(stage.querySelector('#dfcClosingBoard'),safe);fitHand(safe);
+}
 function schedule(){if(!frame)frame=requestAnimationFrame(run);}
 // Synchronous entry point for the closing/saved snapshot, which can have a different length than live.
 window.dfcFitBoardPath=fit;
 window.dfcBoardFeltBounds=felt;
 window.dfcScheduleBoardFit=schedule;
-const watch=new MutationObserver(records=>{if(records.some(r=>r.type==='attributes'||r.target===live||r.target===hand||r.target.closest?.('#dominoSeats')||r.target.id==='dfcClosingBoard'||[...r.addedNodes].some(n=>n.nodeType===1&&n.id==='dfcClosingBoard')))schedule();});
+function clockTextOnly(r){
+ // The fixed turn label is not a felt obstacle; avoid fitting every numerical tick.
+ if(r.type!=='childList'||!r.target.matches?.('.domino-turn-seconds')||r.addedNodes.length!==1||r.removedNodes.length!==1)return false;
+ const a=r.addedNodes[0],b=r.removedNodes[0];
+ // Retain entry/exit and a digit-width change as possible layout changes.
+ return a.nodeType===3&&b.nodeType===3&&/^\d+$/.test(a.nodeValue||'')&&/^\d+$/.test(b.nodeValue||'')&&a.nodeValue.length===b.nodeValue.length;
+}
+const watch=new MutationObserver(records=>{if(records.some(r=>!(android&&clockTextOnly(r))&&(r.type==='attributes'||r.target===live||r.target===hand||r.target.closest?.('#dominoSeats')||r.target.id==='dfcClosingBoard'||[...r.addedNodes].some(n=>n.nodeType===1&&n.id==='dfcClosingBoard'))))schedule();});
 watch.observe(stage,{childList:true,attributes:true,attributeFilter:['data-gallery-room','data-table-style'],subtree:false});
 watch.observe(live,{childList:true});
 watch.observe(hand,{childList:true});
