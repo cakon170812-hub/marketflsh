@@ -140,11 +140,13 @@
   const memoryBound=()=>/Android/i.test(navigator.userAgent||'')||document.documentElement.classList.contains('dfc-android-native')?3:6;
   function trimArtwork(current){for(const id of artworkByStyle.keys()){if(artworkByStyle.size<=memoryBound())break;if(id!==current)artworkByStyle.delete(id);}}
   function touchArtwork(style,artwork){artworkByStyle.delete(style);artworkByStyle.set(style,artwork);trimArtwork(style);}
-  function paintStyle(key) {
+  const decoding=new WeakSet();
+  function warmDecode(artwork){if(!artwork||decoding.has(artwork)||typeof artwork.decode!=='function')return;decoding.add(artwork);artwork.decode().catch(()=>{});}
+  function paintStyle(key,prewarm=false) {
     const style = labels.has(key) ? key : original;
     if (!stage) return;
     const changed = stage.dataset.tableStyle !== style;
-    if (changed || !stage.hasAttribute('data-table-room')) {
+    if (!prewarm&&(changed || !stage.hasAttribute('data-table-room'))) {
       stage.dataset.tableStyle = style;
       // Keep the shared points-table geometry and CSS fallback active,
       // even on first entry, a slow connection or a missing gallery image.
@@ -156,6 +158,7 @@
     let artwork = artworkByStyle.get(style);
     if (artwork) {
       touchArtwork(style,artwork);
+      if(prewarm){warmDecode(artwork);return;}
       if (artwork.complete && artwork.naturalWidth && (changed || (style!==original&&!stage.hasAttribute('data-gallery-room')))) renderScene(style, artwork);
       return;
     }
@@ -178,7 +181,8 @@
       }
     }, {once:true});
     artwork.src = image(style);
-    if (artwork.complete && artwork.naturalWidth) renderScene(style, artwork);
+    if(prewarm)warmDecode(artwork);
+    else if (artwork.complete && artwork.naturalWidth) renderScene(style, artwork);
   }
 
   let galleryFrame=0;
@@ -192,7 +196,7 @@
   if(stage&&typeof ResizeObserver==='function')new ResizeObserver(queueGallery).observe(stage);
   window.addEventListener('resize',queueGallery,{passive:true});
   window.visualViewport?.addEventListener('resize',queueGallery,{passive:true});
-  window.dfcTableStyles = {paint:paintStyle,cacheSize:()=>artworkByStyle.size};
+  window.dfcTableStyles = {paint:paintStyle,prewarm:(key)=>paintStyle(labels.has(key)?key:original,true),cacheSize:()=>artworkByStyle.size};
   paintStyle(original);
 
   const seats = document.getElementById('dominoSeats');
