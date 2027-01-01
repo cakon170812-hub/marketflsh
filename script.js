@@ -4897,7 +4897,7 @@ const dfcRewardPackage=(()=>{
     completedHand = String(event.detail?.handId || '');
     scheduleTurnCheck();
   });
-  new MutationObserver(scheduleTurnCheck).observe(stage, {childList: true, subtree: true});
+  new MutationObserver(()=>{if(!(document.documentElement.classList.contains('dfc-android-native')||/Android/i.test(navigator.userAgent||''))||dominoState?.hand?.status==='shuffling')scheduleTurnCheck();}).observe(stage, {childList: true, subtree: true});
   document.addEventListener('visibilitychange', scheduleTurnCheck);
 })();
 

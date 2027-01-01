@@ -242,14 +242,16 @@
   const num=badge.shadowRoot.querySelector('b');
   if(badge.dataset.event===d.id&&Number(num.textContent)>count&&!root.matchMedia('(prefers-reduced-motion: reduce)').matches)
    badge.animate?.([{filter:'brightness(2)',transform:'scale(1.12)'},{filter:'brightness(1)',transform:'scale(1)'}],430);
-  badge.dataset.event=d.id;
-  badge.style.setProperty('--art',theme*50+'%');
-  badge.style.setProperty('--arc',arc+'deg');
-  badge.style.setProperty('--glow',['#5aeaff','#f2a1ff','#ffd052'][theme]);
-  num.style.fontSize=count>=1000?'10px':count>=100?'12px':'';
+  const android=doc.documentElement.classList.contains('dfc-android-native')||/Android/i.test(navigator.userAgent||'');
+  if(!android||badge.dataset.event!==String(d.id))badge.dataset.event=d.id;
+  const css=(prop,value)=>{if(!android||badge.style.getPropertyValue(prop)!==value)badge.style.setProperty(prop,value);};
+  css('--art',theme*50+'%');css('--arc',arc+'deg');css('--glow',['#5aeaff','#f2a1ff','#ffd052'][theme]);
+  const font=count>=1000?'10px':count>=100?'12px':'';
+  if(!android||num.style.fontSize!==font)num.style.fontSize=font;
   put(num,String(count));
-  badge.title=field.champion?'Ganador del torneo':'Quedan '+count+' de '+field.total+' jugadores';
-  badge.setAttribute('aria-label',badge.title);
+  const title=field.champion?'Ganador del torneo':'Quedan '+count+' de '+field.total+' jugadores';
+  if(!android||badge.title!==title)badge.title=title;
+  if(!android||badge.getAttribute('aria-label')!==title)badge.setAttribute('aria-label',title);
  }
  function syncGems(s){
   const d=s?.tournament_display,tournament=!!(d?.id&&String(d.table)===String(table));
