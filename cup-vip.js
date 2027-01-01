@@ -572,7 +572,10 @@ async function syncScore(force=false){
    if(epoch!==scoreEpoch||cupUid!==uid)return;
    const delta=changed?Number(data.total_points)-lastTotal:0;
    if(epoch!==scoreEpoch||cupUid!==uid)return;
-   cupSnapshot=data;lastTotal=Number(data.total_points)||0;attach();
+   const android=document.documentElement.classList.contains('dfc-android-native')||/Android/i.test(navigator.userAgent||'');
+   const same=android&&tableActive()&&cupSnapshot&&['enabled','vip','target','progress','total_points','available_points'].every(k=>Object.is(data[k],cupSnapshot[k]))&&document.getElementById('dfc-cup-table-counter')?.isConnected;
+   cupSnapshot=data;lastTotal=Number(data.total_points)||0;
+   if(!same)attach();else window.dfcZ62Perf?.note('cupAttachCached');
    // The authoritative per-event cup imports already carry the actual credits. Do not animate a second inferred total.
    const hasImports=typeof dominoState!=='undefined'&&Array.isArray(dominoState?.copa_imports);
    if(delta>0&&tableActive()&&wasTable&&!hasImports)queuePointsFx(delta,epoch);
@@ -586,10 +589,14 @@ try{if(typeof dominoState!=='undefined'&&dominoState)renderSeatCups(dominoState)
 // Keep visual maintenance separate from scoring and receipt acknowledgement.
 const cupAnchorSelector='#dfc39-home,#dfc39-app .dfc39-header,#dominoStage .domino-live-top-controls,#dfc-z9-open,#dfc-z9-total,#dfc-z9-gem-liquid,#balanceTop';
 const cupOwnSelector='#dfc-cup-header-strip,#dfc-cup-table-counter';
-let attachFrame=0;
+let attachFrame=0,attachRetry=0;
 function scheduleAttach(){
- if(document.hidden||attachFrame)return;
- attachFrame=requestAnimationFrame(()=>{attachFrame=0;if(!document.hidden)attach();});
+ if(document.hidden||attachFrame||attachRetry)return;
+ attachFrame=requestAnimationFrame(()=>{attachFrame=0;if(document.hidden)return;
+   // Only maintenance is deferred; confirmed score changes still attach immediately.
+   if(tableActive()&&window.dfcZ61TouchBusy?.()){window.dfcZ62Perf?.note('cupDeferred');attachRetry=setTimeout(()=>{attachRetry=0;scheduleAttach();},120);return;}
+   attach();
+ });
 }
 function relevantCupMutation(r){
  const target=r.target.nodeType===1?r.target:r.target.parentElement;
@@ -612,7 +619,7 @@ const observer=new MutationObserver(records=>{if(!document.hidden&&records.some(
 observer.observe(document.body,{childList:true,subtree:true});
 setInterval(cupVisualTick,2500);
 document.addEventListener('visibilitychange',()=>{
- if(document.hidden){if(attachFrame){cancelAnimationFrame(attachFrame);attachFrame=0;}return;}
+ if(document.hidden){if(attachFrame){cancelAnimationFrame(attachFrame);attachFrame=0;}if(attachRetry){clearTimeout(attachRetry);attachRetry=0;}return;}
  scheduleAttach();void syncScore(true);void pollCopaVisuals();
 });
 document.addEventListener('dfc:giftStateChanged',()=>{shopNext=0;void syncScore(true);});

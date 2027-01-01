@@ -53,7 +53,14 @@ function felt(){
  if(!(right>left&&bottom>top))return null;
  return {left,top,right,bottom,width:right-left,height:bottom-top};
 }
-function fit(root=live,sharedSafe=undefined){
+// Z83: cache only scheduled duplicate geometry; explicit placement always measures.
+let boardFits=new WeakMap();
+let handFitKey='',handFitStyle='';
+const safeKey=s=>s?[s.left,s.top,s.right,s.bottom].join(','):'';
+const pathKey=(path,items,safe)=>safeKey(safe)+'|'+stage.clientWidth+'x'+stage.clientHeight+'|'+
+ ['width','height','--domino-board-tile-w','--domino-board-tile-h'].map(k=>path.style.getPropertyValue(k)).join(',')+'|'+
+ items.map(t=>t.className+':'+t.style.getPropertyValue('left')+','+t.style.getPropertyValue('top')).join(';');
+function fit(root=live,sharedSafe=undefined,scheduled=false){
  if(android&&!root?.isConnected)return;
  const safe=android&&sharedSafe!==undefined?sharedSafe:felt();if(!safe||!root?.isConnected)return;
  const path=root.querySelector('.domino-board-path');
@@ -61,7 +68,12 @@ function fit(root=live,sharedSafe=undefined){
  css(root,'right','auto');css(root,'bottom','auto');css(root,'width',`${safe.width}px`);css(root,'height',`${safe.height}px`);
  css(root,'min-width','0');css(root,'max-width','none');css(root,'min-height','0');css(root,'max-height','none');css(root,'transform','translate(-50%,-50%)');
  if(!path)return;
- const items=[...path.querySelectorAll('.board-piece')];if(!items.length)return;
+ const items=[...path.querySelectorAll('.board-piece')];if(!items.length){boardFits.delete(root);return;}
+ const key=android?pathKey(path,items,safe):'',previous=boardFits.get(root);
+ if(android&&scheduled&&previous?.path===path&&previous.key===key&&previous.transform===path.style.getPropertyValue('transform')&&previous.left===path.style.getPropertyValue('left')&&previous.top===path.style.getPropertyValue('top')){
+   window.dfcZ62Perf?.note('fitBoardCached');return;
+ }
+ if(android)window.dfcZ62Perf?.note('fitBoardMeasured');
  // Measure actual tile extents, not just the nominal path's CSS width/height.
  let left=Infinity,top=Infinity,right=-Infinity,bottom=-Infinity;
  for(const tile of items){const xx=tile.offsetLeft,yy=tile.offsetTop;left=Math.min(left,xx);top=Math.min(top,yy);right=Math.max(right,xx+tile.offsetWidth);bottom=Math.max(bottom,yy+tile.offsetHeight);}
@@ -70,7 +82,8 @@ function fit(root=live,sharedSafe=undefined){
  const pathWidth=path.offsetWidth,pathHeight=path.offsetHeight;
  css(path,'position','absolute');css(path,'left',`calc(50% + ${(pathWidth/2-(left+right)/2)*scale}px)`);css(path,'top',`calc(50% + ${(pathHeight/2-(top+bottom)/2)*scale}px)`);
  css(path,'translate','-50% -50%');css(path,'scale','1');css(path,'rotate','none');css(path,'transform-origin','center center');css(path,'transform',`scale(${scale})`);
- path.setAttribute('data-dfc-fitted','');
+ if(!android||!path.hasAttribute('data-dfc-fitted'))path.setAttribute('data-dfc-fitted','');
+ if(android)boardFits.set(root,{path,key,transform:path.style.getPropertyValue('transform'),left:path.style.getPropertyValue('left'),top:path.style.getPropertyValue('top')});
 }
 function fitHand(sharedSafe=undefined){
  if(typeof dominoDragState!=='undefined'&&dominoDragState?.active)return;
@@ -83,9 +96,15 @@ function fitHand(sharedSafe=undefined){
  if(!(sx>0&&sy>0))return;
  const rect=e=>{const r=e.getBoundingClientRect();return {left:(r.left-sr.left)/sx,right:(r.right-sr.left)/sx,top:(r.top-sr.top)/sy,bottom:(r.bottom-sr.top)/sy};};
  const visible=e=>{const c=getComputedStyle(e),r=e.getBoundingClientRect();return c.display!=='none'&&c.visibility!=='hidden'&&r.width>0&&r.height>0;};
- const obstacles=[...stage.querySelectorAll(':is(#dominoChatBtn,#dominoEmojiBtn,#dfcLuxMesasBtn,.domino-live-top-controls,#dominoSeats .domino-avatar,#dominoSeats .dfc-seat-cup,.domino-inside-pot)')].filter(visible).map(rect);
+ const candidatesEls=[...stage.querySelectorAll(':is(#dominoChatBtn,#dominoEmojiBtn,#dfcLuxMesasBtn,.domino-live-top-controls,#dominoSeats .domino-avatar,#dominoSeats .dfc-seat-cup,.domino-inside-pot)')];
+ const obstacles=android?candidatesEls.flatMap(e=>{const c=getComputedStyle(e),r=rect(e);return c.display!=='none'&&c.visibility!=='hidden'&&r.right>r.left&&r.bottom>r.top?[r]:[];}):candidatesEls.filter(visible).map(rect);
  const safe=android&&sharedSafe!==undefined?sharedSafe:felt();if(safe)obstacles.push(safe);
  const reserve=3;
+ const rackStyle=()=>['--dfc-hand-short','--dfc-hand-long','--dfc-hand-gap','translate'].map(k=>hand.style.getPropertyValue(k)).join('|');
+ // Include rack footprint; never reuse after an external style/layout change.
+ const rk=android?JSON.stringify([sw,sh,w,h,gap,limit,obstacles,rect(hand)]):'';
+ if(android&&rk===handFitKey&&rackStyle()===handFitStyle){window.dfcZ62Perf?.note('fitHandCached');return;}
+ if(android){handFitKey='';window.dfcZ62Perf?.note('fitHandMeasured');}
  for(let scale=limit;scale>=Math.min(.55,limit);scale*=.90){
    css(hand,'--dfc-hand-short',`${w*scale}px`);css(hand,'--dfc-hand-long',`${h*scale}px`);css(hand,'--dfc-hand-gap',`${gap}px`);
    css(hand,'translate','none');
@@ -95,14 +114,14 @@ function fitHand(sharedSafe=undefined){
    const relevant=obstacles.filter(o=>r.left<o.right+reserve&&r.right>o.left-reserve);
    const candidates=[0,...relevant.flatMap(o=>[o.top-r.bottom-reserve,o.bottom-r.top+reserve])].sort((a,b)=>Math.abs(a)-Math.abs(b));
    const shift=candidates.find(d=>r.top+d>=reserve&&r.bottom+d<=sh-reserve&&!relevant.some(o=>r.top+d<o.bottom+reserve&&r.bottom+d>o.top-reserve));
-   if(shift!==undefined&&r.left>=0&&r.right<=sw){css(hand,'translate',`0px ${shift}px`);return;}
+   if(shift!==undefined&&r.left>=0&&r.right<=sw){css(hand,'translate',`0px ${shift}px`);if(android){handFitKey=JSON.stringify([sw,sh,w,h,gap,limit,obstacles,rect(hand)]);handFitStyle=rackStyle();}return;}
  }
 }
 function run(){
  frame=0;
  if(!android){fit(live);fit(stage.querySelector('#dfcClosingBoard'));fitHand();return;}
  // Z77: all three surfaces use the same measured felt in a single frame.
- const safe=felt();fit(live,safe);fit(stage.querySelector('#dfcClosingBoard'),safe);fitHand(safe);
+ const safe=felt();fit(live,safe,true);fit(stage.querySelector('#dfcClosingBoard'),safe,true);fitHand(safe);
 }
 function schedule(){if(!frame)frame=requestAnimationFrame(run);}
 // Synchronous entry point for the closing/saved snapshot, which can have a different length than live.
@@ -116,12 +135,27 @@ function clockTextOnly(r){
  // Retain entry/exit and a digit-width change as possible layout changes.
  return a.nodeType===3&&b.nodeType===3&&/^\d+$/.test(a.nodeValue||'')&&/^\d+$/.test(b.nodeValue||'')&&a.nodeValue.length===b.nodeValue.length;
 }
-const watch=new MutationObserver(records=>{if(records.some(r=>!(android&&clockTextOnly(r))&&(r.type==='attributes'||r.target===live||r.target===hand||r.target.closest?.('#dominoSeats')||r.target.id==='dfcClosingBoard'||[...r.addedNodes].some(n=>n.nodeType===1&&n.id==='dfcClosingBoard'))))schedule();});
+// Numeric changes inside seats are not a new board layout. Actual footprint changes
+// are caught by ResizeObserver; structural changes still schedule a complete fit.
+const footprintSelector='.domino-seat,.domino-seat-heading,.domino-avatar,.dfc-seat-cup,.domino-live-top-controls,.domino-inside-pot,.dfc-table-scene,#dominoChatBtn,#dominoEmojiBtn,#dfcLuxMesasBtn';
+const observed=new Set();
+let resizeWatch=null;
+function observeFootprints(){if(!resizeWatch)return;const next=new Set(stage.querySelectorAll(footprintSelector));next.add(stage);
+ for(const e of observed)if(!next.has(e)){resizeWatch.unobserve(e);observed.delete(e);}
+ for(const e of next)if(!observed.has(e)){resizeWatch.observe(e);observed.add(e);}
+}
+function textOnly(r){return r.type==='childList'&&r.target.closest?.('#dominoSeats')&&[...r.addedNodes,...r.removedNodes].every(n=>n.nodeType===3);}
+const watch=new MutationObserver(records=>{
+ if(android&&resizeWatch&&records.some(r=>[...r.addedNodes,...r.removedNodes].some(n=>n.nodeType===1&&(n.matches?.(footprintSelector)||n.querySelector?.(footprintSelector)))))observeFootprints();
+ if(android&&records.some(r=>r.type==='attributes')){boardFits=new WeakMap();handFitKey='';}
+ if(records.some(r=>!(android&&(clockTextOnly(r)||(resizeWatch&&textOnly(r))))&&(r.type==='attributes'||r.target===live||r.target===hand||r.target.closest?.('#dominoSeats')||r.target.id==='dfcClosingBoard'||[...r.addedNodes].some(n=>n.nodeType===1&&n.id==='dfcClosingBoard'))))schedule();
+ else if(android)window.dfcZ62Perf?.note('fitTextIgnored');
+});
 watch.observe(stage,{childList:true,attributes:true,attributeFilter:['data-gallery-room','data-table-style'],subtree:false});
 watch.observe(live,{childList:true});
 watch.observe(hand,{childList:true});
 const seats=stage.querySelector('#dominoSeats');if(seats)watch.observe(seats,{childList:true,subtree:true});
-if(typeof ResizeObserver!=='undefined')new ResizeObserver(schedule).observe(stage);
+if(typeof ResizeObserver!=='undefined'){if(android){resizeWatch=new ResizeObserver(()=>{handFitKey='';boardFits=new WeakMap();schedule();});observeFootprints();}else new ResizeObserver(schedule).observe(stage);}
 stage.addEventListener('pointerup',schedule,{passive:true});stage.addEventListener('pointercancel',schedule,{passive:true});
 window.addEventListener('resize',schedule,{passive:true});window.addEventListener('orientationchange',schedule,{passive:true});window.visualViewport?.addEventListener('resize',schedule,{passive:true});
 schedule();
