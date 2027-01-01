@@ -352,7 +352,7 @@ function renderSeatCups(st){
   if(prior&&prior.vip!==val.vip&&points<actual-confirmedProgress){vip=prior.vip;target=prior.target;progress=prior.progress+(points-prior.points);}
   const fraction=progress<=0n?0:progress>=target?1:Number(progress*10000n/target)/10000;
   const icon=cup.querySelector('.dfc-cup-glass');if(icon.style.getPropertyValue('--dfc-cup-fill')!==String(fraction))icon.style.setProperty('--dfc-cup-fill',String(fraction));
-  cup.classList.toggle('negative',points<0n);
+  if(!(document.documentElement.classList.contains('dfc-android-native')||/Android/i.test(navigator.userAgent||''))||cup.classList.contains('negative')!==(points<0n))cup.classList.toggle('negative',points<0n);
   const amount=(points>0n?'+':'')+points.toLocaleString('es-DO')+' pts';
   if(window.dfcZ60Credit)window.dfcZ56Credit?.write(cup.querySelector('.dfc-seat-cup-amount'),amount,true);else put(cup.querySelector('.dfc-seat-cup-amount'),amount);
   put(cup.querySelector('.dfc-seat-cup-percent'),(vip==null?'':'VIP '+vip+' · ')+Math.round(fraction*100)+'%');
@@ -597,11 +597,15 @@ function relevantCupMutation(r){
  if(target?.matches(cupAnchorSelector)||target?.closest('#dfc39-app .dfc39-header,#dominoStage .domino-live-top-controls,#dfc-z9-open,#dfc-z9-total,#dfc-z9-gem-liquid,#balanceTop'))return true;
  return [...r.addedNodes,...r.removedNodes].some(n=>n.nodeType===1&&(n.matches(cupAnchorSelector)||n.querySelector(cupAnchorSelector)));
 }
+let z80LastPeriodicAttach=0;
 function cupVisualTick(){
  if(document.hidden)return;
- const inTable=tableActive();if(inTable!==wasTable){wasTable=inTable;scoreNext=0;}
+ const inTable=tableActive(),changed=inTable!==wasTable;if(changed){wasTable=inTable;scoreNext=0;z80LastPeriodicAttach=0;}
  if(inTable&&window.dfcZ61TouchBusy?.()){window.dfcZ62Perf?.note('cupDeferred');return;}
- scheduleAttach();void syncScore();void pollCopaVisuals();
+ const android=document.documentElement.classList.contains('dfc-android-native')||/Android/i.test(navigator.userAgent||'');
+ const meter=document.getElementById('dfc-cup-table-counter');
+ if(!android||!inTable||changed||!meter?.isConnected||Date.now()-z80LastPeriodicAttach>=10000){z80LastPeriodicAttach=Date.now();scheduleAttach();}
+ void syncScore();void pollCopaVisuals();
 }
 attach();
 const observer=new MutationObserver(records=>{if(!document.hidden&&records.some(relevantCupMutation))scheduleAttach();});

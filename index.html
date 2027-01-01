@@ -27,7 +27,7 @@
 
 <!-- Domino Flash Coin 1.6.1 · REPARACION DE RECARGAS AUTOMATICAS -->
 <!-- Base: HTML 1.0.1_SONIDO. Conserva lo existente y agrega únicamente las funciones aprobadas. -->
-<html class="dfc-z29-boot-pending dfc-z40-visual-pending" data-app-build="0.12Z.41" data-web-revision="0.12Z.79" lang="es">
+<html class="dfc-z29-boot-pending dfc-z40-visual-pending" data-app-build="0.12Z.41" data-web-revision="0.12Z.80" lang="es">
 <head>
 <script id="dfc-z62-performance">
 /* Local performance hints only: no game state, money, or remote telemetry. */
@@ -6410,12 +6410,14 @@ function dominoAvatarHTML(seat,name,mine){
 }
 function bindDominoSeatProfiles(){
   document.querySelectorAll('#dominoSeats .domino-seat.mine .domino-avatar').forEach(el=>{
-    el.setAttribute('role','button');
-    el.setAttribute('tabindex','0');
-    el.setAttribute('aria-label','Cambiar mi foto de perfil');
+    const android=dfcZ79Android();
+    if(android){dfcR17Attr(el,'role','button');dfcR17Attr(el,'tabindex','0');dfcR17Attr(el,'aria-label','Cambiar mi foto de perfil');}
+    else{el.setAttribute('role','button');el.setAttribute('tabindex','0');el.setAttribute('aria-label','Cambiar mi foto de perfil');}
+    if(android&&el.__dfcZ80ProfileClick===el.onclick&&el.__dfcZ80ProfileKey===el.onkeydown)return;
     const open=()=>{ const input=$('dominoAvatarFile'); if(input){input.value='';input.click()} };
     el.onclick=open;
     el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();open()}};
+    if(android){el.__dfcZ80ProfileClick=el.onclick;el.__dfcZ80ProfileKey=el.onkeydown;}
   });
 }
 async function uploadDominoAvatar(file){
@@ -6444,6 +6446,7 @@ function dominoInitials(name,id){
   return String(id||'FC').slice(-2).toUpperCase();
 }
 function dominoResetTableEffects(){
+  if(dfcZ79Android())document.querySelectorAll('[data-dfc-z80-decoration="1"]').forEach(coin=>{for(const anim of coin.getAnimations?.()||[])try{anim.cancel();}catch(_){}coin.remove();});
   window.dfcZ66WaitOrb?.clear();window.dfcZ66LiveSnapshot=null;window.dfcZ67Feedback?.reset();window.dfcZ68Local?.reset();
   dfcZ64BoardCache.clear();dfcZ64HandKey='';dfcZ64HandHTML='';dfcZ64ChatRead=null;window.dfc011rClearBoard?.();
   dominoTurnRingUpdate(null,NaN,0);
@@ -6505,6 +6508,18 @@ const dfcZ64BoardCache=new Map();
 let dfcZ64HandKey='',dfcZ64HandHTML='';
 function dfcZ64TileKey(tiles){
   return tiles.map(t=>String(Number(t?.a??t?.[0]??0))+','+String(Number(t?.b??t?.[1]??0))).join(';');
+}
+// Z80: local cadence, not the server clock. Repaint a full deal only at visible milestones.
+function dfcZ80DealDue(elapsed,count,visible){
+  if(elapsed>=3000)return true;
+  const next=count?Math.min(count,1+Math.floor(Math.max(0,elapsed)/3000*count)):0;
+  return next>visible;
+}
+function dfcZ80CoinBudget(count){return dfcZ79Android()?(window.dfcZ58Visuals?.budget(count,Math.min(count,12))??count):count;}
+function dfcZ80CoinCleanup(coin,anim){
+  if(!dfcZ79Android()){anim.onfinish=()=>coin.remove();return;}
+  coin.dataset.dfcZ80Decoration='1';
+  const clean=()=>coin.remove();anim.onfinish=clean;anim.oncancel=clean;
 }
 function dfcZ79Android(){return document.documentElement.classList.contains('dfc-android-native')||/Android/i.test(navigator.userAgent||'');}
 function dfcZ79ReuseHand(hand,tiles,myTurn,h,key){
@@ -7235,7 +7250,7 @@ async function sendDominoChat(message,kind='text'){
 function dominoUpdateUserMessageButtons(){
   document.querySelectorAll('#dominoSeats .domino-see-message').forEach(btn=>{
     const uid=String(btn.dataset.messageUser||'');
-    btn.classList.toggle('hidden',!dominoUserMessageCache.has(uid));
+    if(dfcZ79Android())dfcR17Class(btn,'hidden',!dominoUserMessageCache.has(uid));else btn.classList.toggle('hidden',!dominoUserMessageCache.has(uid));
   });
 }
 async function openDominoUserMessages(userId,userName='Jugador'){
@@ -7252,7 +7267,9 @@ async function openDominoUserMessages(userId,userName='Jugador'){
 }
 function dominoBindMessageButtons(){
   document.querySelectorAll('#dominoSeats .domino-see-message').forEach(btn=>{
+    const android=dfcZ79Android();if(android&&btn.__dfcZ80MessageClick===btn.onclick)return;
     btn.onclick=e=>{e.preventDefault();e.stopPropagation();openDominoUserMessages(btn.dataset.messageUser,btn.dataset.messageName).catch(()=>{})};
+    if(android)btn.__dfcZ80MessageClick=btn.onclick;
   });
   dominoUpdateUserMessageButtons();
 }
@@ -8462,7 +8479,8 @@ async function saveDominoAdminCard(card){const id=Number(card.dataset.dominoAdmi
       try{
         const h=st?.hand,uid=st?.me;
         const myTurn=!!(h&&h.status==='playing'&&String(h.turn_user_id)===String(uid));
-        document.getElementById('dominoHand')?.classList.toggle('domino-my-turn',myTurn);
+        const hand=document.getElementById('dominoHand');
+        if(dfcZ79Android())dfcR17Class(hand,'domino-my-turn',myTurn);else hand?.classList.toggle('domino-my-turn',myTurn);
       }catch(e){}
       return result;
     };
@@ -8651,12 +8669,14 @@ async function saveDominoAdminCard(card){const id=Number(card.dataset.dominoAdmi
     if(!target||!source)return;
     const tr=target.getBoundingClientRect(),sr=source.getBoundingClientRect();
     const tx=tr.left+tr.width/2,ty=tr.top+tr.height/2,sx=sr.left+sr.width/2,sy=sr.top+sr.height/2;
-    for(let i=0;i<18;i++){
+    const count=dfcZ80CoinBudget(18);
+    for(let j=0;j<count;j++){
+      const i=count===1?0:Math.round(j*17/(count-1));
       const coin=document.createElement('div');coin.className='domino-win-coin';
       const x=sx+(Math.random()*130-65),y=sy+(Math.random()*70-35);coin.style.left=x+'px';coin.style.top=y+'px';document.body.appendChild(coin);
       const dx=tx-x,dy=ty-y;
       const anim=coin.animate([{transform:'translate(-50%,-50%) scale(.45)',opacity:0},{transform:`translate(-50%,-50%) translate(${dx*.18}px,${dy*.05-45}px) scale(1.08)`,opacity:1,offset:.25},{transform:`translate(-50%,-50%) translate(${dx*.68}px,${dy*.58-20}px) scale(.82)`,opacity:1,offset:.72},{transform:`translate(-50%,-50%) translate(${dx}px,${dy}px) scale(.25)`,opacity:0}],{duration:760+i*25,delay:i*22,easing:'cubic-bezier(.18,.75,.2,1)',fill:'forwards'});
-      anim.onfinish=()=>coin.remove();
+      dfcZ80CoinCleanup(coin,anim);
     }
     target.classList.remove('domino-win-balance-pulse');void target.offsetWidth;target.classList.add('domino-win-balance-pulse');setTimeout(()=>target.classList.remove('domino-win-balance-pulse'),900);
   };
@@ -9060,7 +9080,9 @@ async function saveDominoAdminCard(card){const id=Number(card.dataset.dominoAdmi
     const tr=target.getBoundingClientRect(),sr=source.getBoundingClientRect();
     const tx=tr.left+tr.width/2,ty=tr.top+tr.height/2;
     const sx=sr.left+sr.width/2,sy=sr.top+sr.height/2;
-    for(let i=0;i<count;i++){
+    const budget=dfcZ80CoinBudget(count);
+    for(let j=0;j<budget;j++){
+      const i=budget===1?0:Math.round(j*(count-1)/(budget-1));
       const coin=document.createElement('div');
       coin.className='domino-win-coin';
       const x=sx+(Math.random()*70-35),y=sy+(Math.random()*38-19);
@@ -9073,7 +9095,7 @@ async function saveDominoAdminCard(card){const id=Number(card.dataset.dominoAdmi
         {transform:`translate(-50%,-50%) translate(${dx*.68}px,${dy*.60-14}px) scale(.78)`,opacity:1,offset:.72},
         {transform:`translate(-50%,-50%) translate(${dx}px,${dy}px) scale(.22)`,opacity:0}
       ],{duration:690+i*22,delay:i*18,easing:'cubic-bezier(.18,.76,.2,1)',fill:'forwards'});
-      anim.onfinish=()=>coin.remove();
+      dfcZ80CoinCleanup(coin,anim);
     }
     target.classList.remove('domino-credit-pulse');
     void target.offsetWidth;
@@ -12721,7 +12743,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    const incoming=Array.isArray(tiles)?tiles:[];
    const boardLength=Array.isArray(h?.board)?h.board.length:0;
    const panel=document.getElementById('dominoTablePanel');
-   function progress(active){panel?.classList.toggle('dfc-z32-progressive-deal',!!active);}
+   function progress(active){if(!dfcZ79Android()||panel?.classList.contains('dfc-z32-progressive-deal')!==!!active)panel?.classList.toggle('dfc-z32-progressive-deal',!!active);}
    if(!key||!h){if(timer){clearInterval(timer);timer=0;}handId='';phase='';visible=0;stableTiles=[];progress(false);return incoming;}
    if(key!==handId){
      if(timer){clearInterval(timer);timer=0;}handId=key;dealSince=0;stableTiles=[];stableAt=0;passMarks.clear();
@@ -12751,8 +12773,18 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
          progress(true);
          if(!timer)timer=setInterval(()=>{
            if(phase==='dealing'&&typeof dominoState!=='undefined'&&dominoState&&
-              typeof renderDominoState==='function'&&!dominoDragState?.active)renderDominoState(dominoState);
-           else{clearInterval(timer);timer=0;}
+              typeof renderDominoState==='function'&&!dominoDragState?.active){
+             if(dfcZ79Android()){
+               if(!panel?.classList.contains('active')){clearInterval(timer);timer=0;return;}
+               if(document.hidden)return;
+               const current=dominoState.hand;
+               if(String(current?.id||'')!==handId||current?.status!=='playing'||current?.board?.length||current?.me_in_hand!==true){renderDominoState(dominoState);return;}
+               const live=Array.isArray(current.my_tiles)?current.my_tiles:[];
+               const count=live.length||(!current.winner_user_id&&Date.now()-stableAt<1800?stableTiles.length:0);
+               if(!dfcZ80DealDue(Date.now()-dealSince,count,visible))return;
+             }
+             renderDominoState(dominoState);
+           }else{clearInterval(timer);timer=0;}
          },55);
        }
        return source.slice(0,Math.min(visible,source.length));
@@ -13450,7 +13482,7 @@ function dfcZ69Report(){
  const metric=(x)=>x?.samples?x.p95+' ms ('+x.samples+' muestras)':'sin muestras';
  let heap='no disponible';
  try{const n=performance.memory?.usedJSHeapSize;if(Number.isFinite(n))heap=Math.round(n/1048576)+' MiB (solo memoria JS)';}catch(_){}
- return ['Dominó Flash Coin 0.12Z.79','Perfil: '+({light:'ligero',balanced:'equilibrado',normal:'normal'}[perf.profile]||'sin datos'),
+ return ['Dominó Flash Coin 0.12Z.80','Perfil: '+({light:'ligero',balanced:'equilibrado',normal:'normal'}[perf.profile]||'sin datos'),
  'RAM aproximada (API): '+(perf.hints?.memory?perf.hints.memory+' GB':'no disponible'),'Núcleos lógicos: '+(perf.hints?.cores||'no disponible'),
  'Frame p95: '+(perf.frameP95Ms==null?'sin muestras':perf.frameP95Ms+' ms ('+perf.frameSamples+' muestras)'),
  'Espera de frame táctil p95: '+metric(timings.touch),'Render p95: '+metric(timings.render),'Confirmación de red p95: '+metric(timings.rpc),
@@ -17401,19 +17433,19 @@ setInterval(()=>{if(!inTable()||!dominoState?.last_result||!dominoState?.me||bus
       :host.querySelector('.domino-seat.mine[data-seat-user]');
    const avatar=seatNode?.querySelector('.domino-avatar-wrap');
    const hasOwnSeat=!!(seatNode&&avatar&&(seat||seatNode.classList.contains('mine')));
-   p.classList.toggle('dfc-z161-seated',hasOwnSeat);
+   if(dfcZ79Android())dfcR17Class(p,'dfc-z161-seated',hasOwnSeat);else p.classList.toggle('dfc-z161-seated',hasOwnSeat);
    if(seatParent&&seatParent!==seatNode)seatParent.classList.remove('dfc-z161-self');
    if(hasOwnSeat){
      if(!seatNode.classList.contains('dfc-z161-self'))seatNode.classList.add('dfc-z161-self');
      seatParent=seatNode;
      const balances=seatNode.querySelector('.dfc-profile-currency-row')||seatNode;
      if(chip.parentElement!==balances)balances.appendChild(chip);
-     chip.hidden=false;
+     if(!dfcZ79Android()||chip.hidden)chip.hidden=false;
    }else{
      seatParent=null;
      const top=p.querySelector('.domino-live-top-controls');
      if(top&&chip.parentElement!==top)top.insertBefore(chip,top.children[1]||null);
-     chip.hidden=true;
+     if(!dfcZ79Android()||!chip.hidden)chip.hidden=true;
    }
  }
  // Reanclar después del render REAL de la mesa y ante cambios de turno/reparto.
@@ -17425,8 +17457,9 @@ setInterval(()=>{if(!inTable()||!dominoState?.last_result||!dominoState?.me||bus
  const seatHost=get('dominoSeats');
  if(seatHost){
    let scheduled=false;
-   new MutationObserver(()=>{
+   new MutationObserver(records=>{
      if(scheduled)return;
+     if(dfcZ79Android()&&records.every(r=>r.target?.closest?.('.domino-turn-seconds,.dfc011-count,.dfc011-pass,.domino-seat-back-row,.dfc-seat-cup-amount,.dfc-seat-cup-percent')))return;
      scheduled=true;
      queueMicrotask(()=>{scheduled=false;align()});
    }).observe(seatHost,{subtree:true,childList:true,attributes:true,attributeFilter:['class','data-seat-user']});
@@ -18121,9 +18154,9 @@ body.domino-spectating #dominoTablePanel #dominoSpectatorNext{display:flex!impor
 </script>
 <script id="dfc-z27-html-ready-signal">document.dispatchEvent(new Event("dfc-z27-html-ready"));</script>
 <link rel="stylesheet" href="./style.css?v=0.12Z.31">
-<script src="./table-pots.js?v=dfc-z79-estabilidad" defer></script>
+<script src="./table-pots.js?v=dfc-z80-estabilidad" defer></script>
 <script src="./script.js?v=dfc-z79-estabilidad" defer></script>
-<script id="dfc-z40-visual-script" src="./z39-visual.js?v=dfc-z79-estabilidad" defer></script>
+<script id="dfc-z40-visual-script" src="./z39-visual.js?v=dfc-z80-estabilidad" defer></script>
 <script src="./native-bridge.js?v=0.12Z.41-pantalla" type="module"></script>
 <style id="dfc-z27-shared-home-lobby-wallpaper">
 #appView.bg.dfc09-view,

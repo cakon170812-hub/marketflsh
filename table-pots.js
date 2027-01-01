@@ -295,7 +295,10 @@
   doc.querySelectorAll('.dfc-tg45-flight').forEach(el=>{for(const a of el.getAnimations?.()||[])try{a.cancel()}catch(_){}el.remove();});
   void drainPasses();
  }});
- const observer=new MutationObserver(schedule);
+ const observer=new MutationObserver(records=>{
+  const android=doc.documentElement.classList.contains('dfc-android-native')||/Android/i.test(navigator.userAgent||'');
+  if(!android||!records.every(r=>r.type==='childList'&&r.target?.closest?.('.domino-turn-seconds,.dfc011-count,.dfc011-pass,.domino-seat-back-row,.dfc-seat-cup-amount,.dfc-seat-cup-percent')))schedule();
+ });
  doc.addEventListener('visibilitychange',()=>{if(doc.hidden){releaseSeatsObserver();stopEffects();displayKey='';candidateImports=false;resetSeats();balances={};}});
  function key(id,uid){return String(uid||'')+':'+String(id||0);}
  function setContext(id,uid){
@@ -322,18 +325,22 @@
   const v=mount();if(!v)return;
   const result=select(state,points,pool,pointHint);
   put(v.title,result.title);
-  const tournament=result.kind==='tournament';v.hand.hidden=!tournament;v.prizeLabel.hidden=!tournament;if(v.base.hasAttribute('data-dfc-pot-tournament')!==tournament){v.base.toggleAttribute('data-dfc-pot-tournament',tournament);schedulePotLayout();}
+  const android=doc.documentElement.classList.contains('dfc-android-native')||/Android/i.test(navigator.userAgent||'');
+  const hidden=(el,value)=>{if(!android||el.hidden!==value)el.hidden=value;};
+  const title=(el,value)=>{if(!android||el.title!==value)el.title=value;};
+  const attr=(el,key,value)=>{if(!android||el.getAttribute(key)!==value)el.setAttribute(key,value);};
+  const tournament=result.kind==='tournament';hidden(v.hand,!tournament);hidden(v.prizeLabel,!tournament);if(v.base.hasAttribute('data-dfc-pot-tournament')!==tournament){v.base.toggleAttribute('data-dfc-pot-tournament',tournament);schedulePotLayout();}
   const h=result.hand;
-  if(!h||v.handValue.dataset.flightHand!==h.id){delete v.handValue.dataset.flightHand;put(v.handValue,h?'💎 '+gems.format(h.total):'—');}
+  if(!h||v.handValue.dataset.flightHand!==h.id){if(!android||'flightHand' in v.handValue.dataset)delete v.handValue.dataset.flightHand;put(v.handValue,h?'💎 '+gems.format(h.total):'—');}
   put(v.handFee,h?'Cuota '+gems.format(h.fee)+' × '+h.count:'Esperando aportes');
-  v.handValue.title=h?'Bote confirmado de la mano':'Sin cobro confirmado';
+  title(v.handValue,h?'Bote confirmado de la mano':'Sin cobro confirmado');
   put(v.fc,result.fc===null?'— FC':fmt.format(result.fc)+' FC');
   put(v.diamonds,result.diamonds===null?'— diamantes':gems.format(result.diamonds)+' diamantes');
-  v.fc.title=result.fc===null?'El servidor aún no ha informado el bote Flash Coin':'Bote Flash Coin confirmado';
-  v.diamonds.title=result.diamonds===null?'El servidor aún no ha informado un bote de diamantes; no es el saldo personal':'Bote de diamantes confirmado';
-  v.fc.setAttribute('aria-label',result.fc===null?'Bote Flash Coin no informado':'Bote Flash Coin '+fmt.format(result.fc));
-  v.diamonds.setAttribute('aria-label',result.diamonds===null?'Bote de diamantes no informado':'Bote de diamantes '+gems.format(result.diamonds));
-  v.personal.hidden=true;
+  title(v.fc,result.fc===null?'El servidor aún no ha informado el bote Flash Coin':'Bote Flash Coin confirmado');
+  title(v.diamonds,result.diamonds===null?'El servidor aún no ha informado un bote de diamantes; no es el saldo personal':'Bote de diamantes confirmado');
+  attr(v.fc,'aria-label',result.fc===null?'Bote Flash Coin no informado':'Bote Flash Coin '+fmt.format(result.fc));
+  attr(v.diamonds,'aria-label',result.diamonds===null?'Bote de diamantes no informado':'Bote de diamantes '+gems.format(result.diamonds));
+  hidden(v.personal,true);
  }
  function syncState(s,id,uid,hint=false){
   setContext(id,uid);state=s||null;syncGems(state);pointHint=!!hint||!!points;
