@@ -1,0 +1,129 @@
+name: Diagnostico Z85 - pruebas sin publicar
+on:
+  push:
+    branches: [diagnostico-z85-fluidez]
+    paths: ['.github/workflows/dfc-z85-diagnostico.yml']
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+      - name: Comparar código real y candidato en Node y Chromium
+        shell: bash
+        run: |
+          set -euo pipefail
+          t="$RUNNER_TEMP/dfc-z85"
+          mkdir -p "$t"
+          cat > "$t/diagnostic.cjs" <<'JS'
+          const fs=require('node:fs'),assert=require('node:assert/strict');
+          const data={"old":"  const previous = window.dominoTurnRingUpdate;\n  if (typeof previous === 'function') {\n    // Keep the authoritative timing and the seconds label used by the table.\n    window.dominoTurnRingUpdate = function(seat, deadline, totalMs) {\n      cancelAnimationFrame(dominoTurnRingFrame);\n      if (!seat) return;\n      const fullTurn = 360;\n      const draw = () => {\n        if (!seat.isConnected || !seat.classList.contains('turn')) return;\n        const remaining = Math.max(0, deadline - mfDominoNow());\n        const angle = Math.min(fullTurn, remaining / totalMs * fullTurn);\n        seat.style.setProperty('--turn-angle', angle.toFixed(2) + 'deg');\n        const seconds = String(Math.ceil(remaining / 1000));\n        const label = seat.querySelector('.domino-turn-seconds');\n        if (label && label.textContent !== seconds) label.textContent = seconds;\n        if (remaining > 0) dominoTurnRingFrame = requestAnimationFrame(draw);\n      };\n      draw();\n    };\n  }\n\n","candidate":"  const previous = window.dominoTurnRingUpdate;\n  if (typeof previous === 'function') {\n    // Keep the authoritative timing and the seconds label used by the table.\n    let lastSeat=null,lastDeadline=null,lastTotal=null;\n    window.dominoTurnRingUpdate = function(seat, deadline, totalMs) {\n      const android=document.documentElement.classList.contains('dfc-android-native')||/Android/i.test(navigator.userAgent||'');\n      if(android){\n        if(seat&&seat===lastSeat&&deadline===lastDeadline&&totalMs===lastTotal&&(dominoTurnRingFrame||deadline<=mfDominoNow()))return;\n        cancelAnimationFrame(dominoTurnRingFrame);dominoTurnRingFrame=0;\n        lastSeat=seat;lastDeadline=deadline;lastTotal=totalMs;\n        if(!seat||!Number.isFinite(deadline)||!Number.isFinite(totalMs)||totalMs<=0)return;\n        const ring=seat.querySelector('.domino-turn-ring')||seat,label=seat.querySelector('.domino-turn-seconds');\n        let lastPaint=-Infinity,lastSecond=null,lastUrgent=null;\n        const paint=(stamp)=>{\n          dominoTurnRingFrame=0;if(!seat.isConnected||!seat.classList.contains('turn'))return;\n          const remaining=Math.max(0,deadline-mfDominoNow());\n          const interval=window.dfcZ62Perf?.ringInterval?.()??48;\n          if(stamp-lastPaint>=interval||remaining===0){\n            lastPaint=stamp;\n            const angle=Math.min(360,remaining/totalMs*360).toFixed(2)+'deg';\n            if(ring.style.getPropertyValue('--turn-angle')!==angle)ring.style.setProperty('--turn-angle',angle);\n            const second=String(Math.ceil(remaining/1000)),urgent=remaining<=5000;\n            if(second!==lastSecond){lastSecond=second;if(label&&label.textContent!==second)label.textContent=second;}\n            if(urgent!==lastUrgent){lastUrgent=urgent;if(seat.classList.contains('urgent')!==urgent)seat.classList.toggle('urgent',urgent);}\n            window.dfcZ62Perf?.note?.('ringPaint');\n          }\n          if(remaining>0)dominoTurnRingFrame=requestAnimationFrame(paint);\n        };\n        paint(performance.now());return;\n      }\n      // The previous iPhone/web path remains byte-for-byte below.\n      cancelAnimationFrame(dominoTurnRingFrame);\n      if (!seat) return;\n      const fullTurn = 360;\n      const draw = () => {\n        if (!seat.isConnected || !seat.classList.contains('turn')) return;\n        const remaining = Math.max(0, deadline - mfDominoNow());\n        const angle = Math.min(fullTurn, remaining / totalMs * fullTurn);\n        seat.style.setProperty('--turn-angle', angle.toFixed(2) + 'deg');\n        const seconds = String(Math.ceil(remaining / 1000));\n        const label = seat.querySelector('.domino-turn-seconds');\n        if (label && label.textContent !== seconds) label.textContent = seconds;\n        if (remaining > 0) dominoTurnRingFrame = requestAnimationFrame(draw);\n      };\n      draw();\n    };\n  }\n\n","galleryOld":"  function fitGallery(artwork){\n    if(!stage||!artwork?.naturalWidth||!artwork?.naturalHeight)return;\n    const w=stage.clientWidth,h=stage.clientHeight,a=artwork.naturalWidth/artwork.naturalHeight;\n    if(w<=0||h<=0){stage.removeAttribute('data-gallery-room');return;}\n    // En Android horizontal, expandir solamente el arte estático cuando la diferencia\n    // de aspecto es moderada; las fichas mantienen sus dimensiones independientes.\n    const nativeLandscape=document.documentElement.classList.contains('dfc-android-native')&&w>h;\n    const aspectFactor=(w/h)/a;\n    const compact=nativeLandscape&&aspectFactor>=.77&&aspectFactor<=1.30;\n    const sw=compact?w:Math.min(w,h*a),sh=compact?h:sw/a;\n    if(!(sw>1&&sh>1)){stage.removeAttribute('data-gallery-room');return;}\n    const set=(name,value)=>{if(scene.style.getPropertyValue(name)!==value)scene.style.setProperty(name,value);if(stage.style.getPropertyValue(name)!==value)stage.style.setProperty(name,value);};\n    set('--dfc-scene-width',sw+'px');set('--dfc-scene-height',sh+'px');\n    set('--dfc-scene-x',(w-sw)/2+'px');set('--dfc-scene-y',(h-sh)/2+'px');\n    stage.setAttribute('data-gallery-room','');\n  }\n","galleryNew":"  function fitGallery(artwork){\n    if(!stage||!artwork?.naturalWidth||!artwork?.naturalHeight)return;\n    const w=stage.clientWidth,h=stage.clientHeight,a=artwork.naturalWidth/artwork.naturalHeight;\n    if(w<=0||h<=0){stage.removeAttribute('data-gallery-room');return;}\n    // En Android horizontal, expandir solamente el arte estático cuando la diferencia\n    // de aspecto es moderada; las fichas mantienen sus dimensiones independientes.\n    const nativeLandscape=document.documentElement.classList.contains('dfc-android-native')&&w>h;\n    const aspectFactor=(w/h)/a;\n    const compact=nativeLandscape&&aspectFactor>=.77&&aspectFactor<=1.30;\n    const sw=compact?w:Math.min(w,h*a),sh=compact?h:sw/a;\n    if(!(sw>1&&sh>1)){stage.removeAttribute('data-gallery-room');return;}\n    const set=(name,value)=>{if(scene.style.getPropertyValue(name)!==value)scene.style.setProperty(name,value);if(stage.style.getPropertyValue(name)!==value)stage.style.setProperty(name,value);};\n    set('--dfc-scene-width',sw+'px');set('--dfc-scene-height',sh+'px');\n    set('--dfc-scene-x',(w-sw)/2+'px');set('--dfc-scene-y',(h-sh)/2+'px');\n    if(!stage.hasAttribute('data-gallery-room'))stage.setAttribute('data-gallery-room','');\n  }\n","secOld":"function dfcZ69SecondaryMutation(records){\n const dialog='.overlay,.modal,[role=\"dialog\"],#dfcZ31GiftsModal,#dfcOTAAdminModal';\n const root='#appView,#authView,#leaderPanel,#dominoTablePanel,#dominoLobbyPanel,#emailConfirmView';\n const transient='.dfc-z48-drag-ghost,.dfc-z53-remote-drag,.dfc-real-rack,.dfc-standing-back,.domino-piece';\n return records.some(r=>{\n  const t=r.target;\n  if(t.matches?.(dialog)||t.matches?.(root))return true;\n  if(t.closest?.(transient))return false;\n  if(r.type==='childList')return [...r.addedNodes,...r.removedNodes].some(n=>n.nodeType===1&&(n.matches?.(dialog)||n.querySelector?.(dialog)));\n  if(t.closest?.('#dominoStage'))return false;\n  // Only a dialog, a screen root or a container that can actually hide one matters.\n  return !!(t.childElementCount&&t.querySelector?.(dialog+','+root));\n });\n}\n","secNew":"function dfcZ69SecondaryMutation(records){\n const dialog='.overlay,.modal,[role=\"dialog\"],#dfcZ31GiftsModal,#dfcOTAAdminModal';\n const root='#appView,#authView,#leaderPanel,#dominoTablePanel,#dominoLobbyPanel,#emailConfirmView';\n const transient='.dfc-z48-drag-ghost,.dfc-z53-remote-drag,.dfc-real-rack,.dfc-standing-back,.domino-piece';\n return records.some(r=>{\n  const t=r.target;\n  if(t.id==='dominoTablePanel'&&r.type==='attributes'&&r.attributeName==='class'&&typeof r.oldValue==='string'){\n    const old=new Set(r.oldValue.split(/\\s+/).filter(Boolean)),now=new Set(t.classList);\n    const changed=[...old,...now].filter(c=>old.has(c)!==now.has(c));\n    if(changed.length&&changed.every(c=>['dfc-z32-progressive-deal','dfc012c-locked','dfc011w-clear','dfc012a-mixing','dfc012a-dealing'].includes(c)))return false;\n  }\n  if(t.matches?.(dialog)||t.matches?.(root))return true;\n  if(t.closest?.(transient))return false;\n  if(r.type==='childList')return [...r.addedNodes,...r.removedNodes].some(n=>n.nodeType===1&&(n.matches?.(dialog)||n.querySelector?.(dialog)));\n  if(t.closest?.('#dominoStage'))return false;\n  // Only a dialog, a screen root or a container that can actually hide one matters.\n  return !!(t.childElementCount&&t.querySelector?.(dialog+','+root));\n });\n}\n"};
+          
+          function suite(data,document,navigator){
+           const ok=(v,m)=>{if(!v)throw Error(m)};
+           function simulate(code,hz,android,interval){
+             let t=0,seq=0,callbacks=new Map(),parentWrites=0,ringWrites=0;
+             const seat=document.createElement('div'),ring=document.createElement('span'),label=document.createElement('span');
+             seat.className='turn';ring.className='domino-turn-ring';label.className='domino-turn-seconds';seat.append(ring,label);document.body.append(seat);
+             const intercept=(el,on)=>{const s=el.style.setProperty.bind(el.style);el.style.setProperty=(...args)=>{if(args[0]==='--turn-angle')on();return s(...args);};};
+             intercept(seat,()=>parentWrites++);intercept(ring,()=>ringWrites++);
+             const nav={userAgent:android?'Android':'iPhone'};
+             const window={dominoTurnRingUpdate(){},dfcZ62Perf:{ringInterval:()=>interval,note(){}}};
+             const raf=f=>{callbacks.set(++seq,f);return seq;},cancel=id=>callbacks.delete(id);
+             document.documentElement.classList.toggle('dfc-android-native',android);
+             const run=new Function('window','document','navigator','performance','requestAnimationFrame','cancelAnimationFrame','mfDominoNow','let dominoTurnRingFrame=0;\n'+code);
+             run(window,document,nav,{now:()=>t},raf,cancel,()=>t);
+             const fire=()=>{const arr=[...callbacks.values()];callbacks.clear();arr.forEach(f=>f(t));};
+             const deadline=15000,total=15000;
+             window.dominoTurnRingUpdate(seat,deadline,total);
+             const first=ring.style.getPropertyValue('--turn-angle')||seat.style.getPropertyValue('--turn-angle');
+             ok(first==='360.00deg','initial circle '+first);
+             for(let i=1;i<=Math.ceil(15000/(1000/hz));i++){
+               t=Math.min(15000,i*1000/hz);
+               if(i%Math.round(hz*1.1)===0)window.dominoTurnRingUpdate(seat,deadline,total);
+               fire();
+             }
+             ok(label.textContent==='0','official seconds not zero');
+             ok((ring.style.getPropertyValue('--turn-angle')||seat.style.getPropertyValue('--turn-angle'))==='0.00deg','final angle');
+             ok(callbacks.size===0,'timer did not finish');
+             // New turn starts at a full circle; exit cancels its callback.
+             const previousWrites=parentWrites+ringWrites;
+             t=16000;window.dominoTurnRingUpdate(seat,31000,15000);ok(callbacks.size===1,'new turn');
+             window.dominoTurnRingUpdate(null,NaN,0);ok(callbacks.size===0,'exit cancellation');
+             seat.remove();
+             return {writes:previousWrites,parentWrites:parentWrites-(android&&ringWrites?0:1),ringWrites:ringWrites-(android&&ringWrites?1:0)};
+           }
+           const rings=[];
+           for(const hz of [60,90,120]){
+             const before=simulate(data.old,hz,true,48),after=simulate(data.candidate,hz,true,48);
+             ok(after.writes<before.writes*.5,'expected >50% reduction at '+hz);
+             ok(after.parentWrites===0,'writes should target ring only');
+             rings.push({hz,before:before.writes,after:after.writes,parentWrites:after.parentWrites,reductionPct:Math.round(100*(1-after.writes/before.writes))});
+           }
+           const iphoneBefore=simulate(data.old,60,false,48),iphoneAfter=simulate(data.candidate,60,false,48);
+           ok(JSON.stringify(iphoneBefore)===JSON.stringify(iphoneAfter),'iPhone path changed');
+           function gallery(code){
+             const stage=document.createElement('div'),scene=document.createElement('div');
+             stage.style.width='800px';stage.style.height='440px';stage.append(scene);document.body.append(stage);
+             let marks=0;const set=stage.setAttribute.bind(stage);
+             stage.setAttribute=(k,v)=>{if(k==='data-gallery-room')marks++;return set(k,v);};
+             const fit=new Function('stage','scene','document',code+'\nreturn fitGallery;')(stage,scene,document);
+             document.documentElement.classList.add('dfc-android-native');
+             const artwork={naturalWidth:1600,naturalHeight:900};
+             for(let j=0;j<120;j++)fit(artwork);
+             const steadyMarks=marks,stable=stage.style.getPropertyValue('--dfc-scene-width');
+             stage.style.width='700px';fit(artwork);
+             const next=stage.style.getPropertyValue('--dfc-scene-width');
+             ok(stable!==next,'resize must change geometry');
+             stage.style.width='0px';fit(artwork);ok(!stage.hasAttribute('data-gallery-room'),'hidden stage clears mode');
+             stage.style.width='700px';fit(artwork);ok(stage.hasAttribute('data-gallery-room'),'restored stage must fit');
+             stage.remove();return {steadyMarks,stable,next};
+           }
+           const galleryBefore=gallery(data.galleryOld),galleryAfter=gallery(data.galleryNew);
+           ok(galleryBefore.steadyMarks===120&&galleryAfter.steadyMarks===1,'duplicate attribute writes not eliminated');
+           ok(galleryBefore.stable===galleryAfter.stable&&galleryBefore.next===galleryAfter.next,'geometry changed');
+           const secondary=code=>new Function(code+'\nreturn dfcZ69SecondaryMutation;')();
+           const beforeSec=secondary(data.secOld),afterSec=secondary(data.secNew);
+           const panel=document.createElement('div');panel.id='dominoTablePanel';panel.className='overlay active';document.body.append(panel);
+           let oldClass=panel.className,before=0,after=0;
+           for(let i=0;i<40;i++){panel.classList.toggle('dfc012c-locked');const rec={target:panel,type:'attributes',attributeName:'class',oldValue:oldClass};oldClass=panel.className;if(beforeSec([rec]))before++;if(afterSec([rec]))after++;}
+           panel.classList.remove('active');ok(afterSec([{target:panel,type:'attributes',attributeName:'class',oldValue:oldClass}]),'real close ignored');
+           const unknownOld=panel.className;panel.classList.add('unrecognized');ok(afterSec([{target:panel,type:'attributes',attributeName:'class',oldValue:unknownOld}]),'unknown class suppressed');
+           panel.remove();ok(before===40&&after===0,'secondary phase filter');
+           return {rings,iphone:{before:iphoneBefore.writes,after:iphoneAfter.writes},gallery:{before:galleryBefore.steadyMarks,after:galleryAfter.steadyMarks,resize:galleryAfter.next},secondary:{before,after}};
+          }
+          
+          
+          function fakeDocument(){
+           class Style{constructor(){this.values=new Map()}setProperty(k,v){this.values.set(k,String(v))}getPropertyValue(k){return this.values.get(k)||''}set width(v){this.setProperty('width',v)}set height(v){this.setProperty('height',v)}}
+           class Element{
+            constructor(tag){this.tagName=tag;this.children=[];this.style=new Style();this.attrs=new Map();this.isConnected=false;this.textContent='';this.id='';this.tokens=new Set();const self=this;this.classList={contains:n=>self.tokens.has(n),toggle:(n,v)=>{const on=v===undefined?!self.tokens.has(n):!!v;on?self.tokens.add(n):self.tokens.delete(n);return on},add:n=>self.tokens.add(n),remove:n=>self.tokens.delete(n),[Symbol.iterator]:()=>self.tokens[Symbol.iterator]()};}
+            get className(){return [...this.tokens].join(' ')}set className(v){this.tokens=new Set(v.split(/\s+/).filter(Boolean))}
+            get clientWidth(){return Number.parseFloat(this.style.getPropertyValue('width'))||0}get clientHeight(){return Number.parseFloat(this.style.getPropertyValue('height'))||0}
+            append(...els){for(const e of els){e.isConnected=true;this.children.push(e)}}remove(){this.isConnected=false}
+            querySelector(sel){return this.children.find(e=>e.matches(sel))||null}matches(sel){return sel.split(',').some(s=>s.startsWith('.')?this.classList.contains(s.slice(1)):s.startsWith('#')?this.id===s.slice(1):false)}
+            setAttribute(k,v){this.attrs.set(k,v)}hasAttribute(k){return this.attrs.has(k)}removeAttribute(k){this.attrs.delete(k)}
+           }
+           return {documentElement:new Element('html'),body:new Element('body'),createElement:t=>new Element(t)};
+          }
+          
+          const styles=fs.readFileSync('domino-table-styles.js','utf8'),index=fs.readFileSync('index.html','utf8');
+          assert(styles.includes(data.old));assert(styles.includes(data.galleryOld));assert(index.includes(data.secOld));
+          console.log('NODE_BASELINE_MATCH',JSON.stringify(suite(data,fakeDocument(),{})));
+          const html='<!doctype html><meta charset="utf-8"><body><output id="result">PENDING</output><script>'+ 'const data='+JSON.stringify(data).replace(/<\/script/gi,'<\\/script')+';\n'+suite.toString()+';\ntry{document.getElementById("result").textContent="DFC_Z85_PASS "+JSON.stringify(suite(data,document,navigator));}catch(e){document.getElementById("result").textContent="DFC_Z85_FAIL "+String(e.stack||e);}</'+'script>';
+          fs.writeFileSync(process.argv[2],html);
+          
+          JS
+          node "$t/diagnostic.cjs" "$t/test.html"
+          browser="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
+          "$browser" --headless --no-sandbox --disable-gpu --disable-dev-shm-usage --dump-dom "file://$t/test.html" > "$t/result.html" 2>"$t/browser.log"
+          python3 - "$t/result.html" <<'PY'
+          import re,sys,html
+          s=open(sys.argv[1]).read()
+          m=re.search(r'<output id="result">(.*?)</output>',s,re.S)
+          result=html.unescape(m.group(1)) if m else 'NO RESULT'
+          print(result)
+          assert result.startswith('DFC_Z85_PASS '),result
+          PY
