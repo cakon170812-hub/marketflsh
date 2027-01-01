@@ -27,7 +27,7 @@
 
 <!-- Domino Flash Coin 1.6.1 · REPARACION DE RECARGAS AUTOMATICAS -->
 <!-- Base: HTML 1.0.1_SONIDO. Conserva lo existente y agrega únicamente las funciones aprobadas. -->
-<html class="dfc-z29-boot-pending dfc-z40-visual-pending" data-app-build="0.12Z.41" data-web-revision="0.12Z.86" lang="es">
+<html class="dfc-z29-boot-pending dfc-z40-visual-pending" data-app-build="0.12Z.41" data-web-revision="0.12Z.87" lang="es">
 <head>
 <script id="dfc-z62-performance">
 /* Local performance hints only: no game state, money, or remote telemetry. */
@@ -7466,9 +7466,13 @@ function syncDominoTableMessages(force=false){
   dfcZ47ChatPending=task;
   return task.promise;
 }
+let dfcZ87ChatDenied=null;
 async function syncDominoTableMessagesOnce(force,tid,epoch){
   const account=String(me?.id||''),blockEpoch=dfcZ65BlockEpoch;
   const current=()=>Number(dominoCurrentTableId)===tid&&dfcChannelEpoch===epoch&&account===String(me?.id||'')&&blockEpoch===dfcZ65BlockEpoch&&$('dominoTablePanel')?.classList.contains('active')&&!document.hidden;
+  if(!account||!current())return;
+  const denialKey=[tid,epoch,account,blockEpoch].join('|');
+  if(!force&&dfcZ87ChatDenied?.key===denialKey&&Date.now()<dfcZ87ChatDenied.until)return;
   // Las notificaciones son exclusivas de cada mesa y cada sesión de visualización.
   if(dfcZ28SeenReactionTable!==tid){
     dfcZ28SeenReactionTable=tid;
@@ -7480,7 +7484,12 @@ async function syncDominoTableMessagesOnce(force,tid,epoch){
   if(!force&&Date.now()-dominoTableMessageCheckAt<4000)return;
   dominoTableMessageCheckAt=Date.now();
   const {data,error,blocked}=await dfcZ64ReadChatRows(tid,epoch,force,dfcZ65ChatSnapshot,blockEpoch);
-  if(error||!current())return;
+  if(!current())return;
+  if(error){
+    if(String(error.code)==='P0001'&&['No perteneces a esta mesa','Sesión requerida'].includes(String(error.message)))dfcZ87ChatDenied={key:denialKey,until:Date.now()+8000};
+    return;
+  }
+  if(dfcZ87ChatDenied?.key===denialKey)dfcZ87ChatDenied=null;
   dfcZ65ApplyBlocked(blocked);
   const rows=dfcZ28ActiveMessages(dfcVisibleMessages(data||[]));
   renderDominoMiniChat(rows);
@@ -10168,7 +10177,7 @@ body.domino-spectating .domino-seat.mine{box-shadow:none!important}
     x?.public_notice_visible_seconds,x?.public_notice_repeat_seconds
   ]);}
   async function refresh(){
-    if(!me||!settings||checking)return;
+    if(!me||!settings||checking||document.hidden)return;
     checking=true;
     try{
       const {data,error}=await sb.from('rf_app_settings')
@@ -10186,7 +10195,7 @@ body.domino-spectating .domino-seat.mine{box-shadow:none!important}
     finally{checking=false}
   }
   function begin(){
-    if(!me||channel||!sb?.channel)return;
+    if(!me||channel||!sb?.channel||document.hidden)return;
     noticeSignature=signature(settings);
     channel=sb.channel('maiket-notices-v15')
       .on('postgres_changes',{event:'INSERT',schema:'public',table:'rf_notice_events_v15'},
@@ -10201,7 +10210,7 @@ body.domino-spectating .domino-seat.mine{box-shadow:none!important}
   setInterval(()=>{if(me)begin()},5000);
   setInterval(()=>{if(me)refresh().catch(()=>{})},15000);
   document.addEventListener('visibilitychange',()=>{
-    if(!document.hidden&&me)refresh().catch(()=>{});
+    if(!document.hidden&&me){begin();refresh().catch(()=>{});}
   });
 })();
 </script>
@@ -13650,7 +13659,7 @@ function dfcZ69Report(){
  const metric=(x)=>x?.samples?x.p95+' ms ('+x.samples+' muestras)':'sin muestras';
  let heap='no disponible';
  try{const n=performance.memory?.usedJSHeapSize;if(Number.isFinite(n))heap=Math.round(n/1048576)+' MiB (solo memoria JS)';}catch(_){}
- return ['Dominó Flash Coin 0.12Z.86','Perfil: '+({light:'ligero',balanced:'equilibrado',normal:'normal'}[perf.profile]||'sin datos'),
+ return ['Dominó Flash Coin 0.12Z.87','Perfil: '+({light:'ligero',balanced:'equilibrado',normal:'normal'}[perf.profile]||'sin datos'),
  'RAM aproximada (API): '+(perf.hints?.memory?perf.hints.memory+' GB':'no disponible'),'Núcleos lógicos: '+(perf.hints?.cores||'no disponible'),
  'Frame p95: '+(perf.frameP95Ms==null?'sin muestras':perf.frameP95Ms+' ms ('+perf.frameSamples+' muestras)'),
  'Espera de frame táctil p95: '+metric(timings.touch),'Render p95: '+metric(timings.render),'Confirmación de red p95: '+metric(timings.rpc),
