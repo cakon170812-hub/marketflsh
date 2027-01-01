@@ -27,7 +27,7 @@
 
 <!-- Domino Flash Coin 1.6.1 · REPARACION DE RECARGAS AUTOMATICAS -->
 <!-- Base: HTML 1.0.1_SONIDO. Conserva lo existente y agrega únicamente las funciones aprobadas. -->
-<html class="dfc-z29-boot-pending dfc-z40-visual-pending" data-app-build="0.12Z.41" data-web-revision="0.12Z.87" lang="es">
+<html class="dfc-z29-boot-pending dfc-z40-visual-pending" data-app-build="0.12Z.41" data-web-revision="0.12Z.88" lang="es">
 <head>
 <script id="dfc-z62-performance">
 /* Local performance hints only: no game state, money, or remote telemetry. */
@@ -7970,8 +7970,11 @@ async function dfcReadDominoState(tableId, spectator = false){
   const result=await read('dfc_domino_styled_state',{p_table_id:tableId,p_spectator:spectator});
   return result.error?.code==='PGRST202'?read(legacy,{p_table_id:tableId}):result;
 }
+let dfcZ88SeatRetry=null;
 async function loadDominoState(force,skipTick=false){
   if(!dominoCurrentTableId)return;
+  const retryKey=[dominoCurrentTableId,dfcChannelEpoch,String(me?.id||'')].join('|');
+  if(!force&&dfcZ88SeatRetry?.key===retryKey&&Date.now()<dfcZ88SeatRetry.until)return;
   // Evita que decenas de eventos de red creen una cola de renders mientras Supabase tarda.
   // Las jugadas confirmadas y la recuperación forzada conservan su actualización pendiente.
   if(mfDominoStateLoading)return dfcZ52QueuedRead(force);
@@ -8035,12 +8038,15 @@ async function loadDominoState(force,skipTick=false){
 
   if(stateResult.error){
     const reason=String(stateResult.error.message||stateResult.error.code||'Error de red');
+    const seatDenied=String(stateResult.error.code)==='P0001'&&['No perteneces a esta mesa','No tienes un asiento activo en esta mesa'].includes(reason);
+    if(seatDenied)dfcZ88SeatRetry={key:[dominoCurrentTableId,dfcChannelEpoch,String(me?.id||'')].join('|'),until:Date.now()+2500};
     console.warn('DOMINÓ 0.12J · lectura de mesa:',reason);
-    dominoSetSyncState('Reconectando mesa…','warn');
+    dominoSetSyncState(seatDenied?'Verificando tu asiento…':'Reconectando mesa…','warn');
     window.dfc012jReadFailed=true;
     if(force)console.warn("Mesa: lectura forzada fallida",errText(stateResult.error));
     return;
   }
+  dfcZ88SeatRetry=null;
   if(window.dfc012jReadFailed){
     window.dfcZ67Feedback?.reset();window.dfc012jReadFailed=false;
     dominoSetSyncState('● En línea · mesa recuperada','ok');
@@ -13659,7 +13665,7 @@ function dfcZ69Report(){
  const metric=(x)=>x?.samples?x.p95+' ms ('+x.samples+' muestras)':'sin muestras';
  let heap='no disponible';
  try{const n=performance.memory?.usedJSHeapSize;if(Number.isFinite(n))heap=Math.round(n/1048576)+' MiB (solo memoria JS)';}catch(_){}
- return ['Dominó Flash Coin 0.12Z.87','Perfil: '+({light:'ligero',balanced:'equilibrado',normal:'normal'}[perf.profile]||'sin datos'),
+ return ['Dominó Flash Coin 0.12Z.88','Perfil: '+({light:'ligero',balanced:'equilibrado',normal:'normal'}[perf.profile]||'sin datos'),
  'RAM aproximada (API): '+(perf.hints?.memory?perf.hints.memory+' GB':'no disponible'),'Núcleos lógicos: '+(perf.hints?.cores||'no disponible'),
  'Frame p95: '+(perf.frameP95Ms==null?'sin muestras':perf.frameP95Ms+' ms ('+perf.frameSamples+' muestras)'),
  'Espera de frame táctil p95: '+metric(timings.touch),'Render p95: '+metric(timings.render),'Confirmación de red p95: '+metric(timings.rpc),
@@ -22326,6 +22332,9 @@ window.dfcZ32GiftDates = (() => {
  if(!visible)return;
  const getSB=()=>window.dfcSupabase||window.sb;
  let busy=false,previousPosition='',listRequest=0,mutation=0;
+ let giftPollPending=null,giftPollAt=0,giftPollOwner='';
+ const giftAccount=()=>String(typeof me==='undefined'?'':me?.id||'');
+ const giftHome=()=>!document.hidden&&!visible.hidden&&!$('dominoTablePanel')?.classList.contains('active');
  const isExpiredGift=gift=>!!gift.expires_at&&Number.isFinite(Date.parse(gift.expires_at))&&Date.parse(gift.expires_at)<=Date.now();
  let badge=$('dfcLabGiftCount020');
  if(!badge){badge=document.createElement('span');badge.id='dfcLabGiftCount020';badge.className='dfc-lab-gift-count020';badge.hidden=true;visible.appendChild(badge);}
@@ -22343,9 +22352,12 @@ window.dfcZ32GiftDates = (() => {
    return data.filter(gift=>gift&&typeof gift.gift_id==='string'&&Number(gift.amount)>0);
  }
  async function update(){
-   if(busy)return;
-   const version=mutation;
-   try{const gifts=await pending();if(!busy&&version===mutation)setCount(gifts.filter(gift=>!isExpiredGift(gift)).length);}catch(_){}
+   const owner=giftAccount();
+   if(owner!==giftPollOwner){giftPollOwner=owner;giftPollAt=0;setCount(0);}
+   if(!owner||busy||!giftHome()||giftPollPending?.owner===owner||Date.now()-giftPollAt<15000)return;
+   const task={owner},version=mutation;giftPollPending=task;giftPollAt=Date.now();
+   try{const gifts=await pending();if(!busy&&version===mutation&&owner===giftAccount()&&giftHome())setCount(gifts.filter(gift=>!isExpiredGift(gift)).length);}catch(_){}
+   finally{if(giftPollPending===task)giftPollPending=null;}
  }
  function showCards(message,gifts=[]){
    window.dfcLabEnsureGift008?.();
@@ -22375,16 +22387,17 @@ window.dfcZ32GiftDates = (() => {
  }
  async function openCards(){
    if(busy)return;
-   const request=++listRequest;
+   const request=++listRequest,owner=giftAccount();
+   if(!owner)return;
    showCards('Buscando tus cofres Flash Coin…');
    try{
      const gifts=await pending();
-     if(request!==listRequest||$('dfcLabGiftOverlay008').hidden)return;
+     if(request!==listRequest||owner!==giftAccount()||$('dfcLabGiftOverlay008').hidden)return;
      setCount(gifts.filter(gift=>!isExpiredGift(gift)).length);
      const active=gifts.filter(gift=>!isExpiredGift(gift)).length;
       showCards(active?'Elige el cofre que quieres canjear.':gifts.length?'No tienes cofres vigentes. Los vencidos quedan para revisión.':'No tienes cofres Flash Coin disponibles.',gifts);
    }catch(error){
-     if(request===listRequest&&!$('dfcLabGiftOverlay008').hidden)
+     if(request===listRequest&&owner===giftAccount()&&!$('dfcLabGiftOverlay008').hidden)
        showCards('No se pudieron consultar tus cofres. '+error.message);
    }
  }
@@ -22481,7 +22494,7 @@ window.dfcZ32GiftDates = (() => {
      previousPosition=pos;
    }
  }
- document.addEventListener('dfc:home-visibility',locate);
+ document.addEventListener('dfc:home-visibility',()=>{locate();void update();});
  addEventListener('resize',locate,{passive:true});addEventListener('orientationchange',locate,{passive:true});
  addEventListener('scroll',locate,{passive:true,capture:true});
  setInterval(()=>{locate();if(!document.hidden)update()},30000);
