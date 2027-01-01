@@ -27,7 +27,7 @@
 
 <!-- Domino Flash Coin 1.6.1 · REPARACION DE RECARGAS AUTOMATICAS -->
 <!-- Base: HTML 1.0.1_SONIDO. Conserva lo existente y agrega únicamente las funciones aprobadas. -->
-<html class="dfc-z29-boot-pending dfc-z40-visual-pending" data-app-build="0.12Z.41" data-web-revision="0.12Z.77" lang="es">
+<html class="dfc-z29-boot-pending dfc-z40-visual-pending" data-app-build="0.12Z.41" data-web-revision="0.12Z.78" lang="es">
 <head>
 <script id="dfc-z62-performance">
 /* Local performance hints only: no game state, money, or remote telemetry. */
@@ -6445,7 +6445,7 @@ function dominoInitials(name,id){
 }
 function dominoResetTableEffects(){
   window.dfcZ66WaitOrb?.clear();window.dfcZ66LiveSnapshot=null;window.dfcZ67Feedback?.reset();window.dfcZ68Local?.reset();
-  dfcZ64BoardCache.clear();dfcZ64HandKey='';dfcZ64HandHTML='';dfcZ64ChatRead=null;
+  dfcZ64BoardCache.clear();dfcZ64HandKey='';dfcZ64HandHTML='';dfcZ64ChatRead=null;window.dfc011rClearBoard?.();
   dominoTurnRingUpdate(null,NaN,0);
   window.dfcZ62Perf?.stop();
   window.dfcZ55Actor?.reset();
@@ -12768,6 +12768,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
      if(Number.isInteger(Number(left))&&Number.isInteger(Number(right))&&left!=null&&right!=null)passMarks.set(String(m.user_id),`${left} · ${right}`);
    }
   }
+  const android=document.documentElement.classList.contains('dfc-android-native')||/Android/i.test(navigator.userAgent||'');
   document.querySelectorAll('#dominoSeats .domino-seat').forEach(node=>{
    let uid=node.getAttribute('data-seat-user'), seat=(st?.seats||[]).find(x=>String(x.user_id)===String(uid));
    let wrap=node.querySelector('.domino-avatar-wrap');if(!wrap)return;
@@ -12776,13 +12777,17 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    if(Array.isArray(seat?.tiles))n=seat.tiles.length;
    const legacy=node.querySelector('.domino-tile-count');let val=Number(n);
    if(!Number.isInteger(val)&&legacy){let match=(legacy.getAttribute('aria-label')||legacy.title||legacy.textContent||'').match(/\b([0-7])\b/);if(match)val=Number(match[1])}
-   badge.textContent=Number.isInteger(val)&&val>=0?String(val):'—';badge.hidden=!uid;
+   const countText=Number.isInteger(val)&&val>=0?String(val):'—';
+   if(!android||badge.textContent!==countText)badge.textContent=countText;
+   if(!android||badge.hidden!==!uid)badge.hidden=!uid;
    let pass=node.querySelector('.dfc011-pass');if(!pass){pass=document.createElement('span');pass.className='dfc011-pass';node.appendChild(pass)}
-   pass.textContent=uid&&passMarks.has(String(uid))?'No va: '+passMarks.get(String(uid)):'';
+   const passText=uid&&passMarks.has(String(uid))?'No va: '+passMarks.get(String(uid)):'';
+   if(!android||pass.textContent!==passText)pass.textContent=passText;
   });
  };
  window.dfc11AfterRender=function(st){
-   let stage=el('dominoStage');if(stage)stage.classList.toggle('dfc011-dealing',phase==='dealing');
+   let stage=el('dominoStage');
+   if(stage){const on=phase==='dealing',android=document.documentElement.classList.contains('dfc-android-native')||/Android/i.test(navigator.userAgent||'');if(!android||stage.classList.contains('dfc011-dealing')!==on)stage.classList.toggle('dfc011-dealing',on);}
    if(!el('dfc011-last')&&stage){let box=document.createElement('div');box.id='dfc011-last';box.innerHTML='<div class="dfc011-card"><strong>Ganador</strong><div class="dfc011-tile"><span></span><span></span></div><small>ÚLTIMA FICHA JUGADA</small></div>';stage.appendChild(box)}
    // La presentación de la ficha ganadora pertenece a la celebración inmediata.
  };
@@ -12862,18 +12867,43 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 <script id="dfc011r-cache-board">
 /* 0.11R: recordar solo la cadena que realmente se dibujó para la jugada confirmada. */
 (function(){
- let snap=null;
+ let snap=null,source=null;
+ const android=()=>document.documentElement.classList.contains('dfc-android-native')||/Android/i.test(navigator.userAgent||'');
+ window.dfc011rClearBoard=function(){if(android()){snap=null;source=null;}};
  window.dfc011rCaptureBoard=function(st){
-  const mv=st?.last_move, board=document.getElementById('dominoBoard');
-  const tiles=[...(board?.querySelectorAll('.domino-piece.board-piece')||[])];
-  if(!board||!tiles.length||!mv?.id||!String(mv.action||'').toUpperCase().includes('PLAY'))return;
-  const vals=[mv.a??mv.tile_a??mv.left, mv.b??mv.tile_b??mv.right];
-  const rect=board.getBoundingClientRect();
-  if(rect.width<=0||rect.height<=0)return;
-  const clone=board.cloneNode(true);
-  const side=String(mv.side||'').toLowerCase();
-  const idx=side==='left'?0:tiles.length-1;
-  snap={moveId:String(mv.id),handId:String(st?.hand?.id||st?.last_result?.id||''),node:clone,rect:{left:rect.left,top:rect.top,width:rect.width,height:rect.height},index:idx,capturedAt:Date.now()};
+   const mv=st?.last_move, board=document.getElementById('dominoBoard');
+   if(!android()){
+     const tiles=[...(board?.querySelectorAll('.domino-piece.board-piece')||[])];
+     if(!board||!tiles.length||!mv?.id||!String(mv.action||'').toUpperCase().includes('PLAY'))return;
+     const vals=[mv.a??mv.tile_a??mv.left, mv.b??mv.tile_b??mv.right];
+     const rect=board.getBoundingClientRect();
+     if(rect.width<=0||rect.height<=0)return;
+     const clone=board.cloneNode(true);
+     const side=String(mv.side||'').toLowerCase();
+     const idx=side==='left'?0:tiles.length-1;
+     snap={moveId:String(mv.id),handId:String(st?.hand?.id||st?.last_result?.id||''),node:clone,rect:{left:rect.left,top:rect.top,width:rect.width,height:rect.height},index:idx,capturedAt:Date.now()};
+     return;
+   }
+   if(!board||!mv?.id||!String(mv.action||'').toUpperCase().includes('PLAY'))return;
+   const moveId=String(mv.id),handId=String(st?.hand?.id||st?.last_result?.id||'');
+   const rect=board.getBoundingClientRect();
+   if(rect.width<=0||rect.height<=0)return;
+   // Z78: reuse a confirmed visual snapshot only while its source and layout remain unchanged.
+   const path=board.firstElementChild,markup=board.dataset.dfcBoardHtml;
+   const table=String(typeof dominoCurrentTableId==='undefined'?'':dominoCurrentTableId||'');
+   const side=String(mv.side||'').toLowerCase();
+   const edge=e=>e?[e.className,e.style.cssText].join('|'):'';
+   const layout=markup&&path?[board.style.cssText,board.className,path.style.cssText,path.className,side,edge(path.firstElementChild),edge(path.lastElementChild)].join('|'):null;
+   if(layout!==null&&source&&snap&&source.table===table&&source.board===board&&source.path===path&&source.markup===markup&&source.layout===layout&&snap.moveId===moveId&&snap.handId===handId&&snap.rect.left===rect.left&&snap.rect.top===rect.top&&snap.rect.width===rect.width&&snap.rect.height===rect.height){
+     snap.capturedAt=Date.now();
+     return;
+   }
+   const tiles=[...board.querySelectorAll('.domino-piece.board-piece')];
+   if(!tiles.length)return;
+   const clone=board.cloneNode(true);
+   const idx=side==='left'?0:tiles.length-1;
+   snap={moveId,handId,node:clone,rect:{left:rect.left,top:rect.top,width:rect.width,height:rect.height},index:idx,capturedAt:Date.now()};
+   source=layout!==null?{table,board,path,markup,layout}:null;
  };
  window.dfc011rGetBoard=function(st){
   const mv=st?.last_move;
@@ -13399,7 +13429,7 @@ function dfcZ69Report(){
  const metric=(x)=>x?.samples?x.p95+' ms ('+x.samples+' muestras)':'sin muestras';
  let heap='no disponible';
  try{const n=performance.memory?.usedJSHeapSize;if(Number.isFinite(n))heap=Math.round(n/1048576)+' MiB (solo memoria JS)';}catch(_){}
- return ['Dominó Flash Coin 0.12Z.77','Perfil: '+({light:'ligero',balanced:'equilibrado',normal:'normal'}[perf.profile]||'sin datos'),
+ return ['Dominó Flash Coin 0.12Z.78','Perfil: '+({light:'ligero',balanced:'equilibrado',normal:'normal'}[perf.profile]||'sin datos'),
  'RAM aproximada (API): '+(perf.hints?.memory?perf.hints.memory+' GB':'no disponible'),'Núcleos lógicos: '+(perf.hints?.cores||'no disponible'),
  'Frame p95: '+(perf.frameP95Ms==null?'sin muestras':perf.frameP95Ms+' ms ('+perf.frameSamples+' muestras)'),
  'Espera de frame táctil p95: '+metric(timings.touch),'Render p95: '+metric(timings.render),'Confirmación de red p95: '+metric(timings.rpc),
