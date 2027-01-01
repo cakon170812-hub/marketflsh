@@ -27,7 +27,7 @@
 
 <!-- Domino Flash Coin 1.6.1 · REPARACION DE RECARGAS AUTOMATICAS -->
 <!-- Base: HTML 1.0.1_SONIDO. Conserva lo existente y agrega únicamente las funciones aprobadas. -->
-<html class="dfc-z29-boot-pending dfc-z40-visual-pending" data-app-build="0.12Z.41" data-web-revision="0.12Z.88" lang="es">
+<html class="dfc-z29-boot-pending dfc-z40-visual-pending" data-app-build="0.12Z.41" data-web-revision="0.12Z.89" lang="es">
 <head>
 <script id="dfc-z62-performance">
 /* Local performance hints only: no game state, money, or remote telemetry. */
@@ -104,7 +104,7 @@
   const observer=new PerformanceObserver(list=>{if(active())for(const entry of list.getEntries())recordStall('longTask',entry.duration);});
   observer.observe({entryTypes:['longtask']});root.addEventListener('pagehide',e=>{if(!e.persisted)observer.disconnect();});
  }}catch(_){}
- root.dfcZ62Perf=Object.freeze({sample,stop,gesture,enter,hand,budget,note,choose,ringInterval:()=>hints.android?(profile==='light'?64:profile==='balanced'?48:32):32,audit:()=>{const a=last.slice().sort((x,y)=>x-y);return {hints:{...hints},profile,frameSamples:a.length,frameP95Ms:a.length?Math.round(a[Math.floor((a.length-1)*.95)]*10)/10:null,counts:{...counters},stalls:{frame:{...stalls.frame},longTask:{...stalls.longTask},gesture:{...stalls.gesture,samples:gestureSamples},startup:{...stalls.startup,samples:startSamples,firstSnapshotMs,p95Ms:startGaps.length?Math.round(startGaps.slice().sort((a,b)=>a-b)[Math.floor((startGaps.length-1)*.95)]):null}},priorTiming:root.DFC_Z54?.audit?.()||null};}});
+ root.dfcZ62Perf=Object.freeze({sample,stop,gesture,enter,hand,budget,note,choose,ringInterval:()=>hints.android?(profile==='light'?64:profile==='balanced'?48:32):32,audit:()=>{const a=last.slice().sort((x,y)=>x-y);return {hints:{...hints},profile,motionMode:hints.android?(root.dfcZ89MotionMode?.()??'frame'):'frame',frameSamples:a.length,frameP95Ms:a.length?Math.round(a[Math.floor((a.length-1)*.95)]*10)/10:null,counts:{...counters},stalls:{frame:{...stalls.frame},longTask:{...stalls.longTask},gesture:{...stalls.gesture,samples:gestureSamples},startup:{...stalls.startup,samples:startSamples,firstSnapshotMs,p95Ms:startGaps.length?Math.round(startGaps.slice().sort((a,b)=>a-b)[Math.floor((startGaps.length-1)*.95)]):null}},priorTiming:root.DFC_Z54?.audit?.()||null};}});
 })(window);
 </script>
 <script id="dfc-z58-visual-coordinator">
@@ -6563,6 +6563,8 @@ function dfcZ80CoinCleanup(coin,anim){
   const clean=()=>coin.remove();anim.onfinish=clean;anim.oncancel=clean;
 }
 function dfcZ79Android(){return document.documentElement.classList.contains('dfc-android-native')||/Android/i.test(navigator.userAgent||'');}
+// Z89: display-synchronised by default; explicit web comparison retains Z88 direct mode.
+window.dfcZ89MotionMode=()=>{try{return new URLSearchParams(location.search).get('dfc-motion')==='direct'?'direct':'frame';}catch(_){return 'frame';}};
 // Warm only the common seven faces and the selected art; never load the entire gallery.
 let dfcZ84LobbyWarmScheduled=false;
 function dfcZ84PrepareLobby(){
@@ -7114,7 +7116,7 @@ function dominoBindHandInteractions(){
       document.body.append(ghost);
       dominoDragState={active:true,moved:false,pointerId:e.pointerId,idx,startX:e.clientX,startY:e.clientY,el:piece,dx:0,dy:0,startedAt:performance.now(),fastTouch:document.documentElement.classList.contains('dfc-android-native')||/Android/i.test(navigator.userAgent||''),allowed,rect,geometry,ghost,handId:String(dominoState.hand.id),tileKey:JSON.stringify(tile),boardCount:dominoState.hand.board?.length||0,tileCount:dominoState.hand.my_tiles?.length||0,originOpacity:piece.style.getPropertyValue('opacity'),originPriority:piece.style.getPropertyPriority('opacity')};
       piece.style.setProperty('opacity','0','important');
-      if(dominoDragState.fastTouch){dominoDragState.pointerType=e.pointerType;dfcZ82ReleaseListeners(dominoDragState,finish,cancel);window.dfcZ62Perf?.gesture();}
+      if(dominoDragState.fastTouch){dominoDragState.motionDirect=window.dfcZ89MotionMode()==='direct';dominoDragState.pointerType=e.pointerType;dfcZ82ReleaseListeners(dominoDragState,finish,cancel);window.dfcZ62Perf?.gesture();}
       // Preparar la ficha antes de cualquier trabajo de audio; mantener el gesto válido.
       resumeAudioOnGesture();window.dfcZ53Drag?.haptic(e);playDominoPickSound();dominoDragState.pickPlayed=true;
       if(allowed)piece.classList.add('selected');
@@ -7122,7 +7124,7 @@ function dominoBindHandInteractions(){
     // Z61: Android follows the freshest physical touch before any UI or network work.
     const move=e=>{
       const d=dominoDragState;if(!d?.active||d.pointerId!==e.pointerId||d.el!==piece)return;
-      const raw=!!d.fastTouch;
+      const raw=!!d.fastTouch, direct=raw&&d.motionDirect===true;
       let sample=e;
       if(raw&&typeof e.getCoalescedEvents==='function'){const list=e.getCoalescedEvents();if(list.length)sample=list[list.length-1];}
       if(raw&&Number.isFinite(sample.timeStamp)&&sample.timeStamp<(d.inputStamp??-1))return;
@@ -7131,9 +7133,9 @@ function dominoBindHandInteractions(){
       if(!Number.isFinite(x)||!Number.isFinite(y)||(x===d.x&&y===d.y))return;
       d.x=x;d.y=y;d.dx=x-d.startX;d.dy=y-d.startY;
       if(d.dx*d.dx+d.dy*d.dy>16)d.moved=true;
-      // Z82: a direct transform does not wait behind the auxiliary frame.
-      // Limit direct writes to ~120 Hz and still paint the latest pending sample in rAF.
-      if(raw&&(d.paintAt==null||performance.now()-d.paintAt>=8))dfcZ82PaintTouch(d);
+      // Z89: default Android follows the display cadence, like iOS; the newest
+      // physical sample is preserved. Z88 direct writes are an explicit comparison mode.
+      if(direct&&(d.paintAt==null||performance.now()-d.paintAt>=8))dfcZ82PaintTouch(d);
       if(!d.moved&&!raw)return;
       // iOS retains its original frame path.
       if(!d.frame){const frameAt=performance.now();d.frame=requestAnimationFrame(()=>{
@@ -7152,7 +7154,7 @@ function dominoBindHandInteractions(){
     };
     piece.addEventListener('pointermove',move);
     // Optional high-frequency events; pointermove remains the universal fallback.
-    if('onpointerrawupdate' in window)piece.addEventListener('pointerrawupdate',e=>{if(dominoDragState?.fastTouch)move(e);},{passive:true});
+    if(dfcZ79Android()&&window.dfcZ89MotionMode()==='direct'&&'onpointerrawupdate' in window)piece.addEventListener('pointerrawupdate',e=>{if(dominoDragState?.fastTouch&&dominoDragState.motionDirect)move(e);},{passive:true});
     const finish=async e=>{
       const d=dominoDragState;if(!d?.active||d.pointerId!==e.pointerId||d.el!==piece)return;
       const releaseNow=performance.now(),releaseAt=d.fastTouch&&Number.isFinite(e.timeStamp)&&e.timeStamp>0&&e.timeStamp<=releaseNow?e.timeStamp:releaseNow;
@@ -13665,7 +13667,7 @@ function dfcZ69Report(){
  const metric=(x)=>x?.samples?x.p95+' ms ('+x.samples+' muestras)':'sin muestras';
  let heap='no disponible';
  try{const n=performance.memory?.usedJSHeapSize;if(Number.isFinite(n))heap=Math.round(n/1048576)+' MiB (solo memoria JS)';}catch(_){}
- return ['Dominó Flash Coin 0.12Z.88','Perfil: '+({light:'ligero',balanced:'equilibrado',normal:'normal'}[perf.profile]||'sin datos'),
+ return ['Dominó Flash Coin 0.12Z.89','Perfil: '+({light:'ligero',balanced:'equilibrado',normal:'normal'}[perf.profile]||'sin datos'),
  'RAM aproximada (API): '+(perf.hints?.memory?perf.hints.memory+' GB':'no disponible'),'Núcleos lógicos: '+(perf.hints?.cores||'no disponible'),
  'Frame p95: '+(perf.frameP95Ms==null?'sin muestras':perf.frameP95Ms+' ms ('+perf.frameSamples+' muestras)'),
  'Espera de frame táctil p95: '+metric(timings.touch),'Render p95: '+metric(timings.render),'Confirmación de red p95: '+metric(timings.rpc),
