@@ -27,7 +27,7 @@
 
 <!-- Domino Flash Coin 1.6.1 · REPARACION DE RECARGAS AUTOMATICAS -->
 <!-- Base: HTML 1.0.1_SONIDO. Conserva lo existente y agrega únicamente las funciones aprobadas. -->
-<html class="dfc-z29-boot-pending dfc-z40-visual-pending" data-app-build="0.12Z.41" data-web-revision="0.12Z.85" lang="es">
+<html class="dfc-z29-boot-pending dfc-z40-visual-pending" data-app-build="0.12Z.41" data-web-revision="0.12Z.86" lang="es">
 <head>
 <script id="dfc-z62-performance">
 /* Local performance hints only: no game state, money, or remote telemetry. */
@@ -56,13 +56,22 @@
   last=spans.slice();profile=choose(last);stop();
  }
  // Bounded gesture-only sampling: no continuous background loop.
- let gestureFrame=0,gesturePrior=0,gestureStart=0,gestureTail=0,gestureSamples=0;
- function gestureStop(){if(gestureFrame)cancelAnimationFrame(gestureFrame);gestureFrame=0;gesturePrior=0;}
- function gestureTick(t){gestureFrame=0;if(!active()||t-gestureStart>5500){gestureStop();return;}
-   if(gesturePrior){recordStall('gesture',t-gesturePrior);gestureSamples++;}gesturePrior=t;
-   if(root.dfcZ61TouchBusy?.())gestureTail=2;else if(--gestureTail<=0){gestureStop();return;}
-   gestureFrame=requestAnimationFrame(gestureTick);
- }
+ let gestureFrame=0,gesturePrior=0,gestureStart=0,gestureTail=0,gestureSamples=0,gestureGaps=[];
+ function gestureStop(){if(gestureFrame)cancelAnimationFrame(gestureFrame);gestureFrame=0;gesturePrior=0;gestureGaps=[];}
+ function gestureTick(t){gestureFrame=0;if(!active()||t-gestureStart>30000){gestureStop();return;}
+    if(gesturePrior){
+      const gap=Math.max(0,t-gesturePrior);recordStall('gesture',gap);gestureSamples++;
+      // Adapt decorative work to performance observed during the real gesture, never cap input.
+      gestureGaps.push(gap);
+      if(gestureGaps.length>=24){
+        const measured=choose(gestureGaps,profile),rank={light:0,balanced:1,normal:2};
+        if(rank[measured]<rank[profile])profile=measured;
+        gestureGaps=[];
+      }
+    }gesturePrior=t;
+    if(root.dfcZ61TouchBusy?.())gestureTail=2;else if(--gestureTail<=0){gestureStop();return;}
+    gestureFrame=requestAnimationFrame(gestureTick);
+  }
  function gesture(){if(!hints.android||!active()||gestureFrame)return;gestureStart=performance.now();gesturePrior=gestureStart;gestureTail=2;gestureFrame=requestAnimationFrame(gestureTick);}
  // Z84: observe the cold entry and first frames of each hand without a permanent loop.
  let startFrame=0,startAt=0,startPrior=0,startKey='',startSamples=0,startGaps=[],entryAt=0,firstSnapshotMs=null;
@@ -6059,7 +6068,7 @@ async function dfcZ12SyncClock(force=false){
   finally{dfcZ12ClockBusy=false}
 }
 // Z61: bounded deferral of nonessential work only; game state and heartbeat never pause.
-window.dfcZ61TouchBusy=()=>{const d=dominoDragState;return !!(d?.active&&d.fastTouch&&performance.now()-d.startedAt<5000);};
+window.dfcZ61TouchBusy=()=>{const d=dominoDragState;return !!(d?.active&&d.fastTouch&&!document.hidden&&performance.now()-d.startedAt<30000);};
 function dominoStartPolling(){
   dfcZ12SyncClock(true).catch(()=>{});
   clearInterval(dominoPollTimer);
@@ -7038,6 +7047,24 @@ function dfcZ82PaintTouch(d){
   if(Number.isFinite(d.inputStamp)&&d.inputStamp>0&&d.inputStamp<=d.paintAt)dfcZ54Measure('touchInput',d.paintAt-d.inputStamp);
   return true;
 }
+// Z86: the tile transform is independent of hover, actor labels and network broadcast.
+function dfcZ86DragAux(d,canPlay){
+ if(!d?.active||!d.allowed||!d.moved)return;
+ const run=()=>{
+   d.auxTimer=0;
+   if(!d.active||dominoDragState!==d||!d.ghost?.isConnected)return;
+   d.auxAt=performance.now();
+   const playable=d.allowed&&canPlay();
+   if(playable&&!d.actorUid){d.actorUid=String(dominoState.me);window.dfcZ55Actor?.drag(d.actorUid,null,dominoState);}
+   const hover=playable?dominoSideAtPoint(d.x,d.y,d.idx,d.geometry):null;
+   if(hover!==d.hoverSide){d.hoverSide=hover;if(playable)dominoSetDropZones(d.idx,hover);}
+   if(playable)window.dfcZ53Drag?.move(d,d.x,d.y);
+ };
+ const interval=Math.max(24,Math.min(48,window.dfcZ62Perf?.ringInterval?.()??32));
+ const wait=interval-(performance.now()-(d.auxAt??-Infinity));
+ if(wait<=0){if(d.auxTimer)clearTimeout(d.auxTimer);run();}
+ else if(!d.auxTimer)d.auxTimer=setTimeout(run,Math.ceil(wait));
+}
 function dfcZ82ReleaseListeners(d,finish,cancel){
   if(!d.fastTouch)return;
   // Capture also covers release outside the original tile or a lost capture.
@@ -7055,7 +7082,7 @@ function dfcZ82ReleaseListeners(d,finish,cancel){
   document.addEventListener('touchcancel',touchcancel,{capture:true,passive:true});
   d.releaseCleanup=()=>{document.removeEventListener('pointerup',up,true);document.removeEventListener('pointercancel',abort,true);document.removeEventListener('touchstart',multi,true);document.removeEventListener('touchend',touch,true);document.removeEventListener('touchcancel',touchcancel,true);d.releaseCleanup=null;};
 }
-function dfcCancelDragFrame(d){if(d?.frame){cancelAnimationFrame(d.frame);d.frame=0;}d?.releaseCleanup?.();}
+function dfcCancelDragFrame(d){if(d?.frame){cancelAnimationFrame(d.frame);d.frame=0;}if(d?.auxTimer){clearTimeout(d.auxTimer);d.auxTimer=0;}d?.releaseCleanup?.();}
 function dfcClearDragGhost(d){if(!d)return;if(d.actorUid)window.dfcZ55Actor?.endDrag(d.actorUid);window.dfcZ53Drag?.cancel(d);dfcCancelDragFrame(d);d.ghost?.remove();if(d.el){if(d.originOpacity)d.el.style.setProperty('opacity',d.originOpacity,d.originPriority);else d.el.style.removeProperty('opacity');}}
 function dominoBindHandInteractions(){
   const hand=$('dominoHand');if(!hand)return;
@@ -7115,6 +7142,7 @@ function dominoBindHandInteractions(){
         if(raw)dfcZ82PaintTouch(d);
         else d.ghost.style.setProperty('transform',`translate3d(${d.rect.left+d.dx}px,${d.rect.top+d.dy}px,0)`,'important');
         if(!d.moved)return;
+        if(raw){dfcZ86DragAux(d,canPlay);return;}
         const playable=d.allowed&&canPlay();
         if(playable&&!d.actorUid){d.actorUid=String(dominoState.me);window.dfcZ55Actor?.drag(d.actorUid,null,dominoState);}
         const hover=playable?dominoSideAtPoint(d.x,d.y,d.idx,d.geometry):null;
@@ -13622,7 +13650,7 @@ function dfcZ69Report(){
  const metric=(x)=>x?.samples?x.p95+' ms ('+x.samples+' muestras)':'sin muestras';
  let heap='no disponible';
  try{const n=performance.memory?.usedJSHeapSize;if(Number.isFinite(n))heap=Math.round(n/1048576)+' MiB (solo memoria JS)';}catch(_){}
- return ['Dominó Flash Coin 0.12Z.85','Perfil: '+({light:'ligero',balanced:'equilibrado',normal:'normal'}[perf.profile]||'sin datos'),
+ return ['Dominó Flash Coin 0.12Z.86','Perfil: '+({light:'ligero',balanced:'equilibrado',normal:'normal'}[perf.profile]||'sin datos'),
  'RAM aproximada (API): '+(perf.hints?.memory?perf.hints.memory+' GB':'no disponible'),'Núcleos lógicos: '+(perf.hints?.cores||'no disponible'),
  'Frame p95: '+(perf.frameP95Ms==null?'sin muestras':perf.frameP95Ms+' ms ('+perf.frameSamples+' muestras)'),
  'Espera de frame táctil p95: '+metric(timings.touch),'Render p95: '+metric(timings.render),'Confirmación de red p95: '+metric(timings.rpc),
