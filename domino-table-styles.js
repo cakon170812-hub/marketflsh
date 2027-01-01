@@ -132,7 +132,7 @@
     const set=(name,value)=>{if(scene.style.getPropertyValue(name)!==value)scene.style.setProperty(name,value);if(stage.style.getPropertyValue(name)!==value)stage.style.setProperty(name,value);};
     set('--dfc-scene-width',sw+'px');set('--dfc-scene-height',sh+'px');
     set('--dfc-scene-x',(w-sw)/2+'px');set('--dfc-scene-y',(h-sh)/2+'px');
-    stage.setAttribute('data-gallery-room','');
+    if(!stage.hasAttribute('data-gallery-room'))stage.setAttribute('data-gallery-room','');
   }
   const artworkByStyle = new Map();
   const artworkRetryAfter = new Map();
@@ -501,7 +501,34 @@
   const previous = window.dominoTurnRingUpdate;
   if (typeof previous === 'function') {
     // Keep the authoritative timing and the seconds label used by the table.
+    let lastSeat=null,lastDeadline=null,lastTotal=null;
     window.dominoTurnRingUpdate = function(seat, deadline, totalMs) {
+      const android=document.documentElement.classList.contains('dfc-android-native')||/Android/i.test(navigator.userAgent||'');
+      if(android){
+        if(seat&&seat===lastSeat&&deadline===lastDeadline&&totalMs===lastTotal&&(dominoTurnRingFrame||deadline<=mfDominoNow()))return;
+        cancelAnimationFrame(dominoTurnRingFrame);dominoTurnRingFrame=0;
+        lastSeat=seat;lastDeadline=deadline;lastTotal=totalMs;
+        if(!seat||!Number.isFinite(deadline)||!Number.isFinite(totalMs)||totalMs<=0)return;
+        const ring=seat.querySelector('.domino-turn-ring')||seat,label=seat.querySelector('.domino-turn-seconds');
+        let lastPaint=-Infinity,lastSecond=null,lastUrgent=null;
+        const paint=(stamp)=>{
+          dominoTurnRingFrame=0;if(!seat.isConnected||!seat.classList.contains('turn'))return;
+          const remaining=Math.max(0,deadline-mfDominoNow());
+          const interval=window.dfcZ62Perf?.ringInterval?.()??48;
+          if(stamp-lastPaint>=interval||remaining===0){
+            lastPaint=stamp;
+            const angle=Math.min(360,remaining/totalMs*360).toFixed(2)+'deg';
+            if(ring.style.getPropertyValue('--turn-angle')!==angle)ring.style.setProperty('--turn-angle',angle);
+            const second=String(Math.ceil(remaining/1000)),urgent=remaining<=5000;
+            if(second!==lastSecond){lastSecond=second;if(label&&label.textContent!==second)label.textContent=second;}
+            if(urgent!==lastUrgent){lastUrgent=urgent;if(seat.classList.contains('urgent')!==urgent)seat.classList.toggle('urgent',urgent);}
+            window.dfcZ62Perf?.note?.('ringPaint');
+          }
+          if(remaining>0)dominoTurnRingFrame=requestAnimationFrame(paint);
+        };
+        paint(performance.now());return;
+      }
+      // The previous iPhone/web path remains byte-for-byte below.
       cancelAnimationFrame(dominoTurnRingFrame);
       if (!seat) return;
       const fullTurn = 360;

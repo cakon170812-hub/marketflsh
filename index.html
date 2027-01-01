@@ -27,7 +27,7 @@
 
 <!-- Domino Flash Coin 1.6.1 · REPARACION DE RECARGAS AUTOMATICAS -->
 <!-- Base: HTML 1.0.1_SONIDO. Conserva lo existente y agrega únicamente las funciones aprobadas. -->
-<html class="dfc-z29-boot-pending dfc-z40-visual-pending" data-app-build="0.12Z.41" data-web-revision="0.12Z.84" lang="es">
+<html class="dfc-z29-boot-pending dfc-z40-visual-pending" data-app-build="0.12Z.41" data-web-revision="0.12Z.85" lang="es">
 <head>
 <script id="dfc-z62-performance">
 /* Local performance hints only: no game state, money, or remote telemetry. */
@@ -13622,7 +13622,7 @@ function dfcZ69Report(){
  const metric=(x)=>x?.samples?x.p95+' ms ('+x.samples+' muestras)':'sin muestras';
  let heap='no disponible';
  try{const n=performance.memory?.usedJSHeapSize;if(Number.isFinite(n))heap=Math.round(n/1048576)+' MiB (solo memoria JS)';}catch(_){}
- return ['Dominó Flash Coin 0.12Z.84','Perfil: '+({light:'ligero',balanced:'equilibrado',normal:'normal'}[perf.profile]||'sin datos'),
+ return ['Dominó Flash Coin 0.12Z.85','Perfil: '+({light:'ligero',balanced:'equilibrado',normal:'normal'}[perf.profile]||'sin datos'),
  'RAM aproximada (API): '+(perf.hints?.memory?perf.hints.memory+' GB':'no disponible'),'Núcleos lógicos: '+(perf.hints?.cores||'no disponible'),
  'Frame p95: '+(perf.frameP95Ms==null?'sin muestras':perf.frameP95Ms+' ms ('+perf.frameSamples+' muestras)'),
  'Espera de frame táctil p95: '+metric(timings.touch),'Render p95: '+metric(timings.render),'Confirmación de red p95: '+metric(timings.rpc),
@@ -22811,6 +22811,11 @@ function dfcZ69SecondaryMutation(records){
  const transient='.dfc-z48-drag-ghost,.dfc-z53-remote-drag,.dfc-real-rack,.dfc-standing-back,.domino-piece';
  return records.some(r=>{
   const t=r.target;
+  if(t.id==='dominoTablePanel'&&r.type==='attributes'&&r.attributeName==='class'&&typeof r.oldValue==='string'){
+    const old=new Set(r.oldValue.split(/\s+/).filter(Boolean)),now=new Set(t.classList);
+    const changed=[...old,...now].filter(c=>old.has(c)!==now.has(c));
+    if(changed.length&&changed.every(c=>['dfc-z32-progressive-deal','dfc012c-locked','dfc011w-clear','dfc012a-mixing','dfc012a-dealing'].includes(c)))return false;
+  }
   if(t.matches?.(dialog)||t.matches?.(root))return true;
   if(t.closest?.(transient))return false;
   if(r.type==='childList')return [...r.addedNodes,...r.removedNodes].some(n=>n.nodeType===1&&(n.matches?.(dialog)||n.querySelector?.(dialog)));
@@ -22819,9 +22824,14 @@ function dfcZ69SecondaryMutation(records){
   return !!(t.childElementCount&&t.querySelector?.(dialog+','+root));
  });
 }
-function init(){make();syncSecondary();new MutationObserver(records=>{
- if(dfcZ69SecondaryMutation(records))scheduleSecondary();else window.dfcZ62Perf?.note('secondaryIgnored');
-}).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['class','hidden','style','aria-hidden']});
+function dfcZ85SecondaryObserve(panel){
+ const handle=records=>{if(dfcZ69SecondaryMutation(records))scheduleSecondary();else window.dfcZ62Perf?.note('secondaryIgnored');};
+ // Only the table class observer needs old values; avoid retaining old styles for every animated element.
+ new MutationObserver(records=>handle(panel?records.filter(r=>!(r.target===panel&&r.type==='attributes'&&r.attributeName==='class')):records))
+   .observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['class','hidden','style','aria-hidden']});
+ if(panel)new MutationObserver(handle).observe(panel,{attributes:true,attributeFilter:['class'],attributeOldValue:true});
+}
+function init(){make();syncSecondary();dfcZ85SecondaryObserve($('dominoTablePanel'));
 document.addEventListener('click',e=>{if(!$('dominoTablePanel')?.classList.contains('active')||!e.target.closest?.('#dominoStage')||e.target.closest?.('.overlay,.modal,[role="dialog"]'))scheduleSecondary();},true);
 setInterval(()=>{if(!document.hidden&& !$('dominoTablePanel')?.classList.contains('active'))scheduleSecondary();},3000);}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
@@ -23202,7 +23212,7 @@ html body #dfcLabGiftOverlay008 .dfc-z32-card-date{
 }
 </style>
 <link rel="stylesheet" href="./domino-table-styles.css?v=dfc-z71-android">
-<script src="./domino-table-styles.js?v=dfc-z84-arranque" defer></script>
+<script src="./domino-table-styles.js?v=dfc-z85-fluidez" defer></script>
 <script src="./chain-fix.js?v=dfc-z83-fluidez" defer></script>
 <style id="dfc-admin-skins">
 @layer dfcAdminDesign {
