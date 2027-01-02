@@ -1,0 +1,101 @@
+name: Comparación experimental Z89 Z90 sin publicación
+on:
+  push:
+    branches: [diagnostico-z89-android]
+    paths: ['.github/workflows/dfc-lab-z90.yml']
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Preparar Chromium
+        run: |
+          npm install --no-save --ignore-scripts playwright
+          npx playwright install --with-deps chromium
+      - name: Comparar Z89 con candidato Z90 y probar estados
+        shell: bash
+        run: |
+          cat > .dfc-z90-candidate.cjs <<'DFC_PATCH'
+          const fs=require('node:fs');
+          function candidate(source){
+            const from='if(wait<=0){if(d.auxTimer)clearTimeout(d.auxTimer);run();}\n else if(!d.auxTimer)d.auxTimer=setTimeout(run,Math.ceil(wait));';
+            const to='// Z90 laboratory: never run auxiliary DOM work inside the tile paint callback.\n if(!d.auxTimer)d.auxTimer=setTimeout(run,Math.max(0,Math.ceil(wait)));';
+            if(source.split(from).length!==2)throw Error('unexpected auxiliary source');
+            source=source.replace(from,to);
+            const script=`<script id="dfc-z90-lab">
+            // Experimental, display-only, full JSON equality; no skipped changes.
+            (function(){
+              let last=null, skipped=0, rendered=0;
+              const reset=()=>{last=null};
+              window.addEventListener('pagehide',reset);
+              document.addEventListener('visibilitychange',reset);
+              function install(){
+                const prior=window.renderDominoState;
+                if(typeof prior!=='function')return;
+                const panel=document.getElementById('dominoTablePanel');
+                const active=()=>!document.hidden&&panel?.classList.contains('active');
+                const key=()=>String(dominoCurrentTableId||'')+':'+String(dfcChannelEpoch)+':'+String(me?.id||'');
+                function guard(st){
+                  const h=st?.hand;
+                  if(!dfcZ79Android()||!active()||!dominoCurrentTableId||!h?.me_in_hand||h.status!=='playing'||!h.board?.length||st.tournament_result||st.tournament_eliminated||mfDominoPlayPending||window.dfcZ58Visuals?.pending())return false;
+                  const age=Date.now()-Date.parse(st.last_result?.settled_at||'');
+                  if(Number.isFinite(age)&&age<35000)return false;
+                  if(window.dominoSpectatorMode||document.getElementById('dominoChatPanel')?.classList.contains('active'))return false;
+                  if(!h.my_tiles?.length||!document.getElementById('dominoHand')?.children.length)return false;
+                  return true;
+                }
+                window.renderDominoState=function(st){
+                  if(!guard(st)){last=null;return prior.apply(this,arguments);}
+                  let signature;try{signature=JSON.stringify(st)}catch(_){last=null;return prior.apply(this,arguments);}
+                  const k=key(),now=performance.now();
+                  if(last&&last.key===k&&last.signature===signature&&now-last.at<750){
+                    skipped++;return last.result;
+                  }
+                  const result=prior.apply(this,arguments);
+                  rendered++;last={key:k,signature,at:performance.now(),result};
+                  return result;
+                };
+                if(panel)new MutationObserver(()=>{if(!active())reset()}).observe(panel,{attributes:true,attributeFilter:['class']});
+                window.dfcZ90Lab=()=>({skipped,rendered});
+              }
+              if(document.readyState==='complete')install();else window.addEventListener('load',install,{once:true});
+            })();
+            </script>`;
+            if(!source.includes('</body>'))throw Error('no body');
+            const at=source.lastIndexOf('</body>');
+            return source.slice(0,at)+script+source.slice(at);
+          }
+          module.exports=candidate;
+          DFC_PATCH
+          cat > .dfc-lab-z90.cjs <<'DFC_TEST'
+          const {chromium}=require('playwright');const fs=require('fs'),path=require('path'),http=require('http');
+          const root=process.cwd();
+          const candidate=require('./.dfc-z90-candidate.cjs');
+          const source=fs.readFileSync(path.join(root,'index.html'),'utf8'),experimental=candidate(source);
+          const sbMock=`(()=>{const result={data:null,error:null};const q=new Proxy(function(){},{get(t,k){if(k==='then')return (a,b)=>Promise.resolve(result).then(a,b);if(k==='subscribe')return ()=>q;return (...a)=>q;}});const auth={getSession:async()=>({data:{session:null},error:null}),getUser:async()=>({data:{user:null}}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}})};window.supabase={createClient:()=>({auth,rpc:()=>q,from:()=>q,channel:()=>q,removeChannel:async()=>{},storage:q,functions:q})}})();`;
+          const server=http.createServer((req,res)=>{let p=new URL(req.url,'http://localhost').pathname;if(p==='/'){res.setHeader('Content-Type','text/html');res.end(req.url.includes('candidate=1')?experimental:source);return;}const f=path.join(root,p);if(fs.existsSync(f)&&fs.statSync(f).isFile()){res.setHeader('Content-Type',p.endsWith('.js')?'application/javascript':'text/html');res.end(fs.readFileSync(f));}else {res.statusCode=404;res.end('')}});
+          const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+          (async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const url='http://127.0.0.1:'+server.address().port;const browser=await chromium.launch({executablePath:process.env.CHROME_BIN||undefined,headless:true,args:['--no-sandbox','--disable-background-timer-throttling']});try{
+          for(const cpu of [1,4,6]) for(const mode of ['Z89','Z90']){
+           const ctx=await browser.newContext({viewport:{width:800,height:390},isMobile:true,hasTouch:true,deviceScaleFactor:2,userAgent:'Mozilla/5.0 (Linux; Android 12; SM-A125M) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36'});
+           const page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));await page.route('**/*',r=>{const u=r.request().url();if(u.includes('@supabase/supabase-js'))return r.fulfill({contentType:'application/javascript',body:sbMock});if(u.startsWith(url))return r.continue();return r.abort()});
+           const cdp=await ctx.newCDPSession(page);await cdp.send('Emulation.setCPUThrottlingRate',{rate:cpu});await page.goto(url+'/?candidate='+(mode==='Z90'?1:0),{waitUntil:'load'});await sleep(600);
+           const setup=await page.evaluate(()=>{const s={me:'user-test',config:{name:'Mesa laboratorio',turn_seconds:120},seats:Array.from({length:4},(_,i)=>({seat_no:i+1,user_id:i?'bot-'+i:'user-test',name:i?'Bot '+i:'Prueba',state:'active',tile_count:7,balance:100,table_balance:100})),hand:{id:'hand-test',status:'playing',turn_user_id:'user-test',me_in_hand:true,turn_deadline:new Date(Date.now()+100000).toISOString(),open_left:6,open_right:6,board:[{a:6,b:6}],my_tiles:[{a:6,b:5},{a:6,b:4},{a:6,b:3},{a:1,b:2},{a:2,b:3},{a:0,b:4},{a:1,b:3}]}};
+           window.testState=s;dominoCurrentTableId=42;document.querySelectorAll('.overlay.active').forEach(n=>n.classList.remove('active'));document.getElementById('dominoTablePanel').classList.add('active');document.body.classList.add('domino-playing');let err;try{renderDominoState(s)}catch(e){err=e.stack;}return {err,count:document.querySelectorAll('#dominoHand .hand-piece').length,rect:document.querySelector('#dominoHand .hand-piece')?.getBoundingClientRect().toJSON(),rail:document.querySelector('.dfc39-card-carousel')?.outerHTML.slice(0,150)};});console.log('setup',mode,cpu,JSON.stringify(setup),'errors',errors.slice(0,5));
+           await sleep(500);
+           if(!setup.count||setup.err)throw Error('Mesa no inicializada '+JSON.stringify(setup));
+           if(mode==='Z90'&&!await page.evaluate(()=>!!window.dfcZ90Lab))throw Error('candidate not installed');
+           await page.evaluate(()=>{window.measure={frames:[],input:[],long:[],marks:[],mutations:0};let last=performance.now();function tick(t){if(window.measure){window.measure.frames.push(t-last);last=t;requestAnimationFrame(tick)}}requestAnimationFrame(tick);try{new PerformanceObserver(l=>{for(const e of l.getEntries())window.measure.long.push(e.duration)}).observe({entryTypes:['longtask']})}catch{};document.addEventListener('pointermove',e=>window.measure.input.push(performance.now()-e.timeStamp),true);new MutationObserver(r=>window.measure.mutations+=r.length).observe(document.getElementById('dominoTablePanel'),{subtree:true,attributes:true,childList:true});window.measureRun=(phase)=>{measure.frames=[];measure.input=[];measure.long=[];measure.mutations=0;measure.renderMs=[];measure.marks=[];let iteration=0; if(phase!=='idle')window.stress=setInterval(()=>{try{let next=structuredClone(testState);if(phase==='changed'){next.seats[0].table_balance=100+(++iteration)/1000;}let start=performance.now();renderDominoState(next);measure.renderMs.push(performance.now()-start);}catch(e){measure.marks.push(e.message)}},250);else clearInterval(window.stress)};});
+           const r=await page.locator('#dominoHand .hand-piece').first().boundingBox();console.log('tile',mode,cpu,r);
+           for(const live of ['idle','same','changed']){await page.evaluate(v=>measureRun(v),live);const x=r.x+r.width/2,y=r.y+r.height/2;await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});const begin=Date.now();let count=0;for(let i=1;i<=65;i++){const px=x+Math.sin(i/65*Math.PI)*90,py=y-120*Math.sin(i/65*Math.PI);await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:px,y:py}]});count++;}await cdp.send('Input.dispatchTouchEvent',{type:'touchCancel',touchPoints:[]});await sleep(120);
+           const out=await page.evaluate(()=>{clearInterval(window.stress);const m=measure;const stats=a=>{const b=a.filter(x=>x>=0).sort((x,y)=>x-y);return {n:b.length,p50:b[Math.floor(b.length*.5)],p95:b[Math.floor(b.length*.95)],max:b.at(-1),over33:b.filter(x=>x>33.4).length}};return {frames:stats(m.frames),input:stats(m.input),render:stats(m.renderMs),lab:window.dfcZ90Lab?.(),long:m.long,mutations:m.mutations,errors:m.marks,perf:window.dfcZ62Perf?.audit()};});if(out.input.n<50||out.errors.length)throw Error('invalid measured gesture '+JSON.stringify(out));console.log('result',mode,cpu,live,count,Date.now()-begin,JSON.stringify(out));}
+           const check=await page.evaluate(()=>{
+           const base=structuredClone(testState);const before=window.dfcZ90Lab?.();let a=structuredClone(base);a.seats[0].table_balance=123.456;renderDominoState(a);const balance=dominoState.seats[0].table_balance;let b=structuredClone(a);b.hand.board.push({a:6,b:5});b.hand.open_right=5;b.hand.my_tiles.shift();b.hand.turn_user_id='bot-1';b.last_move={id:'1',hand_id:b.hand.id,action:'PLAY',side:'right',user_id:'user-test',created_at:new Date().toISOString()};renderDominoState(b);const result={balance,board:dominoState.hand.board.length,dom:document.querySelectorAll('#dominoBoard .board-piece').length,hand:dominoState.hand.my_tiles.length,turn:dominoState.hand.turn_user_id,ghosts:document.querySelectorAll('.dfc-z48-drag-ghost').length,candidate:window.dfcZ90Lab?.(),before};return result;});console.log('checks',mode,cpu,JSON.stringify(check));if(check.balance!==123.456||check.board!==2||check.dom!==2||check.hand!==6||check.turn!=='bot-1'||check.ghosts)throw Error('regression '+JSON.stringify(check));
+           await ctx.close();
+          }
+          }finally{await browser.close();server.close()}})().catch(e=>{console.error(e);server.close();process.exitCode=1});
+          DFC_TEST
+          node .dfc-lab-z90.cjs
