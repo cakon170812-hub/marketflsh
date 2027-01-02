@@ -26,9 +26,9 @@ jobs:
           mkdir -p "$t"
           cat > '.dfc-z91-candidate.cjs' <<'DFC_EOF_0'
           const assert=require('node:assert/strict');
-          module.exports=({html,chain})=>{
+          module.exports=({html,chain,styles})=>{
            function rep(s,a,b){assert.equal(s.split(a).length,2,a.slice(0,100));return s.replace(a,b)}
-           let h=html,c=chain;
+           let h=html,c=chain,t=styles;
            let old=h.match(/<script>window\.dfcZ90IsolatedEnabled=false;.*?<\/script>/)[0];
            h=rep(h,old,`<script>window.dfcZ90IsolatedEnabled=false;window.dfcZ91Optimized=false;window.dfcZ91Profile="A";if(/Android/i.test(navigator.userAgent||"")||document.documentElement.classList.contains("dfc-android-native")){let p="C";try{const q=new URLSearchParams(location.search).get("dfc-profile"),saved=localStorage.getItem("dfc-device-profile-z91");p=["A","B","C"].includes(q)?q:["A","B","C"].includes(saved)?saved:"C"}catch(_){}window.dfcZ91Profile=p;window.dfcZ91Optimized=p==="C";window.dfcZ90IsolatedEnabled=p!=="A";if(window.dfcZ90IsolatedEnabled)document.documentElement.classList.add("dfc-z90-isolate-lab")}</script>`);
            // Timer runs at the established decorative interval, not every screen refresh.
@@ -79,12 +79,16 @@ jobs:
            h=rep(h,'data-web-revision="0.12Z.90"','data-web-revision="0.12Z.91"');
            h=rep(h,"'Dominó Flash Coin 0.12Z.90','Perfil: '","'Dominó Flash Coin 0.12Z.91','Perfil: '");
            h=rep(h,'chain-fix.js?v=dfc-z90-diagnostico','chain-fix.js?v=dfc-z91-cadencia');
-           return {html:h,chain:c};
+           // The skin wrapper previously discarded the local drop callback and timestamp.
+           t=rep(t,"dominoPlayTile = function(index, side, source) {","dominoPlayTile = function(index, side, source, ...extra) {");
+           t=rep(t,"return playTile.call(this, index, side, source);","return playTile.call(this, index, side, source, ...extra);");
+           h=rep(h,'domino-table-styles.js?v=dfc-z85-fluidez','domino-table-styles.js?v=dfc-z91-cadencia');
+           return {html:h,chain:c,styles:t};
           };
           DFC_EOF_0
           cat > '.dfc-z91-test.cjs' <<'DFC_EOF_1'
           const {chromium}=require('playwright');const fs=require('fs'),path=require('path'),http=require('http'),assert=require('node:assert/strict');
-          const root=process.cwd(),out=require('./.dfc-z91-candidate.cjs')({html:fs.readFileSync('index.html','utf8'),chain:fs.readFileSync('chain-fix.js','utf8')}),patch={'index.html':out.html,'chain-fix.js':out.chain};
+          const root=process.cwd(),out=require('./.dfc-z91-candidate.cjs')({html:fs.readFileSync('index.html','utf8'),chain:fs.readFileSync('chain-fix.js','utf8'),styles:fs.readFileSync('domino-table-styles.js','utf8')}),patch={'index.html':out.html,'chain-fix.js':out.chain,'domino-table-styles.js':out.styles};
           const sbMock=`(()=>{const result={data:null,error:null};const q=new Proxy(function(){},{get(t,k){if(k==='then')return (a,b)=>Promise.resolve(result).then(a,b);if(k==='subscribe')return ()=>q;return (...a)=>q;}});const auth={getSession:async()=>({data:{session:null},error:null}),getUser:async()=>({data:{user:null}}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}})};window.supabase={createClient:()=>({auth,rpc:()=>q,from:()=>q,channel:()=>q,removeChannel:async()=>{},storage:q,functions:q})}})();`;
           const server=http.createServer((req,res)=>{let p=new URL(req.url,'http://localhost').pathname;if(p==='/')p='/index.html';if(patch[p.slice(1)]){res.setHeader('Content-Type',p.endsWith('.js')?'application/javascript':'text/html');res.end(patch[p.slice(1)]);return;}const f=path.join(root,p);if(fs.existsSync(f)&&fs.statSync(f).isFile()){res.setHeader('Content-Type',p.endsWith('.js')?'application/javascript':p.endsWith('.webp')?'image/webp':p.endsWith('.png')?'image/png':'text/html');res.end(fs.readFileSync(f));}else{res.statusCode=404;res.end('')}});
           const sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -114,10 +118,10 @@ jobs:
            console.log('OBSERVER '+mode+' '+noiseDelta);
            if(mode==='C'){
             assert.ok(noiseDelta<=2,'unnecessary body observer callbacks: '+noiseDelta);
-            const tx=await page.evaluate(async()=>{const old=sb.rpc,st=structuredClone(dominoState),before=st.hand.board.length;let writes=0;const snapshot=structuredClone(st);snapshot.hand.board.push({a:6,b:5,user_id:st.me});snapshot.hand.my_tiles.shift();snapshot.hand.open_right=5;snapshot.hand.turn_user_id='PRIVATE_BOT_1';snapshot.seats[0].tile_count=6;sb.rpc=function(name,...args){if(name==='dfc_z54_play_snapshot'){writes++;return new Promise(r=>setTimeout(()=>r({data:{confirmed:true,state:snapshot},error:null}),40))}return old.call(this,name,...args)};
-             try{await dominoPlayTile(0,'right',document.querySelector('#dominoHand .hand-piece'),null,performance.now());return {writes,before,after:dominoState.hand.board.length,remaining:dominoState.hand.my_tiles.length,report:dfcDeviceDiag.report()}}finally{sb.rpc=old}
+            const tx=await page.evaluate(async()=>{const old=sb.rpc,st=structuredClone(dominoState),before=st.hand.board.length;let writes=0,dropSignals=0,ordered=false;const snapshot=structuredClone(st);snapshot.hand.board.push({a:6,b:5,user_id:st.me});snapshot.hand.my_tiles.shift();snapshot.hand.open_right=5;snapshot.hand.turn_user_id='PRIVATE_BOT_1';snapshot.seats[0].tile_count=6;sb.rpc=function(name,...args){if(name==='dfc_z54_play_snapshot'){writes++;ordered=dropSignals===1;return new Promise(r=>setTimeout(()=>r({data:{confirmed:true,state:snapshot},error:null}),40))}return old.call(this,name,...args)};
+             try{await dominoPlayTile(0,'right',document.querySelector('#dominoHand .hand-piece'),()=>dropSignals++,performance.now());return {writes,dropSignals,ordered,before,after:dominoState.hand.board.length,remaining:dominoState.hand.my_tiles.length,report:dfcDeviceDiag.report()}}finally{sb.rpc=old}
             });
-            assert.equal(tx.writes,1);assert.equal(tx.after,tx.before+1);assert.equal(tx.remaining,6);
+            assert.equal(tx.writes,1);assert.equal(tx.dropSignals,1);assert.equal(tx.ordered,true);assert.equal(tx.after,tx.before+1);assert.equal(tx.remaining,6);
             assert.ok(tx.report.timings.localProjection.n>0);assert.ok(tx.report.timings.releaseToLocal.n>0);assert.ok(tx.report.timings.renderCore.n>0);
             assert.ok((tx.report.counters.ringCallback||0)>0);
             console.log('PASS C single authoritative play and local placement '+JSON.stringify({writes:tx.writes,board:tx.after,remaining:tx.remaining,projection:tx.report.timings.localProjection,release:tx.report.timings.releaseToLocal}));
@@ -137,13 +141,14 @@ jobs:
           NODE_PATH="$t/node_modules" node .dfc-z91-test.cjs
           node <<'PATCH'
           const fs=require('node:fs'),cp=require('node:child_process'),assert=require('node:assert/strict');
-          const paths=['index.html','chain-fix.js','z39-visual.js'];
-          const hashes=['b788b55c6df05968df0654e87feb38ad73a89eae','0f90c28a4b40ad9ab1b2564b9a6cb62847af3da5','f114ef624188ccfdea488aae3c275bb932083891'];
+          const paths=['index.html','chain-fix.js','z39-visual.js','domino-table-styles.js'];
+          const hashes=['b788b55c6df05968df0654e87feb38ad73a89eae','0f90c28a4b40ad9ab1b2564b9a6cb62847af3da5','f114ef624188ccfdea488aae3c275bb932083891','d4b6912a19e7ff1d1f97d0c52e3f7eaf51e6bff8'];
           paths.forEach((p,i)=>assert.equal(cp.execFileSync('git',['hash-object',p],{encoding:'utf8'}).trim(),hashes[i]));
-          const out=require('./.dfc-z91-candidate.cjs')({html:fs.readFileSync('index.html','utf8'),chain:fs.readFileSync('chain-fix.js','utf8')});
-          fs.writeFileSync('index.html',out.html);fs.writeFileSync('chain-fix.js',out.chain);
+          const out=require('./.dfc-z91-candidate.cjs')({html:fs.readFileSync('index.html','utf8'),chain:fs.readFileSync('chain-fix.js','utf8'),styles:fs.readFileSync('domino-table-styles.js','utf8')});
+          fs.writeFileSync('index.html',out.html);fs.writeFileSync('chain-fix.js',out.chain);fs.writeFileSync('domino-table-styles.js',out.styles);
           PATCH
           node --check chain-fix.js
+          node --check domino-table-styles.js
           python3 - "$t" <<'PY'
           import json,hashlib,sys,zipfile,re,subprocess
           from pathlib import Path,PurePosixPath
@@ -173,11 +178,11 @@ jobs:
           assert as_native(oldweb,'90')==native,'Native base mismatch'
           web=Path('index.html').read_text()
           files[target]=as_native(web,'91').encode()
-          for name in ['chain-fix.js']:
+          for name in ['chain-fix.js','domino-table-styles.js']:
             assert old[name]==subprocess.check_output(['git','show','HEAD:'+name]),name
             files[name]=Path(name).read_bytes()
           assert set(files)==(set(old)-{before})|{target}
-          assert all(files[n]==old[n] for n in old if n not in {'index.html',before,'chain-fix.js'})
+          assert all(files[n]==old[n] for n in old if n not in {'index.html',before,'chain-fix.js','domino-table-styles.js'})
           assert b'CapacitorUpdater.notifyAppReady()' in files['native-bridge.js']
           assert b'ASIENTO_O_PARTIDA_ACTIVA' in files['native-bridge.js']
           (t/'web-after.html').write_text(web)
@@ -224,9 +229,9 @@ jobs:
           m={"version":v,"sha":os.environ['GITHUB_SHA'],"url":os.environ['PUBLIC']+'/'+package.as_posix(),"sha256":hashlib.sha256(package.read_bytes()).hexdigest(),"type":"capacitor-web-bundle","created_at":datetime.now(timezone.utc).isoformat()}
           Path('android-approved/manifest.json').write_text(json.dumps(m,indent=2)+'\n')
           PY
-          git add -- "$dst" android-approved/manifest.json index.html chain-fix.js
-          test "$(git diff --cached --name-only | wc -l)" -eq 4
-          git diff --exit-code -- domino-table-styles.js sw.js native-bridge.js script.js table-pots.js cup-vip.js z39-visual.js
+          git add -- "$dst" android-approved/manifest.json index.html chain-fix.js domino-table-styles.js
+          test "$(git diff --cached --name-only | wc -l)" -eq 5
+          git diff --exit-code -- sw.js native-bridge.js script.js table-pots.js cup-vip.js z39-visual.js
           git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Web y Android Z91: optimización de cadencia Android con referencia A/B"
           git push origin HEAD:main
       - name: Desplegar web y canal Android
