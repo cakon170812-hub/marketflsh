@@ -123,7 +123,12 @@ jobs:
             });
             assert.equal(tx.writes,1);assert.equal(tx.dropSignals,1);assert.equal(tx.ordered,true);assert.equal(tx.after,tx.before+1);assert.equal(tx.remaining,6);
             assert.ok(tx.report.timings.localProjection.n>0);assert.ok(tx.report.timings.releaseToLocal.n>0);assert.ok(tx.report.timings.renderCore.n>0);
-            assert.ok((tx.report.counters.ringCallback||0)>0);
+            // Exercise the actual clock with a real connected seat and an explicit deadline.
+            const ringBefore=await page.evaluate(()=>{const seat=document.querySelector('#dominoSeats .domino-seat');if(!seat)throw Error('seat missing');seat.classList.add('turn');window.dfcZ91TestSeat=seat;dominoTurnRingUpdate(seat,mfDominoNow()+1500,1500);return {angle:seat.querySelector('.domino-turn-ring').style.getPropertyValue('--turn-angle'),counts:dfcDeviceDiag.report().counters.ringCallback||0}});
+            await sleep(220);
+            const ringAfter=await page.evaluate(()=>{const seat=window.dfcZ91TestSeat;const angle=seat.querySelector('.domino-turn-ring').style.getPropertyValue('--turn-angle');const counts=dfcDeviceDiag.report().counters.ringCallback||0;dominoTurnRingUpdate(null,NaN,0);delete window.dfcZ91TestSeat;return {angle,counts};});
+            console.log('CLOCK C '+JSON.stringify({ringBefore,ringAfter}));
+            assert.ok(ringAfter.counts>ringBefore.counts);assert.notEqual(ringAfter.angle,ringBefore.angle);
             console.log('PASS C single authoritative play and local placement '+JSON.stringify({writes:tx.writes,board:tx.after,remaining:tx.remaining,projection:tx.report.timings.localProjection,release:tx.report.timings.releaseToLocal}));
            }
            await sleep(150);
