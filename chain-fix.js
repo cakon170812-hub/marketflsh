@@ -123,7 +123,7 @@ function run(){
  if(window.dfcZ90IsolatedEnabled&&android&&panel&&!panel.classList.contains("active"))return;
  if(!android){fit(live);fit(stage.querySelector('#dfcClosingBoard'));fitHand();return;}
  // Z77: all three surfaces use the same measured felt in a single frame.
- const safe=felt();fit(live,safe,true);fit(stage.querySelector('#dfcClosingBoard'),safe,true);fitHand(safe);
+ const stamp=window.dfcDeviceDiag?.recording()?performance.now():null;const safe=felt();fit(live,safe,true);fit(stage.querySelector('#dfcClosingBoard'),safe,true);fitHand(safe);if(stamp!==null)window.dfcDeviceDiag.note('fitPass',performance.now()-stamp);
 }
 function schedule(){if(window.dfcZ90IsolatedEnabled&&android&&panel&&!panel.classList.contains("active"))return;if(!frame)frame=requestAnimationFrame(run);}
 // Synchronous entry point for the closing/saved snapshot, which can have a different length than live.
@@ -140,15 +140,16 @@ function clockTextOnly(r){
 // Numeric changes inside seats are not a new board layout. Actual footprint changes
 // are caught by ResizeObserver; structural changes still schedule a complete fit.
 const footprintSelector='.domino-seat,.domino-seat-heading,.domino-avatar,.dfc-seat-cup,.domino-live-top-controls,.domino-inside-pot,.dfc-table-scene,#dominoChatBtn,#dominoEmojiBtn,#dfcLuxMesasBtn';
-const observed=new Set();
+const observed=new Set();const z91=!!window.dfcZ91Optimized;
 let resizeWatch=null;
-function observeFootprints(){if(!resizeWatch)return;const next=new Set(stage.querySelectorAll(footprintSelector));next.add(stage);
+function observeFootprints(){if(!resizeWatch)return;const next=new Set(stage.querySelectorAll(footprintSelector));next.add(stage);if(z91)next.add(hand);
  for(const e of observed)if(!next.has(e)){resizeWatch.unobserve(e);observed.delete(e);}
  for(const e of next)if(!observed.has(e)){resizeWatch.observe(e);observed.add(e);}
 }
 function textOnly(r){return r.type==='childList'&&r.target.closest?.('#dominoSeats')&&[...r.addedNodes,...r.removedNodes].every(n=>n.nodeType===3);}
 const watch=new MutationObserver(records=>{
  if(android&&resizeWatch&&records.some(r=>[...r.addedNodes,...r.removedNodes].some(n=>n.nodeType===1&&(n.matches?.(footprintSelector)||n.querySelector?.(footprintSelector)))))observeFootprints();
+ if(z91&&resizeWatch&&handFitKey&&records.every(r=>r.type==='childList'&&(r.target===hand||r.target?.closest?.('.domino-tile-count')))){window.dfcZ62Perf?.note('fitTextIgnored');return;}
  if(android&&records.some(r=>r.type==='attributes')){boardFits=new WeakMap();handFitKey='';}
  if(records.some(r=>!(android&&(clockTextOnly(r)||(resizeWatch&&textOnly(r))))&&(r.type==='attributes'||r.target===live||r.target===hand||r.target.closest?.('#dominoSeats')||r.target.id==='dfcClosingBoard'||[...r.addedNodes].some(n=>n.nodeType===1&&n.id==='dfcClosingBoard'))))schedule();
  else if(android)window.dfcZ62Perf?.note('fitTextIgnored');

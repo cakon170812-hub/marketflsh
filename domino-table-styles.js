@@ -241,11 +241,11 @@
 
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const playTile = dominoPlayTile;
-  dominoPlayTile = function(index, side, source) {
+  dominoPlayTile = function(index, side, source, ...extra) {
     if (!source && Number.isInteger(index) && stage?.hasAttribute('data-table-room') && !reducedMotion.matches) {
       source = stage.querySelector('#dominoHand [data-domino-tile="' + index + '"]');
     }
-    return playTile.call(this, index, side, source);
+    return playTile.call(this, index, side, source, ...extra);
   };
 
   // Z51: las fichas remotas se colocan directamente en el extremo confirmado.
@@ -506,13 +506,14 @@
       const android=document.documentElement.classList.contains('dfc-android-native')||/Android/i.test(navigator.userAgent||'');
       if(android){
         if(seat&&seat===lastSeat&&deadline===lastDeadline&&totalMs===lastTotal&&(dominoTurnRingFrame||deadline<=mfDominoNow()))return;
-        cancelAnimationFrame(dominoTurnRingFrame);dominoTurnRingFrame=0;
+        if(window.dfcZ91Optimized)clearTimeout(dominoTurnRingFrame);else cancelAnimationFrame(dominoTurnRingFrame);dominoTurnRingFrame=0;
         lastSeat=seat;lastDeadline=deadline;lastTotal=totalMs;
         if(!seat||!Number.isFinite(deadline)||!Number.isFinite(totalMs)||totalMs<=0)return;
         const ring=seat.querySelector('.domino-turn-ring')||seat,label=seat.querySelector('.domino-turn-seconds');
         let lastPaint=-Infinity,lastSecond=null,lastUrgent=null;
         const paint=(stamp)=>{
-          dominoTurnRingFrame=0;if(!seat.isConnected||!seat.classList.contains('turn'))return;
+          dominoTurnRingFrame=0;if(!seat.isConnected||!seat.classList.contains('turn')||(window.dfcZ91Optimized&&(document.hidden||!document.getElementById('dominoTablePanel')?.classList.contains('active'))))return;
+          if(window.dfcZ91Optimized)window.dfcZ62Perf?.note('ringCallback');
           const remaining=Math.max(0,deadline-mfDominoNow());
           const interval=window.dfcZ62Perf?.ringInterval?.()??48;
           if(stamp-lastPaint>=interval||remaining===0){
@@ -524,7 +525,7 @@
             if(urgent!==lastUrgent){lastUrgent=urgent;if(seat.classList.contains('urgent')!==urgent)seat.classList.toggle('urgent',urgent);}
             window.dfcZ62Perf?.note?.('ringPaint');
           }
-          if(remaining>0)dominoTurnRingFrame=requestAnimationFrame(paint);
+          if(remaining>0){if(window.dfcZ91Optimized)dominoTurnRingFrame=setTimeout(()=>paint(performance.now()),Math.max(1,Math.min(remaining,interval-(stamp-lastPaint))));else dominoTurnRingFrame=requestAnimationFrame(paint);}
         };
         paint(performance.now());return;
       }
