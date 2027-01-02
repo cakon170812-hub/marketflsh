@@ -1,0 +1,263 @@
+name: Web y Android OTA Z91 - Aislamiento y cadencia
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/dfc-ota-z91-android.yml']
+permissions:
+  contents: write
+  pages: write
+concurrency:
+  group: dfc-android-ota-release
+  cancel-in-progress: false
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      VER: 0.12Z.91
+      PUBLIC: https://cakon170812-hub.github.io/marketflsh
+    steps:
+      - uses: actions/checkout@v4
+      - name: Integrar correcciones comprobadas y probar regresiones
+        shell: bash
+        run: |
+          set -euo pipefail
+          t="$RUNNER_TEMP/dfc-z91"
+          mkdir -p "$t"
+          cat > '.dfc-z91-candidate.cjs' <<'DFC_EOF_0'
+          const assert=require('node:assert/strict');
+          module.exports=({html,chain})=>{
+           function rep(s,a,b){assert.equal(s.split(a).length,2,a.slice(0,100));return s.replace(a,b)}
+           let h=html,c=chain;
+           let old=h.match(/<script>window\.dfcZ90IsolatedEnabled=false;.*?<\/script>/)[0];
+           h=rep(h,old,`<script>window.dfcZ90IsolatedEnabled=false;window.dfcZ91Optimized=false;window.dfcZ91Profile="A";if(/Android/i.test(navigator.userAgent||"")||document.documentElement.classList.contains("dfc-android-native")){let p="C";try{const q=new URLSearchParams(location.search).get("dfc-profile"),saved=localStorage.getItem("dfc-device-profile-z91");p=["A","B","C"].includes(q)?q:["A","B","C"].includes(saved)?saved:"C"}catch(_){}window.dfcZ91Profile=p;window.dfcZ91Optimized=p==="C";window.dfcZ90IsolatedEnabled=p!=="A";if(window.dfcZ90IsolatedEnabled)document.documentElement.classList.add("dfc-z90-isolate-lab")}</script>`);
+           // Timer runs at the established decorative interval, not every screen refresh.
+           h=rep(h,'cancelAnimationFrame(dominoTurnRingFrame);dominoTurnRingFrame=0;','if(window.dfcZ91Optimized)clearTimeout(dominoTurnRingFrame);else cancelAnimationFrame(dominoTurnRingFrame);dominoTurnRingFrame=0;');
+           h=rep(h,'if(!seat.isConnected||!seat.classList.contains(\'turn\'))return;','if(!seat.isConnected||!seat.classList.contains(\'turn\')||(window.dfcZ91Optimized&&(document.hidden||!$(\'dominoTablePanel\')?.classList.contains(\'active\'))))return;\n    if(window.dfcZ91Optimized)window.dfcZ62Perf?.note(\'ringCallback\');');
+           h=rep(h,'if(remaining>0)dominoTurnRingFrame=requestAnimationFrame(draw);','if(remaining>0){if(window.dfcZ91Optimized){const interval=perf?.ringInterval?.()??64;dominoTurnRingFrame=setTimeout(()=>draw(performance.now()),Math.max(1,Math.min(remaining,interval-(stamp-lastPaint))));}else dominoTurnRingFrame=requestAnimationFrame(draw);}');
+           // No need for a body-wide attribute watcher while the table alone already sets secondary=true.
+           h=rep(h,`new MutationObserver(records=>handle(panel?records.filter(r=>!(r.target===panel&&r.type==='attributes'&&r.attributeName==='class')):records))
+             .observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['class','hidden','style','aria-hidden']});
+           if(panel)new MutationObserver(handle).observe(panel,{attributes:true,attributeFilter:['class'],attributeOldValue:true});`,
+           `const all=new MutationObserver(records=>handle(panel?records.filter(r=>!(r.target===panel&&r.type==='attributes'&&r.attributeName==='class')):records));
+           const opts={subtree:true,childList:true,attributes:true,attributeFilter:['class','hidden','style','aria-hidden']};
+           if(window.dfcZ91Optimized&&panel){
+             // In a live table syncSecondary is already true, regardless of unrelated descendants.
+             // Keep important screen roots watched, resume full observation before returning home.
+             let isolated=null;
+             const roots=['appView','authView','leaderPanel','emailConfirmView','dfcZ31GiftsModal','dfcOTAAdminModal'];
+             const scope=()=>{const playing=panel.classList.contains('active');if(playing===isolated)return;isolated=playing;all.disconnect();
+                if(playing){for(const id of roots){const el=$(id);if(el)all.observe(el,{attributes:true,attributeFilter:opts.attributeFilter});}}
+                else all.observe(document.body,opts);
+                scheduleSecondary();
+             };
+             new MutationObserver(records=>{scope();handle(records)}).observe(panel,{attributes:true,attributeFilter:['class'],attributeOldValue:true});scope();
+           }else{
+             all.observe(document.body,opts);
+             if(panel)new MutationObserver(handle).observe(panel,{attributes:true,attributeFilter:['class'],attributeOldValue:true});
+           }`);
+           // More precise opt-in measurement, no timing calls during ordinary play.
+           h=rep(h,'function renderDominoState(st){\n  window.dfcZ62Perf','function renderDominoState(st){\n  const z91diag=window.dfcDeviceDiag?.recording()?performance.now():null;let z91phase=z91diag;const z91mark=k=>{if(z91phase!==null){const now=performance.now();window.dfcDeviceDiag.note(k,now-z91phase);z91phase=now;}};\n  window.dfcZ62Perf');
+           h=rep(h,'  dominoRenderSeatsStable(st);\n  if(window.dfc11SeatIndicators)window.dfc11SeatIndicators(st);','  z91mark(\'renderPrelude\');dominoRenderSeatsStable(st);\n  if(window.dfc11SeatIndicators)window.dfc11SeatIndicators(st);z91mark(\'renderSeats\');');
+           h=rep(h,'  dominoBindBoardEndInteractions();\n  // Sin zoom','  dominoBindBoardEndInteractions();z91mark(\'renderBoard\');\n  // Sin zoom');
+           h=rep(h,'  dfcZ84PaintHand(st,myTurn,tiles,h);\n  // 0.12Z','  dfcZ84PaintHand(st,myTurn,tiles,h);z91mark(\'renderHand\');\n  // 0.12Z');
+           h=rep(h,'\n}\nlet mfDominoStateLoading=false,mfDominoStateRefreshQueued=false;','\n  z91mark(\'renderTail\');if(z91diag!==null)window.dfcDeviceDiag.note(\'renderCore\',performance.now()-z91diag);\n}\nlet mfDominoStateLoading=false,mfDominoStateRefreshQueued=false;');
+           h=rep(h,'    localDrop=window.dfcZ60LocalDrop?.start(index,side,sourceEl,dominoState);','    const z91project=window.dfcDeviceDiag?.recording()?performance.now():null;localDrop=window.dfcZ60LocalDrop?.start(index,side,sourceEl,dominoState);\n    if(z91project!==null)window.dfcDeviceDiag.note(localDrop?\'localProjection\':\'localProjectionMiss\',performance.now()-z91project);');
+           h=h.replaceAll("'ringPaint','moneyQueued'","'ringPaint','ringCallback','moneyQueued'");
+           h=rep(h,"'rpc','render','boardPaint','stateRead','stateReadError'","'rpc','render','boardPaint','stateRead','stateReadError','renderCore','renderPrelude','renderSeats','renderBoard','renderHand','renderTail','localProjection','localProjectionMiss','fitPass'");
+          
+           h=rep(h,"build:'0.12Z.90'","build:'0.12Z.91'");
+           h=rep(h,"const mode=()=>root.dfcZ90IsolatedEnabled?'B-aislado':'A-Z89';","const mode=()=>root.dfcZ91Optimized?'C-Z91':root.dfcZ90IsolatedEnabled?'B-aislado':'A-Z89';");
+           h=h.replaceAll("mode()==='B-aislado'?'B':'A'","root.dfcZ91Profile||'A'");
+           h=rep(h,"['B','B · Aislamiento gráfico']","['B','B · Aislamiento gráfico Z90'],['C','C · Optimización Z91 (recomendada)']");
+           h=rep(h,"localStorage.setItem('dfc-device-profile',select.value)","localStorage.setItem('dfc-device-profile-z91',select.value)");
+           // Geometry: maintain resize detection for the real rack; ignore only subtree changes whose footprints are observed.
+           c=rep(c,"const observed=new Set();","const observed=new Set();const z91=!!window.dfcZ91Optimized;");
+           c=rep(c,"next.add(stage);","next.add(stage);if(z91)next.add(hand);");
+           c=rep(c," if(android&&records.some(r=>r.type==='attributes'))"," if(z91&&resizeWatch&&handFitKey&&records.every(r=>r.type==='childList'&&(r.target===hand||r.target?.closest?.('.domino-tile-count')))){window.dfcZ62Perf?.note('fitTextIgnored');return;}\n if(android&&records.some(r=>r.type==='attributes'))");
+           c=rep(c," const safe=felt();fit(live,safe,true);fit(stage.querySelector('#dfcClosingBoard'),safe,true);fitHand(safe);"," const stamp=window.dfcDeviceDiag?.recording()?performance.now():null;const safe=felt();fit(live,safe,true);fit(stage.querySelector('#dfcClosingBoard'),safe,true);fitHand(safe);if(stamp!==null)window.dfcDeviceDiag.note('fitPass',performance.now()-stamp);");
+           h=rep(h,'data-web-revision="0.12Z.90"','data-web-revision="0.12Z.91"');
+           h=rep(h,"'Dominó Flash Coin 0.12Z.90','Perfil: '","'Dominó Flash Coin 0.12Z.91','Perfil: '");
+           h=rep(h,'chain-fix.js?v=dfc-z90-diagnostico','chain-fix.js?v=dfc-z91-cadencia');
+           return {html:h,chain:c};
+          };
+          DFC_EOF_0
+          cat > '.dfc-z91-test.cjs' <<'DFC_EOF_1'
+          const {chromium}=require('playwright');const fs=require('fs'),path=require('path'),http=require('http'),assert=require('node:assert/strict');
+          const root=process.cwd(),out=require('./.dfc-z91-candidate.cjs')({html:fs.readFileSync('index.html','utf8'),chain:fs.readFileSync('chain-fix.js','utf8')}),patch={'index.html':out.html,'chain-fix.js':out.chain};
+          const sbMock=`(()=>{const result={data:null,error:null};const q=new Proxy(function(){},{get(t,k){if(k==='then')return (a,b)=>Promise.resolve(result).then(a,b);if(k==='subscribe')return ()=>q;return (...a)=>q;}});const auth={getSession:async()=>({data:{session:null},error:null}),getUser:async()=>({data:{user:null}}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}})};window.supabase={createClient:()=>({auth,rpc:()=>q,from:()=>q,channel:()=>q,removeChannel:async()=>{},storage:q,functions:q})}})();`;
+          const server=http.createServer((req,res)=>{let p=new URL(req.url,'http://localhost').pathname;if(p==='/')p='/index.html';if(patch[p.slice(1)]){res.setHeader('Content-Type',p.endsWith('.js')?'application/javascript':'text/html');res.end(patch[p.slice(1)]);return;}const f=path.join(root,p);if(fs.existsSync(f)&&fs.statSync(f).isFile()){res.setHeader('Content-Type',p.endsWith('.js')?'application/javascript':p.endsWith('.webp')?'image/webp':p.endsWith('.png')?'image/png':'text/html');res.end(fs.readFileSync(f));}else{res.statusCode=404;res.end('')}});
+          const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+          (async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const url='http://127.0.0.1:'+server.address().port;const browser=await chromium.launch({headless:true,args:['--no-sandbox']});try{
+          for(const mode of ['A','B','C','iOS']){
+           const isIOS=mode==='iOS',ctx=await browser.newContext({viewport:{width:800,height:390},isMobile:true,hasTouch:true,deviceScaleFactor:2,userAgent:isIOS?'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1':'Mozilla/5.0 (Linux; Android 12; SM-A125M) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36'});
+           const page=await ctx.newPage(),errors=[],external=[];page.on('pageerror',e=>errors.push(e.message));await page.route('**/*',r=>{const u=r.request().url();if(u.includes('@supabase/supabase-js'))return r.fulfill({contentType:'application/javascript',body:sbMock});if(u.startsWith(url))return r.continue();external.push(new URL(u).hostname);return r.abort()});
+           await page.goto(url+'/?dfc-diag=1'+(mode==='C'?'':'&dfc-profile='+mode),{waitUntil:'load'});await sleep(300);
+           if(isIOS){assert.equal(await page.evaluate(()=>!!window.dfcDeviceDiag),false);assert.equal(await page.evaluate(()=>!!window.dfcZ90IsolatedEnabled),false);assert.equal(await page.evaluate(()=>!!window.dfcZ91Optimized),false);console.log('PASS iOS no diagnostic and no isolation');await ctx.close();continue;}
+           assert.equal(await page.evaluate(()=>window.dfcZ90IsolatedEnabled),mode!=='A');assert.equal(await page.evaluate(()=>window.dfcZ91Optimized),mode==='C');
+           assert.equal(await page.locator('#dfc-diag-dialog').isVisible(),true);
+           await page.locator('#dfc-diag-start').click();assert.equal(await page.evaluate(()=>window.dfcDeviceDiag.recording()),true);
+           assert.equal(await page.locator('#dfc-diag-marker').isVisible(),true);
+           await sleep(100);assert.equal(await page.evaluate(()=>dfcDeviceDiag.report().frames.all.n),0);
+           const state=await page.evaluate(()=>{const s={me:'PRIVATE_USER_TEST',config:{name:'PRIVATE_TABLE_TEST',turn_seconds:120},seats:Array.from({length:4},(_,i)=>({seat_no:i+1,user_id:i?'PRIVATE_BOT_'+i:'PRIVATE_USER_TEST',name:'PRIVATE_NAME_'+i,state:'active',tile_count:7,table_balance:99.876})),hand:{id:'PRIVATE_HAND_TEST',status:'playing',turn_user_id:'PRIVATE_USER_TEST',me_in_hand:true,turn_deadline:new Date(Date.now()+100000).toISOString(),open_left:6,open_right:6,board:[{a:6,b:6}],my_tiles:[{a:6,b:5},{a:6,b:4},{a:6,b:3},{a:1,b:2},{a:2,b:3},{a:0,b:4},{a:1,b:3}]}};
+           document.getElementById('authView').classList.add('hidden');document.getElementById('appView').classList.remove('hidden');dominoCurrentTableId=987654;document.querySelectorAll('.overlay.active').forEach(n=>n.classList.remove('active'));document.getElementById('dominoTablePanel').classList.add('active');document.body.classList.add('domino-playing');renderDominoState(s);return {count:document.querySelectorAll('#dominoHand .hand-piece').length,visibility:getComputedStyle(document.getElementById('appView')).contentVisibility};});assert.equal(state.count,7);assert.equal(state.visibility,mode!=='A'?'hidden':'visible');
+           await sleep(3200);
+           const cdp=await ctx.newCDPSession(page),r=await page.locator('#dominoHand .hand-piece').first().boundingBox(),x=r.x+r.width/2,y=r.y+r.height/2;
+           await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
+           for(let i=1;i<=35;i++)await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x+i,y:y-i}]});
+           await page.evaluate(()=>{const end=performance.now()+130;while(performance.now()<end){};dfcDeviceDiag.mark()});await sleep(100);
+           await cdp.send('Input.dispatchTouchEvent',{type:'touchCancel',touchPoints:[]});
+           await page.evaluate(async()=>{await dfcReadDominoState(dominoCurrentTableId);dfcZ54Measure('rpc',45)});
+           const noiseBefore=await page.evaluate(()=>dfcDeviceDiag.report().counters.secondaryIgnored||0);
+           for(let i=0;i<12;i++){await page.evaluate(i=>{document.getElementById('dominoStage').style.setProperty('--dfc-test-noise',String(i));},i);await sleep(25);}
+           const noiseDelta=await page.evaluate(n=>(dfcDeviceDiag.report().counters.secondaryIgnored||0)-n,noiseBefore);
+           console.log('OBSERVER '+mode+' '+noiseDelta);
+           if(mode==='C'){
+            assert.ok(noiseDelta<=2,'unnecessary body observer callbacks: '+noiseDelta);
+            const tx=await page.evaluate(async()=>{const old=sb.rpc,st=structuredClone(dominoState),before=st.hand.board.length;let writes=0;const snapshot=structuredClone(st);snapshot.hand.board.push({a:6,b:5,user_id:st.me});snapshot.hand.my_tiles.shift();snapshot.hand.open_right=5;snapshot.hand.turn_user_id='PRIVATE_BOT_1';snapshot.seats[0].tile_count=6;sb.rpc=function(name,...args){if(name==='dfc_z54_play_snapshot'){writes++;return new Promise(r=>setTimeout(()=>r({data:{confirmed:true,state:snapshot},error:null}),40))}return old.call(this,name,...args)};
+             try{await dominoPlayTile(0,'right',document.querySelector('#dominoHand .hand-piece'),null,performance.now());return {writes,before,after:dominoState.hand.board.length,remaining:dominoState.hand.my_tiles.length,report:dfcDeviceDiag.report()}}finally{sb.rpc=old}
+            });
+            assert.equal(tx.writes,1);assert.equal(tx.after,tx.before+1);assert.equal(tx.remaining,6);
+            assert.ok(tx.report.timings.localProjection.n>0);assert.ok(tx.report.timings.releaseToLocal.n>0);assert.ok(tx.report.timings.renderCore.n>0);
+            assert.ok((tx.report.counters.ringCallback||0)>0);
+            console.log('PASS C single authoritative play and local placement '+JSON.stringify({writes:tx.writes,board:tx.after,remaining:tx.remaining,projection:tx.report.timings.localProjection,release:tx.report.timings.releaseToLocal}));
+           }
+           await sleep(150);
+           const live=await page.evaluate(()=>dfcDeviceDiag.report());assert.ok(live.frames.all.n>10);assert.ok(live.frames.drag.n>0);assert.ok(live.frames.all.over100>0);assert.ok(live.timings.touchInput.n>0);assert.ok(live.timings.stateRead.n>0);assert.equal(live.marks.length,1);assert.equal(live.timings.rpc.n,mode==='C'?2:1);
+           await page.evaluate(()=>{document.getElementById('dominoTablePanel').classList.remove('active');document.body.classList.remove('domino-playing')});await sleep(100);const before=await page.evaluate(()=>dfcDeviceDiag.report().frames.all.n);await sleep(200);assert.equal(await page.evaluate(()=>dfcDeviceDiag.report().frames.all.n),before);
+           await page.locator('#dfc-diag-marker button').last().click();assert.equal(await page.evaluate(()=>dfcDeviceDiag.recording()),false);assert.ok(await page.locator('#dfc-diag-output').isVisible());
+           const raw=await page.locator('#dfc-diag-output').inputValue(),report=JSON.parse(raw);assert.equal(report.format,'DFC-DIAG-1');assert.equal(report.build,'0.12Z.91');assert.equal(report.profile,mode==='C'?'C-Z91':mode==='B'?'B-aislado':'A-Z89');assert.ok(!raw.includes('PRIVATE_')&&!raw.includes('987654')&&!raw.includes('99.876')&&!raw.includes('sb_publishable')&&!raw.includes('supabase.co'));assert.equal(await page.evaluate(()=>getComputedStyle(document.getElementById('appView')).contentVisibility),'visible');assert.ok(live.timings.renderCore.n>0);
+           console.log('PASS '+mode+' '+JSON.stringify({frames:report.frames,mark:report.marks,timing:report.timings.touchInput,stateRead:report.timings.stateRead,long:report.longTasks,privateFields:false,recorderStopped:true,uiRestored:true,errors:errors.slice(0,5)}));
+           assert.deepEqual(errors,[]);await ctx.close();
+          }
+          }finally{await browser.close();server.close()}})().catch(e=>{console.error(e);server.close();process.exitCode=1});
+          DFC_EOF_1
+          npm install --prefix "$t" playwright
+          "$t/node_modules/.bin/playwright" install chromium
+          NODE_PATH="$t/node_modules" node .dfc-z91-test.cjs
+          node <<'PATCH'
+          const fs=require('node:fs'),cp=require('node:child_process'),assert=require('node:assert/strict');
+          const paths=['index.html','chain-fix.js','z39-visual.js'];
+          const hashes=['b788b55c6df05968df0654e87feb38ad73a89eae','0f90c28a4b40ad9ab1b2564b9a6cb62847af3da5','f114ef624188ccfdea488aae3c275bb932083891'];
+          paths.forEach((p,i)=>assert.equal(cp.execFileSync('git',['hash-object',p],{encoding:'utf8'}).trim(),hashes[i]));
+          const out=require('./.dfc-z91-candidate.cjs')({html:fs.readFileSync('index.html','utf8'),chain:fs.readFileSync('chain-fix.js','utf8')});
+          fs.writeFileSync('index.html',out.html);fs.writeFileSync('chain-fix.js',out.chain);
+          PATCH
+          node --check chain-fix.js
+          python3 - "$t" <<'PY'
+          import json,hashlib,sys,zipfile,re,subprocess
+          from pathlib import Path,PurePosixPath
+          t=Path(sys.argv[1]);base=Path('android-approved/bundles/0.12Z.90.zip')
+          manifest=json.loads(Path('android-approved/manifest.json').read_text())
+          assert manifest['version']=='0.12Z.90'
+          assert hashlib.sha256(base.read_bytes()).hexdigest()==manifest['sha256']=='25259e59de4ab9ff1a120dfef724352f95ce0e10712845d09da3306121975e3c'
+          with zipfile.ZipFile(base) as z:
+            assert z.testzip() is None
+            old={n:z.read(n) for n in z.namelist()}
+          files=dict(old);before='juego-z90-android.html';target='juego-z91-android.html'
+          assert files['index.html'].count(b'./'+before.encode())==2
+          files['index.html']=files['index.html'].replace(b'./'+before.encode(),b'./'+target.encode())
+          native=files.pop(before).decode('utf8')
+          def replace(src,a,b):
+            assert src.count(a)==1,(a,src.count(a))
+            return src.replace(a,b,1)
+          pattern=r'<script\b[^>]*\bsrc=["\'][^"\']*native-bridge\.js[^"\']*["\'][^>]*>\s*</script>'
+          native_tag=re.findall(pattern,native,flags=re.I)
+          assert len(native_tag)==1
+          def as_native(web,v):
+            expected,count=re.subn(pattern,lambda _:native_tag[0],web,flags=re.I);assert count==1
+            expected=replace(expected,"if('serviceWorker' in navigator && location.protocol==='https:'){","if(!window.Capacitor?.isNativePlatform?.() && 'serviceWorker' in navigator && location.protocol==='https:'){")
+            expected,count=re.subn(r'<head\b[^>]*>',lambda m:m.group(0)+'<meta name="dfc-report-build" content="Z'+v+' OTA">',expected,count=1,flags=re.I);assert count==1
+            return replace(expected,"'Dominó Flash Coin 0.12Z."+v+"','Perfil: '","'Dominó Flash Coin 0.12Z."+v+" Android OTA Z"+v+" (base web Z"+v+")','Motor: '+navigator.userAgent,'Perfil: '")
+          oldweb=subprocess.check_output(['git','show','HEAD:index.html']).decode('utf8')
+          assert as_native(oldweb,'90')==native,'Native base mismatch'
+          web=Path('index.html').read_text()
+          files[target]=as_native(web,'91').encode()
+          for name in ['chain-fix.js']:
+            assert old[name]==subprocess.check_output(['git','show','HEAD:'+name]),name
+            files[name]=Path(name).read_bytes()
+          assert set(files)==(set(old)-{before})|{target}
+          assert all(files[n]==old[n] for n in old if n not in {'index.html',before,'chain-fix.js'})
+          assert b'CapacitorUpdater.notifyAppReady()' in files['native-bridge.js']
+          assert b'ASIENTO_O_PARTIDA_ACTIVA' in files['native-bridge.js']
+          (t/'web-after.html').write_text(web)
+          (t/'game.html').write_bytes(files[target])
+          out=t/'0.12Z.91.zip'
+          with zipfile.ZipFile(out,'w',compression=zipfile.ZIP_DEFLATED,compresslevel=6) as z:
+            for n,b in sorted(files.items()):
+              q=PurePosixPath(n)
+              assert not q.is_absolute() and '..' not in q.parts and chr(92) not in n
+              assert q.suffix not in {'.key','.pem','.keystore','.jks','.apk'}
+              z.writestr(n,b)
+          assert out.stat().st_size<95_000_000
+          with zipfile.ZipFile(out) as z:
+            assert z.testzip() is None and set(z.namelist())==set(files)
+            assert all(z.read(n)==b for n,b in files.items())
+          print('Z91 package:',len(files),'files',out.stat().st_size,'bytes',hashlib.sha256(out.read_bytes()).hexdigest())
+          PY
+          node - "$t/web-after.html" "$t/game.html" <<'JS'
+          const fs=require('node:fs'),vm=require('node:vm');
+          for(const filename of process.argv.slice(2)){
+            let checked=0;const h=fs.readFileSync(filename,'utf8');
+            for(const m of h.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)){
+              if(/\bsrc\s*=|type=["'](?:application\/json|module|importmap)/i.test(m[1]))continue;
+              new vm.Script(m[2]);checked++;
+            }
+            if(checked<100)throw Error('scripts missing');
+            console.log(filename,'inline scripts checked',checked);
+          }
+          JS
+          rm -f .dfc-z91-candidate.cjs .dfc-z91-test.cjs
+      - name: Publicar web y paquete Android en un único commit
+        shell: bash
+        run: |
+          set -euo pipefail
+          t="$RUNNER_TEMP/dfc-z91"
+          dst="android-approved/bundles/$VER.zip"
+          test ! -e "$dst"
+          cp "$t/$VER.zip" "$dst"
+          python3 - <<'PY'
+          import json,os,hashlib
+          from pathlib import Path
+          from datetime import datetime,timezone
+          v=os.environ['VER']; package=Path('android-approved/bundles')/(v+'.zip')
+          m={"version":v,"sha":os.environ['GITHUB_SHA'],"url":os.environ['PUBLIC']+'/'+package.as_posix(),"sha256":hashlib.sha256(package.read_bytes()).hexdigest(),"type":"capacitor-web-bundle","created_at":datetime.now(timezone.utc).isoformat()}
+          Path('android-approved/manifest.json').write_text(json.dumps(m,indent=2)+'\n')
+          PY
+          git add -- "$dst" android-approved/manifest.json index.html chain-fix.js
+          test "$(git diff --cached --name-only | wc -l)" -eq 4
+          git diff --exit-code -- domino-table-styles.js sw.js native-bridge.js script.js table-pots.js cup-vip.js z39-visual.js
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Web y Android Z91: optimización de cadencia Android con referencia A/B"
+          git push origin HEAD:main
+      - name: Desplegar web y canal Android
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds"
+      - name: Confirmar web Z91 y paquete Android íntegro
+        shell: bash
+        run: |
+          set -euo pipefail
+          t="$RUNNER_TEMP/dfc-z91"
+          for i in {1..24}; do
+            q="?verify=$GITHUB_RUN_ID-$i"
+            if curl -fsS --max-time 10 "$PUBLIC/android-approved/manifest.json$q" -o "$t/live-manifest" &&
+               cmp -s android-approved/manifest.json "$t/live-manifest" &&
+               curl -fsS --max-time 15 "$PUBLIC/index.html$q" -o "$t/live-index" &&
+               cmp -s index.html "$t/live-index" &&
+               curl -fsS --max-time 15 "$PUBLIC/chain-fix.js$q" -o "$t/live-chain" &&
+               cmp -s chain-fix.js "$t/live-chain" &&
+               curl -fsS --max-time 15 "$PUBLIC/cup-vip.js$q" -o "$t/live-cup" &&
+               cmp -s cup-vip.js "$t/live-cup" &&
+               curl -fsS --max-time 15 "$PUBLIC/table-pots.js$q" -o "$t/live-pots" &&
+               cmp -s table-pots.js "$t/live-pots" &&
+               curl -fsS --max-time 15 "$PUBLIC/z39-visual.js$q" -o "$t/live-visual" &&
+               cmp -s z39-visual.js "$t/live-visual" &&
+               curl -fsS --max-time 15 "$PUBLIC/domino-table-styles.js$q" -o "$t/live-styles" &&
+               cmp -s domino-table-styles.js "$t/live-styles" &&
+               curl -fsS --max-time 35 "$PUBLIC/android-approved/bundles/$VER.zip$q" -o "$t/live-zip" &&
+               cmp -s "android-approved/bundles/$VER.zip" "$t/live-zip"; then
+              exit 0
+            fi
+            sleep 10
+          done
+          exit 1
