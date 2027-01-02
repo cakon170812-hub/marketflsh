@@ -38,6 +38,8 @@ jobs:
            H("['C','C · Optimización Z91 (recomendada)']","['C','C · Optimización Z91'],['D','D · Geometría rápida Z92 (prueba)']");
            H("'localProjectionMiss','fitPass'];","'localProjectionMiss','fitPass','boardCapture','boardFitExplicit'];");
            H("'visualLeaseExpired'];","'visualLeaseExpired','snapshotReuse','fitFast','fitFallback'];");
+           H("'startupEntry','startupHand'].includes(kind)","'startupEntry','startupHand','snapshotReuse','fitFast','fitFallback'].includes(kind)");
+           H('./chain-fix.js?v=dfc-z91-cadencia','./chain-fix.js?v=dfc-z92-geometry');
            // Only time expensive phases if a diagnostic is recording.
            H("if(window.dfc011rCaptureBoard)window.dfc011rCaptureBoard(st);\n  dominoBindBoardEndInteractions();","const z92CaptureStamp=window.dfcDeviceDiag?.recording()?performance.now():null;\n  if(window.dfc011rCaptureBoard)window.dfc011rCaptureBoard(st);\n  if(z92CaptureStamp!==null)window.dfcDeviceDiag.note('boardCapture',performance.now()-z92CaptureStamp);\n  dominoBindBoardEndInteractions();");
            H("   const rect=board.getBoundingClientRect();\n   if(rect.width<=0||rect.height<=0)return;\n   // Z78:", "   // Z78:");
