@@ -1,0 +1,202 @@
+name: Diagnóstico voluntario de Android, validación de privacidad y modos
+on:
+  push:
+    branches: [diagnostico-z89-android]
+    paths: ['.github/workflows/dfc-device-diagnostic.yml']
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Preparar Chromium
+        run: |
+          npm install --no-save --ignore-scripts playwright
+          npx playwright install --with-deps chromium
+      - name: Probar grabación voluntaria, botón, privacidad y volver a Inicio
+        shell: bash
+        run: |
+          cat > .dfc-layout-candidate.cjs <<'DFC_0'
+          function replaceOnce(s,a,b){if(s.split(a).length!==2)throw Error('unexpected source: '+a.slice(0,90));return s.replace(a,b);}
+          module.exports=function (files){
+           let h=files['index.html'],chain=files['chain-fix.js'],home=files['z39-visual.js'];
+           h=replaceOnce(h,'if(!e||!e.isConnected||!e.getClientRects().length)return false;\n for(let x=e;x&&x.nodeType===1;x=x.parentElement){','if(!e||!e.isConnected)return false;\n // Z90 LAB: reject known hidden ancestors before triggering layout.\n if(dfcZ79Android()){for(let x=e;x&&x.nodeType===1;x=x.parentElement){if(x.hidden||x.classList.contains("hidden")||x.getAttribute("aria-hidden")==="true")return false;}}\n if(!e.getClientRects().length)return false;\n for(let x=e;x&&x.nodeType===1;x=x.parentElement){');
+           h=replaceOnce(h,'let overlayOpen=isShown(modal)||isShown(ota);','const table=$("dominoTablePanel");\n let overlayOpen=!!(dfcZ79Android()&&table?.classList.contains("active")&&isShown(table));\n overlayOpen=overlayOpen||isShown(modal)||isShown(ota);');
+           // Explicit board fits remain synchronous; scheduled geometry in an inactive table is unnecessary.
+           chain=replaceOnce(chain,'let frame=0;\nconst android=', 'let frame=0;\nconst panel=document.getElementById("dominoTablePanel");\nconst android=');
+           chain=replaceOnce(chain,'function run(){\n frame=0;\n if(!android)', 'function run(){\n frame=0;\n if(android&&panel&&!panel.classList.contains("active"))return;\n if(!android)');
+           chain=replaceOnce(chain,'function schedule(){if(!frame)frame=requestAnimationFrame(run);}', 'function schedule(){if(android&&panel&&!panel.classList.contains("active"))return;if(!frame)frame=requestAnimationFrame(run);}');
+           chain=replaceOnce(chain,'stage.addEventListener(\'pointerup\',schedule,{passive:true});','if(android&&panel)new MutationObserver(()=>{if(panel.classList.contains("active"))schedule()}).observe(panel,{attributes:true,attributeFilter:["class"]});\nstage.addEventListener(\'pointerup\',schedule,{passive:true});');
+           // Defer only home geometry while signed-out or covered with the table.
+           home=replaceOnce(home,'  function fit(){\n   const active=!home.hidden;', '  const appView=document.getElementById("appView"),table=document.getElementById("dominoTablePanel");\n  const lowAndroid=/Android/i.test(navigator.userAgent||"")||document.documentElement.classList.contains("dfc-android-native");\n  const homeCovered=()=>lowAndroid&&(appView?.classList.contains("hidden")||table?.classList.contains("active"));\n  function fit(){\n   if(homeCovered())return;\n   const active=!home.hidden;');
+           home=replaceOnce(home,'if(window.dfc39KeyboardEditing?.()||frame)return;\n   frame=requestAnimationFrame(()=>{frame=0;if(window.dfc39KeyboardEditing?.())return;const next=layoutKey();','if(window.dfc39KeyboardEditing?.()||frame||homeCovered())return;\n   frame=requestAnimationFrame(()=>{frame=0;if(window.dfc39KeyboardEditing?.()||homeCovered())return;const next=layoutKey();');
+           home=replaceOnce(home,'window.addEventListener(\'resize\',queue);window.addEventListener(\'dfc39:keyboard-settled\',()=>{lastLayout=\'\';queue()});fit();lastLayout=layoutKey();return true','window.addEventListener(\'resize\',queue);window.addEventListener(\'dfc39:keyboard-settled\',()=>{lastLayout=\'\';queue()});if(lowAndroid){const resume=()=>{lastLayout="";queue()};for(const e of [appView,table])if(e)new MutationObserver(resume).observe(e,{attributes:true,attributeFilter:["class"]});}if(!homeCovered()){fit();lastLayout=layoutKey()}return true');
+           return {'index.html':h,'chain-fix.js':chain,'z39-visual.js':home};
+          };
+          DFC_0
+          cat > .dfc-isolate-candidate.cjs <<'DFC_1'
+          const layout=require('./.dfc-layout-candidate.cjs');
+          module.exports=function(files){
+           const out=layout(files);
+           let h=out['index.html'];
+           const css=`<style id="dfc-z90-isolate-lab">
+           /* Only the Android game screen. The table, chat, amount overlays and modals are siblings. */
+           html.dfc-z90-isolate-lab body.domino-playing:has(> #dominoTablePanel.active) #appView{
+             content-visibility:hidden!important;
+             contain-intrinsic-size:auto 100vw auto 100vh;
+           }
+           </style><script>if(/Android/i.test(navigator.userAgent||"")||document.documentElement.classList.contains("dfc-android-native"))document.documentElement.classList.add("dfc-z90-isolate-lab");</script>`;
+           const at=h.indexOf('</head>');if(at<0)throw Error('No head');
+           h=h.slice(0,at)+css+h.slice(at);
+           out['index.html']=h;
+           return out;
+          };
+          DFC_1
+          cat > .dfc-device-candidate.cjs <<'DFC_2'
+          const iso=require('./.dfc-isolate-candidate.cjs');
+          module.exports=function(files,diag){
+           const out=iso(files);let h=out['index.html'],chain=out['chain-fix.js'],home=out['z39-visual.js'];
+           function once(s,a,b){if(s.split(a).length!==2)throw Error('unexpected source: '+a.slice(0,90));return s.replace(a,b)}
+           // A: official renderer. B: previous isolated rendering experiment. Default A.
+           h=once(h,'<script>if(/Android/i.test(navigator.userAgent||"")||document.documentElement.classList.contains("dfc-android-native"))document.documentElement.classList.add("dfc-z90-isolate-lab");</script>',
+           '<script>window.dfcZ90IsolatedEnabled=false;try{const android=/Android/i.test(navigator.userAgent||"")||document.documentElement.classList.contains("dfc-android-native");const q=new URLSearchParams(location.search).get("dfc-profile");window.dfcZ90IsolatedEnabled=android&&(q==="B"||(q!=="A"&&localStorage.getItem("dfc-device-profile")==="B"));if(window.dfcZ90IsolatedEnabled)document.documentElement.classList.add("dfc-z90-isolate-lab")}catch(_){}</script>');
+           h=once(h,'if(dfcZ79Android()){for(let x=e;x&&x.nodeType===1;x=x.parentElement){if(x.hidden','if(window.dfcZ90IsolatedEnabled&&dfcZ79Android()){for(let x=e;x&&x.nodeType===1;x=x.parentElement){if(x.hidden');
+           h=once(h,'let overlayOpen=!!(dfcZ79Android()&&table?', 'let overlayOpen=!!(window.dfcZ90IsolatedEnabled&&dfcZ79Android()&&table?');
+           chain=chain.replaceAll('if(android&&panel&&!panel.classList.contains("active"))','if(window.dfcZ90IsolatedEnabled&&android&&panel&&!panel.classList.contains("active"))').replace('if(android&&panel)new MutationObserver','if(window.dfcZ90IsolatedEnabled&&android&&panel)new MutationObserver');
+           home=once(home,'const lowAndroid=/Android/i.test(navigator.userAgent||"")||document.documentElement.classList.contains("dfc-android-native");','const lowAndroid=!!window.dfcZ90IsolatedEnabled&&(/Android/i.test(navigator.userAgent||"")||document.documentElement.classList.contains("dfc-android-native"));');
+           h=once(h,'function dfcZ54Measure(kind,ms){const a=',"function dfcZ54Measure(kind,ms){if(window.dfcDeviceDiag?.recording())window.dfcDeviceDiag.note(kind,ms);const a=");
+           h=once(h,'const read=async(name,args)=>{\n    const controller=new AbortController();let timer;','const read=async(name,args)=>{\n    const diagnostic=window.dfcDeviceDiag?.recording()?performance.now():null;\n    const controller=new AbortController();let timer;');
+           h=once(h,"      return await Promise.race([typeof req.abortSignal==='function'?req.abortSignal(controller.signal):req,\n        new Promise(resolve=>{timer=setTimeout(()=>{resolve({error:{message:'Lectura de mesa agotada'}});controller.abort();},7500);})]);\n    } catch(error){return {error};} finally{clearTimeout(timer);}",
+           "      const response=await Promise.race([typeof req.abortSignal==='function'?req.abortSignal(controller.signal):req,\n        new Promise(resolve=>{timer=setTimeout(()=>{resolve({error:{message:'Lectura de mesa agotada'}});controller.abort();},7500);})]);\n      if(diagnostic!==null&&response?.error)window.dfcDeviceDiag?.note('stateReadError',performance.now()-diagnostic);return response;\n    } catch(error){if(diagnostic!==null)window.dfcDeviceDiag?.note('stateReadError',performance.now()-diagnostic);return {error};} finally{clearTimeout(timer);if(diagnostic!==null)window.dfcDeviceDiag?.note('stateRead',performance.now()-diagnostic);}");
+           const at=h.lastIndexOf('</body>');if(at<0)throw Error('no body');
+           // Inline on all versions, dormant on non-Android and until explicitly started.
+           h=h.slice(0,at)+'<script id="dfc-device-diag">\n'+diag+'\n</script>\n'+h.slice(at);
+           return {'index.html':h,'chain-fix.js':chain,'z39-visual.js':home};
+          };
+          DFC_2
+          cat > .dfc-device-diag.js <<'DFC_3'
+          /* DFC: opt-in, local-only Android frame and input measurements. No account or table IDs. */
+          (()=>{'use strict';
+          const root=window,doc=document,by=id=>doc.getElementById(id);
+          if(!/Android/i.test(navigator.userAgent||'')&&!doc.documentElement.classList.contains('dfc-android-native'))return;
+          if(root.dfcDeviceDiag)return;
+          const buckets=[8,12,16.8,20,25,33.4,41.7,50,66.7,83.4,100,150,250,500,1000,2000,5000,10000];
+          const make=()=>({bins:new Uint32Array(buckets.length+1),n:0,sum:0,max:0,over33:0,over100:0,over250:0,over500:0});
+          function add(h,v){if(!Number.isFinite(v)||v<0)return;let i=0;while(i<buckets.length&&v>buckets[i])i++;h.bins[i]++;h.n++;h.sum+=v;h.max=Math.max(h.max,v);if(v>33.4)h.over33++;if(v>=100)h.over100++;if(v>=250)h.over250++;if(v>=500)h.over500++;}
+          function quant(h,p){if(!h.n)return null;let n=Math.ceil(p*h.n);for(let i=0;i<h.bins.length;i++){n-=h.bins[i];if(n<=0)return i<buckets.length?Math.min(buckets[i],h.max):Math.round(h.max*10)/10;}return null;}
+          function stat(h){return {n:h.n,meanMs:h.n?Math.round(h.sum/h.n*10)/10:null,p50UpperMs:quant(h,.5),p95UpperMs:quant(h,.95),maxMs:h.n?Math.round(h.max*10)/10:null,over33:h.over33,over100:h.over100,over250:h.over250,over500:h.over500};}
+          const timingNames=['touch','touchInput','releaseDispatch','releaseToLocal','rpc','render','boardPaint','stateRead','stateReadError'];
+          const allowedCounter=['stateRead','readTimeout','channelTimeout','profileRead','profileCached','duplicateRender','secondarySync','secondaryIgnored','rackUpdate','rackIgnored','ringPaint','moneyQueued','moneyIgnored','fitBoardCached','fitBoardMeasured','fitHandCached','fitHandMeasured','startupWarm','startupEntry','startupHand','cupDeferred','visualLeaseExpired'];
+          const safeGet=()=>{try{return root.dfcZ62Perf?.audit?.()||{}}catch(_){return {}}};
+          const mode=()=>root.dfcZ90IsolatedEnabled?'B-aislado':'A-Z89';
+          let run=null,lastReport=null,frame=0,marker=null,dialog=null,output=null,button=null,launch=null,watch=null,observer=null,timeout=0;
+          const active=()=>!!by('dominoTablePanel')?.classList.contains('active')&&!doc.hidden;
+          function native(){try{return root.Capacitor?.isNativePlatform?.()===true}catch(_){return false}}
+          function report(){
+           if(!run)return lastReport;
+           const a=safeGet(),counters={};
+           for(const k of allowedCounter){const d=Math.max(0,Number(a.counts?.[k]||0)-Number(run.baseline[k]||0));if(d)counters[k]=d;}
+           return {format:'DFC-DIAG-1',build:'Z89-lab-device',profile:run.mode,android:true,native:native(),device:{memoryGB:Number(navigator.deviceMemory)||null,cores:Number(navigator.hardwareConcurrency)||null,screenW:Math.round(screen.width),screenH:Math.round(screen.height),dpr:Number(devicePixelRatio)||1},durationSeconds:Math.round((performance.now()-run.start)/1000),tableSeconds:Math.round(run.tableMs/1000),entries:run.entries,frames:Object.fromEntries(Object.entries(run.frames).map(([k,v])=>[k,stat(v)])),longTasks:stat(run.long),timings:Object.fromEntries(Object.entries(run.timings).map(([k,v])=>[k,stat(v)])),counters,marks:run.marks.slice(),frameProfile:a.profile||null};
+          }
+          function stopFrame(){if(frame)cancelAnimationFrame(frame);frame=0;if(run)run.last=0;}
+          function tick(t){
+           frame=0;if(!run||!active())return;
+           if(run.last){const ms=Math.max(0,t-run.last);run.tableMs+=ms;add(run.frames.all,ms);add(run.frames[t-run.enter<3000?'startup':root.dfcZ61TouchBusy?.()?'drag':'steady'],ms);}
+           run.last=t;frame=requestAnimationFrame(tick);
+          }
+          function synchronize(){
+           if(!run)return;
+           if(active()){if(!frame){run.entries++;run.enter=performance.now();run.last=0;frame=requestAnimationFrame(tick);}}
+           else stopFrame();
+          }
+          function note(kind,v){if(run&&active()&&timingNames.includes(kind))add(run.timings[kind],v);}
+          function mark(){if(!run)return;if(run.marks.length<40)run.marks.push({second:Math.round((performance.now()-run.start)/1000),drag:!!root.dfcZ61TouchBusy?.()});}
+          function start(){
+           if(run)return false;
+           lastReport=null;run={mode:mode(),start:performance.now(),baseline:{...safeGet().counts},frames:{all:make(),startup:make(),drag:make(),steady:make()},long:make(),timings:Object.fromEntries(timingNames.map(k=>[k,make()])),marks:[],tableMs:0,entries:0,last:0,enter:0};
+           const panel=by('dominoTablePanel');if(panel){watch=new MutationObserver(synchronize);watch.observe(panel,{attributes:true,attributeFilter:['class']});}
+           try{if(PerformanceObserver.supportedEntryTypes?.includes('longtask')){observer=new PerformanceObserver(l=>{if(run&&active())for(const e of l.getEntries())if(e.startTime>=run.start)add(run.long,e.duration)});observer.observe({entryTypes:['longtask']});}}catch(_){}
+           timeout=setTimeout(()=>{stop();open();},20*60*1000);
+           synchronize();updateMarker();return true;
+          }
+          function stop(){if(!run)return lastReport;lastReport=report();stopFrame();clearTimeout(timeout);timeout=0;watch?.disconnect();watch=null;observer?.disconnect();observer=null;run=null;updateMarker();return lastReport;}
+          doc.addEventListener('visibilitychange',synchronize);root.addEventListener('pagehide',()=>{stop();});
+          function elem(tag,txt){const e=doc.createElement(tag);if(txt)e.textContent=txt;return e}
+          function action(txt,fn){const e=elem('button',txt);e.type='button';e.className='dfc-diag-action';e.addEventListener('click',fn);return e}
+          function updateMarker(){if(marker)marker.hidden=!run;if(launch)launch.textContent=run?'Diagnóstico en curso':'Diagnóstico de fluidez';}
+          function close(){if(dialog)dialog.hidden=true;}
+          function showReport(){
+           if(!output)return;output.value=lastReport?JSON.stringify(lastReport):'';output.hidden=!lastReport;by('dfc-diag-copy').hidden=!lastReport;
+           by('dfc-diag-status').textContent=run?'Prueba activa. Juega normalmente.':lastReport?'Prueba finalizada. Copia el resultado y envíalo a ChatGPT.':'Activa la prueba antes de entrar a una mesa. Se mide solo mientras juegas; no se envían datos.';
+           by('dfc-diag-start').textContent=run?'Detener prueba':'Iniciar prueba';by('dfc-diag-mode').disabled=!!run;
+           by('dfc-diag-mode').value=mode()==='B-aislado'?'B':'A';
+          }
+          function open(){if(!dialog)return;showReport();dialog.hidden=false;}
+          function init(){
+           const settings=by('settingsPanel')?.querySelector('.panel');if(!settings)return;
+           const css=elem('style');css.textContent=`
+           #dfc-diag-dialog[hidden],#dfc-diag-marker[hidden],#dfc-diag-copy[hidden],#dfc-diag-output[hidden]{display:none!important}
+           #dfc-diag-dialog{position:fixed;inset:0;z-index:2147483646;background:#050b14db;display:grid;place-items:center;padding:12px;font:600 15px system-ui;color:#eef5ff}
+           #dfc-diag-dialog>div{width:min(94vw,560px);max-height:90dvh;overflow:auto;padding:16px;background:#081b32;border:1px solid #4dafff;border-radius:12px;box-sizing:border-box}
+           #dfc-diag-dialog h2{font-size:19px;margin:0 0 8px}#dfc-diag-status{font-size:13px;line-height:1.4}
+           .dfc-diag-action,#dfc-diag-mode{display:block;box-sizing:border-box;width:100%;padding:11px;margin:8px 0;border-radius:8px;border:1px solid #4dafff;background:#102d50;color:#fff;font:600 15px system-ui}
+           #dfc-diag-marker{position:fixed;z-index:2147483644;bottom:max(5px,env(safe-area-inset-bottom));right:5px;display:flex;gap:4px}
+           #dfc-diag-marker button{padding:5px 8px;margin:0;width:auto;font-size:11px;opacity:.92}
+           #dfc-diag-output{display:block;box-sizing:border-box;width:100%;min-height:72px;color:#eee;background:#04101e;border:1px solid #6e9bbb;border-radius:5px;font:11px monospace}
+           `;doc.head.append(css);
+           launch=action('Diagnóstico de fluidez',open);const title=settings.querySelector('h2');if(title)title.after(launch);else settings.prepend(launch);
+           marker=elem('div');marker.id='dfc-diag-marker';marker.hidden=true;
+           marker.append(action('Marcar pausa',()=>{mark();const el=marker.firstElementChild;el.textContent='Marcada';setTimeout(()=>{if(el.isConnected)el.textContent='Marcar pausa'},700)}),action('Detener prueba',()=>{stop();open()}));doc.body.append(marker);
+           dialog=elem('div');dialog.id='dfc-diag-dialog';dialog.hidden=true;dialog.setAttribute('role','dialog');dialog.setAttribute('aria-label','Diagnóstico de fluidez Android');
+           const card=elem('div'),title2=elem('h2','Diagnóstico de fluidez Android'),status=elem('p');status.id='dfc-diag-status';
+           const label=elem('label','Modo de comparación');label.htmlFor='dfc-diag-mode';const select=elem('select');select.id='dfc-diag-mode';for(const [v,t] of [['A','A · Z89 de referencia'],['B','B · Aislamiento gráfico']]){const o=elem('option',t);o.value=v;select.append(o);}
+           select.addEventListener('change',()=>{if(run)return;try{if(root.confirm('Para cambiar el modo de prueba es necesario recargar. ¿Continuar?')){localStorage.setItem('dfc-device-profile',select.value);location.reload();}else select.value=mode()==='B-aislado'?'B':'A'}catch(_){select.value=mode()==='B-aislado'?'B':'A'}});
+           const go=action('Iniciar prueba',()=>{if(run){stop();showReport();return}if(start()){close();by('settingsPanel')?.classList.remove('active')}});
+           go.id='dfc-diag-start';output=elem('textarea');output.id='dfc-diag-output';output.readOnly=true;output.hidden=true;output.setAttribute('aria-label','Resultado técnico sin datos de cuenta');
+           const copy=action('Copiar diagnóstico',async()=>{if(!lastReport)return;const t=JSON.stringify(lastReport);try{if(!navigator.clipboard?.writeText)throw Error();await navigator.clipboard.writeText(t);status.textContent='Diagnóstico copiado.';}catch(_){output.hidden=false;output.focus();output.select();try{if(doc.execCommand('copy')){status.textContent='Diagnóstico copiado.';return}}catch(_){}status.textContent='Mantén pulsado el texto seleccionado y elige Copiar.';}});
+           copy.id='dfc-diag-copy';copy.hidden=true;
+           card.append(title2,status,label,select,go,output,copy,action('Cerrar',close));dialog.append(card);doc.body.append(dialog);
+           if(new URLSearchParams(location.search).get('dfc-diag')==='1')open();
+          }
+          root.dfcDeviceDiag=Object.freeze({start,stop,note,mark,report,open,recording:()=>!!run});
+          if(doc.readyState==='loading')doc.addEventListener('DOMContentLoaded',init,{once:true});else init();
+          })();
+          DFC_3
+          cat > .dfc-device-test.cjs <<'DFC_4'
+          const {chromium}=require('playwright');const fs=require('fs'),path=require('path'),http=require('http'),assert=require('node:assert/strict');
+          const root=process.cwd(),base=Object.fromEntries(['index.html','chain-fix.js','z39-visual.js'].map(p=>[p,fs.readFileSync(path.join(root,p),'utf8')])),patch=require('./.dfc-device-candidate.cjs')(base,fs.readFileSync('.dfc-device-diag.js','utf8'));
+          const sbMock=`(()=>{const result={data:null,error:null};const q=new Proxy(function(){},{get(t,k){if(k==='then')return (a,b)=>Promise.resolve(result).then(a,b);if(k==='subscribe')return ()=>q;return (...a)=>q;}});const auth={getSession:async()=>({data:{session:null},error:null}),getUser:async()=>({data:{user:null}}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}})};window.supabase={createClient:()=>({auth,rpc:()=>q,from:()=>q,channel:()=>q,removeChannel:async()=>{},storage:q,functions:q})}})();`;
+          const server=http.createServer((req,res)=>{let p=new URL(req.url,'http://localhost').pathname;if(p==='/')p='/index.html';if(patch[p.slice(1)]){res.setHeader('Content-Type',p.endsWith('.js')?'application/javascript':'text/html');res.end(patch[p.slice(1)]);return;}const f=path.join(root,p);if(fs.existsSync(f)&&fs.statSync(f).isFile()){res.setHeader('Content-Type',p.endsWith('.js')?'application/javascript':p.endsWith('.webp')?'image/webp':p.endsWith('.png')?'image/png':'text/html');res.end(fs.readFileSync(f));}else{res.statusCode=404;res.end('')}});
+          const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+          (async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const url='http://127.0.0.1:'+server.address().port;const browser=await chromium.launch({headless:true,args:['--no-sandbox']});try{
+          for(const mode of ['A','B','iOS']){
+           const isIOS=mode==='iOS',ctx=await browser.newContext({viewport:{width:800,height:390},isMobile:true,hasTouch:true,deviceScaleFactor:2,userAgent:isIOS?'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1':'Mozilla/5.0 (Linux; Android 12; SM-A125M) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36'});
+           const page=await ctx.newPage(),errors=[],external=[];page.on('pageerror',e=>errors.push(e.message));await page.route('**/*',r=>{const u=r.request().url();if(u.includes('@supabase/supabase-js'))return r.fulfill({contentType:'application/javascript',body:sbMock});if(u.startsWith(url))return r.continue();external.push(new URL(u).hostname);return r.abort()});
+           await page.goto(url+'/?dfc-diag=1&dfc-profile='+mode,{waitUntil:'load'});await sleep(300);
+           if(isIOS){assert.equal(await page.evaluate(()=>!!window.dfcDeviceDiag),false);assert.equal(await page.evaluate(()=>!!window.dfcZ90IsolatedEnabled),false);console.log('PASS iOS no diagnostic and no isolation');await ctx.close();continue;}
+           assert.equal(await page.evaluate(()=>window.dfcZ90IsolatedEnabled),mode==='B');
+           assert.equal(await page.locator('#dfc-diag-dialog').isVisible(),true);
+           await page.locator('#dfc-diag-start').click();assert.equal(await page.evaluate(()=>window.dfcDeviceDiag.recording()),true);
+           assert.equal(await page.locator('#dfc-diag-marker').isVisible(),true);
+           await sleep(100);assert.equal(await page.evaluate(()=>dfcDeviceDiag.report().frames.all.n),0);
+           const state=await page.evaluate(()=>{const s={me:'PRIVATE_USER_TEST',config:{name:'PRIVATE_TABLE_TEST',turn_seconds:120},seats:Array.from({length:4},(_,i)=>({seat_no:i+1,user_id:i?'PRIVATE_BOT_'+i:'PRIVATE_USER_TEST',name:'PRIVATE_NAME_'+i,state:'active',tile_count:7,table_balance:99.876})),hand:{id:'PRIVATE_HAND_TEST',status:'playing',turn_user_id:'PRIVATE_USER_TEST',me_in_hand:true,turn_deadline:new Date(Date.now()+100000).toISOString(),open_left:6,open_right:6,board:[{a:6,b:6}],my_tiles:[{a:6,b:5},{a:6,b:4},{a:6,b:3},{a:1,b:2},{a:2,b:3},{a:0,b:4},{a:1,b:3}]}};
+           document.getElementById('authView').classList.add('hidden');document.getElementById('appView').classList.remove('hidden');dominoCurrentTableId=987654;document.querySelectorAll('.overlay.active').forEach(n=>n.classList.remove('active'));document.getElementById('dominoTablePanel').classList.add('active');document.body.classList.add('domino-playing');renderDominoState(s);return {count:document.querySelectorAll('#dominoHand .hand-piece').length,visibility:getComputedStyle(document.getElementById('appView')).contentVisibility};});assert.equal(state.count,7);assert.equal(state.visibility,mode==='B'?'hidden':'visible');
+           const cdp=await ctx.newCDPSession(page),r=await page.locator('#dominoHand .hand-piece').first().boundingBox(),x=r.x+r.width/2,y=r.y+r.height/2;
+           await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
+           for(let i=1;i<=35;i++)await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x+i,y:y-i}]});
+           await page.evaluate(()=>{const end=performance.now()+130;while(performance.now()<end){};dfcDeviceDiag.mark()});await sleep(100);
+           await cdp.send('Input.dispatchTouchEvent',{type:'touchCancel',touchPoints:[]});
+           await page.evaluate(async()=>{await dfcReadDominoState(dominoCurrentTableId);dfcZ54Measure('rpc',45)});
+           await sleep(150);
+           const live=await page.evaluate(()=>dfcDeviceDiag.report());assert.ok(live.frames.all.n>10);assert.ok(live.frames.all.over100>0);assert.ok(live.timings.touchInput.n>0);assert.ok(live.timings.stateRead.n>0);assert.equal(live.marks.length,1);assert.equal(live.timings.rpc.n,1);
+           await page.evaluate(()=>{document.getElementById('dominoTablePanel').classList.remove('active');document.body.classList.remove('domino-playing')});await sleep(100);const before=await page.evaluate(()=>dfcDeviceDiag.report().frames.all.n);await sleep(200);assert.equal(await page.evaluate(()=>dfcDeviceDiag.report().frames.all.n),before);
+           await page.locator('#dfc-diag-marker button').last().click();assert.equal(await page.evaluate(()=>dfcDeviceDiag.recording()),false);assert.ok(await page.locator('#dfc-diag-output').isVisible());
+           const raw=await page.locator('#dfc-diag-output').inputValue(),report=JSON.parse(raw);assert.equal(report.format,'DFC-DIAG-1');assert.equal(report.profile,mode==='B'?'B-aislado':'A-Z89');assert.ok(!raw.includes('PRIVATE_')&&!raw.includes('987654')&&!raw.includes('99.876')&&!raw.includes('sb_publishable')&&!raw.includes('supabase.co'));assert.equal(await page.evaluate(()=>getComputedStyle(document.getElementById('appView')).contentVisibility),'visible');
+           console.log('PASS '+mode+' '+JSON.stringify({frames:report.frames,mark:report.marks,timing:report.timings.touchInput,stateRead:report.timings.stateRead,long:report.longTasks,privateFields:false,recorderStopped:true,uiRestored:true,errors:errors.slice(0,5)}));
+           await ctx.close();
+          }
+          }finally{await browser.close();server.close()}})().catch(e=>{console.error(e);server.close();process.exitCode=1});
+          DFC_4
+          node .dfc-device-test.cjs
