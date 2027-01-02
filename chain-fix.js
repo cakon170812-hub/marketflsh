@@ -4,6 +4,7 @@ const stage=document.getElementById('dominoStage'), live=document.getElementById
 if(!stage||!live||!hand)return;
 stage.setAttribute('data-dfc-felt-fit','');
 let frame=0;
+const panel=document.getElementById("dominoTablePanel");
 const android=document.documentElement.classList.contains('dfc-android-native')||/Android/i.test(navigator.userAgent||'');
 const mainArtwork=new Image(),fallbackArtwork=new Image();
 for(const img of [mainArtwork,fallbackArtwork]){img.addEventListener('load',schedule,{once:true});img.addEventListener('error',schedule,{once:true});}
@@ -119,11 +120,12 @@ function fitHand(sharedSafe=undefined){
 }
 function run(){
  frame=0;
+ if(window.dfcZ90IsolatedEnabled&&android&&panel&&!panel.classList.contains("active"))return;
  if(!android){fit(live);fit(stage.querySelector('#dfcClosingBoard'));fitHand();return;}
  // Z77: all three surfaces use the same measured felt in a single frame.
  const safe=felt();fit(live,safe,true);fit(stage.querySelector('#dfcClosingBoard'),safe,true);fitHand(safe);
 }
-function schedule(){if(!frame)frame=requestAnimationFrame(run);}
+function schedule(){if(window.dfcZ90IsolatedEnabled&&android&&panel&&!panel.classList.contains("active"))return;if(!frame)frame=requestAnimationFrame(run);}
 // Synchronous entry point for the closing/saved snapshot, which can have a different length than live.
 window.dfcFitBoardPath=fit;
 window.dfcBoardFeltBounds=felt;
@@ -156,6 +158,7 @@ watch.observe(live,{childList:true});
 watch.observe(hand,{childList:true});
 const seats=stage.querySelector('#dominoSeats');if(seats)watch.observe(seats,{childList:true,subtree:true});
 if(typeof ResizeObserver!=='undefined'){if(android){resizeWatch=new ResizeObserver(()=>{handFitKey='';boardFits=new WeakMap();schedule();});observeFootprints();}else new ResizeObserver(schedule).observe(stage);}
+if(window.dfcZ90IsolatedEnabled&&android&&panel)new MutationObserver(()=>{if(panel.classList.contains("active"))schedule()}).observe(panel,{attributes:true,attributeFilter:["class"]});
 stage.addEventListener('pointerup',schedule,{passive:true});stage.addEventListener('pointercancel',schedule,{passive:true});
 window.addEventListener('resize',schedule,{passive:true});window.addEventListener('orientationchange',schedule,{passive:true});window.visualViewport?.addEventListener('resize',schedule,{passive:true});
 schedule();

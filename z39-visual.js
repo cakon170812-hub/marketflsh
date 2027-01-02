@@ -2077,7 +2077,11 @@ html.dfc39-electric body .dfc39-notice-detail .dfc-reward-flash[data-dfc39-opene
    bar.querySelector('.min41').onclick=()=>{mini();try{localStorage.setItem('dfc41-r5-mini','1')}catch{}fit()};
    bar.querySelector('.get41').onclick=()=>{const link=document.createElement('a');link.href='https://cakon170812-hub.github.io/marketflsh/Domino-Flash-Coin-Z41-R7.apk';link.download='Domino-Flash-Coin-Z41-R7.apk';document.body.append(link);link.click();link.remove()};
   }
+  const appView=document.getElementById("appView"),table=document.getElementById("dominoTablePanel");
+  const lowAndroid=!!window.dfcZ90IsolatedEnabled&&(/Android/i.test(navigator.userAgent||"")||document.documentElement.classList.contains("dfc-android-native"));
+  const homeCovered=()=>lowAndroid&&(appView?.classList.contains("hidden")||table?.classList.contains("active"));
   function fit(){
+   if(homeCovered())return;
    const active=!home.hidden;
    if(window.dfc39KeyboardEditing?.())return;
    bar.hidden=!active;
@@ -2103,12 +2107,12 @@ html.dfc39-electric body .dfc39-notice-detail .dfc-reward-flash[data-dfc39-opene
   let frame=0,lastLayout='';
   const layoutKey=()=>[home.hidden,scroll.clientWidth,scroll.clientHeight,content.offsetWidth,content.offsetHeight,content.scrollHeight].join(':');
   function queue(){
-   if(window.dfc39KeyboardEditing?.()||frame)return;
-   frame=requestAnimationFrame(()=>{frame=0;if(window.dfc39KeyboardEditing?.())return;const next=layoutKey();if(next===lastLayout)return;fit();lastLayout=layoutKey();});
+   if(window.dfc39KeyboardEditing?.()||frame||homeCovered())return;
+   frame=requestAnimationFrame(()=>{frame=0;if(window.dfc39KeyboardEditing?.()||homeCovered())return;const next=layoutKey();if(next===lastLayout)return;fit();lastLayout=layoutKey();});
   }
   const ro=new ResizeObserver(queue);ro.observe(scroll);ro.observe(content);
   new MutationObserver(queue).observe(home,{attributes:true,attributeFilter:['hidden']});
-  window.addEventListener('resize',queue);window.addEventListener('dfc39:keyboard-settled',()=>{lastLayout='';queue()});fit();lastLayout=layoutKey();return true
+  window.addEventListener('resize',queue);window.addEventListener('dfc39:keyboard-settled',()=>{lastLayout='';queue()});if(lowAndroid){const resume=()=>{lastLayout="";queue()};for(const e of [appView,table])if(e)new MutationObserver(resume).observe(e,{attributes:true,attributeFilter:["class"]});}if(!homeCovered()){fit();lastLayout=layoutKey()}return true
  }
  if(!prepare()){const observer=new MutationObserver(()=>{if(prepare())observer.disconnect()});observer.observe(document.body,{childList:true,subtree:true})}
 })();
