@@ -56,14 +56,35 @@ function felt(){
 }
 // Z83: cache only scheduled duplicate geometry; explicit placement always measures.
 let boardFits=new WeakMap();
+ const z92=android&&!!window.dfcZ92Optimized;let epoch=0,safeCache=null,verified=null;
+ function invalidate(){epoch++;safeCache=null;verified=null;}
+ const geometryKey=()=>[epoch,window.innerWidth,window.innerHeight,window.scrollX,window.scrollY,window.visualViewport?.offsetLeft,window.visualViewport?.offsetTop,window.visualViewport?.scale,stage.dataset.tableStyle,stage.hasAttribute('data-gallery-room'),panel?.classList.contains('active'),typeof dominoCurrentTableId==='undefined'?'':dominoCurrentTableId].join('|');
+ if(z92)window.dfcZ92GeometryKey=geometryKey;
+ const px=v=>/^[-+]?\d+(?:\.\d+)?px$/.test(v)?parseFloat(v):NaN;
+ function planned(path,items){
+   const W=px(path.style.getPropertyValue('--domino-board-tile-w')),H=px(path.style.getPropertyValue('--domino-board-tile-h')),pw=px(path.style.width),ph=px(path.style.height);
+   if(!((W===40&&H===24)||(W===48&&H===28))||!Number.isFinite(pw)||!Number.isFinite(ph)||items.length>28||items.length!==path.children.length)return null;
+   const coords=items.map(t=>{const v=t.classList.contains('domino-double')||t.classList.contains('domino-path-vertical');return {x:px(t.style.left),y:px(t.style.top),w:v?H:W,h:v?W:H,kind:v?'v':'h'}});
+   if(coords.some(c=>!Number.isFinite(c.x)||!Number.isFinite(c.y)))return null;
+   return {pw,ph,coords,shape:W+'x'+H};
+ }
+ function validatedPlan(plan,path,items,key){
+   if(!plan)return false;
+   if(!verified||verified.key!==key||verified.shape!==plan.shape)verified={key,shape:plan.shape,kinds:new Set(),bad:false};
+   if(Math.abs(path.offsetWidth-plan.pw)>0.5||Math.abs(path.offsetHeight-plan.ph)>0.5)verified.bad=true;
+   for(let i=0;i<items.length;i++){const t=items[i],c=plan.coords[i];if(Math.abs(t.offsetLeft-c.x)>0.5||Math.abs(t.offsetTop-c.y)>0.5||Math.abs(t.offsetWidth-c.w)>0.5||Math.abs(t.offsetHeight-c.h)>0.5)verified.bad=true;else verified.kinds.add(c.kind);}
+   return !verified.bad;
+ }
 let handFitKey='',handFitStyle='';
 const safeKey=s=>s?[s.left,s.top,s.right,s.bottom].join(','):'';
-const pathKey=(path,items,safe)=>safeKey(safe)+'|'+stage.clientWidth+'x'+stage.clientHeight+'|'+
+const pathKey=(path,items,safe)=>safeKey(safe)+'|'+(z92?geometryKey():stage.clientWidth+'x'+stage.clientHeight)+'|'+
  ['width','height','--domino-board-tile-w','--domino-board-tile-h'].map(k=>path.style.getPropertyValue(k)).join(',')+'|'+
  items.map(t=>t.className+':'+t.style.getPropertyValue('left')+','+t.style.getPropertyValue('top')).join(';');
 function fit(root=live,sharedSafe=undefined,scheduled=false){
  if(android&&!root?.isConnected)return;
- const safe=android&&sharedSafe!==undefined?sharedSafe:felt();if(!safe||!root?.isConnected)return;
+ const gkey=z92?geometryKey():null;const fastSafe=z92&&root===live&&!scheduled&&safeCache?.key===gkey;
+ const safe=android&&sharedSafe!==undefined?sharedSafe:fastSafe?safeCache.safe:felt();if(!safe||!root?.isConnected)return;
+ if(z92&&root===live&&!fastSafe)safeCache={key:gkey,safe};
  const path=root.querySelector('.domino-board-path');
  css(root,'left',`${(safe.left+safe.right)/2}px`);css(root,'top',`${(safe.top+safe.bottom)/2}px`);
  css(root,'right','auto');css(root,'bottom','auto');css(root,'width',`${safe.width}px`);css(root,'height',`${safe.height}px`);
@@ -74,17 +95,21 @@ function fit(root=live,sharedSafe=undefined,scheduled=false){
  if(android&&scheduled&&previous?.path===path&&previous.key===key&&previous.transform===path.style.getPropertyValue('transform')&&previous.left===path.style.getPropertyValue('left')&&previous.top===path.style.getPropertyValue('top')){
    window.dfcZ62Perf?.note('fitBoardCached');return;
  }
- if(android)window.dfcZ62Perf?.note('fitBoardMeasured');
- // Measure actual tile extents, not just the nominal path's CSS width/height.
+ const plan=z92&&root===live?planned(path,items):null;
+ const fast=!!(fastSafe&&plan&&verified?.key===gkey&&verified.shape===plan.shape&&!verified.bad&&plan.coords.every(c=>verified.kinds.has(c.kind)));
+ if(android)window.dfcZ62Perf?.note(fast?'fitFast':'fitBoardMeasured');
+ if(z92&&!fast&&root===live)window.dfcZ62Perf?.note('fitFallback');
+ // Exact inline path coordinates are safe only after actual dimensions agree.
  let left=Infinity,top=Infinity,right=-Infinity,bottom=-Infinity;
- for(const tile of items){const xx=tile.offsetLeft,yy=tile.offsetTop;left=Math.min(left,xx);top=Math.min(top,yy);right=Math.max(right,xx+tile.offsetWidth);bottom=Math.max(bottom,yy+tile.offsetHeight);}
+ if(fast){for(const c of plan.coords){left=Math.min(left,c.x);top=Math.min(top,c.y);right=Math.max(right,c.x+c.w);bottom=Math.max(bottom,c.y+c.h);}}
+ else{for(const tile of items){const xx=tile.offsetLeft,yy=tile.offsetTop;left=Math.min(left,xx);top=Math.min(top,yy);right=Math.max(right,xx+tile.offsetWidth);bottom=Math.max(bottom,yy+tile.offsetHeight);}if(z92&&root===live)validatedPlan(plan,path,items,gkey);}
  if(!(right>left&&bottom>top))return;
  const width=right-left,height=bottom-top,scale=Math.min(1,safe.width/(width+8),safe.height/(height+8));
- const pathWidth=path.offsetWidth,pathHeight=path.offsetHeight;
+ const pathWidth=fast?plan.pw:path.offsetWidth,pathHeight=fast?plan.ph:path.offsetHeight;
  css(path,'position','absolute');css(path,'left',`calc(50% + ${(pathWidth/2-(left+right)/2)*scale}px)`);css(path,'top',`calc(50% + ${(pathHeight/2-(top+bottom)/2)*scale}px)`);
  css(path,'translate','-50% -50%');css(path,'scale','1');css(path,'rotate','none');css(path,'transform-origin','center center');css(path,'transform',`scale(${scale})`);
  if(!android||!path.hasAttribute('data-dfc-fitted'))path.setAttribute('data-dfc-fitted','');
- if(android)boardFits.set(root,{path,key,transform:path.style.getPropertyValue('transform'),left:path.style.getPropertyValue('left'),top:path.style.getPropertyValue('top')});
+ if(android&&!fast)boardFits.set(root,{path,key,transform:path.style.getPropertyValue('transform'),left:path.style.getPropertyValue('left'),top:path.style.getPropertyValue('top')});
 }
 function fitHand(sharedSafe=undefined){
  if(typeof dominoDragState!=='undefined'&&dominoDragState?.active)return;
@@ -123,11 +148,11 @@ function run(){
  if(window.dfcZ90IsolatedEnabled&&android&&panel&&!panel.classList.contains("active"))return;
  if(!android){fit(live);fit(stage.querySelector('#dfcClosingBoard'));fitHand();return;}
  // Z77: all three surfaces use the same measured felt in a single frame.
- const stamp=window.dfcDeviceDiag?.recording()?performance.now():null;const safe=felt();fit(live,safe,true);fit(stage.querySelector('#dfcClosingBoard'),safe,true);fitHand(safe);if(stamp!==null)window.dfcDeviceDiag.note('fitPass',performance.now()-stamp);
+ const stamp=window.dfcDeviceDiag?.recording()?performance.now():null;const safe=felt();if(z92&&safe)safeCache={key:geometryKey(),safe};fit(live,safe,true);fit(stage.querySelector('#dfcClosingBoard'),safe,true);fitHand(safe);if(stamp!==null)window.dfcDeviceDiag.note('fitPass',performance.now()-stamp);
 }
 function schedule(){if(window.dfcZ90IsolatedEnabled&&android&&panel&&!panel.classList.contains("active"))return;if(!frame)frame=requestAnimationFrame(run);}
 // Synchronous entry point for the closing/saved snapshot, which can have a different length than live.
-window.dfcFitBoardPath=fit;
+window.dfcFitBoardPath=function(...args){const stamp=window.dfcDeviceDiag?.recording()?performance.now():null;const result=fit(...args);if(stamp!==null)window.dfcDeviceDiag.note('boardFitExplicit',performance.now()-stamp);return result;};
 window.dfcBoardFeltBounds=felt;
 window.dfcScheduleBoardFit=schedule;
 function clockTextOnly(r){
@@ -150,7 +175,8 @@ function textOnly(r){return r.type==='childList'&&r.target.closest?.('#dominoSea
 const watch=new MutationObserver(records=>{
  if(android&&resizeWatch&&records.some(r=>[...r.addedNodes,...r.removedNodes].some(n=>n.nodeType===1&&(n.matches?.(footprintSelector)||n.querySelector?.(footprintSelector)))))observeFootprints();
  if(z91&&resizeWatch&&handFitKey&&records.every(r=>r.type==='childList'&&(r.target===hand||r.target?.closest?.('.domino-tile-count')))){window.dfcZ62Perf?.note('fitTextIgnored');return;}
- if(android&&records.some(r=>r.type==='attributes')){boardFits=new WeakMap();handFitKey='';}
+ if(android&&records.some(r=>r.type==='attributes')){boardFits=new WeakMap();handFitKey='';if(z92)invalidate();}
+ if(z92&&records.some(r=>r.target.closest?.('#dominoSeats')&&!textOnly(r)&&!clockTextOnly(r)&&[...r.addedNodes,...r.removedNodes].some(n=>n.nodeType===1&&(n.matches?.(footprintSelector)||n.querySelector?.(footprintSelector)))))invalidate();
  if(records.some(r=>!(android&&(clockTextOnly(r)||(resizeWatch&&textOnly(r))))&&(r.type==='attributes'||r.target===live||r.target===hand||r.target.closest?.('#dominoSeats')||r.target.id==='dfcClosingBoard'||[...r.addedNodes].some(n=>n.nodeType===1&&n.id==='dfcClosingBoard'))))schedule();
  else if(android)window.dfcZ62Perf?.note('fitTextIgnored');
 });
@@ -158,9 +184,10 @@ watch.observe(stage,{childList:true,attributes:true,attributeFilter:['data-galle
 watch.observe(live,{childList:true});
 watch.observe(hand,{childList:true});
 const seats=stage.querySelector('#dominoSeats');if(seats)watch.observe(seats,{childList:true,subtree:true});
-if(typeof ResizeObserver!=='undefined'){if(android){resizeWatch=new ResizeObserver(()=>{handFitKey='';boardFits=new WeakMap();schedule();});observeFootprints();}else new ResizeObserver(schedule).observe(stage);}
-if(window.dfcZ90IsolatedEnabled&&android&&panel)new MutationObserver(()=>{if(panel.classList.contains("active"))schedule()}).observe(panel,{attributes:true,attributeFilter:["class"]});
+if(typeof ResizeObserver!=='undefined'){if(android){resizeWatch=new ResizeObserver(()=>{handFitKey='';boardFits=new WeakMap();if(z92)invalidate();schedule();});observeFootprints();}else new ResizeObserver(schedule).observe(stage);}
+if(window.dfcZ90IsolatedEnabled&&android&&panel)new MutationObserver(()=>{if(z92)invalidate();if(panel.classList.contains("active"))schedule()}).observe(panel,{attributes:true,attributeFilter:["class"]});
 stage.addEventListener('pointerup',schedule,{passive:true});stage.addEventListener('pointercancel',schedule,{passive:true});
+if(z92){for(const event of ['resize','orientationchange'])window.addEventListener(event,invalidate,{passive:true});window.visualViewport?.addEventListener('resize',invalidate,{passive:true});for(const img of [mainArtwork,fallbackArtwork]){img.addEventListener('load',invalidate,{once:true});img.addEventListener('error',invalidate,{once:true});}}
 window.addEventListener('resize',schedule,{passive:true});window.addEventListener('orientationchange',schedule,{passive:true});window.visualViewport?.addEventListener('resize',schedule,{passive:true});
 schedule();
 })();

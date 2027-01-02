@@ -27,7 +27,7 @@
 
 <!-- Domino Flash Coin 1.6.1 · REPARACION DE RECARGAS AUTOMATICAS -->
 <!-- Base: HTML 1.0.1_SONIDO. Conserva lo existente y agrega únicamente las funciones aprobadas. -->
-<html class="dfc-z29-boot-pending dfc-z40-visual-pending" data-app-build="0.12Z.41" data-web-revision="0.12Z.91" lang="es">
+<html class="dfc-z29-boot-pending dfc-z40-visual-pending" data-app-build="0.12Z.41" data-web-revision="0.12Z.92" lang="es">
 <head>
 <script id="dfc-z62-performance">
 /* Local performance hints only: no game state, money, or remote telemetry. */
@@ -48,7 +48,7 @@
   return previous==='light'?'balanced':'normal';
  }
  function stop(){if(frame)cancelAnimationFrame(frame);frame=0;prior=0;spans=[];}
- function note(kind){if(['stateRead','profileRead','profileCached','activityDeferred','cupDeferred','duplicateRender','secondarySync','secondaryIgnored','rackUpdate','rackAdded','rackRemoved','rackIgnored','dealGuardIdle','ringPaint','ringCallback','moneyQueued','moneyIgnored','nearRackIgnored','nearRackUpdate','auxTouchDeferred','dealCheckIdle','visualLeaseExpired','visualGateRecovered','readTimeout','channelTimeout','fitBoardCached','fitBoardMeasured','fitHandCached','fitHandMeasured','fitTextIgnored','cupAttachCached','dealLocalPaint','startupWarm','startupEntry','startupHand'].includes(kind))counters[kind]=(counters[kind]||0)+1;}
+ function note(kind){if(['stateRead','profileRead','profileCached','activityDeferred','cupDeferred','duplicateRender','secondarySync','secondaryIgnored','rackUpdate','rackAdded','rackRemoved','rackIgnored','dealGuardIdle','ringPaint','ringCallback','moneyQueued','moneyIgnored','nearRackIgnored','nearRackUpdate','auxTouchDeferred','dealCheckIdle','visualLeaseExpired','visualGateRecovered','readTimeout','channelTimeout','fitBoardCached','fitBoardMeasured','fitHandCached','fitHandMeasured','fitTextIgnored','cupAttachCached','dealLocalPaint','startupWarm','startupEntry','startupHand','snapshotReuse','fitFast','fitFallback'].includes(kind))counters[kind]=(counters[kind]||0)+1;}
  function tick(t){
   frame=0;if(!active()){stop();return;}
   if(prior){const gap=Math.max(0,t-prior);spans.push(gap);recordStall('frame',gap);}prior=t;
@@ -3232,7 +3232,7 @@ html.dfc-android-native #dominoTablePanel{
    content-visibility:hidden!important;
    contain-intrinsic-size:auto 100vw auto 100vh;
  }
- </style><script>window.dfcZ90IsolatedEnabled=false;window.dfcZ91Optimized=false;window.dfcZ91Profile="A";if(/Android/i.test(navigator.userAgent||"")||document.documentElement.classList.contains("dfc-android-native")){let p="C";try{const q=new URLSearchParams(location.search).get("dfc-profile"),saved=localStorage.getItem("dfc-device-profile-z91");p=["A","B","C"].includes(q)?q:["A","B","C"].includes(saved)?saved:"C"}catch(_){}window.dfcZ91Profile=p;window.dfcZ91Optimized=p==="C";window.dfcZ90IsolatedEnabled=p!=="A";if(window.dfcZ90IsolatedEnabled)document.documentElement.classList.add("dfc-z90-isolate-lab")}</script></head>
+ </style><script>window.dfcZ90IsolatedEnabled=false;window.dfcZ91Optimized=false;window.dfcZ92Optimized=false;window.dfcZ91Profile="A";if(/Android/i.test(navigator.userAgent||"")||document.documentElement.classList.contains("dfc-android-native")){let p="B";try{const q=new URLSearchParams(location.search).get("dfc-profile"),saved=localStorage.getItem("dfc-device-profile-z92");p=["A","B","C","D"].includes(q)?q:["A","B","C","D"].includes(saved)?saved:"B"}catch(_){}window.dfcZ91Profile=p;window.dfcZ91Optimized=p==="C";window.dfcZ92Optimized=p==="D";window.dfcZ90IsolatedEnabled=p!=="A";if(window.dfcZ90IsolatedEnabled)document.documentElement.classList.add("dfc-z90-isolate-lab")}</script></head>
 <body>
 <div id="dfcZ40VisualGate" role="status" aria-live="polite"><div><h2>DOMINÓ FLASH COIN</h2><p id="dfcZ40VisualGateMessage">Preparando el diseño actual…</p><button type="button" onclick="location.reload()">Reintentar</button></div></div>
 <div aria-label="Preparando DOMINÓ FLASH COIN" aria-live="polite" id="dfc-z9-loader" role="status"><div><span class="logo">💎</span><strong>DOMINÓ FLASH COIN</strong><p id="dfc-z27-loader-note">Preparando la aplicación…</p><div aria-label="Progreso visual de carga" aria-valuemax="100" aria-valuemin="0" aria-valuenow="1" id="dfc-z27-loading-track" role="progressbar" style="display:block;width:min(76vw,320px);height:10px;min-height:10px;margin:18px auto 9px;overflow:hidden;border-radius:99px;background:#ffffff26;border:1px solid #dfbd6d"><div id="dfc-z27-loading-fill" style="display:block;width:100%;height:100%;transform:scaleX(.01);transform-origin:left center;background:linear-gradient(90deg,#ba872b,#ffe8a4)"></div></div><output id="dfc-z27-percent">1%</output><p hidden="" id="dfc-z27-loader-error"></p></div></div>
@@ -7821,7 +7821,9 @@ function renderDominoState(st){
     }
   }
   if(window.dfc011tAfterRender)window.dfc011tAfterRender(st);
+  const z92CaptureStamp=window.dfcDeviceDiag?.recording()?performance.now():null;
   if(window.dfc011rCaptureBoard)window.dfc011rCaptureBoard(st);
+  if(z92CaptureStamp!==null)window.dfcDeviceDiag.note('boardCapture',performance.now()-z92CaptureStamp);
   dominoBindBoardEndInteractions();z91mark('renderBoard');
   // Sin zoom ni clon fantasma cuando otro usuario coloca ficha. El sonido se conserva.
   const myTurn=!!(h&&h.status==='playing'&&String(h.turn_user_id)===String(uid)),tiles=h?.my_tiles||[],hasLegal=myTurn&&tiles.some(t=>dominoTileLegal(t,h));
@@ -13136,16 +13138,20 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    }
    if(!board||!mv?.id||!String(mv.action||'').toUpperCase().includes('PLAY'))return;
    const moveId=String(mv.id),handId=String(st?.hand?.id||st?.last_result?.id||'');
-   const rect=board.getBoundingClientRect();
-   if(rect.width<=0||rect.height<=0)return;
    // Z78: reuse a confirmed visual snapshot only while its source and layout remain unchanged.
    const path=board.firstElementChild,markup=board.dataset.dfcBoardHtml;
    const table=String(typeof dominoCurrentTableId==='undefined'?'':dominoCurrentTableId||'');
    const side=String(mv.side||'').toLowerCase();
    const edge=e=>e?[e.className,e.style.cssText].join('|'):'';
    const layout=markup&&path?[board.style.cssText,board.className,path.style.cssText,path.className,side,edge(path.firstElementChild),edge(path.lastElementChild)].join('|'):null;
+   const epoch=window.dfcZ92Optimized?window.dfcZ92GeometryKey?.():null;
+   if(epoch&&layout!==null&&source&&snap&&source.epoch===epoch&&source.table===table&&source.board===board&&source.path===path&&source.markup===markup&&source.layout===layout&&snap.moveId===moveId&&snap.handId===handId){
+     snap.capturedAt=Date.now();window.dfcZ62Perf?.note('snapshotReuse');return;
+   }
+   const rect=board.getBoundingClientRect();
+   if(rect.width<=0||rect.height<=0)return;
    if(layout!==null&&source&&snap&&source.table===table&&source.board===board&&source.path===path&&source.markup===markup&&source.layout===layout&&snap.moveId===moveId&&snap.handId===handId&&snap.rect.left===rect.left&&snap.rect.top===rect.top&&snap.rect.width===rect.width&&snap.rect.height===rect.height){
-     snap.capturedAt=Date.now();
+     snap.capturedAt=Date.now();source.epoch=epoch;
      return;
    }
    const tiles=[...board.querySelectorAll('.domino-piece.board-piece')];
@@ -13153,7 +13159,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    const clone=board.cloneNode(true);
    const idx=side==='left'?0:tiles.length-1;
    snap={moveId,handId,node:clone,rect:{left:rect.left,top:rect.top,width:rect.width,height:rect.height},index:idx,capturedAt:Date.now()};
-   source=layout!==null?{table,board,path,markup,layout}:null;
+   source=layout!==null?{table,board,path,markup,layout,epoch}:null;
  };
  window.dfc011rGetBoard=function(st){
   const mv=st?.last_move;
@@ -13679,7 +13685,7 @@ function dfcZ69Report(){
  const metric=(x)=>x?.samples?x.p95+' ms ('+x.samples+' muestras)':'sin muestras';
  let heap='no disponible';
  try{const n=performance.memory?.usedJSHeapSize;if(Number.isFinite(n))heap=Math.round(n/1048576)+' MiB (solo memoria JS)';}catch(_){}
- return ['Dominó Flash Coin 0.12Z.91','Perfil: '+({light:'ligero',balanced:'equilibrado',normal:'normal'}[perf.profile]||'sin datos'),
+ return ['Dominó Flash Coin 0.12Z.92','Perfil: '+({light:'ligero',balanced:'equilibrado',normal:'normal'}[perf.profile]||'sin datos'),
  'RAM aproximada (API): '+(perf.hints?.memory?perf.hints.memory+' GB':'no disponible'),'Núcleos lógicos: '+(perf.hints?.cores||'no disponible'),
  'Frame p95: '+(perf.frameP95Ms==null?'sin muestras':perf.frameP95Ms+' ms ('+perf.frameSamples+' muestras)'),
  'Espera de frame táctil p95: '+metric(timings.touch),'Render p95: '+metric(timings.render),'Confirmación de red p95: '+metric(timings.rpc),
@@ -23296,7 +23302,7 @@ html body #dfcLabGiftOverlay008 .dfc-z32-card-date{
 </style>
 <link rel="stylesheet" href="./domino-table-styles.css?v=dfc-z71-android">
 <script src="./domino-table-styles.js?v=dfc-z91-cadencia" defer></script>
-<script src="./chain-fix.js?v=dfc-z91-cadencia" defer></script>
+<script src="./chain-fix.js?v=dfc-z92-geometry" defer></script>
 <style id="dfc-admin-skins">
 @layer dfcAdminDesign {
 html[data-dfc-skin="ocean"]{--da-scene:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%201600%20900%22%20preserveAspectRatio%3D%22none%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22sea%22%20x2%3D%221%22%20y2%3D%220%22%3E%3Cstop%20stop-color%3D%22%23009bd1%22%20stop-opacity%3D%22.35%22%2F%3E%3Cstop%20offset%3D%22.46%22%20stop-color%3D%22%23002d57%22%20stop-opacity%3D%22.14%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%2300b6e9%22%20stop-opacity%3D%22.36%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Cg%20fill%3D%22url(%23sea)%22%3E%3Cpath%20d%3D%22M0%200H1600V107C1300%20140%201210%2038%20897%2075S305%20171%200%2062Z%22%2F%3E%3Cpath%20d%3D%22M0%200H1600V52C1240%20-22%201080%20116%20714%2089S305%2015%200%2094Z%22%2F%3E%3Cpath%20opacity%3D%22.55%22%20d%3D%22M0%20810Q305%20922%20717%20855T1600%20842V900H0Z%22%2F%3E%3C%2Fg%3E%3Cpath%20fill%3D%22none%22%20stroke%3D%22%2315cbef%22%20opacity%3D%22.18%22%20stroke-width%3D%222%22%20d%3D%22M0%2095C330%2010%20517%2060%20747%2081S1190%200%201600%2065%22%2F%3E%3C%2Fsvg%3E") center/100% 100% no-repeat,radial-gradient(ellipse at 10% 34%,#00406a85,transparent 55%),linear-gradient(115deg,#002441,#001427 60%,#00233c);--da-card:linear-gradient(145deg,#065079cc,#022846eb 50%,#001c33ed)}
@@ -23467,10 +23473,10 @@ const make=()=>({bins:new Uint32Array(buckets.length+1),n:0,sum:0,max:0,over20:0
 function add(h,v){if(!Number.isFinite(v)||v<0)return;let i=0;while(i<buckets.length&&v>buckets[i])i++;h.bins[i]++;h.n++;h.sum+=v;h.max=Math.max(h.max,v);if(v>20)h.over20++;if(v>33.4)h.over33++;if(v>=100)h.over100++;if(v>=250)h.over250++;if(v>=500)h.over500++;}
 function quant(h,p){if(!h.n)return null;let n=Math.ceil(p*h.n);for(let i=0;i<h.bins.length;i++){n-=h.bins[i];if(n<=0)return i<buckets.length?Math.min(buckets[i],h.max):Math.round(h.max*10)/10;}return null;}
 function stat(h){return {n:h.n,meanMs:h.n?Math.round(h.sum/h.n*10)/10:null,p50UpperMs:quant(h,.5),p95UpperMs:quant(h,.95),maxMs:h.n?Math.round(h.max*10)/10:null,over20:h.over20,over33:h.over33,over100:h.over100,over250:h.over250,over500:h.over500};}
-const timingNames=['touch','touchInput','releaseDispatch','releaseToLocal','rpc','render','boardPaint','stateRead','stateReadError','renderCore','renderPrelude','renderSeats','renderBoard','renderHand','renderTail','localProjection','localProjectionMiss','fitPass'];
-const allowedCounter=['stateRead','readTimeout','channelTimeout','profileRead','profileCached','duplicateRender','secondarySync','secondaryIgnored','rackUpdate','rackIgnored','ringPaint','ringCallback','moneyQueued','moneyIgnored','fitBoardCached','fitBoardMeasured','fitHandCached','fitHandMeasured','startupWarm','startupEntry','startupHand','cupDeferred','visualLeaseExpired'];
+const timingNames=['touch','touchInput','releaseDispatch','releaseToLocal','rpc','render','boardPaint','stateRead','stateReadError','renderCore','renderPrelude','renderSeats','renderBoard','renderHand','renderTail','localProjection','localProjectionMiss','fitPass','boardCapture','boardFitExplicit'];
+const allowedCounter=['stateRead','readTimeout','channelTimeout','profileRead','profileCached','duplicateRender','secondarySync','secondaryIgnored','rackUpdate','rackIgnored','ringPaint','ringCallback','moneyQueued','moneyIgnored','fitBoardCached','fitBoardMeasured','fitHandCached','fitHandMeasured','startupWarm','startupEntry','startupHand','cupDeferred','visualLeaseExpired','snapshotReuse','fitFast','fitFallback'];
 const safeGet=()=>{try{return root.dfcZ62Perf?.audit?.()||{}}catch(_){return {}}};
-const mode=()=>root.dfcZ91Optimized?'C-Z91':root.dfcZ90IsolatedEnabled?'B-aislado':'A-Z89';
+const mode=()=>root.dfcZ92Optimized?'D-Z92':root.dfcZ91Optimized?'C-Z91':root.dfcZ90IsolatedEnabled?'B-aislado':'A-Z89';
 let run=null,lastReport=null,frame=0,marker=null,dialog=null,output=null,button=null,launch=null,watch=null,observer=null,timeout=0;
 const active=()=>!!by('dominoTablePanel')?.classList.contains('active')&&!doc.hidden;
 function native(){try{return root.Capacitor?.isNativePlatform?.()===true}catch(_){return false}}
@@ -23478,7 +23484,7 @@ function report(){
  if(!run)return lastReport;
  const a=safeGet(),counters={};
  for(const k of allowedCounter){const d=Math.max(0,Number(a.counts?.[k]||0)-Number(run.baseline[k]||0));if(d)counters[k]=d;}
- return {format:'DFC-DIAG-1',build:'0.12Z.91',profile:run.mode,android:true,native:native(),device:{memoryGB:Number(navigator.deviceMemory)||null,cores:Number(navigator.hardwareConcurrency)||null,screenW:Math.round(screen.width),screenH:Math.round(screen.height),dpr:Number(devicePixelRatio)||1},durationSeconds:Math.round((performance.now()-run.start)/1000),tableSeconds:Math.round(run.tableMs/1000),entries:run.entries,frames:Object.fromEntries(Object.entries(run.frames).map(([k,v])=>[k,stat(v)])),longTasks:stat(run.long),timings:Object.fromEntries(Object.entries(run.timings).map(([k,v])=>[k,stat(v)])),counters,marks:run.marks.slice(),frameProfile:a.profile||null};
+ return {format:'DFC-DIAG-1',build:'0.12Z.92',profile:run.mode,android:true,native:native(),device:{memoryGB:Number(navigator.deviceMemory)||null,cores:Number(navigator.hardwareConcurrency)||null,screenW:Math.round(screen.width),screenH:Math.round(screen.height),dpr:Number(devicePixelRatio)||1},durationSeconds:Math.round((performance.now()-run.start)/1000),tableSeconds:Math.round(run.tableMs/1000),entries:run.entries,frames:Object.fromEntries(Object.entries(run.frames).map(([k,v])=>[k,stat(v)])),longTasks:stat(run.long),timings:Object.fromEntries(Object.entries(run.timings).map(([k,v])=>[k,stat(v)])),counters,marks:run.marks.slice(),frameProfile:a.profile||null};
 }
 function stopFrame(){if(frame)cancelAnimationFrame(frame);frame=0;if(run)run.last=0;}
 function tick(t){
@@ -23531,8 +23537,8 @@ function init(){
  marker.append(action('Marcar lentitud',()=>{mark();const el=marker.firstElementChild;el.textContent='Marcada';setTimeout(()=>{if(el.isConnected)el.textContent='Marcar lentitud'},700)}),action('Detener prueba',()=>{stop();open()}));doc.body.append(marker);
  dialog=elem('div');dialog.id='dfc-diag-dialog';dialog.hidden=true;dialog.setAttribute('role','dialog');dialog.setAttribute('aria-label','Diagnóstico de fluidez Android');
  const card=elem('div'),title2=elem('h2','Diagnóstico de fluidez Android'),status=elem('p');status.id='dfc-diag-status';
- const label=elem('label','Modo de comparación');label.htmlFor='dfc-diag-mode';const select=elem('select');select.id='dfc-diag-mode';for(const [v,t] of [['A','A · Z89 de referencia'],['B','B · Aislamiento gráfico Z90'],['C','C · Optimización Z91 (recomendada)']]){const o=elem('option',t);o.value=v;select.append(o);}
- select.addEventListener('change',()=>{if(run)return;try{if(root.confirm('Para cambiar el modo de prueba es necesario recargar. ¿Continuar?')){localStorage.setItem('dfc-device-profile-z91',select.value);const u=new URL(location.href);u.searchParams.delete('dfc-profile');location.replace(u.href);}else select.value=root.dfcZ91Profile||'A'}catch(_){select.value=root.dfcZ91Profile||'A'}});
+ const label=elem('label','Modo de comparación');label.htmlFor='dfc-diag-mode';const select=elem('select');select.id='dfc-diag-mode';for(const [v,t] of [['A','A · Z89 de referencia'],['B','B · Aislamiento gráfico Z90'],['C','C · Optimización Z91'],['D','D · Geometría rápida Z92 (prueba)']]){const o=elem('option',t);o.value=v;select.append(o);}
+ select.addEventListener('change',()=>{if(run)return;try{if(root.confirm('Para cambiar el modo de prueba es necesario recargar. ¿Continuar?')){localStorage.setItem('dfc-device-profile-z92',select.value);const u=new URL(location.href);u.searchParams.delete('dfc-profile');location.replace(u.href);}else select.value=root.dfcZ91Profile||'A'}catch(_){select.value=root.dfcZ91Profile||'A'}});
  const go=action('Iniciar prueba',()=>{if(run){stop();showReport();return}if(start()){close();by('settingsPanel')?.classList.remove('active')}});
  go.id='dfc-diag-start';output=elem('textarea');output.id='dfc-diag-output';output.readOnly=true;output.hidden=true;output.setAttribute('aria-label','Resultado técnico sin datos de cuenta');
  const copy=action('Copiar diagnóstico',async()=>{if(!lastReport)return;const t=JSON.stringify(lastReport);try{if(!navigator.clipboard?.writeText)throw Error();await navigator.clipboard.writeText(t);status.textContent='Diagnóstico copiado.';}catch(_){output.hidden=false;output.focus();output.select();try{if(doc.execCommand('copy')){status.textContent='Diagnóstico copiado.';return}}catch(_){}status.textContent='Mantén pulsado el texto seleccionado y elige Copiar.';}});
