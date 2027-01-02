@@ -207,7 +207,7 @@ jobs:
           }finally{await browser.close();server.close()}})().catch(e=>{console.error(e);server.close();process.exitCode=1});
           DFC_EOF_4
           npm install --prefix "$t" playwright
-          "$t/node_modules/.bin/playwright" install chromium --with-deps
+          "$t/node_modules/.bin/playwright" install chromium
           NODE_PATH="$t/node_modules" node .dfc-device-test.cjs
           node <<'PATCH'
           const fs=require('node:fs'),cp=require('node:child_process'),assert=require('node:assert/strict');
@@ -220,7 +220,7 @@ jobs:
           let h=out['index.html'];
           h=once(h,'data-web-revision="0.12Z.89"','data-web-revision="0.12Z.90"');
           h=once(h,"'Dominó Flash Coin 0.12Z.89','Perfil: '","'Dominó Flash Coin 0.12Z.90','Perfil: '");
-          for(const n of ['chain-fix','z39-visual'])h=once(h,n+'.js?v=dfc-z83-fluidez',n+'.js?v=dfc-z90-diagnostico');
+          for(const [n,count] of [['chain-fix',1],['z39-visual',2]]){const old=n+'.js?v=dfc-z83-fluidez';assert.equal(h.split(old).length,count+1);h=h.replaceAll(old,n+'.js?v=dfc-z90-diagnostico');}
           out['index.html']=h;for(const p of paths)fs.writeFileSync(p,out[p]);
           PATCH
           node --check chain-fix.js
