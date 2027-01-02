@@ -1,0 +1,303 @@
+name: Web y Android OTA Z92 - Geometría rápida de mesa
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/dfc-ota-z92-android.yml']
+permissions:
+  contents: write
+  pages: write
+concurrency:
+  group: dfc-android-ota-release
+  cancel-in-progress: false
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      VER: 0.12Z.92
+      PUBLIC: https://cakon170812-hub.github.io/marketflsh
+    steps:
+      - uses: actions/checkout@v4
+      - name: Integrar correcciones comprobadas y probar regresiones
+        shell: bash
+        run: |
+          set -euo pipefail
+          t="$RUNNER_TEMP/dfc-z92"
+          mkdir -p "$t"
+          cat > '.dfc-z92-candidate.cjs' <<'DFC_EOF_0'
+          const assert=require('node:assert/strict');
+          module.exports=({html,chain,styles})=>{
+           const once=(s,a,b)=>{assert.equal(s.split(a).length,2,'anchor '+a.slice(0,100));return s.replace(a,b)};
+           const H=(a,b)=>html=once(html,a,b),C=(a,b)=>chain=once(chain,a,b);
+           html=html.replaceAll('0.12Z.91','0.12Z.92').replaceAll('dfc-device-profile-z91','dfc-device-profile-z92');
+           H('window.dfcZ91Optimized=false;window.dfcZ91Profile="A"','window.dfcZ91Optimized=false;window.dfcZ92Optimized=false;window.dfcZ91Profile="A"');
+           H('let p="C";try{const q=','let p="B";try{const q=');
+           H('p=["A","B","C"].includes(q)?q:["A","B","C"].includes(saved)?saved:"C"','p=["A","B","C","D"].includes(q)?q:["A","B","C","D"].includes(saved)?saved:"B"');
+           H('window.dfcZ91Optimized=p==="C";','window.dfcZ91Optimized=p==="C";window.dfcZ92Optimized=p==="D";');
+           H("const mode=()=>root.dfcZ91Optimized?", "const mode=()=>root.dfcZ92Optimized?'D-Z92':root.dfcZ91Optimized?");
+           H("['C','C · Optimización Z91 (recomendada)']","['C','C · Optimización Z91'],['D','D · Geometría rápida Z92 (prueba)']");
+           H("'localProjectionMiss','fitPass'];","'localProjectionMiss','fitPass','boardCapture','boardFitExplicit'];");
+           H("'visualLeaseExpired'];","'visualLeaseExpired','snapshotReuse','fitFast','fitFallback'];");
+           // Only time expensive phases if a diagnostic is recording.
+           H("if(window.dfc011rCaptureBoard)window.dfc011rCaptureBoard(st);\n  dominoBindBoardEndInteractions();","const z92CaptureStamp=window.dfcDeviceDiag?.recording()?performance.now():null;\n  if(window.dfc011rCaptureBoard)window.dfc011rCaptureBoard(st);\n  if(z92CaptureStamp!==null)window.dfcDeviceDiag.note('boardCapture',performance.now()-z92CaptureStamp);\n  dominoBindBoardEndInteractions();");
+           H("   const rect=board.getBoundingClientRect();\n   if(rect.width<=0||rect.height<=0)return;\n   // Z78:", "   // Z78:");
+           H("   if(layout!==null&&source&&snap&&source.table===table",`   const epoch=window.dfcZ92Optimized?window.dfcZ92GeometryKey?.():null;
+             if(epoch&&layout!==null&&source&&snap&&source.epoch===epoch&&source.table===table&&source.board===board&&source.path===path&&source.markup===markup&&source.layout===layout&&snap.moveId===moveId&&snap.handId===handId){
+               snap.capturedAt=Date.now();window.dfcZ62Perf?.note('snapshotReuse');return;
+             }
+             const rect=board.getBoundingClientRect();
+             if(rect.width<=0||rect.height<=0)return;
+             if(layout!==null&&source&&snap&&source.table===table`);
+           H("     snap.capturedAt=Date.now();\n     return;\n   }\n   const tiles=", "     snap.capturedAt=Date.now();source.epoch=epoch;\n     return;\n   }\n   const tiles=");
+           H("source=layout!==null?{table,board,path,markup,layout}:null;","source=layout!==null?{table,board,path,markup,layout,epoch}:null;");
+           // Cached footprint only while viewport/table/artwork/observers agree. Revalidate
+           // dimensions using actual layout before trusting a new shape; never guess.
+           C("let boardFits=new WeakMap();",`let boardFits=new WeakMap();
+           const z92=android&&!!window.dfcZ92Optimized;let epoch=0,safeCache=null,verified=null;
+           function invalidate(){epoch++;safeCache=null;verified=null;}
+           const geometryKey=()=>[epoch,window.innerWidth,window.innerHeight,window.scrollX,window.scrollY,window.visualViewport?.offsetLeft,window.visualViewport?.offsetTop,window.visualViewport?.scale,stage.dataset.tableStyle,stage.hasAttribute('data-gallery-room'),panel?.classList.contains('active'),typeof dominoCurrentTableId==='undefined'?'':dominoCurrentTableId].join('|');
+           if(z92)window.dfcZ92GeometryKey=geometryKey;
+           const px=v=>/^[-+]?\\d+(?:\\.\\d+)?px$/.test(v)?parseFloat(v):NaN;
+           function planned(path,items){
+             const W=px(path.style.getPropertyValue('--domino-board-tile-w')),H=px(path.style.getPropertyValue('--domino-board-tile-h')),pw=px(path.style.width),ph=px(path.style.height);
+             if(!((W===40&&H===24)||(W===48&&H===28))||!Number.isFinite(pw)||!Number.isFinite(ph)||items.length>28||items.length!==path.children.length)return null;
+             const coords=items.map(t=>{const v=t.classList.contains('domino-double')||t.classList.contains('domino-path-vertical');return {x:px(t.style.left),y:px(t.style.top),w:v?H:W,h:v?W:H,kind:v?'v':'h'}});
+             if(coords.some(c=>!Number.isFinite(c.x)||!Number.isFinite(c.y)))return null;
+             return {pw,ph,coords,shape:W+'x'+H};
+           }
+           function validatedPlan(plan,path,items,key){
+             if(!plan)return false;
+             if(!verified||verified.key!==key||verified.shape!==plan.shape)verified={key,shape:plan.shape,kinds:new Set(),bad:false};
+             if(Math.abs(path.offsetWidth-plan.pw)>0.5||Math.abs(path.offsetHeight-plan.ph)>0.5)verified.bad=true;
+             for(let i=0;i<items.length;i++){const t=items[i],c=plan.coords[i];if(Math.abs(t.offsetLeft-c.x)>0.5||Math.abs(t.offsetTop-c.y)>0.5||Math.abs(t.offsetWidth-c.w)>0.5||Math.abs(t.offsetHeight-c.h)>0.5)verified.bad=true;else verified.kinds.add(c.kind);}
+             return !verified.bad;
+           }`);
+           C("safeKey(safe)+'|'+stage.clientWidth+'x'+stage.clientHeight+'|'+","safeKey(safe)+'|'+(z92?geometryKey():stage.clientWidth+'x'+stage.clientHeight)+'|'+");
+           C(" const safe=android&&sharedSafe!==undefined?sharedSafe:felt();if(!safe||!root?.isConnected)return;"," const gkey=z92?geometryKey():null;const fastSafe=z92&&root===live&&!scheduled&&safeCache?.key===gkey;\n const safe=android&&sharedSafe!==undefined?sharedSafe:fastSafe?safeCache.safe:felt();if(!safe||!root?.isConnected)return;\n if(z92&&root===live&&!fastSafe)safeCache={key:gkey,safe};");
+           C(" if(android)window.dfcZ62Perf?.note('fitBoardMeasured');\n // Measure actual tile extents, not just the nominal path's CSS width/height.\n let left=Infinity,top=Infinity,right=-Infinity,bottom=-Infinity;\n for(const tile of items){const xx=tile.offsetLeft,yy=tile.offsetTop;left=Math.min(left,xx);top=Math.min(top,yy);right=Math.max(right,xx+tile.offsetWidth);bottom=Math.max(bottom,yy+tile.offsetHeight);}",` const plan=z92&&root===live?planned(path,items):null;
+           const fast=!!(fastSafe&&plan&&verified?.key===gkey&&verified.shape===plan.shape&&!verified.bad&&plan.coords.every(c=>verified.kinds.has(c.kind)));
+           if(android)window.dfcZ62Perf?.note(fast?'fitFast':'fitBoardMeasured');
+           if(z92&&!fast&&root===live)window.dfcZ62Perf?.note('fitFallback');
+           // Exact inline path coordinates are safe only after actual dimensions agree.
+           let left=Infinity,top=Infinity,right=-Infinity,bottom=-Infinity;
+           if(fast){for(const c of plan.coords){left=Math.min(left,c.x);top=Math.min(top,c.y);right=Math.max(right,c.x+c.w);bottom=Math.max(bottom,c.y+c.h);}}
+           else{for(const tile of items){const xx=tile.offsetLeft,yy=tile.offsetTop;left=Math.min(left,xx);top=Math.min(top,yy);right=Math.max(right,xx+tile.offsetWidth);bottom=Math.max(bottom,yy+tile.offsetHeight);}if(z92&&root===live)validatedPlan(plan,path,items,gkey);}`);
+           C("const pathWidth=path.offsetWidth,pathHeight=path.offsetHeight;","const pathWidth=fast?plan.pw:path.offsetWidth,pathHeight=fast?plan.ph:path.offsetHeight;");
+           // After an explicit fast pass, scheduled fit MUST validate current actual extents.
+           C("if(android)boardFits.set(root,{path,key,","if(android&&!fast)boardFits.set(root,{path,key,");
+           C("const safe=felt();fit(live,safe,true);","const safe=felt();if(z92&&safe)safeCache={key:geometryKey(),safe};fit(live,safe,true);");
+           C("window.dfcFitBoardPath=fit;","window.dfcFitBoardPath=function(...args){const stamp=window.dfcDeviceDiag?.recording()?performance.now():null;const result=fit(...args);if(stamp!==null)window.dfcDeviceDiag.note('boardFitExplicit',performance.now()-stamp);return result;};");
+           C("if(android&&records.some(r=>r.type==='attributes')){boardFits=new WeakMap();handFitKey='';}","if(android&&records.some(r=>r.type==='attributes')){boardFits=new WeakMap();handFitKey='';if(z92)invalidate();}\n if(z92&&records.some(r=>r.target.closest?.('#dominoSeats')&&!textOnly(r)&&!clockTextOnly(r)&&[...r.addedNodes,...r.removedNodes].some(n=>n.nodeType===1&&(n.matches?.(footprintSelector)||n.querySelector?.(footprintSelector)))))invalidate();");
+           C("resizeWatch=new ResizeObserver(()=>{handFitKey='';boardFits=new WeakMap();schedule();});","resizeWatch=new ResizeObserver(()=>{handFitKey='';boardFits=new WeakMap();if(z92)invalidate();schedule();});");
+           C('new MutationObserver(()=>{if(panel.classList.contains("active"))schedule()})','new MutationObserver(()=>{if(z92)invalidate();if(panel.classList.contains("active"))schedule()})');
+           C("window.addEventListener('resize',schedule,{passive:true});","if(z92){for(const event of ['resize','orientationchange'])window.addEventListener(event,invalidate,{passive:true});window.visualViewport?.addEventListener('resize',invalidate,{passive:true});for(const img of [mainArtwork,fallbackArtwork]){img.addEventListener('load',invalidate,{once:true});img.addEventListener('error',invalidate,{once:true});}}\nwindow.addEventListener('resize',schedule,{passive:true});");
+           return {html,chain,styles};
+          };
+          DFC_EOF_0
+          cat > '.dfc-z92-test.cjs' <<'DFC_EOF_1'
+          const {chromium}=require('playwright');const fs=require('fs'),path=require('path'),http=require('http'),assert=require('node:assert/strict');
+          const root=process.cwd(),out=require('./.dfc-z92-candidate.cjs')({html:fs.readFileSync('index.html','utf8'),chain:fs.readFileSync('chain-fix.js','utf8'),styles:fs.readFileSync('domino-table-styles.js','utf8')}),patch={'index.html':out.html,'chain-fix.js':out.chain,'domino-table-styles.js':out.styles};
+          const sbMock=`(()=>{const result={data:null,error:null};const q=new Proxy(function(){},{get(t,k){if(k==='then')return (a,b)=>Promise.resolve(result).then(a,b);if(k==='subscribe')return ()=>q;return (...a)=>q;}});const auth={getSession:async()=>({data:{session:null},error:null}),getUser:async()=>({data:{user:null}}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}})};window.supabase={createClient:()=>({auth,rpc:()=>q,from:()=>q,channel:()=>q,removeChannel:async()=>{},storage:q,functions:q})}})();`;
+          const server=http.createServer((req,res)=>{let p=new URL(req.url,'http://localhost').pathname;if(p==='/')p='/index.html';if(patch[p.slice(1)]){res.setHeader('Content-Type',p.endsWith('.js')?'application/javascript':'text/html');res.end(patch[p.slice(1)]);return;}const f=path.join(root,p);if(fs.existsSync(f)&&fs.statSync(f).isFile()){res.setHeader('Content-Type',p.endsWith('.js')?'application/javascript':p.endsWith('.webp')?'image/webp':p.endsWith('.png')?'image/png':'text/html');res.end(fs.readFileSync(f));}else{res.statusCode=404;res.end('')}});
+          const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+          (async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const url='http://127.0.0.1:'+server.address().port;const browser=await chromium.launch({headless:true,args:['--no-sandbox']});try{
+          for(const mode of ['A','B','C','D','iOS']){
+           const isIOS=mode==='iOS',ctx=await browser.newContext({viewport:{width:800,height:390},isMobile:true,hasTouch:true,deviceScaleFactor:2,userAgent:isIOS?'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1':'Mozilla/5.0 (Linux; Android 12; SM-A125M) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36'});
+           const page=await ctx.newPage(),errors=[],external=[];page.on('pageerror',e=>errors.push(e.message));await page.route('**/*',r=>{const u=r.request().url();if(u.includes('@supabase/supabase-js'))return r.fulfill({contentType:'application/javascript',body:sbMock});if(u.startsWith(url))return r.continue();external.push(new URL(u).hostname);return r.abort()});
+           await page.goto(url+'/?dfc-diag=1'+(mode==='B'?'':'&dfc-profile='+mode),{waitUntil:'load'});await sleep(300);
+           if(isIOS){assert.equal(await page.evaluate(()=>!!window.dfcDeviceDiag),false);assert.equal(await page.evaluate(()=>!!window.dfcZ90IsolatedEnabled),false);assert.equal(await page.evaluate(()=>!!window.dfcZ91Optimized),false);console.log('PASS iOS no diagnostic and no isolation');await ctx.close();continue;}
+           assert.equal(await page.evaluate(()=>window.dfcZ90IsolatedEnabled),mode!=='A');assert.equal(await page.evaluate(()=>window.dfcZ91Optimized),mode==='C');assert.equal(await page.evaluate(()=>window.dfcZ92Optimized),mode==='D');
+           assert.equal(await page.locator('#dfc-diag-dialog').isVisible(),true);
+           await page.locator('#dfc-diag-start').click();assert.equal(await page.evaluate(()=>window.dfcDeviceDiag.recording()),true);
+           assert.equal(await page.locator('#dfc-diag-marker').isVisible(),true);
+           await sleep(100);assert.equal(await page.evaluate(()=>dfcDeviceDiag.report().frames.all.n),0);
+           const state=await page.evaluate(()=>{const s={me:'PRIVATE_USER_TEST',config:{name:'PRIVATE_TABLE_TEST',turn_seconds:120},seats:Array.from({length:4},(_,i)=>({seat_no:i+1,user_id:i?'PRIVATE_BOT_'+i:'PRIVATE_USER_TEST',name:'PRIVATE_NAME_'+i,state:'active',tile_count:7,table_balance:99.876})),hand:{id:'PRIVATE_HAND_TEST',status:'playing',turn_user_id:'PRIVATE_USER_TEST',me_in_hand:true,turn_deadline:new Date(Date.now()+100000).toISOString(),open_left:6,open_right:6,board:[{a:6,b:6}],my_tiles:[{a:6,b:5},{a:6,b:4},{a:6,b:3},{a:1,b:2},{a:2,b:3},{a:0,b:4},{a:1,b:3}]}};
+           document.getElementById('authView').classList.add('hidden');document.getElementById('appView').classList.remove('hidden');dominoCurrentTableId=987654;document.querySelectorAll('.overlay.active').forEach(n=>n.classList.remove('active'));document.getElementById('dominoTablePanel').classList.add('active');document.body.classList.add('domino-playing');renderDominoState(s);return {count:document.querySelectorAll('#dominoHand .hand-piece').length,visibility:getComputedStyle(document.getElementById('appView')).contentVisibility};});assert.equal(state.count,7);assert.equal(state.visibility,mode!=='A'?'hidden':'visible');
+           await sleep(3200);
+           const cdp=await ctx.newCDPSession(page),r=await page.locator('#dominoHand .hand-piece').first().boundingBox(),x=r.x+r.width/2,y=r.y+r.height/2;
+           await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
+           for(let i=1;i<=35;i++)await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x+i,y:y-i}]});
+           await page.evaluate(()=>{const end=performance.now()+130;while(performance.now()<end){};dfcDeviceDiag.mark()});await sleep(100);
+           await cdp.send('Input.dispatchTouchEvent',{type:'touchCancel',touchPoints:[]});
+           await page.evaluate(async()=>{await dfcReadDominoState(dominoCurrentTableId);dfcZ54Measure('rpc',45)});
+           const noiseBefore=await page.evaluate(()=>dfcDeviceDiag.report().counters.secondaryIgnored||0);
+           for(let i=0;i<12;i++){await page.evaluate(i=>{document.getElementById('dominoStage').style.setProperty('--dfc-test-noise',String(i));},i);await sleep(25);}
+           const noiseDelta=await page.evaluate(n=>(dfcDeviceDiag.report().counters.secondaryIgnored||0)-n,noiseBefore);
+           console.log('OBSERVER '+mode+' '+noiseDelta);
+           if(mode==='C'||mode==='D'){
+            if(mode==='C')assert.ok(noiseDelta<=2,'unnecessary body observer callbacks: '+noiseDelta);
+            const tx=await page.evaluate(async()=>{const old=sb.rpc,st=structuredClone(dominoState),before=st.hand.board.length;let writes=0,dropSignals=0,ordered=false;const snapshot=structuredClone(st);snapshot.hand.board.push({a:6,b:5,user_id:st.me});snapshot.hand.my_tiles.shift();snapshot.hand.open_right=5;snapshot.hand.turn_user_id='PRIVATE_BOT_1';snapshot.seats[0].tile_count=6;sb.rpc=function(name,...args){if(name==='dfc_z54_play_snapshot'){writes++;ordered=dropSignals===1;return new Promise(r=>setTimeout(()=>r({data:{confirmed:true,state:snapshot},error:null}),40))}return old.call(this,name,...args)};
+             try{await dominoPlayTile(0,'right',document.querySelector('#dominoHand .hand-piece'),()=>dropSignals++,performance.now());return {writes,dropSignals,ordered,before,after:dominoState.hand.board.length,remaining:dominoState.hand.my_tiles.length,report:dfcDeviceDiag.report()}}finally{sb.rpc=old}
+            });
+            assert.equal(tx.writes,1);assert.equal(tx.dropSignals,1);assert.equal(tx.ordered,true);assert.equal(tx.after,tx.before+1);assert.equal(tx.remaining,6);
+            assert.ok(tx.report.timings.localProjection.n>0);assert.ok(tx.report.timings.releaseToLocal.n>0);assert.ok(tx.report.timings.renderCore.n>0);
+            // Exercise the actual clock with a real connected seat and an explicit deadline.
+            const ringBefore=await page.evaluate(()=>{const seat=document.querySelector('#dominoSeats .domino-seat');if(!seat)throw Error('seat missing');seat.classList.add('turn');window.dfcZ91TestSeat=seat;dominoTurnRingUpdate(seat,mfDominoNow()+1500,1500);return {angle:seat.querySelector('.domino-turn-ring').style.getPropertyValue('--turn-angle'),counts:dfcDeviceDiag.report().counters.ringCallback||0}});
+            await sleep(220);
+            const ringAfter=await page.evaluate(()=>{const seat=window.dfcZ91TestSeat;const angle=seat.querySelector('.domino-turn-ring').style.getPropertyValue('--turn-angle');const counts=dfcDeviceDiag.report().counters.ringCallback||0;dominoTurnRingUpdate(null,NaN,0);delete window.dfcZ91TestSeat;return {angle,counts};});
+            console.log('CLOCK C '+JSON.stringify({ringBefore,ringAfter}));
+            if(mode==='C')assert.ok(ringAfter.counts>ringBefore.counts);assert.notEqual(ringAfter.angle,ringBefore.angle);
+            console.log('PASS C single authoritative play and local placement '+JSON.stringify({writes:tx.writes,board:tx.after,remaining:tx.remaining,projection:tx.report.timings.localProjection,release:tx.report.timings.releaseToLocal}));
+           }
+           if(mode==='D'){
+            for(const viewport of [{width:800,height:390},{width:700,height:390}]){
+             await page.setViewportSize(viewport);await sleep(250);
+             const geo=await page.evaluate(()=>{
+              const board=document.getElementById('dominoBoard'),st=structuredClone(dominoState);
+              const chain=[{a:6,b:6},{a:6,b:5},...Array.from({length:26},(_,i)=>({a:i%7,b:(i+1)%7}))];
+              const layout=()=>{const p=board.firstElementChild;return [p.style.left,p.style.top,p.style.transform,board.style.width,board.style.height]};
+              const set=n=>{const html=dominoRows(chain.slice(0,n),null,false);dfcZ81PaintBoard(board,html);board.dataset.dfcBoardHtml=html;dfcFitBoardPath(board);};
+              const before=dfcDeviceDiag.report().counters.fitFast||0;
+              set(2);dfcFitBoardPath(board,dfcBoardFeltBounds(),true);
+              let matches=true;
+              for(let n=3;n<=28;n++){set(n);const a=layout();dfcFitBoardPath(board,dfcBoardFeltBounds(),true);if(JSON.stringify(a)!==JSON.stringify(layout()))matches=false;}
+              st.last_move={id:'SYNTHETIC_MOVE',action:'PLAY',side:'right',a:chain[27].a,b:chain[27].b};st.hand.board=chain;
+              dfc011rCaptureBoard(st);const counter=dfcDeviceDiag.report().counters.snapshotReuse||0;
+              for(let i=0;i<10;i++)dfc011rCaptureBoard(st);
+              const report=dfcDeviceDiag.report(),after=report.counters.fitFast||0;
+              return {matches,fast:after-before,reuse:(report.counters.snapshotReuse||0)-counter,count:board.querySelectorAll('.board-piece').length};
+             });
+             console.log('GEOMETRY D '+JSON.stringify({viewport,geo}));
+             assert.equal(geo.matches,true);assert.equal(geo.count,28);assert.ok(geo.fast>0,'validated fast fit never used');assert.equal(geo.reuse,10);
+            }
+           }
+           await sleep(150);
+           const live=await page.evaluate(()=>dfcDeviceDiag.report());assert.ok(live.frames.all.n>10);assert.ok(live.frames.drag.n>0);assert.ok(live.frames.all.over100>0);assert.ok(live.timings.touchInput.n>0);assert.ok(live.timings.stateRead.n>0);assert.equal(live.marks.length,1);assert.equal(live.timings.rpc.n,['C','D'].includes(mode)?2:1);
+           await page.evaluate(()=>{document.getElementById('dominoTablePanel').classList.remove('active');document.body.classList.remove('domino-playing')});await sleep(100);const before=await page.evaluate(()=>dfcDeviceDiag.report().frames.all.n);await sleep(200);assert.equal(await page.evaluate(()=>dfcDeviceDiag.report().frames.all.n),before);
+           await page.locator('#dfc-diag-marker button').last().click();assert.equal(await page.evaluate(()=>dfcDeviceDiag.recording()),false);assert.ok(await page.locator('#dfc-diag-output').isVisible());
+           const raw=await page.locator('#dfc-diag-output').inputValue(),report=JSON.parse(raw);assert.equal(report.format,'DFC-DIAG-1');assert.equal(report.build,'0.12Z.92');assert.equal(report.profile,mode==='D'?'D-Z92':mode==='C'?'C-Z91':mode==='B'?'B-aislado':'A-Z89');assert.ok(!raw.includes('PRIVATE_')&&!raw.includes('987654')&&!raw.includes('99.876')&&!raw.includes('sb_publishable')&&!raw.includes('supabase.co'));assert.equal(await page.evaluate(()=>getComputedStyle(document.getElementById('appView')).contentVisibility),'visible');assert.ok(live.timings.renderCore.n>0);
+           console.log('PASS '+mode+' '+JSON.stringify({frames:report.frames,mark:report.marks,timing:report.timings.touchInput,stateRead:report.timings.stateRead,long:report.longTasks,privateFields:false,recorderStopped:true,uiRestored:true,errors:errors.slice(0,5)}));
+           assert.deepEqual(errors,[]);await ctx.close();
+          }
+          }finally{await browser.close();server.close()}})().catch(e=>{console.error(e);server.close();process.exitCode=1});
+          DFC_EOF_1
+          npm install --prefix "$t" playwright
+          "$t/node_modules/.bin/playwright" install chromium
+          NODE_PATH="$t/node_modules" node .dfc-z92-test.cjs
+          node <<'PATCH'
+          const fs=require('node:fs'),cp=require('node:child_process'),assert=require('node:assert/strict');
+          const paths=['index.html','chain-fix.js','domino-table-styles.js'];
+          const hashes=['69c10783781aca53e5a4ff555fa20e492aea0b07','5f7ff211048f2cdb22cf414ea9231e17dffa761c','8a46d1007a38e9ba0f06ae0b1b31959cab99557a'];
+          paths.forEach((p,i)=>assert.equal(cp.execFileSync('git',['hash-object',p],{encoding:'utf8'}).trim(),hashes[i]));
+          const out=require('./.dfc-z92-candidate.cjs')({html:fs.readFileSync('index.html','utf8'),chain:fs.readFileSync('chain-fix.js','utf8'),styles:fs.readFileSync('domino-table-styles.js','utf8')});
+          fs.writeFileSync('index.html',out.html);fs.writeFileSync('chain-fix.js',out.chain);fs.writeFileSync('domino-table-styles.js',out.styles);
+          PATCH
+          node --check chain-fix.js
+          node --check domino-table-styles.js
+          python3 - "$t" <<'PY'
+          import json,hashlib,sys,zipfile,re,subprocess
+          from pathlib import Path,PurePosixPath
+          t=Path(sys.argv[1]);base=Path('android-approved/bundles/0.12Z.91.zip')
+          manifest=json.loads(Path('android-approved/manifest.json').read_text())
+          assert manifest['version']=='0.12Z.91'
+          assert hashlib.sha256(base.read_bytes()).hexdigest()==manifest['sha256']=='877a84f4f2e59161d3d6850deee10a6727ef79f80de2ebf8e34c9d57bec39e3d'
+          with zipfile.ZipFile(base) as z:
+            assert z.testzip() is None
+            old={n:z.read(n) for n in z.namelist()}
+          files=dict(old);before='juego-z91-android.html';target='juego-z92-android.html'
+          assert files['index.html'].count(b'./'+before.encode())==2
+          files['index.html']=files['index.html'].replace(b'./'+before.encode(),b'./'+target.encode())
+          native=files.pop(before).decode('utf8')
+          def replace(src,a,b):
+            assert src.count(a)==1,(a,src.count(a))
+            return src.replace(a,b,1)
+          pattern=r'<script\b[^>]*\bsrc=["\'][^"\']*native-bridge\.js[^"\']*["\'][^>]*>\s*</script>'
+          native_tag=re.findall(pattern,native,flags=re.I)
+          assert len(native_tag)==1
+          def as_native(web,v):
+            expected,count=re.subn(pattern,lambda _:native_tag[0],web,flags=re.I);assert count==1
+            expected=replace(expected,"if('serviceWorker' in navigator && location.protocol==='https:'){","if(!window.Capacitor?.isNativePlatform?.() && 'serviceWorker' in navigator && location.protocol==='https:'){")
+            expected,count=re.subn(r'<head\b[^>]*>',lambda m:m.group(0)+'<meta name="dfc-report-build" content="Z'+v+' OTA">',expected,count=1,flags=re.I);assert count==1
+            return replace(expected,"'Dominó Flash Coin 0.12Z."+v+"','Perfil: '","'Dominó Flash Coin 0.12Z."+v+" Android OTA Z"+v+" (base web Z"+v+")','Motor: '+navigator.userAgent,'Perfil: '")
+          oldweb=subprocess.check_output(['git','show','HEAD:index.html']).decode('utf8')
+          assert as_native(oldweb,'91')==native,'Native base mismatch'
+          web=Path('index.html').read_text()
+          files[target]=as_native(web,'92').encode()
+          for name in ['chain-fix.js','domino-table-styles.js']:
+            assert old[name]==subprocess.check_output(['git','show','HEAD:'+name]),name
+            files[name]=Path(name).read_bytes()
+          assert set(files)==(set(old)-{before})|{target}
+          assert all(files[n]==old[n] for n in old if n not in {'index.html',before,'chain-fix.js','domino-table-styles.js'})
+          assert b'CapacitorUpdater.notifyAppReady()' in files['native-bridge.js']
+          assert b'ASIENTO_O_PARTIDA_ACTIVA' in files['native-bridge.js']
+          (t/'web-after.html').write_text(web)
+          (t/'game.html').write_bytes(files[target])
+          out=t/'0.12Z.92.zip'
+          with zipfile.ZipFile(out,'w',compression=zipfile.ZIP_DEFLATED,compresslevel=6) as z:
+            for n,b in sorted(files.items()):
+              q=PurePosixPath(n)
+              assert not q.is_absolute() and '..' not in q.parts and chr(92) not in n
+              assert q.suffix not in {'.key','.pem','.keystore','.jks','.apk'}
+              z.writestr(n,b)
+          assert out.stat().st_size<95_000_000
+          with zipfile.ZipFile(out) as z:
+            assert z.testzip() is None and set(z.namelist())==set(files)
+            assert all(z.read(n)==b for n,b in files.items())
+          print('Z92 package:',len(files),'files',out.stat().st_size,'bytes',hashlib.sha256(out.read_bytes()).hexdigest())
+          PY
+          node - "$t/web-after.html" "$t/game.html" <<'JS'
+          const fs=require('node:fs'),vm=require('node:vm');
+          for(const filename of process.argv.slice(2)){
+            let checked=0;const h=fs.readFileSync(filename,'utf8');
+            for(const m of h.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)){
+              if(/\bsrc\s*=|type=["'](?:application\/json|module|importmap)/i.test(m[1]))continue;
+              new vm.Script(m[2]);checked++;
+            }
+            if(checked<100)throw Error('scripts missing');
+            console.log(filename,'inline scripts checked',checked);
+          }
+          JS
+          rm -f .dfc-z92-candidate.cjs .dfc-z92-test.cjs
+      - name: Publicar web y paquete Android en un único commit
+        shell: bash
+        run: |
+          set -euo pipefail
+          t="$RUNNER_TEMP/dfc-z92"
+          dst="android-approved/bundles/$VER.zip"
+          test ! -e "$dst"
+          cp "$t/$VER.zip" "$dst"
+          python3 - <<'PY'
+          import json,os,hashlib
+          from pathlib import Path
+          from datetime import datetime,timezone
+          v=os.environ['VER']; package=Path('android-approved/bundles')/(v+'.zip')
+          m={"version":v,"sha":os.environ['GITHUB_SHA'],"url":os.environ['PUBLIC']+'/'+package.as_posix(),"sha256":hashlib.sha256(package.read_bytes()).hexdigest(),"type":"capacitor-web-bundle","created_at":datetime.now(timezone.utc).isoformat()}
+          Path('android-approved/manifest.json').write_text(json.dumps(m,indent=2)+'\n')
+          PY
+          git add -- "$dst" android-approved/manifest.json index.html chain-fix.js domino-table-styles.js
+          test "$(git diff --cached --name-only | wc -l)" -eq 4
+          git diff --exit-code -- sw.js native-bridge.js script.js table-pots.js cup-vip.js z39-visual.js
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Web y Android Z92: geometría validada, perfil D con referencia B"
+          git push origin HEAD:main
+      - name: Desplegar web y canal Android
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds"
+      - name: Confirmar web Z92 y paquete Android íntegro
+        shell: bash
+        run: |
+          set -euo pipefail
+          t="$RUNNER_TEMP/dfc-z92"
+          for i in {1..24}; do
+            q="?verify=$GITHUB_RUN_ID-$i"
+            if curl -fsS --max-time 10 "$PUBLIC/android-approved/manifest.json$q" -o "$t/live-manifest" &&
+               cmp -s android-approved/manifest.json "$t/live-manifest" &&
+               curl -fsS --max-time 15 "$PUBLIC/index.html$q" -o "$t/live-index" &&
+               cmp -s index.html "$t/live-index" &&
+               curl -fsS --max-time 15 "$PUBLIC/chain-fix.js$q" -o "$t/live-chain" &&
+               cmp -s chain-fix.js "$t/live-chain" &&
+               curl -fsS --max-time 15 "$PUBLIC/cup-vip.js$q" -o "$t/live-cup" &&
+               cmp -s cup-vip.js "$t/live-cup" &&
+               curl -fsS --max-time 15 "$PUBLIC/table-pots.js$q" -o "$t/live-pots" &&
+               cmp -s table-pots.js "$t/live-pots" &&
+               curl -fsS --max-time 15 "$PUBLIC/z39-visual.js$q" -o "$t/live-visual" &&
+               cmp -s z39-visual.js "$t/live-visual" &&
+               curl -fsS --max-time 15 "$PUBLIC/domino-table-styles.js$q" -o "$t/live-styles" &&
+               cmp -s domino-table-styles.js "$t/live-styles" &&
+               curl -fsS --max-time 35 "$PUBLIC/android-approved/bundles/$VER.zip$q" -o "$t/live-zip" &&
+               cmp -s "android-approved/bundles/$VER.zip" "$t/live-zip"; then
+              exit 0
+            fi
+            sleep 10
+          done
+          exit 1
