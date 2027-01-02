@@ -82,6 +82,10 @@ jobs:
            // The skin wrapper previously discarded the local drop callback and timestamp.
            t=rep(t,"dominoPlayTile = function(index, side, source) {","dominoPlayTile = function(index, side, source, ...extra) {");
            t=rep(t,"return playTile.call(this, index, side, source);","return playTile.call(this, index, side, source, ...extra);");
+           // Gallery installs a second ring renderer; optimize the actual Android path as well.
+           t=rep(t,"cancelAnimationFrame(dominoTurnRingFrame);dominoTurnRingFrame=0;","if(window.dfcZ91Optimized)clearTimeout(dominoTurnRingFrame);else cancelAnimationFrame(dominoTurnRingFrame);dominoTurnRingFrame=0;");
+           t=rep(t,"dominoTurnRingFrame=0;if(!seat.isConnected||!seat.classList.contains('turn'))return;","dominoTurnRingFrame=0;if(!seat.isConnected||!seat.classList.contains('turn')||(window.dfcZ91Optimized&&(document.hidden||!document.getElementById('dominoTablePanel')?.classList.contains('active'))))return;\n          if(window.dfcZ91Optimized)window.dfcZ62Perf?.note('ringCallback');");
+           t=rep(t,"if(remaining>0)dominoTurnRingFrame=requestAnimationFrame(paint);","if(remaining>0){if(window.dfcZ91Optimized)dominoTurnRingFrame=setTimeout(()=>paint(performance.now()),Math.max(1,Math.min(remaining,interval-(stamp-lastPaint))));else dominoTurnRingFrame=requestAnimationFrame(paint);}");
            h=rep(h,'domino-table-styles.js?v=dfc-z85-fluidez','domino-table-styles.js?v=dfc-z91-cadencia');
            return {html:h,chain:c,styles:t};
           };
