@@ -145,7 +145,7 @@ jobs:
             for(const viewport of [{width:800,height:390},{width:700,height:390}]){
              await page.setViewportSize(viewport);await sleep(250);
              const geo=await page.evaluate(()=>{
-              const board=document.getElementById('dominoBoard'),st=structuredClone(dominoState);
+              const board=document.getElementById('dominoBoard'),st={hand:{id:'SYNTHETIC_HAND'}};
               const chain=[{a:6,b:6},{a:6,b:5},...Array.from({length:26},(_,i)=>({a:i%7,b:(i+1)%7}))];
               const layout=()=>{const p=board.firstElementChild;return [p.style.left,p.style.top,p.style.transform,board.style.width,board.style.height]};
               const set=n=>{const html=dominoRows(chain.slice(0,n),null,false);dfcZ81PaintBoard(board,html);board.dataset.dfcBoardHtml=html;dfcFitBoardPath(board);};
